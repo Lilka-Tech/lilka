@@ -1,4 +1,5 @@
 import type { DotAgentsHookEventName } from '@/shared/dotagents-sdk';
+import { LILKA_HOOKS_PACK_DEFINITION } from '../packs/lilka-hooks';
 
 export interface OfficialHookPackHookSpec {
   readonly slug: string;
@@ -17,10 +18,12 @@ export interface OfficialHookPackDefinition {
   readonly publisher: string;
   readonly tags: readonly string[];
   readonly publishedAt: string;
+  readonly helpers?: Readonly<Record<string, string>>;
   readonly hooks: readonly OfficialHookPackHookSpec[];
 }
 
 export const OFFICIAL_HOOK_PACKS: readonly OfficialHookPackDefinition[] = [
+  LILKA_HOOKS_PACK_DEFINITION,
   {
     slug: 'claude-code',
     name: 'Claude Code',

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'bun:test';
 import {
   countPendingMetadata,
   formatContextWindow,
+  formatModelPipelineSummary,
   groupModelsWithinProvider,
   isExperimentalModelName,
   isSubscriptionModel,
   modelMetadataBadge,
   modelMetadataStatus,
+  modelPipelineTaskChips,
+  modelSearchableCapabilitiesText,
   providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
 
@@ -53,5 +56,22 @@ describe('modelPresentation', () => {
     expect(isSubscriptionModel({ id: '2', name: 'm', provider: { id: 'p', name: 'openai', billingMode: 'metered' } })).toBe(false);
     expect(isSubscriptionModel({ id: '3', name: 'm', provider: null })).toBe(false);
     expect(isSubscriptionModel({ id: '4', name: 'm' })).toBe(false);
+  });
+
+  it('derives Hugging Face pipeline task chips, compact summaries, and searchable text', () => {
+    const vlm = {
+      id: '1',
+      name: 'gpt-4o',
+      interactionKind: 'generative' as const,
+      inputModalities: ['text', 'image'],
+      outputModalities: ['text'],
+    };
+    expect(modelPipelineTaskChips(vlm).map((c) => c.task)).toEqual(['image-text-to-text']);
+    expect(formatModelPipelineSummary(vlm)).toBe('[image-text-to-text]');
+    expect(modelSearchableCapabilitiesText(vlm)).toContain('image-to-text');
+    expect(modelSearchableCapabilitiesText(vlm)).toContain('image text to text');
+
+    const textOnly = { id: '2', name: 'llama3', interactionKind: 'generative' as const, inputModalities: ['text'], outputModalities: ['text'] };
+    expect(formatModelPipelineSummary(textOnly)).toBe('');
   });
 });

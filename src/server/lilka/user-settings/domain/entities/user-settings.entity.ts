@@ -1,5 +1,7 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import type { FileTypeCategory, FileViewPreset } from '@/shared/helpers/file-type-classifier.helper';
+import type { AmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import type { DefaultCapabilityModelsMap } from '@/shared/models/capability-defaults.schema';
 
 @Entity()
@@ -23,8 +25,8 @@ export class UserSettingsEntity {
   @Column({ type: 'varchar', default: 'en' })
   interfaceLanguage!: string;
 
-  @Column({ type: 'float', default: 0.7 })
-  defaultTemperature!: number;
+  @Column({ type: 'float', nullable: true })
+  defaultTemperature?: number | null;
 
   @Column({ type: 'float', nullable: true })
   defaultTopP?: number;
@@ -35,7 +37,7 @@ export class UserSettingsEntity {
   @Column({ type: 'float', nullable: true })
   defaultFrequencyPenalty?: number;
 
-  @Column({ default: 120000 })
+  @Column({ default: 300000 })
   defaultTimeout!: number;
 
   @Column({ type: 'datetime', nullable: true })
@@ -94,6 +96,10 @@ export class UserSettingsEntity {
   @Column({ type: 'simple-json', nullable: true })
   defaultCapabilityModels?: DefaultCapabilityModelsMap | null;
 
+  /** Global macOS ambient capture, hotkeys, cleanup, and passive meeting detection preferences. */
+  @Column({ type: 'simple-json', nullable: true })
+  ambientCaptureConfig?: AmbientCaptureConfig | null;
+
   /** Active file-tree view preset. Drives the type filter applied client-side (AD-009/AD-010). */
   @Column({ type: 'varchar', default: 'finder' })
   fileViewPreset!: FileViewPreset;
@@ -105,4 +111,8 @@ export class UserSettingsEntity {
   /** Whether the first-run view-preference onboarding prompt has already run (ONB-01). Seeds view preset only; never a role (AD-006). */
   @Column({ type: 'boolean', default: false })
   onboardingCompleted!: boolean;
+
+  /** User-configurable behavior when a provider or subscription hits a rate/quota limit (429). */
+  @Column({ type: 'varchar', default: RateLimitSwitchPolicy.MANUAL })
+  rateLimitSwitchPolicy!: RateLimitSwitchPolicy;
 }

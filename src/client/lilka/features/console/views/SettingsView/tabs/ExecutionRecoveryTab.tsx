@@ -6,6 +6,7 @@ import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import type { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import styles from './ExecutionRecoveryTab.module.css';
 
 export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { includeUserContextLimit?: boolean } = {}) {
@@ -45,6 +46,31 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
             </Text>
           </span>
         </Inline>
+      </Panel>
+      <Panel as="div" radius={10} padding={16} className={styles.limitPanel}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <strong className={styles.blockLabel}>{uiText('settings.rateLimitPolicy.title')}</strong>
+          <Text as="span" size={12} tone="muted" leading={1.5} className={styles.help}>
+            {uiText('settings.rateLimitPolicy.description')}
+          </Text>
+          <select
+            aria-label={uiText('settings.rateLimitPolicy.title')}
+            className="lk-select"
+            value={settings.data.rateLimitSwitchPolicy ?? 'manual'}
+            disabled={update.isPending}
+            onChange={(event) =>
+              update.mutate({
+                id: settings.data.id,
+                rateLimitSwitchPolicy: event.target.value as RateLimitSwitchPolicy,
+              })
+            }
+            style={{ maxWidth: 360 }}
+          >
+            <option value="manual">{uiText('settings.rateLimitPolicy.manual')}</option>
+            <option value="prompt_continue">{uiText('settings.rateLimitPolicy.promptContinue')}</option>
+            <option value="auto_fallback">{uiText('settings.rateLimitPolicy.autoFallback')}</option>
+          </select>
+        </label>
       </Panel>
       {includeUserContextLimit ? (
         <Panel as="div" radius={10} padding={16} className={styles.limitPanel}>

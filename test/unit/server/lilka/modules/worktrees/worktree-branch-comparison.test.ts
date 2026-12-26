@@ -153,4 +153,42 @@ describe('WorktreeService PR-style merge-base branch comparison', () => {
     });
     expect(diff.changes.map((entry) => entry.path).sort()).toEqual(['main.txt', 'orphan.txt']);
   });
+
+  it('allows single-repository queryChanges on multi-repo workspaces without sending every repository member', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-multirepo-single-'));
+    roots.push(root);
+    const repoA = join(root, 'repo-a');
+    const repoB = join(root, 'repo-b');
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(repoA, { recursive: true });
+    await mkdir(repoB, { recursive: true });
+    for (const repo of [repoA, repoB]) {
+      await git(repo, 'init', '-b', 'main');
+      await git(repo, 'config', 'user.email', 'test@lilka.local');
+      await git(repo, 'config', 'user.name', 'Lilka Test');
+      await writeFile(join(repo, 'index.ts'), 'export const v = 1;\n');
+      await git(repo, 'add', '.');
+      await git(repo, 'commit', '-m', 'init');
+    }
+    await writeFile(join(repoA, 'index.ts'), 'export const v = 2;\n');
+    await writeFile(join(repoB, 'other.ts'), 'export const b = true;\n');
+
+    const projects = { findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }) } as never;
+    const owners = { find: async () => [], findOneBy: async () => null } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const fullSelection = await service.defaultSelection(projectId);
+    expect(fullSelection.members).toHaveLength(2);
+
+    const repoAMember = fullSelection.members.find((m) => m.repositoryRelativePath === 'repo-a');
+    expect(repoAMember).toBeDefined();
+    if (!repoAMember) throw new Error('missing repoA member');
+
+    // Single-member selection avoids HTTP 431 on large multi-repo workspaces.
+    const singleMemberResult = await service.queryChanges(projectId, { version: 1, members: [repoAMember] }, repoAMember.repositoryPath);
+    expect(singleMemberResult.changes.map((c) => c.path)).toEqual(['index.ts']);
+
+    // Omitted selection also resolves the requested repository server-side.
+    const omittedSelectionResult = await service.queryChanges(projectId, undefined, repoAMember.repositoryPath);
+    expect(omittedSelectionResult.changes.map((c) => c.path)).toEqual(['index.ts']);
+  });
 });

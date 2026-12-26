@@ -147,7 +147,7 @@ describe('Real SDK subagent team cancellation and reopen dialogue recovery', () 
                 toolCall: {
                   index: 0,
                   id: 'actual-ask',
-                  name: 'execute_tool',
+                  name: 'execute_tools',
                   arguments: JSON.stringify({ name: 'ask_parent', args: { question: 'NEEDED_QUESTION', context: 'SOURCE_B' } }),
                 },
               },
@@ -326,7 +326,7 @@ describe('Real SDK subagent team cancellation and reopen dialogue recovery', () 
 describe('Real SDK discovery ask_parent, submit_result and storage quota fencing', () => {
   const leader = '10000000-0000-4000-8000-000000000001',
     child = '10000000-0000-4000-8000-000000000002';
-  const call = (id: string, name: string, args: unknown) => ({ toolCall: { index: 0, id, name: 'execute_tool', arguments: JSON.stringify({ name, args }) } });
+  const call = (id: string, name: string, args: unknown) => ({ toolCall: { index: 0, id, name: 'execute_tools', arguments: JSON.stringify({ name, args }) } });
 
   async function runDialogue(cancel = false) {
     if (!process.env.LILKA_DATA_DIR) throw Error('LILKA_DATA_DIR_REQUIRED');
@@ -476,8 +476,8 @@ describe('Real SDK discovery ask_parent, submit_result and storage quota fencing
   test('actual SDK cancellation while waiting_parent settles durable question without resume, answer request or extra team', () => runDialogue(true), 10000);
 
   test('submit stops only on exact discovery operation and correlated successful ACK', () => {
-    const submitCall = { toolName: 'execute_tool', toolCallId: 'submit-1', input: { name: 'submit_result', args: { result: 'FINAL' } } };
-    const valid = { toolName: 'execute_tool', toolCallId: 'submit-1', output: { accepted: true, result: 'FINAL' } };
+    const submitCall = { toolName: 'execute_tools', toolCallId: 'submit-1', input: { name: 'submit_result', args: { result: 'FINAL' } } };
+    const valid = { toolName: 'execute_tools', toolCallId: 'submit-1', output: { accepted: true, result: 'FINAL' } };
     expect(hasAcceptedDiscoverySubmission({ steps: [{ toolCalls: [submitCall], toolResults: [valid] }] })).toBe(true);
     for (const result of [
       { ...valid, toolCallId: 'foreign' },

@@ -106,9 +106,9 @@ function sectionLinkTarget(section: Exclude<ConfigCardSection, 'provider' | 'tie
     case 'acp':
       return { to: projectsHubPath('console', 'acp'), description: uiText('home.onboarding.chat.modeAcpDesc') };
     case 'profile':
-      return { to: personalSettingsPath('appearance'), description: uiText('home.onboarding.nameHelp') };
+      return { to: personalSettingsPath('account'), description: uiText('home.onboarding.nameHelp') };
     case 'lilkagent':
-      return { to: personalSettingsPath('lilkagent'), description: uiText('settings.lilkagent.description') };
+      return { to: projectsHubPath('console', 'agents'), description: uiText('settings.lilkagent.description') };
   }
 }
 

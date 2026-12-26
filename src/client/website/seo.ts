@@ -16,6 +16,9 @@ const COMPANY_DESCRIPTION = 'Lilka Tech builds custom software and integrated AI
 const LILKA_TITLE = 'Lilka | Um sistema vivo para trabalho real';
 const LILKA_DESCRIPTION =
   'Transforme agentes em linhas de produção transparentes com Lines & Stations, controle explícito de tools e processos compartilháveis em .agents/ no Git.';
+const PAPERS_TITLE = 'Papers | Lilka';
+const PAPERS_DESCRIPTION = 'Estudos técnicos, teses de engenharia de harness e ensaios sobre processos, pessoas e trabalho real com IA.';
+const PAPER_DETAIL_PATH_PATTERN = /^\/papers\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const GITHUB_ORG = 'https://github.com/Lilka-Tech';
 
 const COMPANY_STRUCTURED_DATA: Record<string, unknown>[] = [
@@ -127,15 +130,35 @@ const pageSeoByPath: Record<string, PageSeo> = {
     lang: 'en',
     canonicalPath: '/contributors',
   },
+  '/papers': {
+    title: PAPERS_TITLE,
+    description: PAPERS_DESCRIPTION,
+    lang: 'pt-BR',
+    canonicalPath: '/papers',
+    noindex: true,
+  },
 };
 
 export function normalizeWebsitePath(pathname: string) {
   const path = pathname.replace(/\/$/, '') || '/';
-  return path in pageSeoByPath ? path : '/';
+  if (path in pageSeoByPath || PAPER_DETAIL_PATH_PATTERN.test(path)) {
+    return path;
+  }
+  return '/';
 }
 
 export function getPageSeo(pathname: string): PageSeo {
-  return pageSeoByPath[normalizeWebsitePath(pathname)];
+  const normalized = normalizeWebsitePath(pathname);
+  if (normalized in pageSeoByPath) {
+    return pageSeoByPath[normalized];
+  }
+  return {
+    title: PAPERS_TITLE,
+    description: PAPERS_DESCRIPTION,
+    lang: 'pt-BR',
+    canonicalPath: normalized,
+    noindex: true,
+  };
 }
 
 function setMeta(name: string, content: string, property = false) {
@@ -195,4 +218,23 @@ export function applyPageSeo(pathname: string) {
   setMeta('twitter:image', DEFAULT_OG_IMAGE);
   setLink('canonical', canonicalUrl);
   setStructuredData(seo.structuredData);
+}
+
+export function applyPaperArticleSeo(article: { slug: string; title: string; description: string }) {
+  const title = `${article.title} | Papers | Lilka`;
+  const canonicalUrl = `${SITE_ORIGIN}/papers/${article.slug}`;
+
+  document.title = title;
+  document.documentElement.lang = 'pt-BR';
+  setMeta('description', article.description);
+  setMeta('robots', 'noindex, follow');
+  setMeta('og:title', title, true);
+  setMeta('og:description', article.description, true);
+  setMeta('og:url', canonicalUrl, true);
+  setMeta('og:type', 'article', true);
+  setMeta('og:site_name', 'Lilka', true);
+  setMeta('og:locale', 'pt_BR', true);
+  setMeta('twitter:title', title);
+  setMeta('twitter:description', article.description);
+  setLink('canonical', canonicalUrl);
 }

@@ -107,6 +107,7 @@ function initPreload() {
       executeImport: (payload) => ipcRenderer.invoke('work-browser-import-execute', payload),
       pickImportFile: () => ipcRenderer.invoke('work-browser-import-pick-file'),
       importFile: (payload) => ipcRenderer.invoke('work-browser-import-file', payload),
+      consumePendingBookmarks: (projectId: string) => ipcRenderer.invoke('work-browser-bookmarks-consume-pending', projectId),
       openFullDiskAccessSettings: () => ipcRenderer.invoke('work-browser-open-fda-settings'),
     },
     captureWebview: (webContentsId: number) => ipcRenderer.invoke('capture-webview', webContentsId),
@@ -121,6 +122,65 @@ function initPreload() {
     updateAutoUpdatePreferences: (preferences: Partial<AutoUpdatePreferences>) => ipcRenderer.invoke('update-auto-update-preferences', preferences),
     checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
     downloadUpdate: () => ipcRenderer.invoke('download-update'),
+    ambient: {
+      getState: () => ipcRenderer.invoke('ambient-get-state'),
+      syncConfig: () => ipcRenderer.invoke('ambient-sync-config'),
+      triggerAction: (action: string, data?: Record<string, unknown>) => ipcRenderer.invoke('ambient-trigger-action', { action, data }),
+      trashPath: (targetPath: string) => ipcRenderer.invoke('ambient-trash-path', targetPath),
+      sendOverlayStroke: (stroke: Record<string, unknown>) => ipcRenderer.send('ambient-overlay-stroke', stroke),
+      sendOverlayClick: (click: { x: number; y: number; button: number }) => ipcRenderer.send('ambient-overlay-click', click),
+      onFloatingState: (listener: (state: { mode: string; detail?: Record<string, unknown> }) => void) => {
+        const handler = (_event: IpcRendererEvent, state: { mode: string; detail?: Record<string, unknown> }) => listener(state);
+        ipcRenderer.on('ambient-floating-state', handler);
+        return () => ipcRenderer.removeListener('ambient-floating-state', handler);
+      },
+      onFloatingMeter: (listener: (meter: { micRms: number; sourceRms?: number; elapsedMs?: number }) => void) => {
+        const handler = (_event: IpcRendererEvent, meter: { micRms: number; sourceRms?: number; elapsedMs?: number }) => listener(meter);
+        ipcRenderer.on('ambient-floating-meter', handler);
+        return () => ipcRenderer.removeListener('ambient-floating-meter', handler);
+      },
+      onFloatingCommand: (listener: (payload: { command: string; [key: string]: unknown }) => void) => {
+        const handler = (_event: IpcRendererEvent, payload: { command: string; [key: string]: unknown }) => listener(payload);
+        ipcRenderer.on('ambient-floating-command', handler);
+        return () => ipcRenderer.removeListener('ambient-floating-command', handler);
+      },
+      onOverlayConfig: (listener: (cfg: { interactive: boolean; tool?: string }) => void) => {
+        const handler = (_event: IpcRendererEvent, cfg: { interactive: boolean; tool?: string }) => listener(cfg);
+        ipcRenderer.on('ambient-overlay-config', handler);
+        return () => ipcRenderer.removeListener('ambient-overlay-config', handler);
+      },
+      onOverlayClear: (listener: () => void) => {
+        const handler = () => listener();
+        ipcRenderer.on('ambient-overlay-clear', handler);
+        return () => ipcRenderer.removeListener('ambient-overlay-clear', handler);
+      },
+      onNavigate: (listener: (routePath: string) => void) => {
+        const handler = (_event: IpcRendererEvent, routePath: string) => listener(routePath);
+        ipcRenderer.on('ambient-navigate', handler);
+        return () => ipcRenderer.removeListener('ambient-navigate', handler);
+      },
+    },
+    handoff: {
+      start: () => ipcRenderer.invoke('handoff-start'),
+      stop: () => ipcRenderer.invoke('handoff-stop'),
+      toggle: () => ipcRenderer.invoke('handoff-toggle'),
+      sendPrompt: (text: string) => ipcRenderer.invoke('handoff-send-prompt', text),
+      approveAction: (confirmationId: string) => ipcRenderer.invoke('handoff-approve-action', confirmationId),
+      rejectAction: (confirmationId: string) => ipcRenderer.invoke('handoff-reject-action', confirmationId),
+      setOutputMode: (mode: 'text' | 'silent' | 'voice') => ipcRenderer.invoke('handoff-set-output-mode', mode),
+      togglePause: () => ipcRenderer.invoke('handoff-toggle-pause'),
+      toggleInk: () => ipcRenderer.invoke('handoff-toggle-ink'),
+      startPtt: () => ipcRenderer.invoke('handoff-ptt-start'),
+      stopPtt: () => ipcRenderer.invoke('handoff-ptt-stop'),
+      togglePtt: () => ipcRenderer.invoke('handoff-toggle-ptt'),
+      setFocusableTemporarily: (focusable: boolean) => ipcRenderer.invoke('handoff-set-focusable', focusable),
+      notifyTtsEnded: () => ipcRenderer.invoke('handoff-tts-ended'),
+      onOverlayTelemetry: (listener: (telemetry: import('@/shared/models/handoff.schema').HandoffOverlayTelemetry) => void) => {
+        const handler = (_event: IpcRendererEvent, telemetry: import('@/shared/models/handoff.schema').HandoffOverlayTelemetry) => listener(telemetry);
+        ipcRenderer.on('handoff-overlay-telemetry', handler);
+        return () => ipcRenderer.removeListener('handoff-overlay-telemetry', handler);
+      },
+    },
   };
 
   contextBridge.exposeInMainWorld('electronAPI', electronAPI);

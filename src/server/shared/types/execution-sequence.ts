@@ -23,9 +23,25 @@ export const ExecutionBackendEntrySchema = z.object({
     .optional(),
 });
 
+export const ModelExecutionEntrySchema = ExecutionBackendEntrySchema.extend({
+  type: z.literal('model'),
+}).strict();
+
+export type ModelExecutionEntry = z.infer<typeof ModelExecutionEntrySchema>;
+
 export const ExecutionSequenceSchema = z.array(ExecutionBackendEntrySchema).default([]);
 
+export const ModelExecutionSequenceSchema = z.array(ModelExecutionEntrySchema).default([]);
+
 export type ExecutionSequence = ExecutionBackendEntry[];
+
+export const ACP_FALLBACK_UNSUPPORTED_ERROR = 'Conexões ACP não suportam fallback e devem ser o único motor do agente.';
+export const ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR = 'Conexões ACP não podem participar de modelos personalizados.';
+
+export function isValidAgentExecutionSequence(sequence: readonly Pick<ExecutionBackendEntry, 'type'>[]): boolean {
+  const hasAcp = sequence.some((entry) => entry.type === 'acp');
+  return !hasAcp || sequence.length === 1;
+}
 
 /**
  * Hydrated execution sequence entry — populated by the repository at query time.

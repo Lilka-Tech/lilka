@@ -109,4 +109,53 @@ describe('ProvidersSeed', () => {
     await expect(seed.onApplicationBootstrap()).resolves.toBeUndefined();
     await expect(seed.whenModelsSynced()).resolves.toBeUndefined();
   });
+
+  it('skips background model sync when LILKA_DISABLE_BACKGROUND_MODEL_SYNC is true', async () => {
+    const previous = process.env.LILKA_DISABLE_BACKGROUND_MODEL_SYNC;
+    process.env.LILKA_DISABLE_BACKGROUND_MODEL_SYNC = 'true';
+    try {
+      const created: string[] = [];
+      let syncModelsCalled = false;
+      let syncCapabilitiesCalled = false;
+
+      const providersRepository = { findAll: async () => [] };
+      const deleteProviderUseCase = { execute: async () => {} };
+      const createProviderUseCase = {
+        execute: async (data: { name: string; baseUrl: string }) => {
+          created.push(data.name);
+          return { id: `provider-${data.name}`, ...data };
+        },
+      };
+      const syncAllModelsUseCase = {
+        execute: async () => {
+          syncModelsCalled = true;
+          return { synced: 1, failed: [] };
+        },
+      };
+      const modelCapabilitySeed = {
+        syncCapabilities: async () => {
+          syncCapabilitiesCalled = true;
+        },
+      };
+
+      const seed = new ProvidersSeed(
+        loggerMock as any,
+        providersRepository as any,
+        deleteProviderUseCase as any,
+        createProviderUseCase as any,
+        syncAllModelsUseCase as any,
+        modelCapabilitySeed as any,
+      );
+
+      await seed.onApplicationBootstrap();
+      await seed.whenModelsSynced();
+
+      expect(created).toContain(ProviderName.OPENAI);
+      expect(syncModelsCalled).toBe(false);
+      expect(syncCapabilitiesCalled).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.LILKA_DISABLE_BACKGROUND_MODEL_SYNC;
+      else process.env.LILKA_DISABLE_BACKGROUND_MODEL_SYNC = previous;
+    }
+  });
 });

@@ -2,7 +2,15 @@ import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
 import type { TaskEntity } from '../entities/task.entity';
-import type { AgencyInvocationScope, StepExecutionRecord, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
+import type {
+  AgencyInvocationScope,
+  PendingHumanGateState,
+  PendingResumeRoute,
+  SendTaskHandoff,
+  StepExecutionRecord,
+  TaskTerminalOutcome,
+  TaskUpdatePayload,
+} from '../types/task.types';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
   order?: number | null;
@@ -19,6 +27,7 @@ export type ExecutableAgencyStep = SharedAgencyStep & {
 export type QualityGateResult = {
   passed: boolean;
   feedback: string;
+  walkthrough?: string | null;
 };
 
 export type QualityGateBypass = {
@@ -33,10 +42,11 @@ export type StepRunResult = {
   attempt: number;
   attemptId?: string;
   stepVisitId?: string;
-  sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
+  sendTasks?: SendTaskHandoff[];
   serverContinuation?: { instruction: string; targetStepId: string; label?: AgencyOutcomeLabel | null };
   subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
   taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
+  pausedAtHumanGate?: PendingHumanGateState | null;
 };
 
 export type ParallelBranchResult =
@@ -44,7 +54,7 @@ export type ParallelBranchResult =
       ok: true;
       step: ExecutableAgencyStep;
       output: string;
-      sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
+      sendTasks?: SendTaskHandoff[];
     }
   | { ok: false; step: ExecutableAgencyStep; error: unknown };
 
@@ -63,4 +73,7 @@ export type ExecutionRuntime = {
   onAgentStepStart?: (step: ExecutableAgencyStep, attemptId: string) => Promise<void>;
   onAgentStepEnd?: (step: ExecutableAgencyStep, attemptId: string) => Promise<void>;
   commitTerminalOutcome?: (outcome: TaskTerminalOutcome) => Promise<unknown>;
+  runPreCheckTool?: (toolName: string, args: Record<string, unknown>, options: { timeoutMs: number; abortSignal?: AbortSignal }) => Promise<unknown>;
+  initialWorkspaceBaseline?: ReadonlyMap<string, string> | null;
+  pendingResumeRoute?: PendingResumeRoute | null;
 };

@@ -21,7 +21,7 @@ export interface PromptFileCandidate {
 }
 
 export interface PromptAssistOption {
-  kind: 'command' | 'file';
+  kind: 'command' | 'file' | 'agent' | 'harness-model';
   label: string;
   description?: string;
   replacement: string;
@@ -32,6 +32,7 @@ export interface PromptAssistOption {
   resolvedIcon?: ResolvedIcon;
   commandId?: string;
   commandOrigin?: 'harness' | 'acp-native' | 'builtin';
+  badge?: string;
 }
 
 export interface PromptAssistState {
@@ -59,6 +60,8 @@ export interface PromptTrigger {
 
 function iconForKind(kind: TriggerKind): IconName {
   if (kind === 'command') return 'Hash';
+  if (kind === 'agent') return 'Agents';
+  if (kind === 'harness-model') return 'Model';
   return 'File';
 }
 
@@ -140,9 +143,25 @@ export function formatPromptFileReplacement(path: string, isDirectory = false): 
   return `@"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
 }
 
+const NOOP_TARGETS_QUERY = () => ({
+  data: undefined as
+    | undefined
+    | Array<{
+        ref: unknown;
+        kind: 'agent' | 'harness-model' | 'model';
+        mentionToken: string;
+        harnessLabel: string;
+        modelLabel: string;
+        displayLabel: string;
+        description?: string;
+      }>,
+});
+
 export function usePromptAssist({ value, projectId, fileCandidates = [], limit = 8, nativeCommands = [] }: UsePromptAssistOptions): PromptAssistState {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const trigger = getTrailingPromptTrigger(value);
+  const useExecutionTargetsQuery = trpc.messageRouter?.queryExecutionTargets?.useQuery ?? NOOP_TARGETS_QUERY;
+  const targetsQuery = useExecutionTargetsQuery({ projectId: projectId ?? null }, { enabled: trigger?.kind === 'file', staleTime: 30_000 });
   const optionLimit = normalizeLimit(limit);
 
   const options = useMemo<PromptAssistOption[]>(() => {
@@ -186,9 +205,40 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         }));
       return matches.length > 0 ? matches : [noMatchesOption(trigger)];
     }
-    const matches = uniqFiles(fileCandidates)
+
+    const rawQuery = trigger.query.trim().toLowerCase();
+    const filteringModelScope = rawQuery.includes(':') || rawQuery.includes('>');
+    const queryWords = rawQuery
+      .replace(/[>:/-]+/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const targetMatches: PromptAssistOption[] = (targetsQuery.data ?? [])
+      .filter((target) => {
+        if (queryWords.length === 0) return target.kind === 'agent' || target.kind === 'harness-model';
+        const haystack = `${target.mentionToken} ${target.harnessLabel} ${target.modelLabel} ${target.displayLabel} ${target.description ?? ''}`.toLowerCase();
+        return queryWords.every((word) => haystack.includes(word));
+      })
+      .sort((a, b) => {
+        if (filteringModelScope) {
+          if (a.kind === 'harness-model' && b.kind !== 'harness-model') return -1;
+          if (b.kind === 'harness-model' && a.kind !== 'harness-model') return 1;
+        }
+        return 0;
+      })
+      .slice(0, filteringModelScope ? optionLimit : Math.max(4, Math.ceil(optionLimit / 2)))
+      .map((target) => ({
+        kind: target.kind === 'agent' ? ('agent' as const) : ('harness-model' as const),
+        label: target.kind === 'agent' ? target.harnessLabel : `${target.harnessLabel}:${target.modelLabel}`,
+        description: target.mentionToken,
+        replacement: `${target.mentionToken} `,
+        badge: target.kind === 'agent' ? uiText('prompt.mention.agentBadge') : target.harnessLabel,
+      }));
+
+    const fileLimit = Math.max(2, optionLimit - Math.min(targetMatches.length, Math.floor(optionLimit / 2)));
+    const fileMatches: PromptAssistOption[] = uniqFiles(fileCandidates)
       .filter((file) => scoreText(file.name, trigger.query) || scoreText(file.path, trigger.query))
-      .slice(0, optionLimit)
+      .slice(0, fileLimit)
       .map((file) => ({
         kind: 'file' as const,
         label: cleanText(file.name, uiText('components.unnamed.file.959d4a')),
@@ -198,8 +248,10 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         icon: file.icon,
         resolvedIcon: file.resolvedIcon,
       }));
-    return matches.length > 0 ? matches : [noMatchesOption(trigger)];
-  }, [commandsQuery.data, commandsQuery.isError, commandsQuery.isLoading, fileCandidates, nativeCommands, optionLimit, trigger]);
+
+    const combined = [...targetMatches, ...fileMatches].slice(0, optionLimit);
+    return combined.length > 0 ? combined : [noMatchesOption(trigger)];
+  }, [commandsQuery.data, commandsQuery.isError, commandsQuery.isLoading, fileCandidates, nativeCommands, optionLimit, targetsQuery.data, trigger]);
 
   return {
     isOpen: Boolean(trigger && options.length > 0),

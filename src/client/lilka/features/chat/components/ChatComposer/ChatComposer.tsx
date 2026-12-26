@@ -9,7 +9,6 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
@@ -256,8 +255,6 @@ export interface ChatComposerProps {
   /** Enables the persistent-goal entry point for agent conversations backed by a project. */
   goalEnabled?: boolean;
   workspaceControl?: ReactNode;
-  /** True only when the effective internal model explicitly declares audio input. ACP remains false. */
-  nativeAudioInput?: boolean;
   contextWindow?: {
     conversationId?: string | null;
     usage?: {
@@ -317,7 +314,6 @@ export function ChatComposer({
   projectId = null,
   goalEnabled = false,
   workspaceControl,
-  nativeAudioInput = false,
   contextWindow,
 }: ChatComposerProps) {
   const inRouter = useInRouterContext();
@@ -414,123 +410,6 @@ export function ChatComposer({
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [voiceState, setVoiceState] = useState<'idle' | 'requesting' | 'recording' | 'processing' | 'error'>('idle');
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [voiceModel, setVoiceModel] = useState<string | null>(null);
-  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
-  const voiceStreamRef = useRef<MediaStream | null>(null);
-  const voiceChunksRef = useRef<Blob[]>([]);
-  const retryBlobRef = useRef<Blob | null>(null);
-
-  useEffect(
-    () => () =>
-      voiceStreamRef.current?.getTracks().forEach((track) => {
-        track.stop();
-      }),
-    [],
-  );
-
-  const processVoiceBlob = async (blob: Blob) => {
-    setVoiceState('processing');
-    setVoiceError(null);
-    retryBlobRef.current = blob;
-    try {
-      const response = await fetch(resolveLocalApiUrl(`/api/audio-prompts?transcribe=${nativeAudioInput ? 'false' : 'true'}`), {
-        method: 'POST',
-        headers: { 'content-type': blob.type || 'audio/webm' },
-        body: blob,
-      });
-      const result = (await response.json()) as {
-        error?: string;
-        id?: string;
-        path?: string;
-        name?: string;
-        mimeType?: string;
-        size?: number;
-        transcript?: string | null;
-        model?: string | null;
-        previewUrl?: string;
-      };
-      if (!response.ok || !result.path) throw new Error(result.error || uiText('chat.could.not.process.the.recording.8bab71'));
-      if (nativeAudioInput) {
-        handleAttachmentsChange([
-          ...attachments,
-          {
-            id: result.id ?? crypto.randomUUID(),
-            name: result.name ?? 'prompt.webm',
-            extension: 'webm',
-            size: result.size ?? blob.size,
-            path: result.path,
-            mimeType: result.mimeType ?? blob.type,
-            previewUrl: result.previewUrl,
-          },
-        ]);
-      } else {
-        const transcript = result.transcript?.trim();
-        if (!transcript) throw new Error(uiText('chat.whisper.found.no.speech.in.the.recording.5a2fbd'));
-        handleTextChange([text.trim(), transcript].filter(Boolean).join(text.trim() ? '\n\n' : ''));
-        setVoiceModel(result.model ?? 'base');
-      }
-      retryBlobRef.current = null;
-      setVoiceState('idle');
-      window.requestAnimationFrame(() => textareaRef.current?.focus());
-    } catch (error) {
-      setVoiceError(error instanceof Error ? error.message : uiText('chat.could.not.process.the.recording.8bab71'));
-      setVoiceState('error');
-    }
-  };
-
-  const startVoiceRecording = async () => {
-    setVoiceState('requesting');
-    setVoiceError(null);
-    setVoiceModel(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferred = ['audio/webm;codecs=opus', 'audio/webm'].find((mime) => MediaRecorder.isTypeSupported(mime));
-      const recorder = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
-      voiceStreamRef.current = stream;
-      voiceRecorderRef.current = recorder;
-      voiceChunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) voiceChunksRef.current.push(event.data);
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((track) => {
-          track.stop();
-        });
-        voiceStreamRef.current = null;
-        const blob = new Blob(voiceChunksRef.current, {
-          type: recorder.mimeType || 'audio/webm',
-        });
-        voiceChunksRef.current = [];
-        if (blob.size > 0) void processVoiceBlob(blob);
-        else {
-          setVoiceError(uiText('chat.the.recording.is.empty.a97fec'));
-          setVoiceState('error');
-        }
-      };
-      recorder.start(250);
-      setVoiceState('recording');
-    } catch (error) {
-      setVoiceError(error instanceof Error ? error.message : uiText('chat.could.not.access.the.microphone.7f2bb2'));
-      setVoiceState('error');
-    }
-  };
-
-  const stopVoiceRecording = () => voiceRecorderRef.current?.state === 'recording' && voiceRecorderRef.current.stop();
-  const cancelVoiceRecording = () => {
-    const recorder = voiceRecorderRef.current;
-    if (recorder) recorder.onstop = null;
-    if (recorder?.state === 'recording') recorder.stop();
-    voiceStreamRef.current?.getTracks().forEach((track) => {
-      track.stop();
-    });
-    voiceStreamRef.current = null;
-    voiceChunksRef.current = [];
-    retryBlobRef.current = null;
-    setVoiceState('idle');
-    setVoiceError(null);
-  };
 
   const handleSubmit = async (mode: 'send' | 'queue' = 'send') => {
     const trimmed = text.trim();
@@ -928,26 +807,6 @@ export function ChatComposer({
                 <Icon name="Plus" size="sm" />
               </Button>
             ) : null}
-            {voiceState === 'requesting' && (
-              <Text role="status" as="span" size={11} tone="muted">
-                {uiText('components.requesting.microphone.265d27')}
-              </Text>
-            )}
-            {voiceState === 'processing' && (
-              <Text role="status" as="span" size={11} tone="muted">
-                {nativeAudioInput ? uiText('chat.preparing.audio.735f76') : uiText('components.transcribing.491522')}
-              </Text>
-            )}
-            {voiceState === 'error' && (
-              <Text role="alert" title={voiceError ?? undefined} as="span" size={11} tone="err" className={styles.voiceError}>
-                {voiceError}
-              </Text>
-            )}
-            {voiceModel && (
-              <Text role="status" as="span" size={11} tone="muted">
-                {uiText('chat.transcribed.with.whisper.0153f8')} {voiceModel}
-              </Text>
-            )}
             {showAcpOptions && acpProvider && acpAgentId && (
               <AcpOptionsBar
                 projectId={projectId}
@@ -974,45 +833,6 @@ export function ChatComposer({
                   compact
                 />
               </Inline>
-            )}
-            {voiceState === 'recording' ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  iconOnly
-                  onClick={cancelVoiceRecording}
-                  aria-label={uiText('chat.cancel.recording.d2b396')}
-                  title={uiText('chat.cancel.recording.d2b396')}
-                  className={styles.borderedIconButton}
-                >
-                  <Icon name="X" size="sm" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  iconOnly
-                  onClick={stopVoiceRecording}
-                  aria-label={uiText('chat.stop.recording.422858')}
-                  title={uiText('chat.stop.recording.422858')}
-                  className={`${styles.borderedIconButton} ${styles.dangerText}`}
-                >
-                  <Icon name="Stop" size="sm" />
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                disabled={disabled || voiceState === 'requesting' || voiceState === 'processing'}
-                onClick={() => (voiceState === 'error' && retryBlobRef.current ? void processVoiceBlob(retryBlobRef.current) : void startVoiceRecording())}
-                aria-label={voiceState === 'error' ? uiText('chat.retry.processing.the.recording.501bcb') : uiText('components.record.voice.prompt.dae815')}
-                title={nativeAudioInput ? uiText('chat.record.audio.to.send.to.the.model.fd1dc6') : uiText('chat.record.and.transcribe.with.whisper.5ab3a6')}
-                className={styles.borderedIconButton}
-              >
-                <Icon name="Mic" size="sm" />
-              </Button>
             )}
             {generating && onStop ? (
               <Button

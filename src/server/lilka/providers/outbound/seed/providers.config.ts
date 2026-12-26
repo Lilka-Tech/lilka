@@ -12,9 +12,94 @@ export const OPENCODE_CONFIG = {
   baseUrl: 'https://opencode.ai/zen/v1',
 } as const;
 
+export const OPENCODE_ZEN_CONFIG = {
+  name: ProviderName.OPENCODE_ZEN,
+  baseUrl: 'https://opencode.ai/inference/openai/v1',
+} as const;
+
 export const OPENROUTER_CONFIG = {
   name: ProviderName.OPENROUTER,
   baseUrl: 'https://openrouter.ai/api/v1',
+} as const;
+
+export const KILO_GATEWAY_CONFIG = {
+  name: ProviderName.KILO_GATEWAY,
+  baseUrl: 'https://api.kilo.ai/api/gateway',
+} as const;
+
+export const OVHCLOUD_CONFIG = {
+  name: ProviderName.OVHCLOUD,
+  baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+} as const;
+
+export const FREEAI_CONFIG = {
+  name: ProviderName.FREEAI,
+  baseUrl: 'https://www.freeai.com/api/v1',
+} as const;
+
+export const RUNCRATE_CONFIG = {
+  name: ProviderName.RUNCRATE,
+  baseUrl: 'https://api.runcrate.ai/v1',
+} as const;
+
+export const VAAYA_CONFIG = {
+  name: ProviderName.VAAYA,
+  baseUrl: 'https://vaaya.ai/api/llm/v1',
+} as const;
+
+export const FREEINFERENCE_CONFIG = {
+  name: ProviderName.FREEINFERENCE,
+  baseUrl: 'https://freeinference.org/v1',
+} as const;
+
+export const KIMCHI_CONFIG = {
+  name: ProviderName.KIMCHI,
+  baseUrl: 'https://llm.kimchi.dev/openai/v1',
+} as const;
+
+export const POOLSIDE_CONFIG = {
+  name: ProviderName.POOLSIDE,
+  baseUrl: 'https://inference.poolside.ai/v1',
+} as const;
+
+export const ZAI_CONFIG = {
+  name: ProviderName.ZAI,
+  baseUrl: 'https://api.z.ai/api/paas/v4',
+} as const;
+
+export const GONKA_CONFIG = {
+  name: ProviderName.GONKA,
+  baseUrl: 'https://proxy.gonkabroker.com/v1',
+} as const;
+
+export const CLOUDFLARE_CONFIG = {
+  name: ProviderName.CLOUDFLARE,
+  baseUrl: 'https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1',
+} as const;
+
+export const ZENMUX_CONFIG = {
+  name: ProviderName.ZENMUX,
+  baseUrl: 'https://zenmux.ai/api/v1',
+} as const;
+
+export const ROUTEWAY_CONFIG = {
+  name: ProviderName.ROUTEWAY,
+  baseUrl: 'https://api.routeway.ai/v1',
+} as const;
+
+export const ANYROUTER_CONFIG = {
+  name: ProviderName.ANYROUTER,
+  baseUrl: 'https://anyrouter.dev/api/v1',
+} as const;
+
+export const ORCAROUTER_CONFIG = {
+  name: ProviderName.ORCAROUTER,
+  baseUrl: 'https://api.orcarouter.ai/v1',
+} as const;
+
+export const AGNES_CONFIG = {
+  name: ProviderName.AGNES,
+  baseUrl: 'https://apihub.agnes-ai.com/v1',
 } as const;
 
 export const OPENAI_CONFIG = {
@@ -59,7 +144,7 @@ export const COHERE_CONFIG = {
 
 export const HUGGINGFACE_CONFIG = {
   name: ProviderName.HUGGINGFACE,
-  baseUrl: 'https://api-inference.huggingface.co',
+  baseUrl: 'https://router.huggingface.co/v1',
 } as const;
 
 export const LMSTUDIO_CONFIG = {
@@ -147,7 +232,7 @@ export const GOOGLE_VERTEX_CONFIG = {
 
 export const TYPESAFE_CONFIG = {
   name: ProviderName.TYPESAFE,
-  baseUrl: 'https://api.typesafe.ai',
+  baseUrl: 'https://api.typesafe.ai/v1',
 } as const;
 
 export const WHISPER_LOCAL_CONFIG = {
@@ -157,7 +242,24 @@ export const WHISPER_LOCAL_CONFIG = {
 
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
+  OPENCODE_ZEN_CONFIG,
   OPENROUTER_CONFIG,
+  KILO_GATEWAY_CONFIG,
+  OVHCLOUD_CONFIG,
+  FREEAI_CONFIG,
+  RUNCRATE_CONFIG,
+  VAAYA_CONFIG,
+  FREEINFERENCE_CONFIG,
+  KIMCHI_CONFIG,
+  POOLSIDE_CONFIG,
+  ZAI_CONFIG,
+  GONKA_CONFIG,
+  CLOUDFLARE_CONFIG,
+  ZENMUX_CONFIG,
+  ROUTEWAY_CONFIG,
+  ANYROUTER_CONFIG,
+  ORCAROUTER_CONFIG,
+  AGNES_CONFIG,
   OPENAI_CONFIG,
   ANTHROPIC_CONFIG,
   GOOGLE_CONFIG,

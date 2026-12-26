@@ -62,7 +62,7 @@ export interface RunColumnProps {
 
 function monitorExecutionBorder(status: StatusKind): string {
   if (status === 'error') return 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))';
-  if (status === 'running') return 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-border))';
+  if (status === 'running' || status === 'waiting_human') return 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-border))';
   return 'var(--lk-border)';
 }
 
@@ -70,6 +70,8 @@ const STATUS_DOT: Record<StatusKind, DotStatus> = {
   cancelled: 'idle',
   queued: 'idle',
   running: 'run',
+  // biome-ignore lint/style/useNamingConvention: mirrors canonical StatusKind value
+  waiting_human: 'run',
   done: 'ok',
   error: 'err',
   skipped: 'idle',

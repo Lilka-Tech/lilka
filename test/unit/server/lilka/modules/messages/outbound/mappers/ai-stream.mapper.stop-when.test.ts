@@ -68,6 +68,16 @@ describe('AiStreamMapper buildStreamResult', () => {
         ],
       }),
     ).toBe(true);
+    expect(
+      stop({
+        steps: [
+          {
+            toolCalls: [{ toolName: 'execute_tools', toolCallId: 'proxy-handoff', input: { name: 'send_task', args: {} } }],
+            toolResults: [{ toolName: 'execute_tools', toolCallId: 'proxy-handoff', output: { success: true } }],
+          },
+        ],
+      }),
+    ).toBe(true);
   });
 });
 

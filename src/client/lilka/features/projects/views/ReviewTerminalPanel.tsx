@@ -313,6 +313,10 @@ export function ReviewTerminalPanel({
 
       {showList ? (
         <section aria-label={uiText('components.open.terminals.74889a')} className={styles.listSection} data-terminal-list-view="true">
+          <div className={styles.listHeader} data-terminal-list-header="true">
+            <span className={styles.listHeaderTitle}>{uiText('terminal.list.heading')}</span>
+            {openTerminals.length > 0 ? <span className={styles.listHeaderCount}>{openTerminals.length}</span> : null}
+          </div>
           <div className={styles.listScroll}>
             {openTerminals.length === 0 ? (
               <div className={styles.emptyState}>

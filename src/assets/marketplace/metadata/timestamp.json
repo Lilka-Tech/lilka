@@ -1,15 +1,15 @@
 {
   "signed": {
     "schemaVersion": 1,
-    "version": 106,
-    "expiresAt": "2026-12-24T02:47:53.047Z",
-    "snapshotVersion": 106
+    "version": 107,
+    "expiresAt": "2027-01-02T10:04:43.159Z",
+    "snapshotVersion": 107
   },
   "signatures": [
     {
       "keyid": "root-1",
       "algorithm": "EdDSA",
-      "signature": "Up_TNQOurnr-IB-TwDtVg4LCivcVQumRqcg5imC2Tlmoo_jEgrzAVAfUlJrDPojDna-1IrifmH3N1FJptXosAw"
+      "signature": "fWesxGZUsr7MNJUQ3Y_aUE3mA98bYkIUg_AdQ3nb-xCVPJJYCrW69MbBbHC0T6MQYA8Y1LDbhfkvyCZSzAF0Cw"
     }
   ]
 }

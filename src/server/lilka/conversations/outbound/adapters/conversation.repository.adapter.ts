@@ -27,7 +27,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     if (!options?.includeChildren) where.parentConversationId = IsNull();
     const conversations = await this.repository.find({
       where,
-      order: { updatedAt: 'DESC', id: 'DESC' },
+      order: { settled: 'ASC', updatedAt: 'DESC', id: 'DESC' },
       take: options?.limit ?? 100,
       skip: options?.offset ?? 0,
     });
@@ -44,7 +44,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     if (!options?.includeChildren) where.parentConversationId = IsNull();
     const conversations = await this.repository.find({
       where,
-      order: { updatedAt: 'DESC', id: 'DESC' },
+      order: { settled: 'ASC', updatedAt: 'DESC', id: 'DESC' },
       take: options?.limit ?? 100,
       skip: options?.offset ?? 0,
     });
@@ -63,7 +63,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
 
     const conversations = await this.repository.find({
       where,
-      order: { updatedAt: 'DESC', id: 'DESC' },
+      order: { settled: 'ASC', updatedAt: 'DESC', id: 'DESC' },
       take: options?.limit ?? 100,
       skip: options?.offset ?? 0,
     });

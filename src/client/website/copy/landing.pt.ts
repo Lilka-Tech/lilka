@@ -9,6 +9,7 @@ export const landingCopy = {
     tools: 'Tools',
     useCases: 'Casos de Uso',
     dotagents: 'dotagents',
+    papers: 'Papers',
     download: 'Baixar Lilka',
   },
   // Seção 1: Hero (Dobra Principal)
@@ -374,6 +375,7 @@ export const landingCopy = {
     version: 'v0.1.0',
     legal: {
       company: 'Lilka Tech',
+      papers: 'Papers',
       security: 'Segurança',
       privacy: 'Privacidade',
       retention: 'Retenção',

@@ -1,0 +1,489 @@
+.root {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  background: transparent;
+  user-select: none;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.silentPill {
+  height: 40px;
+  max-width: 100%;
+  padding: 0 8px 0 12px;
+  border-radius: 999px;
+  background: rgba(18, 19, 22, 0.94);
+  color: #f4f1ea;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.48),
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+}
+
+.panel {
+  width: 100%;
+  background: rgba(20, 20, 22, 0.94);
+  color: #f4f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.56),
+    0 2px 8px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-sizing: border-box;
+}
+
+.confirmPanel {
+  border-color: rgba(255, 159, 10, 0.45);
+  background: rgba(24, 21, 18, 0.96);
+  padding: 11px 12px;
+  gap: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 24px;
+  -webkit-app-region: drag;
+}
+
+.statusGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dotReady {
+  background: #30d158;
+  box-shadow: 0 0 8px rgba(48, 209, 88, 0.55);
+}
+
+.dotListening {
+  background: #ff453a;
+  box-shadow: 0 0 9px rgba(255, 69, 58, 0.65);
+  animation: pulseDot 1.1s ease-in-out infinite;
+}
+
+.dotThinking {
+  background: #64d2ff;
+  box-shadow: 0 0 9px rgba(100, 210, 255, 0.6);
+  animation: pulseDot 1s ease-in-out infinite;
+}
+
+.dotActing {
+  background: #ff9f0a;
+  box-shadow: 0 0 9px rgba(255, 159, 10, 0.65);
+  animation: pulseDot 0.9s ease-in-out infinite;
+}
+
+.dotPaused {
+  background: rgba(244, 241, 234, 0.42);
+}
+
+.statusText {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(244, 241, 234, 0.94);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.topologyBadge {
+  font-family: "IBM Plex Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(244, 241, 234, 0.72);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 112px;
+}
+
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.segmented {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 1px;
+}
+
+.segBtn {
+  width: 21px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(244, 241, 234, 0.56);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.segBtn:hover {
+  color: rgba(244, 241, 234, 0.92);
+}
+
+.segBtnActive {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.iconBtn {
+  position: relative;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(244, 241, 234, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    transform 80ms ease;
+}
+
+.iconBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.iconBtn:active {
+  transform: scale(0.94);
+}
+
+.iconBtn:focus-visible,
+.segBtn:focus-visible,
+.actionBtn:focus-visible,
+.submitBtn:focus-visible {
+  outline: 2px solid rgba(100, 210, 255, 0.75);
+  outline-offset: 1px;
+}
+
+.iconBtnActive {
+  background: rgba(100, 210, 255, 0.2);
+  border-color: rgba(100, 210, 255, 0.42);
+  color: #ffffff;
+}
+
+.iconBtnMicLive {
+  background: rgba(255, 69, 58, 0.24);
+  border-color: rgba(255, 69, 58, 0.5);
+  color: #ff6961;
+}
+
+.stopBtn:hover {
+  background: rgba(255, 69, 58, 0.25);
+  color: #ff6961;
+}
+
+.finishBtn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+  color: #f4f4f6;
+  font-size: 10.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 80ms ease;
+}
+
+.finishBtn:hover {
+  background: rgba(255, 90, 82, 0.85);
+  border-color: rgba(255, 90, 82, 0.95);
+  color: #ffffff;
+}
+
+.finishBtn:active {
+  transform: scale(0.96);
+}
+
+.finishBtn:focus-visible {
+  outline: 2px solid rgba(255, 105, 97, 0.8);
+  outline-offset: 1px;
+}
+
+.inkBadge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #ff453a;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.feedRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+  padding: 0 2px;
+}
+
+.feedText {
+  font-size: 11.5px;
+  line-height: 1.32;
+  color: rgba(244, 244, 246, 0.88);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.feedMuted {
+  color: rgba(244, 241, 234, 0.52);
+}
+
+.feedError {
+  color: #ff6961;
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  -webkit-app-region: no-drag;
+}
+
+.promptForm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 4px 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-sizing: border-box;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.promptForm:focus-within {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.promptInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: #f4f1ea;
+  font-size: 11.5px;
+  outline: none;
+  font-family: inherit;
+}
+
+.promptInput::placeholder {
+  color: rgba(244, 241, 234, 0.44);
+}
+
+.submitBtn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(244, 241, 234, 0.9);
+  color: #121316;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+.submitBtn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.confirmBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.confirmActionLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.actionKindChip {
+  font-family: "IBM Plex Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #ffb340;
+  background: rgba(255, 159, 10, 0.16);
+  border: 1px solid rgba(255, 159, 10, 0.34);
+  border-radius: 6px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+.confirmTarget {
+  font-size: 12px;
+  font-weight: 500;
+  color: #f4f1ea;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.confirmReason {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(244, 241, 234, 0.72);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.confirmActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.actionBtn {
+  height: 27px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(244, 241, 234, 0.9);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 120ms ease;
+}
+
+.actionBtn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.actionBtnPrimary {
+  background: #f4f1ea;
+  border-color: #f4f1ea;
+  color: #121316;
+  font-weight: 600;
+}
+
+.actionBtnPrimary:hover {
+  background: #ffffff;
+}
+
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dotListening,
+  .dotThinking,
+  .dotActing {
+    animation: none;
+  }
+}

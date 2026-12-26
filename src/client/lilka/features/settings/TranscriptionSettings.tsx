@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
@@ -11,6 +10,14 @@ import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { resolveLocalApiUrl } from '@/client/lilka/config';
+import styles from '@/client/lilka/features/ambient-capture/HandoffSettingsPanel.module.css';
+import {
+  classifyModelOrigin,
+  formatExplicitModelLabel,
+  type ModelOriginKind,
+  type SlotCatalogModel,
+  type SlotProviderInfo,
+} from '@/client/lilka/features/ambient-capture/handoff-model-slots';
 import { type ModelListItem, providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { queryTranscriptionHealth } from '@/client/lilka/features/console/views/SettingsView/tabs/transcription-health';
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
@@ -28,32 +35,117 @@ type LocalWhisperCatalogEntry = {
   error: string | null;
 };
 
+function formatOriginMeta(origin: ModelOriginKind | null, inheritedFromConsole: boolean): string {
+  if (!origin) return uiText('handoff.slotOrigin.unconfigured');
+  const base =
+    origin === 'local' ? uiText('handoff.slotOrigin.local') : origin === 'acp' ? uiText('handoff.slotOrigin.acp') : uiText('handoff.slotOrigin.remote');
+  return inheritedFromConsole ? `${base} · ${uiText('handoff.slotOrigin.consoleModels')}` : base;
+}
+
+function LocalWhisperReadinessPanel({
+  activeWhisperModelName,
+  localWeight,
+  localModelError,
+  health,
+  healthError,
+  disabled,
+  onDownloadOrCancel,
+  onRetest,
+}: {
+  activeWhisperModelName: string;
+  localWeight: LocalWhisperCatalogEntry | undefined;
+  localModelError: string | null;
+  health: { ffmpeg: boolean; whisper: boolean } | null;
+  healthError: boolean;
+  disabled: boolean;
+  onDownloadOrCancel: (downloading: boolean) => void;
+  onRetest: () => void;
+}) {
+  const missingDeps = health ? [!health.ffmpeg && 'ffmpeg', !health.whisper && 'Whisper'].filter(Boolean).join(', ') : '';
+  const healthMessage = healthError
+    ? uiText('qa.audio.health.unreachable')
+    : health === null
+      ? uiText('components.checking.ffmpeg.and.whisper.9be292')
+      : health.ffmpeg && health.whisper
+        ? uiText('console.ffmpeg.and.whisper.are.available.on.this.mac.2bb73b')
+        : uiText('console.missing.dependencies.install.them.to.use.local.transcription.bdb072', { value0: missingDeps });
+
+  return (
+    <Panel as="section" radius={12} padding={16}>
+      <Stack gap={12}>
+        <Inline align="center" justify="between" wrap gap={8}>
+          <div>
+            <Text as="div" size={13} weight={600}>
+              {uiText('settings.transcription.localWhisperPrefix')} {activeWhisperModelName}
+            </Text>
+            <Text as="div" size={12} tone="muted">
+              {uiText('settings.transcription.localInstalledNotice')}
+            </Text>
+          </div>
+          <span className={styles.statusMeta}>{localWeight?.available ? uiText('voice.model.available') : uiText('voice.model.missing')}</span>
+        </Inline>
+
+        {localWeight ? (
+          <Inline gap={10} align="center" wrap>
+            {localWeight.downloading ? (
+              <Text as="span" size={12} tone="muted">
+                {uiText('voice.model.downloading')} {Math.round(localWeight.receivedBytes / 1048576)} {uiText('units.megabytes')}
+                {localWeight.totalBytes ? ` / ${Math.round(localWeight.totalBytes / 1048576)} ${uiText('units.megabytes')}` : ''}
+              </Text>
+            ) : null}
+            {!localWeight.available || localWeight.downloading ? (
+              <Button type="button" size="sm" variant="default" disabled={disabled} onClick={() => onDownloadOrCancel(localWeight.downloading)}>
+                {uiText(localWeight.downloading ? 'voice.model.cancel' : 'voice.model.download')}
+              </Button>
+            ) : null}
+            <a href={localWeight.source} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
+              {uiText('voice.model.source')}
+            </a>
+            {localWeight.error ? <InlineStatus tone="error">{uiText('voice.model.downloadError')}</InlineStatus> : null}
+          </Inline>
+        ) : null}
+        {localModelError ? <InlineStatus tone="error">{localModelError}</InlineStatus> : null}
+
+        <Inline gap={8} align="center" wrap>
+          <InlineStatus tone={healthError || (health && (!health.ffmpeg || !health.whisper)) ? 'error' : undefined} compact>
+            {healthMessage}
+          </InlineStatus>
+          <Button type="button" size="sm" variant="ghost" onClick={onRetest}>
+            {uiText('qa.retest')}
+          </Button>
+        </Inline>
+      </Stack>
+    </Panel>
+  );
+}
+
 /**
- * Selects which transcription model (from `Console › Models › Transcrição`) is
- * active for voice prompts, audio transcription tools and recordings.
- * Provider configuration lives exclusively in `Console › Providers`, and the
- * available transcription models are listed in `Console › Models › Transcrição`.
+ * Selects which transcription model (from `Console › Models`) is active for
+ * voice prompts, audio transcription tools and recordings — with explicit
+ * provider/origin visibility and no opaque default fallback.
  */
 export function TranscriptionSettingsBody() {
   const navigate = useNavigate();
   const utils = trpc.useUtils();
+  const modelSelectId = useId();
   const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, {
-    staleTime: 30_000,
-  });
+  const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, { staleTime: 30_000 });
   const providersQuery = trpc.providerRouter.queryProviders.useQuery(undefined, { staleTime: 30_000 });
 
   const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
     onSuccess: () => void utils.userSettingsRouter.queryUserSettings.invalidate(),
   });
 
-  const [selectedModelId, setSelectedModelId] = useState(() => settings.data?.transcriptionModelId ?? '');
+  const inheritedConsoleModelId = settings.data?.defaultCapabilityModels?.transcription?.modelId ?? '';
+  const effectivePersistedModelId = settings.data?.transcriptionModelId ?? inheritedConsoleModelId;
+
+  const [selectedModelId, setSelectedModelId] = useState(() => effectivePersistedModelId);
   const [credentialId, setCredentialId] = useState(() => settings.data?.transcriptionCredentialId ?? '');
   const [language, setLanguage] = useState(() => settings.data?.transcriptionLanguage ?? '');
 
   useEffect(() => {
     if (!settings.data) return;
-    setSelectedModelId(settings.data.transcriptionModelId ?? '');
+    setSelectedModelId(settings.data.transcriptionModelId ?? settings.data.defaultCapabilityModels?.transcription?.modelId ?? '');
     setCredentialId(settings.data.transcriptionCredentialId ?? '');
     setLanguage(settings.data.transcriptionLanguage ?? '');
   }, [settings.data]);
@@ -74,21 +166,40 @@ export function TranscriptionSettingsBody() {
     [providersQuery.data, selectedModel?.provider?.id],
   );
 
-  const isLocalWhisper = selectedModel ? selectedModel.provider?.name === 'whisper-local' : !selectedModelId;
-  const activeWhisperModelName = selectedModel?.provider?.name === 'whisper-local' ? selectedModel.name : 'base';
+  const isLocalWhisper = selectedModel?.provider?.name === 'whisper-local';
+  const activeWhisperModelName = isLocalWhisper && selectedModel ? selectedModel.name : '';
+  const isMissingFromCatalog = Boolean(selectedModelId && !modelsQuery.isLoading && !selectedModel);
+  const isInheritedFromConsole = Boolean(!settings.data?.transcriptionModelId && inheritedConsoleModelId && selectedModelId === inheritedConsoleModelId);
 
   const configuredCredentials = useMemo(() => (selectedProvider?.credentials ?? []).filter((cred) => cred.configured), [selectedProvider]);
   const primaryNeedsSelection = Boolean(
-    !isLocalWhisper && selectedProvider?.credentials?.length && !selectedProvider.hasApiKey && !selectedProvider.authFields?.some((field) => field.configured),
+    selectedModel &&
+      !isLocalWhisper &&
+      selectedProvider?.credentials?.length &&
+      !selectedProvider.hasApiKey &&
+      !selectedProvider.authFields?.some((field) => field.configured),
+  );
+  const remoteMissingAuth = Boolean(
+    selectedModel &&
+      !isLocalWhisper &&
+      selectedProvider &&
+      !selectedProvider.hasApiKey &&
+      !selectedProvider.authFields?.some((field) => field.configured) &&
+      configuredCredentials.length === 0,
   );
   const credentialValid =
-    isLocalWhisper || (!credentialId && !primaryNeedsSelection) || Boolean(credentialId && configuredCredentials.some((cred) => cred.id === credentialId));
+    !selectedModel ||
+    isLocalWhisper ||
+    (!credentialId && !primaryNeedsSelection) ||
+    Boolean(credentialId && configuredCredentials.some((cred) => cred.id === credentialId));
 
-  // Local Whisper readiness + model weights status (only polled when a local Whisper model is selected).
-  const [health, setHealth] = useState<{
-    ffmpeg: boolean;
-    whisper: boolean;
-  } | null>(null);
+  const origin = selectedModel
+    ? classifyModelOrigin(selectedModel as unknown as SlotCatalogModel, selectedProvider as unknown as SlotProviderInfo | null)
+    : null;
+  const originMeta = formatOriginMeta(origin, isInheritedFromConsole);
+
+  // Local Whisper readiness + model weights status (only polled when a local Whisper model is explicitly selected).
+  const [health, setHealth] = useState<{ ffmpeg: boolean; whisper: boolean } | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [healthAttempt, setHealthAttempt] = useState(0);
   const [localModels, setLocalModels] = useState<LocalWhisperCatalogEntry[]>([]);
@@ -150,6 +261,7 @@ export function TranscriptionSettingsBody() {
   }, [healthAttempt, isLocalWhisper, settings.data?.id]);
 
   const modelDownloadAction = async (cancel: boolean) => {
+    if (!activeWhisperModelName) return;
     try {
       const response = await fetch(resolveLocalApiUrl(`/api/audio-prompts/models/${activeWhisperModelName}/download`), {
         method: cancel ? 'DELETE' : 'POST',
@@ -191,28 +303,80 @@ export function TranscriptionSettingsBody() {
     });
   };
 
+  const clearSelection = () => {
+    setSelectedModelId('');
+    setCredentialId('');
+    if (settings.data) {
+      update.mutate({
+        id: settings.data.id,
+        transcriptionModelId: null,
+        transcriptionCredentialId: null,
+        transcriptionLanguage: language.trim() || null,
+      });
+    }
+  };
+
+  const openModels = () => navigate(projectsHubPath('console', 'models'));
+  const slotErrorReason = isMissingFromCatalog
+    ? uiText('handoff.slotStatus.unavailable')
+    : remoteMissingAuth || !credentialValid
+      ? uiText('handoff.slotStatus.credentialMissing')
+      : null;
+
   return (
     <Stack gap={16}>
       <Panel as="section" radius={12} padding={16}>
         <Grid gap={12}>
-          <FormSelect
-            label={uiText('voice.backend.model')}
-            aria-label={uiText('voice.backend.model')}
-            helperText="Modelos listados em Console › Models › Transcrição (Whisper Local ou provedores remotos configurados em Console › Providers)."
-            value={selectedModelId}
-            disabled={update.isPending || modelsQuery.isLoading}
-            onChange={(event) => {
-              setSelectedModelId(event.target.value);
-              setCredentialId('');
-            }}
-          >
-            <option value="">{uiText('settings.transcription.localWhisperDefault')}</option>
-            {transcriptionModels.map((model) => (
-              <option key={model.id} value={model.id}>
-                {`${providerDisplayName(model.provider?.name)} / ${model.name}`}
-              </option>
-            ))}
-          </FormSelect>
+          <div className={styles.slotCard} data-status={slotErrorReason ? 'error' : selectedModel ? 'ready' : 'unconfigured'}>
+            <div className={styles.slotHeader}>
+              <label htmlFor={modelSelectId} className={styles.slotLabel}>
+                {uiText('voice.backend.model')}
+              </label>
+              <span className={styles.slotOrigin} data-testid="transcription-model-origin">
+                {originMeta}
+              </span>
+            </div>
+
+            <FormSelect
+              id={modelSelectId}
+              aria-label={uiText('voice.backend.model')}
+              value={selectedModelId}
+              disabled={update.isPending || modelsQuery.isLoading}
+              onChange={(event) => {
+                setSelectedModelId(event.target.value);
+                setCredentialId('');
+              }}
+            >
+              <option value="">{uiText('settings.transcription.unconfigured')}</option>
+              {isMissingFromCatalog ? <option value={selectedModelId}>{`${uiText('handoff.slotStatus.unavailable')} (${selectedModelId})`}</option> : null}
+              {transcriptionModels.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {formatExplicitModelLabel(model)}
+                </option>
+              ))}
+            </FormSelect>
+
+            <div className={styles.slotFeedback} data-tone={slotErrorReason ? 'error' : selectedModel ? 'ok' : 'muted'}>
+              <span className={styles.slotFeedbackText}>
+                {slotErrorReason ?? (selectedModel ? formatExplicitModelLabel(selectedModel) : uiText('handoff.slotOrigin.unconfigured'))}
+              </span>
+              <div className={styles.slotActions}>
+                <button type="button" className={styles.slotActionBtn} onClick={openModels}>
+                  {uiText('handoff.slotAction.openModels')}
+                </button>
+                {isLocalWhisper ? (
+                  <button type="button" className={styles.slotActionBtn} onClick={() => setHealthAttempt((value) => value + 1)}>
+                    {uiText('handoff.slotAction.test')}
+                  </button>
+                ) : null}
+                {selectedModelId ? (
+                  <button type="button" className={styles.slotActionBtn} disabled={update.isPending} onClick={clearSelection}>
+                    {uiText('handoff.slotAction.clear')}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </div>
 
           {!isLocalWhisper && configuredCredentials.length > 0 ? (
             <FormSelect
@@ -246,9 +410,9 @@ export function TranscriptionSettingsBody() {
 
           <Inline gap={8} align="center" wrap>
             <Button variant="primary" size="sm" disabled={!dirty || !credentialValid || update.isPending} onClick={save}>
-              {update.isPending ? 'Salvando…' : 'Salvar transcrição'}
+              {update.isPending ? uiText('settings.transcription.saving') : uiText('settings.transcription.save')}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'models'))} leftIcon={<Icon name="Model" size="sm" />}>
+            <Button variant="ghost" size="sm" onClick={openModels} leftIcon={<Icon name="Model" size="sm" />}>
               {uiText('settings.transcription.viewModelsLink')}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'providers'))} leftIcon={<Icon name="Tool" size="sm" />}>
@@ -266,67 +430,16 @@ export function TranscriptionSettingsBody() {
       </Panel>
 
       {isLocalWhisper ? (
-        <Panel as="section" radius={12} padding={16}>
-          <Stack gap={12}>
-            <Inline align="center" justify="between" wrap gap={8}>
-              <div>
-                <Text as="div" size={13} weight={600}>
-                  {uiText('settings.transcription.localWhisperPrefix')} {activeWhisperModelName}
-                </Text>
-                <Text as="div" size={12} tone="muted">
-                  {uiText('settings.transcription.localInstalledNotice')}
-                </Text>
-              </div>
-              <Chip tone={localWeight?.available ? 'ok' : 'default'}>
-                {localWeight?.available ? uiText('voice.model.available') : uiText('voice.model.missing')}
-              </Chip>
-            </Inline>
-
-            {localWeight ? (
-              <Inline gap={10} align="center" wrap>
-                {localWeight.downloading ? (
-                  <Text as="span" size={12} tone="muted">
-                    {uiText('voice.model.downloading')} {Math.round(localWeight.receivedBytes / 1048576)} {uiText('units.megabytes')}
-                    {localWeight.totalBytes ? ` / ${Math.round(localWeight.totalBytes / 1048576)} ${uiText('units.megabytes')}` : ''}
-                  </Text>
-                ) : null}
-                {!localWeight.available || localWeight.downloading ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    disabled={update.isPending}
-                    onClick={() => (localWeight.downloading ? void modelDownloadAction(true) : setPendingModelDownload(true))}
-                  >
-                    {uiText(localWeight.downloading ? 'voice.model.cancel' : 'voice.model.download')}
-                  </Button>
-                ) : null}
-                <a href={localWeight.source} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
-                  {uiText('voice.model.source')}
-                </a>
-                {localWeight.error ? <InlineStatus tone="error">{uiText('voice.model.downloadError')}</InlineStatus> : null}
-              </Inline>
-            ) : null}
-            {localModelError ? <InlineStatus tone="error">{localModelError}</InlineStatus> : null}
-
-            <Inline gap={8} align="center" wrap>
-              <InlineStatus tone={healthError || (health && (!health.ffmpeg || !health.whisper)) ? 'error' : undefined} compact>
-                {healthError
-                  ? uiText('qa.audio.health.unreachable')
-                  : health === null
-                    ? uiText('components.checking.ffmpeg.and.whisper.9be292')
-                    : health.ffmpeg && health.whisper
-                      ? uiText('console.ffmpeg.and.whisper.are.available.on.this.mac.2bb73b')
-                      : uiText('console.missing.dependencies.install.them.to.use.local.transcription.bdb072', {
-                          value0: [!health.ffmpeg && 'ffmpeg', !health.whisper && 'Whisper'].filter(Boolean).join(', '),
-                        })}
-              </InlineStatus>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setHealthAttempt((value) => value + 1)}>
-                {uiText('qa.retest')}
-              </Button>
-            </Inline>
-          </Stack>
-        </Panel>
+        <LocalWhisperReadinessPanel
+          activeWhisperModelName={activeWhisperModelName}
+          localWeight={localWeight}
+          localModelError={localModelError}
+          health={health}
+          healthError={healthError}
+          disabled={update.isPending}
+          onDownloadOrCancel={(downloading) => (downloading ? void modelDownloadAction(true) : setPendingModelDownload(true))}
+          onRetest={() => setHealthAttempt((value) => value + 1)}
+        />
       ) : null}
 
       <ConfirmDialog

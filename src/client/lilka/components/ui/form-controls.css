@@ -191,7 +191,9 @@ select:not([data-unstyled]):disabled {
 }
 
 @supports (appearance: base-select) {
-  .lk-select {
+  select.lk-select,
+  .lk-select,
+  select:not([data-unstyled]) {
     appearance: base-select;
     display: inline-flex;
     align-items: center;
@@ -199,18 +201,23 @@ select:not([data-unstyled]):disabled {
     padding-inline-end: 12px;
   }
 
-  .lk-select,
-  .lk-select::picker(select) {
+  select.lk-select::picker(select),
+  .lk-select::picker(select),
+  select:not([data-unstyled])::picker(select) {
     appearance: base-select;
   }
 
-  .lk-select::picker-icon {
+  select.lk-select::picker-icon,
+  .lk-select::picker-icon,
+  select:not([data-unstyled])::picker-icon {
     color: var(--lk-fg-2);
     margin-inline-start: auto;
     padding-inline-start: 8px;
   }
 
-  .lk-select::picker(select) {
+  select.lk-select::picker(select),
+  .lk-select::picker(select),
+  select:not([data-unstyled])::picker(select) {
     background: var(--lk-panel-solid);
     color: var(--lk-fg);
     border: 1px solid var(--lk-border);

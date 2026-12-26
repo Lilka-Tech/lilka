@@ -92,3 +92,39 @@
   min-height: 32px;
   height: 32px;
 }
+
+.checkboxRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  cursor: pointer;
+}
+
+.checkboxRowDisabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.checkboxInput {
+  margin: 2px 0 0;
+  accent-color: var(--lk-accent);
+  flex-shrink: 0;
+}
+
+.checkboxCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkboxLabel {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--lk-fg);
+}

@@ -43,6 +43,7 @@ const EFFECTS_BY_EVENT: Partial<Record<HookEventName, ReadonlySet<string>>> = {
   user_message_before: new Set(['context.append', 'context.replace']),
   user_message_after: new Set(['context.append', 'context.replace']),
   context_limit_reached: new Set(['context.append', 'context.replace']),
+  context_history_prune: new Set(['context.replace', 'run.metadata.patch']),
   context_compression_before: new Set(['context.append', 'context.replace']),
   context_compression_after: new Set(['context.append', 'context.replace']),
   tool_calling_before: new Set(['tool.input.patch']),

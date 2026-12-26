@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import type { JournalTranscriptReferencePart, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
@@ -20,8 +21,13 @@ async function planSource(manager: EntityManager, message: MessageEntity) {
   if (!reference) return null;
   const scope: MessageJournalReferenceInput =
     reference.ownerKind === 'task'
-      ? { messageId: message.id, taskId: message.taskId ?? undefined, representation: 'canonical-raw' }
-      : { messageId: message.id, conversationId: message.conversationId ?? undefined, representation: 'canonical-raw' };
+      ? { messageId: message.id, taskId: message.taskId ?? undefined, representation: 'canonical-raw', maxPageBytes: DEFAULT_JOURNAL_PART_MAX_BYTES }
+      : {
+          messageId: message.id,
+          conversationId: message.conversationId ?? undefined,
+          representation: 'canonical-raw',
+          maxPageBytes: DEFAULT_JOURNAL_PART_MAX_BYTES,
+        };
   if (!scope.taskId && !scope.conversationId) throw new Error('JOURNAL_TRANSCRIPT_OWNER_MISSING');
   const inventory = await preflightMessageJournalReference(manager, scope);
   if (!sameSource(inventory.source, reference)) throw new Error('JOURNAL_TRANSCRIPT_SOURCE_CHANGED');

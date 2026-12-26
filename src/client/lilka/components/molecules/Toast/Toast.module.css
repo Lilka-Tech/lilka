@@ -36,9 +36,34 @@
 
 .message {
   min-width: 0;
+  flex: 1;
   padding-block: 4px;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.actionButton {
+  align-self: center;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in oklab, currentColor 32%, transparent);
+  border-radius: var(--lk-r-sm);
+  background: color-mix(in oklab, currentColor 10%, transparent);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease;
+}
+
+.actionButton:hover {
+  background: color-mix(in oklab, currentColor 18%, transparent);
+}
+
+.actionButton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 .closeButton {

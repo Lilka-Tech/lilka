@@ -268,13 +268,16 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
       trpcHandlers: makeHarnessTrpcHandlers(),
     });
 
-    // 1. Agents section
+    // 1. Agents section + 4 grouped uppercase monochrome sidebar subsections
     await view.waitFor(() => {
       expect(view.container.querySelector('[data-testid="harness-path"]')?.textContent).toBe(`/projects/${PROJECT_ID}/harness/resources/agents`);
       expect(view.container.textContent).toContain('Release Engineer');
       expect(view.container.textContent).toContain('.agents/agents/');
     });
     expect(findExplorerButton(view.container, 'Agents')?.getAttribute('aria-pressed')).toBe('true');
+    const sidebarGroupIds = [...view.container.querySelectorAll('[data-harness-sidebar-group]')].map((el) => el.getAttribute('data-harness-sidebar-group'));
+    expect(sidebarGroupIds).toEqual(['orchestration', 'context-memory', 'extensions', 'operations']);
+    expect(view.container.querySelector('[data-harness-scope-pill="true"]')?.textContent).toContain('.agents/agents/');
 
     // 2. Lines section
     const linesBtn = findExplorerButton(view.container, 'Lines');

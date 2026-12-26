@@ -4,7 +4,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
 import styles from './ChatActionsMenu.module.css';
 
-export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'delete' | 'export-json' | 'export-md' | 'inspect';
+export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'settle' | 'unsettle' | 'delete' | 'export-json' | 'export-md' | 'inspect';
 
 export interface ChatActionsMenuProps {
   onAction: (action: ChatAction) => void;

@@ -5,6 +5,7 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpAccountAuthService } from '../../domain/services/acp-account-auth.service';
 import { AcpDelegationReceiptsService } from '../../domain/services/acp-delegation-receipts.service';
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from '../../domain/use-cases/delete-acp-provider.use-case';
@@ -16,16 +17,19 @@ import { QueryAcpRegistryUseCase } from '../../domain/use-cases/query-acp-regist
 import { TestAcpProviderUseCase } from '../../domain/use-cases/test-acp-provider.use-case';
 import { UpdateAcpProviderUseCase } from '../../domain/use-cases/update-acp-provider.use-case';
 import type {
+  AcpAuthStatusResponse,
   AcpDiscoveryResultResponse,
   AcpRegistryCatalogResponse,
   AcpWarmSessionIdInput,
   AcpWarmSessionResponse,
+  CheckAcpAuthStatusInput,
   CreateAcpProviderInput,
   DeleteAcpProviderInput,
   DiscoverAcpOptionsInput,
   EnsureAcpWarmSessionInput,
   InstallFromRegistryInput,
   LoginAcpProviderInput,
+  LogoutAcpProviderInput,
   QueryAcpProviderByIdInput,
   SetAcpWarmSessionConfigOptionInput,
   TestAcpProviderInput,
@@ -33,6 +37,7 @@ import type {
   UpdateAcpProviderInput,
 } from '../dtos/acp-provider.dto';
 import {
+  AcpAuthStatusResponseSchema,
   AcpDiscoveryResultResponseSchema,
   AcpProviderListResponseSchema,
   type AcpProviderResponse,
@@ -40,6 +45,7 @@ import {
   AcpRegistryCatalogResponseSchema,
   AcpWarmSessionIdSchema,
   AcpWarmSessionResponseSchema,
+  CheckAcpAuthStatusSchema,
   CreateAcpProviderSchema,
   DeleteAcpProviderSchema,
   DiscoverAcpOptionsSchema,
@@ -48,6 +54,8 @@ import {
   InstallFromRegistrySchema,
   LoginAcpProviderResponseSchema,
   LoginAcpProviderSchema,
+  LogoutAcpProviderResponseSchema,
+  LogoutAcpProviderSchema,
   QueryAcpProviderByIdSchema,
   ReleaseAcpWarmSessionResponseSchema,
   SetAcpWarmSessionConfigOptionSchema,
@@ -70,6 +78,7 @@ export class AcpRouter {
     private readonly deleteAcpProviderUseCase: DeleteAcpProviderUseCase,
     private readonly installFromRegistryUseCase: InstallFromRegistryUseCase,
     private readonly loginAcpProviderUseCase: LoginAcpProviderUseCase,
+    private readonly accountAuthService: AcpAccountAuthService,
     private readonly testAcpProviderUseCase: TestAcpProviderUseCase,
     private readonly acpStream: AcpStreamAdapter,
     private readonly acpWarmSession: AcpWarmSessionService,
@@ -185,7 +194,14 @@ export class AcpRouter {
   async installFromRegistry(@Input() data: InstallFromRegistryInput): Promise<AcpProviderResponse> {
     this.logger.info(`Installing ACP provider from registry id ${data.registryId}`);
 
-    return toAcpProviderResponse(await this.installFromRegistryUseCase.execute(data.registryId));
+    return toAcpProviderResponse(
+      await this.installFromRegistryUseCase.execute(data.registryId, {
+        createNewInstance: data.createNewInstance,
+        instanceName: data.instanceName,
+        profileMode: data.profileMode,
+        sharedHomeDir: data.sharedHomeDir,
+      }),
+    );
   }
 
   @Mutation({
@@ -194,7 +210,28 @@ export class AcpRouter {
   })
   async loginAcpProvider(@Input() data: LoginAcpProviderInput): Promise<{ started: true }> {
     this.logger.info(`Starting ACP login for provider ${data.id}`);
-    return await this.loginAcpProviderUseCase.execute(data.id);
+    return await this.loginAcpProviderUseCase.execute(data.id, {
+      email: data.email,
+      authMethod: data.authMethod,
+    });
+  }
+
+  @Mutation({
+    input: LogoutAcpProviderSchema,
+    output: LogoutAcpProviderResponseSchema,
+  })
+  async logoutAcpProvider(@Input() data: LogoutAcpProviderInput): Promise<{ loggedOut: true }> {
+    this.logger.info(`Starting ACP logout for provider ${data.id}`);
+    return await this.accountAuthService.logout(data.id);
+  }
+
+  @Query({
+    input: CheckAcpAuthStatusSchema,
+    output: AcpAuthStatusResponseSchema,
+  })
+  async checkAcpAuthStatus(@Input() data: CheckAcpAuthStatusInput): Promise<AcpAuthStatusResponse> {
+    this.logger.info(`Checking ACP auth status for provider ${data.id}`);
+    return await this.accountAuthService.checkAuthStatus(data.id);
   }
 
   @Mutation({

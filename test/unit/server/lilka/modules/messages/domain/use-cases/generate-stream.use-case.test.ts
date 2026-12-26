@@ -157,11 +157,12 @@ describe('GenerateTaskStepMessageUseCase', () => {
     expect(result.output).toBe('assistant output');
     expect(capturedParsedPrompt[0].text).toBe('new prompt');
     expect(capturedSystemPrompt).toBe('Write the response');
-    expect(capturedAgencyContext).toContain('Line task');
-    expect(capturedAgencyContext).toContain('Role: Draft');
-    expect(capturedAgencyContext).toContain('- step-2: Review — agente: Reviewer');
-    expect(capturedAgencyContext).not.toContain('Review the response');
-    expect(capturedAgencyContext).not.toContain('Instructions: Write the response');
+    expect(capturedAgencyContext).toContain('<line_context>');
+    expect(capturedAgencyContext).toContain('Line: Delivery team');
+    expect(capturedAgencyContext).toContain('1. Draft [YOU ARE HERE] -> 2. Review -> Completed');
+    expect(capturedAgencyContext).toContain('Current station: Draft');
+    expect(capturedAgencyContext).toContain('- Review (step-2) [owner: Reviewer] — Review the response');
+    expect(capturedAgencyContext).not.toContain('Responsibility: Write the response');
     expect(capturedHistory).toEqual([]);
     expect(capturedMemoryContext.userMemory.entries[0].content).toBe('Use focused tests.');
     expect(capturedMemoryBuildInput.userProfileId).toBe('local-settings-1');

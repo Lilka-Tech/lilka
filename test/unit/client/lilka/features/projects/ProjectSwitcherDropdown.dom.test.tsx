@@ -11,6 +11,11 @@ mock.module('@/client/lilka/service', () => ({
     useUtils: () => ({
       projectRouter: { queryProjectById: { prefetch: noop }, getProjectSyncState: { prefetch: noop } },
     }),
+    notificationRouter: {
+      queryProjectActivity: {
+        useQuery: () => ({ data: [] }),
+      },
+    },
     projectRouter: {
       queryProjects: {
         useQuery: () => ({
@@ -43,6 +48,8 @@ function Location() {
 }
 
 beforeEach(() => {
+  browser.localStorage.clear();
+  Object.assign(globalThis, { localStorage: browser.localStorage, KeyboardEvent: browser.KeyboardEvent });
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -91,4 +98,29 @@ it('preserves the active Harness section when switching projects from Harness', 
   const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
   await act(async () => items[1]!.click());
   expect(container.querySelector('output')!.textContent).toBe('/projects/project-two/harness/resources/hooks');
+});
+
+it('reorders projects with Alt+ArrowUp/Down and persists order for shared consumers', async () => {
+  const { readProjectOrder } = await import('@/client/lilka/lib/projectOrderStorage');
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={['/projects/project-one/work']}>
+        <ProjectSwitcherDropdown currentProjectId="project-one" currentProjectName="Project One" />
+      </MemoryRouter>,
+    ),
+  );
+  await act(async () => container.querySelector('button')!.click());
+
+  const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+  const initialItems = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+  expect(initialItems.map((el) => el.dataset.projectId)).toEqual(['project-one', 'project-two']);
+
+  await act(async () => {
+    initialItems[1]!.focus();
+    menu.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+  });
+
+  const reorderedItems = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+  expect(reorderedItems.map((el) => el.dataset.projectId)).toEqual(['project-two', 'project-one']);
+  expect(readProjectOrder()).toEqual(['project-two', 'project-one']);
 });

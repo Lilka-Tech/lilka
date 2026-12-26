@@ -1,8 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { DeleteConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/delete-conversation.use-case';
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
 import { CreateConversationSchema, UpdateConversationSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import { ConversationAdapter } from '@/server/lilka/messages/outbound/adapters/conversation.adapter';
 
 const id = '11111111-1111-4111-8111-111111111111' as const;
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
@@ -266,4 +268,63 @@ it('clears ACP selections only when the conversation changes agents', async () =
   updateConversation.mockClear();
   await update.execute({ id, acpOptions: { model: 'composer-2.5' } });
   expect(updateConversation.mock.calls[0]?.[1]).toMatchObject({ acpOptions: { model: 'composer-2.5' } });
+});
+
+describe('conversation settled lifecycle', () => {
+  it('accepts settled toggles in schema and forwards settled to repository without rejecting like legacy archived', async () => {
+    expect(UpdateConversationSchema.safeParse({ id, settled: true }).success).toBe(true);
+    expect(UpdateConversationSchema.safeParse({ id, settled: false }).success).toBe(true);
+    const updateConversation = mock(async (key: string, data: object) => ({ id: key, projectId: null, ...data }));
+    const update = new UpdateConversationUseCase(logger, { updateConversation } as never, {} as never, transitions, {
+      execute: async () => ({ id, title: 'Done', settled: true }),
+    } as never);
+    const result = await update.execute({ id, settled: true });
+    expect(updateConversation.mock.calls[0]?.[1]).toEqual({ settled: true });
+    expect(result).toMatchObject({ id, settled: true });
+  });
+
+  it('preserves updatedAt and marks portableMetadataDirty when toggling settled alone', async () => {
+    const priorUpdatedAt = new Date('2026-01-10T10:00:00.000Z');
+    const saved: Array<Record<string, unknown>> = [];
+    const repo = {
+      manager: { connection: {} },
+      findOne: async () => ({
+        id,
+        title: 'Old thread',
+        settled: false,
+        updatedAt: priorUpdatedAt,
+        portableMetadataUpdatedAt: priorUpdatedAt,
+        portableMetadataDirty: false,
+      }),
+      update: async (_id: string, payload: Record<string, unknown>) => {
+        saved.push(payload);
+        return { affected: 1 };
+      },
+    };
+    await updateConversationState(repo as never, id, { settled: true });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.settled).toBe(true);
+    expect((saved[0]?.updatedAt as Date).getTime()).toBe(priorUpdatedAt.getTime());
+    expect(saved[0]?.portableMetadataDirty).toBe(true);
+    expect((saved[0]?.portableMetadataUpdatedAt as Date).getTime()).toBeGreaterThan(priorUpdatedAt.getTime());
+  });
+
+  it('automatically reopens a settled conversation on new activity via ConversationAdapter.touch', async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    const adapter = new ConversationAdapter(
+      logger,
+      {} as never,
+      {} as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          calls.push(input);
+          return { id, settled: false };
+        },
+      } as never,
+    );
+    await adapter.touch(id);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ id, settled: false });
+    expect(calls[0]?.updatedAt).toBeInstanceOf(Date);
+  });
 });

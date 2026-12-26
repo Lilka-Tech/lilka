@@ -4,7 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CustomModelRouterConfigSchema } from '@/server/shared/types/custom-model-router';
-import { ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
+import { ModelExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import type { ModelEntity } from '../../domain/entities/model.entity';
 import { CustomModelService } from '../../domain/services/custom-model.service';
@@ -53,7 +53,7 @@ export class ModelRouter {
     private readonly customModelService: CustomModelService,
   ) {}
 
-  @Query({ input: z.object({ id: UuidSchema }), output: ExecutionSequenceSchema })
+  @Query({ input: z.object({ id: UuidSchema }), output: ModelExecutionSequenceSchema })
   async queryCustomModelSequence(@Input() input: { id: Parameters<CustomModelService['sequence']>[0] }) {
     try {
       return await this.customModelService.sequence(input.id);
@@ -66,7 +66,7 @@ export class ModelRouter {
     input: z.object({
       id: UuidSchema.optional(),
       name: z.string().trim().min(1),
-      executionSequence: ExecutionSequenceSchema.refine((entries) => entries.length <= 50).optional(),
+      executionSequence: ModelExecutionSequenceSchema.refine((entries) => entries.length <= 250).optional(),
       routerConfig: CustomModelRouterConfigSchema.nullable().optional(),
     }),
     output: ModelResponseSchema,

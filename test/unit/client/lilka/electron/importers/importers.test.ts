@@ -9,7 +9,10 @@ import {
   decryptChromiumCookieValue,
   deriveChromiumCookieKey,
   extractChromiumProfileData,
+  mergePinnedTabsIntoBookmarks,
   parseChromiumBookmarksJson,
+  parseChromiumSessionPinnedTabs,
+  parseDiaPinnedTabsOutput,
 } from '@/client/lilka/electron/importers/chromium-importer';
 import { readChromiumLocalStorageDirectory, uncompressSnappy } from '@/client/lilka/electron/importers/chromium-leveldb-reader';
 import {
@@ -268,6 +271,51 @@ describe('browser importers', () => {
     );
     const read = readChromiumLocalStorageDirectory(levelDir);
     expect(read.origins).toEqual([{ origin: 'https://a.test', entries: { k2: 'v2' } }]);
+
+    // Build a minimal uncompressed LevelDB .ldb SSTable using the real little-endian magic 0x8b80fb57 / 0xdb477524.
+    const sstDir = join(tempRoot, 'leveldb-sst');
+    mkdirSync(sstDir, { recursive: true });
+    const sstUserKey = Buffer.concat([Buffer.from('_https://teams.cloud.microsoft\0', 'utf8'), Buffer.from([0x01]), Buffer.from('msal.token', 'utf8')]);
+    const internalTrailer = Buffer.alloc(8);
+    internalTrailer.writeUInt32LE((1 << 8) | 1, 0); // seq=1, kind=1 (Value)
+    const sstInternalKey = Buffer.concat([sstUserKey, internalTrailer]);
+    const sstVal = Buffer.concat([Buffer.from([0x01]), Buffer.from('jwt-msal-abc', 'utf8')]);
+    const dataBlockBody = Buffer.concat([
+      encodeVarint(0),
+      encodeVarint(sstInternalKey.length),
+      encodeVarint(sstVal.length),
+      sstInternalKey,
+      sstVal,
+      Buffer.alloc(4), // restart offset 0
+      Buffer.from([1, 0, 0, 0]), // num_restarts = 1
+    ]);
+    const dataBlockTrailer = Buffer.from([0, 0, 0, 0, 0]); // compression=0 (none) + 4-byte crc
+    const dataBlockOffset = 0;
+    const dataBlockSize = dataBlockBody.length;
+    const indexHandle = Buffer.concat([encodeVarint(dataBlockOffset), encodeVarint(dataBlockSize)]);
+    const indexKey = Buffer.from('~', 'utf8');
+    const indexBlockBody = Buffer.concat([
+      encodeVarint(0),
+      encodeVarint(indexKey.length),
+      encodeVarint(indexHandle.length),
+      indexKey,
+      indexHandle,
+      Buffer.alloc(4),
+      Buffer.from([1, 0, 0, 0]),
+    ]);
+    const indexBlockTrailer = Buffer.from([0, 0, 0, 0, 0]);
+    const indexOffset = dataBlockBody.length + dataBlockTrailer.length;
+    const indexSize = indexBlockBody.length;
+    const footerHandles = Buffer.concat([encodeVarint(0), encodeVarint(0), encodeVarint(indexOffset), encodeVarint(indexSize)]);
+    const footerPad = Buffer.alloc(40 - footerHandles.length);
+    const footerMagic = Buffer.alloc(8);
+    footerMagic.writeUInt32LE(0x8b80fb57, 0);
+    footerMagic.writeUInt32LE(0xdb477524, 4);
+    const sstBuf = Buffer.concat([dataBlockBody, dataBlockTrailer, indexBlockBody, indexBlockTrailer, footerHandles, footerPad, footerMagic]);
+    writeFileSync(join(sstDir, '000005.ldb'), sstBuf);
+
+    const sstRead = readChromiumLocalStorageDirectory(sstDir);
+    expect(sstRead.origins).toEqual([{ origin: 'https://teams.cloud.microsoft', entries: { 'msal.token': 'jwt-msal-abc' } }]);
   });
 
   it('extracts Firefox cookies, bookmarks, and history from SQLite', () => {
@@ -341,5 +389,111 @@ describe('browser importers', () => {
     expect(detectFileImportKind('export.txt', '#HttpOnly_.a.com\tTRUE\t/\tTRUE\t0\tk\tv')).toBe('cookies_netscape');
     expect(detectFileImportKind('bookmarks.html', '<!DOCTYPE NETSCAPE-Bookmark-file-1>')).toBe('bookmarks_html');
     expect(extractBrowserDataFromFile('cookies.json', JSON.stringify(jsonCookies)).cookies).toHaveLength(1);
+  });
+
+  it('imports Dia pinned and favorite tabs as bookmarks via AppleScript resolver and Chromium SNSS fallback', async () => {
+    const parsedOutput = parseDiaPinnedTabsOutput(
+      [
+        'fav\thttps://mail.google.com/mail/u/0/#inbox\tWork Mail',
+        'pin\thttps://app.slack.com/client/T123\tTeam Slack',
+        'pin\thttps://mail.google.com/mail/u/0/#inbox\tDuplicate Mail',
+        'pin\tchrome://settings\tIgnored Internal URL',
+      ].join('\n'),
+    );
+    expect(parsedOutput).toEqual([
+      { url: 'https://mail.google.com/mail/u/0/#inbox', title: 'Work Mail', isFavorite: true },
+      { url: 'https://app.slack.com/client/T123', title: 'Team Slack', isFavorite: false },
+      { url: 'https://mail.google.com/mail/u/0/#inbox', title: 'Duplicate Mail', isFavorite: false },
+    ]);
+
+    const merged = mergePinnedTabsIntoBookmarks([{ kind: 'bookmark', id: 'b1', title: 'GitHub', url: 'https://github.com/' }], parsedOutput);
+    expect(merged).toHaveLength(3);
+    expect(merged.map((node) => (node.kind === 'bookmark' ? { title: node.title, url: node.url } : node.title))).toEqual([
+      { title: 'Work Mail', url: 'https://mail.google.com/mail/u/0/#inbox' },
+      { title: 'Team Slack', url: 'https://app.slack.com/client/T123' },
+      { title: 'GitHub', url: 'https://github.com/' },
+    ]);
+
+    // Build synthetic Chromium SNSS session with one pinned open tab and one closed pinned tab
+    const makeCmd = (cmdId: number, payload: Buffer) => {
+      const hdr = Buffer.alloc(3);
+      hdr.writeUInt16LE(payload.length + 1, 0);
+      hdr[2] = cmdId;
+      return Buffer.concat([hdr, payload]);
+    };
+    const makeNavPayload = (tabId: number, navIdx: number, url: string, title: string) => {
+      const urlBytes = Buffer.from(url, 'utf8');
+      const urlPad = Buffer.alloc(((urlBytes.length + 3) & ~3) - urlBytes.length);
+      const titleBytes = Buffer.from(title, 'utf16le');
+      const titlePad = Buffer.alloc(((titleBytes.length + 3) & ~3) - titleBytes.length);
+      const body = Buffer.alloc(16);
+      body.writeInt32LE(tabId, 0);
+      body.writeInt32LE(navIdx, 4);
+      body.writeUInt32LE(urlBytes.length, 8);
+      const titleLen = Buffer.alloc(4);
+      titleLen.writeUInt32LE(title.length, 0);
+      const inner = Buffer.concat([body.subarray(0, 12), urlBytes, urlPad, titleLen, titleBytes, titlePad]);
+      const pickleLen = Buffer.alloc(4);
+      pickleLen.writeUInt32LE(inner.length, 0);
+      return Buffer.concat([pickleLen, inner]);
+    };
+    const pinPayload = (tabId: number, pinned: boolean) => {
+      const buf = Buffer.alloc(8);
+      buf.writeInt32LE(tabId, 0);
+      buf[4] = pinned ? 1 : 0;
+      return buf;
+    };
+    const closePayload = (tabId: number) => {
+      const buf = Buffer.alloc(4);
+      buf.writeInt32LE(tabId, 0);
+      return buf;
+    };
+    const snssHeader = Buffer.concat([Buffer.from('SNSS', 'ascii'), Buffer.from([1, 0, 0, 0])]);
+    const snssBuf = Buffer.concat([
+      snssHeader,
+      makeCmd(6, makeNavPayload(10, 0, 'https://linear.app/team', 'Linear Board')),
+      makeCmd(12, pinPayload(10, true)),
+      makeCmd(6, makeNavPayload(11, 0, 'https://closed.example.com', 'Closed Pin')),
+      makeCmd(12, pinPayload(11, true)),
+      makeCmd(16, closePayload(11)),
+    ]);
+    expect(parseChromiumSessionPinnedTabs(snssBuf)).toEqual([{ url: 'https://linear.app/team', title: 'Linear Board' }]);
+
+    const diaDir = join(tempRoot, 'dia-pins');
+    mkdirSync(join(diaDir, 'Sessions'), { recursive: true });
+    writeFileSync(join(diaDir, 'Sessions', 'Session_13440000000000000'), snssBuf);
+    writeFileSync(
+      join(diaDir, 'Bookmarks'),
+      JSON.stringify({
+        roots: {
+          bookmark_bar: {
+            type: 'folder',
+            name: 'Bookmarks Bar',
+            children: [{ type: 'url', name: 'Docs', url: 'https://docs.example.com' }],
+          },
+        },
+      }),
+    );
+
+    const extracted = await extractChromiumProfileData(
+      diaDir,
+      'dia',
+      { cookies: false, bookmarks: true, history: false, localStorage: false },
+      {
+        platform: 'darwin',
+        profileName: 'Thoughtworks',
+        diaPinnedTabsResolver: async (profileName) => {
+          expect(profileName).toBe('Thoughtworks');
+          return { tabs: [{ url: 'https://okta.example.com', title: 'Okta Dashboard', isFavorite: true }] };
+        },
+      },
+    );
+
+    expect(extracted.bookmarks).toHaveLength(3);
+    expect(extracted.bookmarks.map((node) => (node.kind === 'bookmark' ? node.url : node.title))).toEqual([
+      'https://okta.example.com/',
+      'https://linear.app/team',
+      'https://docs.example.com/',
+    ]);
   });
 });

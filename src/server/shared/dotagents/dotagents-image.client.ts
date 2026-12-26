@@ -1,6 +1,8 @@
 import type { ImageModel, LanguageModel } from 'ai';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';
+import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
 import type { DotAgentsGeneratedMediaAsset, DotAgentsGenerateImageRequest, DotAgentsGenerateImageResult, DotAgentsImageClient } from '@/shared/dotagents-sdk';
 import { combineAbortSignals, type DotAgentsMediaIoPolicy, readValidatedMediaFile, saveGeneratedMediaFile } from './dotagents-media-storage.helper';
 
@@ -8,10 +10,14 @@ export interface CreateDotAgentsImageClientInput {
   readonly id: string;
   readonly modelName: string;
   readonly provider: string;
+  readonly baseUrl?: string;
+  readonly apiKey?: string;
+  readonly authFields?: readonly ProviderAuthField[];
   readonly getImageModel: () => Promise<ImageModel | null>;
   readonly getLanguageModel?: () => Promise<LanguageModel>;
   readonly mediaPolicy: DotAgentsMediaIoPolicy;
   readonly defaultSignal?: AbortSignal;
+  readonly fetchImpl?: typeof fetch;
 }
 
 type RawGeneratedImage = { readonly uint8Array?: Uint8Array; readonly base64: string; readonly mediaType?: string };
@@ -133,13 +139,103 @@ async function generateViaChatModel(
   };
 }
 
+function resolveHfInferenceModelUrl(modelName: string, baseUrl?: string): string {
+  const encodedModel = modelName
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const trimmed = baseUrl?.trim().replace(/\/+$/, '') ?? '';
+  if (trimmed && !/huggingface\.co/i.test(trimmed)) {
+    return `${trimmed}/models/${encodedModel}`;
+  }
+  return `https://router.huggingface.co/hf-inference/models/${encodedModel}`;
+}
+
+function parsePixelDimensions(size?: string): { width?: number; height?: number } {
+  if (!size) return {};
+  const match = /^(\d+)x(\d+)$/.exec(size.trim());
+  if (!match) return {};
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+function buildHfImagePayload(request: DotAgentsGenerateImageRequest, promptText: string, referenceFiles: readonly LoadedMediaFile[]): Record<string, unknown> {
+  const { width, height } = parsePixelDimensions(request.size);
+  const parameters: Record<string, unknown> = {
+    ...(width !== undefined ? { width } : {}),
+    ...(height !== undefined ? { height } : {}),
+    ...(request.seed !== undefined ? { seed: request.seed } : {}),
+  };
+  if (referenceFiles.length > 0) {
+    return {
+      inputs: Buffer.from(referenceFiles[0].bytes).toString('base64'),
+      parameters: { ...parameters, prompt: promptText },
+    };
+  }
+  return {
+    inputs: promptText,
+    ...(Object.keys(parameters).length > 0 ? { parameters } : {}),
+  };
+}
+
+async function decodeHfImageResponse(response: Response): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim() || 'image/png';
+  if (contentType.includes('application/json')) {
+    const json = (await response.json()) as { image?: string; data?: Array<{ b64_json?: string }> };
+    const b64 = json.image ?? json.data?.[0]?.b64_json;
+    if (!b64) throw new Error('DOTAGENTS_IMAGE_EMPTY_RESULT: Hugging Face returned JSON without image payload.');
+    return { bytes: Uint8Array.from(Buffer.from(b64, 'base64')), mimeType: 'image/png' };
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error('DOTAGENTS_IMAGE_EMPTY_RESULT: Hugging Face returned an empty image payload.');
+  return { bytes, mimeType: contentType };
+}
+
+async function generateViaHuggingFaceInference(
+  input: CreateDotAgentsImageClientInput,
+  fetchFn: typeof fetch,
+  request: DotAgentsGenerateImageRequest,
+  promptText: string,
+  referenceFiles: readonly LoadedMediaFile[],
+  abortSignal?: AbortSignal,
+): Promise<DotAgentsGenerateImageResult> {
+  const apiKey = input.apiKey?.trim() || input.authFields?.find((f) => f.value?.trim())?.value?.trim();
+  if (!apiKey) throw new Error('DOTAGENTS_IMAGE_API_KEY_REQUIRED: Configure the Hugging Face API token in Console › Providers.');
+
+  const response = await fetchFn(resolveHfInferenceModelUrl(input.modelName, input.baseUrl), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'image/png, image/jpeg, image/webp, application/json',
+    },
+    body: JSON.stringify(buildHfImagePayload(request, promptText, referenceFiles)),
+    signal: abortSignal,
+  });
+
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 240);
+    throw new Error(`DOTAGENTS_IMAGE_HF_HTTP_${response.status}${detail ? `: ${detail}` : ''}`);
+  }
+
+  const decoded = await decodeHfImageResponse(response);
+  const saved = await persistGeneratedImages(
+    [{ uint8Array: decoded.bytes, base64: '', mediaType: decoded.mimeType }],
+    promptText,
+    request.outputPath,
+    input.mediaPolicy,
+  );
+  return { images: saved, model: input.modelName, provider: input.provider };
+}
+
 /**
  * Runtime-agnostic image generation & editing client for DotAgents tools/hooks.
- * Supports both dedicated `ImageModel` endpoints (DALL-E, GPT Image, Imagen,
- * Flux, xAI, Replicate) and multimodal chat-to-image models (Gemini Image,
- * OpenRouter multimodal models) transparently.
+ * Supports dedicated `ImageModel` endpoints (DALL-E, GPT Image, Imagen,
+ * Flux, xAI, Replicate), Hugging Face Inference Router HTTP models, and
+ * multimodal chat-to-image models (Gemini Image, OpenRouter) transparently.
  */
 export function createDotAgentsImageClient(input: CreateDotAgentsImageClientInput): DotAgentsImageClient {
+  const fetchFn = input.fetchImpl ?? providerFetch;
+
   return {
     id: input.id,
     provider: input.provider,
@@ -159,6 +255,10 @@ export function createDotAgentsImageClient(input: CreateDotAgentsImageClientInpu
 
       if (imageModel) {
         return await generateViaImageModel(input, imageModel, request, promptText, referenceFiles, maskFile, abortSignal);
+      }
+
+      if (input.provider.toLowerCase() === ProviderName.HUGGINGFACE) {
+        return await generateViaHuggingFaceInference(input, fetchFn, request, promptText, referenceFiles, abortSignal);
       }
 
       if (!input.getLanguageModel) {

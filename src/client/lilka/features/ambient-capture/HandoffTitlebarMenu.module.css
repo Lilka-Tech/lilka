@@ -1,0 +1,115 @@
+.wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.triggerIcon {
+  width: 15px;
+  height: 15px;
+}
+
+.triggerOpen::before,
+.triggerOpen::after {
+  display: none;
+}
+
+.activeDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lk-ok, #30d158);
+  box-shadow: 0 0 0 2px var(--lk-bg);
+}
+
+.activeDotRecording {
+  background: #ef4444;
+}
+
+.dropdownMenu {
+  position: fixed;
+  min-width: 244px;
+  max-width: 300px;
+  background: var(--lk-panel-solid);
+  border: 1px solid var(--lk-border-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  padding: 5px;
+  z-index: var(--lk-z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menuItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lk-fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 100ms ease;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--lk-bg-2);
+  outline: none;
+}
+
+.menuItemActive {
+  background: color-mix(in oklab, var(--lk-accent) 12%, transparent);
+}
+
+.itemLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.itemIcon {
+  width: 14px;
+  height: 14px;
+  color: var(--lk-fg-2);
+  flex-shrink: 0;
+}
+
+.itemIconActive {
+  color: var(--lk-ok, #30d158);
+}
+
+.itemIconRecording {
+  color: #ef4444;
+}
+
+.kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--lk-bg-3);
+  border: 1px solid var(--lk-border);
+  color: var(--lk-fg-2);
+  flex-shrink: 0;
+}
+
+.statusPill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in oklab, #ef4444 16%, transparent);
+  color: #ef4444;
+  flex-shrink: 0;
+}

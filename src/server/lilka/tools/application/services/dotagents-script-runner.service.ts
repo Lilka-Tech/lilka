@@ -26,11 +26,12 @@ export type DotAgentsScriptInvocation = {
   env?: string[];
 };
 
-const DEFAULT_TIMEOUT_MS = 60_000;
-const MAX_TIMEOUT_MS = 600_000;
+const DEFAULT_TIMEOUT_MS = 300_000;
+const MAX_TIMEOUT_MS = 1_800_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 1_048_576;
 const RUNNER_FILE = '__lilka_runner__.ts';
 const PRELOAD_FILE = '__lilka_preload__.ts';
+const STRUCTURED_ERROR_PREFIX = '__LILKA_TOOL_ERROR__:';
 
 type ModelRpcTarget = 'model' | 'supportModel' | 'vision' | 'audioInput' | 'videoInput';
 
@@ -40,7 +41,7 @@ type RpcRequestBody =
   | { target: 'embeddings'; method: 'embed'; params: { input: string | string[] } }
   | { target: 'transcription'; method: 'transcribe'; params: Record<string, unknown> }
   | { target: 'image'; method: 'generate'; params: Record<string, unknown> }
-  | { target: 'audio'; method: 'generateSpeech'; params: Record<string, unknown> }
+  | { target: 'audio'; method: 'generateSpeech' | 'generateAudio'; params: Record<string, unknown> }
   | { target: 'video'; method: 'generate'; params: Record<string, unknown> };
 
 /**
@@ -58,24 +59,12 @@ type RpcRequestBody =
 export class DotAgentsScriptRunnerService {
   async execute(invocation: DotAgentsScriptInvocation): Promise<unknown> {
     const tempRoot = await mkdtemp(join(tmpdir(), 'lilka-dotagents-tool-'));
-    const rpc = invocation.dotAgentsContext ? this.startContextRpcServer(invocation.dotAgentsContext, invocation.abortSignal) : null;
+    let rpc: { url: string; token: string; stop: () => void } | null = null;
     try {
-      let targetModulePath: string;
-      if (invocation.modulePath) {
-        targetModulePath = resolve(invocation.modulePath);
-      } else {
-        if (!invocation.entrypoint || !invocation.files?.[invocation.entrypoint]) {
-          throw new BadRequestException(`Script entrypoint not found: ${invocation.entrypoint ?? '(missing)'}`);
-        }
-        for (const [name, content] of Object.entries(invocation.files)) {
-          const target = resolve(tempRoot, name);
-          if (!target.startsWith(`${resolve(tempRoot)}/`)) {
-            throw new BadRequestException(`Script path escapes package: ${name}`);
-          }
-          await mkdir(dirname(target), { recursive: true });
-          await writeFile(target, content, { encoding: 'utf8', mode: 0o600 });
-        }
-        targetModulePath = resolve(tempRoot, invocation.entrypoint);
+      const { targetModulePath, targetSource } = await this.materializeTargetModule(invocation, tempRoot);
+      const ctx = invocation.dotAgentsContext;
+      if (ctx && shouldStartContextRpc(ctx, targetSource)) {
+        rpc = this.startContextRpcServer(ctx, invocation.abortSignal);
       }
 
       const userRoot = resolveDotAgentsUserRoot();
@@ -86,36 +75,9 @@ export class DotAgentsScriptRunnerService {
       const runnerPath = join(tempRoot, RUNNER_FILE);
       await writeFile(runnerPath, runnerSource(targetModulePath, sdkEntrypoint), { encoding: 'utf8', mode: 0o600 });
 
-      const ctx = invocation.dotAgentsContext;
       const stdinPayload = {
         input: invocation.args ?? {},
-        context: ctx
-          ? {
-              actor: ctx.actor,
-              workspace: ctx.workspace,
-              session: ctx.session,
-              hasSupportModel: Boolean(ctx.supportModel),
-              hasDecisions: Boolean(ctx.decisions),
-              hasEmbeddings: Boolean(ctx.embeddings),
-              hasTranscription: Boolean(ctx.transcription),
-              hasImage: Boolean(ctx.image),
-              hasVision: Boolean(ctx.vision),
-              hasAudio: Boolean(ctx.audio),
-              hasAudioInput: Boolean(ctx.audioInput),
-              hasVideo: Boolean(ctx.video),
-              hasVideoInput: Boolean(ctx.videoInput),
-              modelMeta: { id: ctx.model.id, provider: ctx.model.provider },
-              supportModelMeta: ctx.supportModel ? { id: ctx.supportModel.id, provider: ctx.supportModel.provider } : null,
-              embeddingsMeta: ctx.embeddings ? { backend: ctx.embeddings.backend, model: ctx.embeddings.model } : null,
-              transcriptionMeta: ctx.transcription ? { id: ctx.transcription.id, provider: ctx.transcription.provider } : null,
-              imageMeta: ctx.image ? { id: ctx.image.id, provider: ctx.image.provider } : null,
-              visionMeta: ctx.vision ? { id: ctx.vision.id, provider: ctx.vision.provider } : null,
-              audioMeta: ctx.audio ? { id: ctx.audio.id, provider: ctx.audio.provider } : null,
-              audioInputMeta: ctx.audioInput ? { id: ctx.audioInput.id, provider: ctx.audioInput.provider } : null,
-              videoMeta: ctx.video ? { id: ctx.video.id, provider: ctx.video.provider } : null,
-              videoInputMeta: ctx.videoInput ? { id: ctx.videoInput.id, provider: ctx.videoInput.provider } : null,
-            }
-          : (invocation.context ?? {}),
+        context: ctx ? buildStdinContextPayload(ctx) : (invocation.context ?? {}),
         rpc: rpc ? { url: rpc.url, token: rpc.token } : null,
       };
 
@@ -125,6 +87,32 @@ export class DotAgentsScriptRunnerService {
       rpc?.stop();
       await rm(tempRoot, { recursive: true, force: true });
     }
+  }
+
+  private async materializeTargetModule(
+    invocation: DotAgentsScriptInvocation,
+    tempRoot: string,
+  ): Promise<{ targetModulePath: string; targetSource: string | null }> {
+    if (invocation.modulePath) {
+      const targetModulePath = resolve(invocation.modulePath);
+      const targetSource = await readFile(targetModulePath, 'utf8').catch(() => null);
+      return { targetModulePath, targetSource };
+    }
+    if (!invocation.entrypoint || !invocation.files?.[invocation.entrypoint]) {
+      throw new BadRequestException(`Script entrypoint not found: ${invocation.entrypoint ?? '(missing)'}`);
+    }
+    for (const [name, content] of Object.entries(invocation.files)) {
+      const target = resolve(tempRoot, name);
+      if (!target.startsWith(`${resolve(tempRoot)}/`)) {
+        throw new BadRequestException(`Script path escapes package: ${name}`);
+      }
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, content, { encoding: 'utf8', mode: 0o600 });
+    }
+    return {
+      targetModulePath: resolve(tempRoot, invocation.entrypoint),
+      targetSource: invocation.files[invocation.entrypoint] ?? null,
+    };
   }
 
   private startContextRpcServer(ctx: DotAgentsContext<Record<string, unknown>>, abortSignal?: AbortSignal): { url: string; token: string; stop: () => void } {
@@ -239,6 +227,10 @@ export class DotAgentsScriptRunnerService {
       if (!ctx.audio) throw new Error('DOTAGENTS_RPC_AUDIO_UNAVAILABLE');
       return await ctx.audio.generateSpeech({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.audio.generateSpeech>[0]);
     }
+    if (body.target === 'audio' && body.method === 'generateAudio') {
+      if (!ctx.audio) throw new Error('DOTAGENTS_RPC_AUDIO_UNAVAILABLE');
+      return await ctx.audio.generateAudio({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.audio.generateAudio>[0]);
+    }
     if (body.target === 'video' && body.method === 'generate') {
       if (!ctx.video) throw new Error('DOTAGENTS_RPC_VIDEO_UNAVAILABLE');
       return await ctx.video.generate({ ...body.params, signal: abortSignal } as Parameters<typeof ctx.video.generate>[0]);
@@ -283,67 +275,64 @@ export class DotAgentsScriptRunnerService {
       }
       const timeoutMs = Math.min(Math.max(invocation.timeoutMs ?? DEFAULT_TIMEOUT_MS, 1000), MAX_TIMEOUT_MS);
       const maxBytes = invocation.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-      const environment: Record<string, string> = {
-        ...Object.fromEntries(
-          ['PATH', 'HOME', 'LANG', 'TMPDIR', 'TZ', 'LILKA_AGENTS_HOME'].flatMap((key) => (process.env[key] ? [[key, process.env[key] as string]] : [])),
-        ),
-        ...resolvedDeclaredEnv,
-      };
-      const child = Bun.spawn(['bun', 'run', '--preload', preloadPath, runnerPath], {
+      const child = Bun.spawn([process.execPath, 'run', '--preload', preloadPath, runnerPath], {
         cwd: dirname(runnerPath),
-        env: environment,
+        env: buildSandboxEnv(resolvedDeclaredEnv),
         stdin: 'pipe',
         stdout: 'pipe',
         stderr: 'pipe',
+        ...(process.platform !== 'win32' ? { detached: true } : {}),
       });
       let stdout = '';
       let stderr = '';
       let exceeded = false;
       let timedOut = false;
+      let abortKillTimer: ReturnType<typeof setTimeout> | undefined;
 
-      const collect = async (stream: ReadableStream<Uint8Array>, append: (text: string) => void) => {
-        const reader = stream.getReader();
-        const decoder = new TextDecoder();
-        let total = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          total += value.byteLength;
-          if (total > maxBytes) {
-            exceeded = true;
-            child.kill('SIGKILL');
-            break;
-          }
-          append(decoder.decode(value, { stream: true }));
-        }
+      const stdoutReader = child.stdout.getReader();
+      const stderrReader = child.stderr.getReader();
+      const cancelReaders = () => {
+        void stdoutReader.cancel().catch(() => undefined);
+        void stderrReader.cancel().catch(() => undefined);
+      };
+      const terminateChild = (signal: NodeJS.Signals) => {
+        killSpawnedProcessTree(child, signal);
+        cancelReaders();
+      };
+
+      const onLimitExceeded = () => {
+        exceeded = true;
+        terminateChild('SIGKILL');
       };
 
       const timer = setTimeout(() => {
         timedOut = true;
-        child.kill('SIGKILL');
+        terminateChild('SIGKILL');
       }, timeoutMs);
-      const abort = () => child.kill('SIGTERM');
+      const abort = () => {
+        killSpawnedProcessTree(child, 'SIGTERM');
+        abortKillTimer = setTimeout(() => terminateChild('SIGKILL'), 250);
+        abortKillTimer.unref?.();
+        cancelReaders();
+      };
       invocation.abortSignal?.addEventListener('abort', abort, { once: true });
 
-      void Promise.all([collect(child.stdout, (text) => (stdout += text)), collect(child.stderr, (text) => (stderr += text))])
+      void Promise.all([
+        collectBoundedStream(stdoutReader, maxBytes, onLimitExceeded, (text) => {
+          stdout += text;
+        }),
+        collectBoundedStream(stderrReader, maxBytes, onLimitExceeded, (text) => {
+          stderr += text;
+        }),
+      ])
         .then(() => child.exited)
-        .then((code) => {
-          if (exceeded) reject(new BadRequestException({ code: 'DOTAGENTS_SCRIPT_OUTPUT_LIMIT', message: 'Script output exceeded the declared limit' }));
-          else if (timedOut) reject(new BadRequestException({ code: 'DOTAGENTS_SCRIPT_TIMEOUT', message: 'Script exceeded the declared timeout' }));
-          else if (invocation.abortSignal?.aborted)
-            reject(new BadRequestException({ code: 'DOTAGENTS_SCRIPT_CANCELLED', message: 'Script execution was cancelled' }));
-          else if (code !== 0) reject(new BadRequestException(`Script exited with code ${code}: ${stderr.trim().slice(0, 4000) || 'no stderr'}`));
-          else {
-            try {
-              resolvePromise(JSON.parse(stdout || 'null'));
-            } catch {
-              reject(new BadRequestException('Script stdout must contain exactly one JSON value'));
-            }
-          }
-        })
+        .then((code) =>
+          settleSpawnResult({ code, stdout, stderr, exceeded, timedOut, aborted: Boolean(invocation.abortSignal?.aborted), resolvePromise, reject }),
+        )
         .catch(reject)
         .finally(() => {
           clearTimeout(timer);
+          if (abortKillTimer) clearTimeout(abortKillTimer);
           invocation.abortSignal?.removeEventListener('abort', abort);
         });
 
@@ -428,6 +417,7 @@ function makeAudioProxy(meta: { id: string; provider: string }) {
     id: meta.id,
     provider: meta.provider,
     generateSpeech: (req: Record<string, unknown>) => callRpc('audio', 'generateSpeech', req),
+    generateAudio: (req: Record<string, unknown>) => callRpc('audio', 'generateAudio', req),
   };
 }
 
@@ -470,14 +460,213 @@ const ctx = payload.rpc && rawCtx.modelMeta
 
 const exported = (mod as Record<string, unknown>).default;
 let result: unknown;
-if (isDefinedTool(exported)) {
-  const validated = exported.input.parse(payload.input ?? {});
-  result = await exported.execute(validated, ctx as never);
-} else {
-  const run = typeof exported === 'function' ? exported : (mod as Record<string, unknown>).execute;
-  if (typeof run !== 'function') throw new Error('Tool module must export default defineTool(...)');
-  result = await (run as (input: unknown, context: unknown) => unknown)(payload.input ?? {}, ctx);
+try {
+  if (isDefinedTool(exported)) {
+    const rawArgs = payload.input ?? {};
+    const inputSchema = exported.input as { parse?: (value: unknown) => unknown } | null | undefined;
+    const validated = typeof inputSchema?.parse === 'function' ? inputSchema.parse(rawArgs) : rawArgs;
+    result = await exported.execute(validated, ctx as never);
+  } else {
+    const run = typeof exported === 'function' ? exported : (mod as Record<string, unknown>).execute;
+    if (typeof run !== 'function') throw new Error('Tool module must export default defineTool(...)');
+    result = await (run as (input: unknown, context: unknown) => unknown)(payload.input ?? {}, ctx);
+  }
+} catch (error) {
+  const record = error && typeof error === 'object' ? (error as { code?: unknown; message?: unknown }) : {};
+  const message = error instanceof Error ? error.message : typeof record.message === 'string' ? record.message : String(error);
+  const code = typeof record.code === 'string' && record.code ? record.code : undefined;
+  process.stderr.write(${JSON.stringify(STRUCTURED_ERROR_PREFIX)} + JSON.stringify({ __lilkaToolError: { message, ...(code ? { code } : {}) } }) + '\\n');
+  process.exit(1);
 }
 process.stdout.write(JSON.stringify(result === undefined ? null : result));
 `;
+}
+
+const OPTIONAL_RPC_SLOTS = [
+  'supportModel',
+  'decisions',
+  'embeddings',
+  'transcription',
+  'image',
+  'vision',
+  'audio',
+  'audioInput',
+  'video',
+  'videoInput',
+] as const;
+
+const RPC_SLOT_NAMES = 'model|supportModel|decisions|embeddings|transcription|image|vision|audio|audioInput|video|videoInput';
+const SCRIPT_RPC_ACCESS_RE = new RegExp(
+  `\\b(?:ctx|context)\\s*(?:\\?\\.)?\\.\\s*(?:${RPC_SLOT_NAMES}|dotagents)\\b|\\{\\s*[^}]*\\b(?:${RPC_SLOT_NAMES})\\b[^}]*\\}\\s*=\\s*(?:ctx|context)\\b|\\bexecute\\s*\\([^,)]+,\\s*\\{[^}]*\\b(?:${RPC_SLOT_NAMES})\\b`,
+);
+const RELATIVE_IMPORT_RE = /(?:from\s+['"]\.|import\s*\(\s*['"]\.)/;
+
+function hasRpcCapabilities(ctx: DotAgentsContext<Record<string, unknown>>): boolean {
+  if (ctx.model && ctx.model.provider !== 'unavailable' && ctx.model.id !== 'unavailable') {
+    return true;
+  }
+  return OPTIONAL_RPC_SLOTS.some((slot) => Boolean(ctx[slot]));
+}
+
+function scriptUsesCustomCtxSlot(source: string): boolean {
+  const match = /\bexecute\s*\(\s*[^,)]+,\s*([A-Za-z_$][\w$]*)/.exec(source) ?? /export\s+default\s+async\s*\(\s*[^,)]+,\s*([A-Za-z_$][\w$]*)/.exec(source);
+  if (!match) return false;
+  const param = match[1];
+  if (param === 'ctx' || param === 'context') return false;
+  return new RegExp(`\\b${param}\\s*(?:\\?\\.)?\\.\\s*(?:${RPC_SLOT_NAMES})\\b`).test(source);
+}
+
+function shouldStartContextRpc(ctx: DotAgentsContext<Record<string, unknown>>, targetSource: string | null): boolean {
+  if (!hasRpcCapabilities(ctx)) return false;
+  if (targetSource === null) return true;
+  return RELATIVE_IMPORT_RE.test(targetSource) || SCRIPT_RPC_ACCESS_RE.test(targetSource) || scriptUsesCustomCtxSlot(targetSource);
+}
+
+function toProviderMeta(client: { id: string; provider: string } | undefined): { id: string; provider: string } | null {
+  return client ? { id: client.id, provider: client.provider } : null;
+}
+
+function buildStdinContextPayload(ctx: DotAgentsContext<Record<string, unknown>>): Record<string, unknown> {
+  return {
+    actor: ctx.actor,
+    workspace: ctx.workspace,
+    session: ctx.session,
+    hasSupportModel: Boolean(ctx.supportModel),
+    hasDecisions: Boolean(ctx.decisions),
+    hasEmbeddings: Boolean(ctx.embeddings),
+    hasTranscription: Boolean(ctx.transcription),
+    hasImage: Boolean(ctx.image),
+    hasVision: Boolean(ctx.vision),
+    hasAudio: Boolean(ctx.audio),
+    hasAudioInput: Boolean(ctx.audioInput),
+    hasVideo: Boolean(ctx.video),
+    hasVideoInput: Boolean(ctx.videoInput),
+    modelMeta: { id: ctx.model.id, provider: ctx.model.provider },
+    supportModelMeta: toProviderMeta(ctx.supportModel),
+    embeddingsMeta: ctx.embeddings ? { backend: ctx.embeddings.backend, model: ctx.embeddings.model } : null,
+    transcriptionMeta: toProviderMeta(ctx.transcription),
+    imageMeta: toProviderMeta(ctx.image),
+    visionMeta: toProviderMeta(ctx.vision),
+    audioMeta: toProviderMeta(ctx.audio),
+    audioInputMeta: toProviderMeta(ctx.audioInput),
+    videoMeta: toProviderMeta(ctx.video),
+    videoInputMeta: toProviderMeta(ctx.videoInput),
+  };
+}
+
+function buildSandboxEnv(resolvedDeclaredEnv: Record<string, string>): Record<string, string> {
+  return {
+    ...Object.fromEntries(
+      ['PATH', 'HOME', 'LANG', 'TMPDIR', 'TZ', 'SHELL', 'LILKA_AGENTS_HOME', 'LILKA_CLI_UNRESTRICTED_FS'].flatMap((key) =>
+        process.env[key] ? [[key, process.env[key] as string]] : [],
+      ),
+    ),
+    ...resolvedDeclaredEnv,
+    ...Object.fromEntries([['BUN_BE_BUN', '1']]),
+  };
+}
+
+function killSpawnedProcessTree(child: { pid?: number; kill: (signal?: NodeJS.Signals | number) => void }, signal: NodeJS.Signals): void {
+  if (process.platform !== 'win32' && typeof child.pid === 'number' && child.pid > 0) {
+    try {
+      process.kill(-child.pid, signal);
+    } catch {
+      // Process group may already have exited.
+    }
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    // Process may already have exited.
+  }
+}
+
+async function collectBoundedStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  maxBytes: number,
+  onExceeded: () => void,
+  append: (text: string) => void,
+): Promise<void> {
+  const decoder = new TextDecoder();
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        onExceeded();
+        break;
+      }
+      append(decoder.decode(value, { stream: true }));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function buildScriptExitError(code: number, stderr: string): BadRequestException {
+  const structured = parseStructuredToolError(stderr);
+  if (!structured) {
+    return new BadRequestException(`Script exited with code ${code}: ${stderr.trim().slice(0, 4000) || 'no stderr'}`);
+  }
+  return new BadRequestException(structured.code ? { code: structured.code, message: structured.message } : structured.message);
+}
+
+function settleSpawnResult(params: {
+  code: number;
+  stdout: string;
+  stderr: string;
+  exceeded: boolean;
+  timedOut: boolean;
+  aborted: boolean;
+  resolvePromise: (value: unknown) => void;
+  reject: (reason?: unknown) => void;
+}): void {
+  if (params.exceeded) {
+    params.reject(new BadRequestException({ code: 'DOTAGENTS_SCRIPT_OUTPUT_LIMIT', message: 'Script output exceeded the declared limit' }));
+    return;
+  }
+  if (params.timedOut) {
+    params.reject(new BadRequestException({ code: 'DOTAGENTS_SCRIPT_TIMEOUT', message: 'Script exceeded the declared timeout' }));
+    return;
+  }
+  if (params.aborted) {
+    params.reject(new BadRequestException({ code: 'DOTAGENTS_SCRIPT_CANCELLED', message: 'Script execution was cancelled' }));
+    return;
+  }
+  if (params.code !== 0) {
+    params.reject(buildScriptExitError(params.code, params.stderr));
+    return;
+  }
+  try {
+    params.resolvePromise(JSON.parse(params.stdout || 'null'));
+  } catch {
+    params.reject(new BadRequestException('Script stdout must contain exactly one JSON value'));
+  }
+}
+
+function parseStructuredToolError(stderr: string): { message: string; code?: string } | null {
+  const lines = stderr.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i].trim();
+    if (!line.startsWith(STRUCTURED_ERROR_PREFIX)) continue;
+    const parsed = parseToolErrorLine(line.slice(STRUCTURED_ERROR_PREFIX.length));
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+function parseToolErrorLine(json: string): { message: string; code?: string } | null {
+  try {
+    const parsed = JSON.parse(json) as { __lilkaToolError?: { message?: unknown; code?: unknown } };
+    const payload = parsed.__lilkaToolError;
+    if (!payload || typeof payload.message !== 'string' || !payload.message.trim()) return null;
+    return {
+      message: payload.message.trim(),
+      ...(typeof payload.code === 'string' && payload.code ? { code: payload.code } : {}),
+    };
+  } catch {
+    return null;
+  }
 }

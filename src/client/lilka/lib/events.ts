@@ -1,6 +1,9 @@
 /** Custom event name used to request opening the recording setup modal from anywhere in the app. */
 export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
 
+/** Custom event name used to open the top-right notifications popover from anywhere in the app. */
+export const OPEN_NOTIFICATIONS_POPOVER_EVENT = 'lilka:open-notifications-popover';
+
 /** Opens a read-only scratch document in Cowork Monaco. */
 export const OPEN_COWORK_SCRATCH_EVENT = 'lilka:open-cowork-scratch';
 

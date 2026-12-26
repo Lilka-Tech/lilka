@@ -7,9 +7,12 @@ const defaultPrefs = {
   taskFailed: true,
   triggerFailed: true,
   agentMessage: true,
+  conversationReply: true,
+  needsAttention: true,
   improvementProposal: true,
   autoApplyImprovementProposals: false,
   agencyCompleted: true,
+  agencyFailed: true,
   taskReportReady: true,
 };
 
@@ -98,6 +101,45 @@ describe('CreateNotificationUseCase', () => {
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 
     const result = await useCase.execute({ type: NotificationType.TASK_REPORT_READY, title: 'Relatório pronto' });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('respects conversationReply preference', async () => {
+    const repository = { create: mock(() => Promise.resolve(null)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, conversationReply: false })),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({ type: NotificationType.CONVERSATION_REPLY, title: 'Agent finished' });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('respects needsAttention preference', async () => {
+    const repository = { create: mock(() => Promise.resolve(null)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, needsAttention: false })),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({ type: NotificationType.NEEDS_ATTENTION, title: 'Needs approval' });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('respects agencyFailed preference', async () => {
+    const repository = { create: mock(() => Promise.resolve(null)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, agencyFailed: false })),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({ type: NotificationType.AGENCY_FAILED, title: 'Line failed' });
 
     expect(repository.create).not.toHaveBeenCalled();
     expect(result).toBeNull();

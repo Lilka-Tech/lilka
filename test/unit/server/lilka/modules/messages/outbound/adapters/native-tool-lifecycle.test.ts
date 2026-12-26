@@ -45,4 +45,69 @@ describe('native tools share effective lifecycle', () => {
     expect(f.events.map((event) => event.phase)).toEqual(['before', 'after']);
     expect(f.errors).toEqual([]);
   });
+
+  it('unwraps execute_tools single-tool calls, preserves code_mode payloads intact, and forwards isStreamingCall', async () => {
+    const events: any[] = [];
+    const receivedInputs: unknown[] = [];
+    const sink = {
+      execute: async (event: any, state: any) => {
+        events.push({ phase: event.phase, toolName: event.toolName, toolInput: state.toolInput });
+        if (event.phase === 'before' && event.toolName === 'file_read') {
+          return { ...state, toolInput: { ...state.toolInput, rewritten: true } };
+        }
+        return state;
+      },
+    };
+    const adapter = new ToolSetBuilderAdapter({ debug() {}, warn() {} } as any, {} as any, {} as any, undefined, undefined, undefined, {
+      get: (token: any) => (token === ScopedLifecycleSink ? sink : { recordToolError() {} }),
+    } as any);
+    const rawExecute = Object.assign(
+      (input: any) => {
+        receivedInputs.push(input);
+        if (input?.code_mode === true || input?.name === 'create_task') {
+          return (async function* () {
+            yield { progress: input?.code_mode ? 'code' : 'line' };
+            yield { done: true };
+          })();
+        }
+        return Promise.resolve({ ok: true });
+      },
+      {
+        isStreamingCall: (input: any) => Boolean(input?.code_mode === true || input?.name === 'create_task'),
+      },
+    );
+
+    const tools = (adapter as any).withNativeLifecycle(
+      { execute_tools: { execute: rawExecute } },
+      { generationRunId: 'run-b', agentId: 'agent-b', projectId: 'project-b', toolLifecycleOwner: 'native' },
+    );
+
+    // 1. Single-tool async call unwraps toolName and rewraps patched inner args
+    await tools.execute_tools.execute({ name: 'file_read', args: { path: 'a.ts' } }, { toolCallId: 'c1' });
+    expect(receivedInputs[0]).toEqual({ name: 'file_read', args: { path: 'a.ts', rewritten: true } });
+
+    // 2. Code-mode streaming call keeps toolName='execute_tools' and leaves code/code_mode untouched
+    const cmItems: unknown[] = [];
+    for await (const item of tools.execute_tools.execute({ code_mode: true, code: 'return 42;', timeoutMs: 5000 }, { toolCallId: 'c2' })) {
+      cmItems.push(item);
+    }
+    expect(cmItems).toEqual([{ progress: 'code' }, { done: true }]);
+    expect(receivedInputs[1]).toEqual({ code_mode: true, code: 'return 42;', timeoutMs: 5000 });
+
+    // 3. Single-tool streaming call (e.g. create_task) streams through withNativeLifecycle with unwrapped toolName
+    const lineItems: unknown[] = [];
+    for await (const item of tools.execute_tools.execute({ name: 'create_task', args: { lineId: 'l1' } }, { toolCallId: 'c3' })) {
+      lineItems.push(item);
+    }
+    expect(lineItems).toEqual([{ progress: 'line' }, { done: true }]);
+
+    expect(events.map((e) => [e.phase, e.toolName])).toEqual([
+      ['before', 'file_read'],
+      ['after', 'file_read'],
+      ['before', 'execute_tools'],
+      ['after', 'execute_tools'],
+      ['before', 'create_task'],
+      ['after', 'create_task'],
+    ]);
+  });
 });

@@ -17,6 +17,7 @@ import { CurationBatchService } from './domain/services/curation-batch.service';
 import { CurationSourceAccessService } from './domain/services/curation-source-access.service';
 import { CurationTaskToolPolicyService } from './domain/services/curation-task-tool-policy.service';
 import { DotAgentsConsolidationService } from './domain/services/dotagents-consolidation.service';
+import { DotAgentsExternalMemoryImportService } from './domain/services/dotagents-external-memory-import.service';
 import { DotAgentsFileMutex } from './domain/services/dotagents-file-mutex';
 import { DotAgentsMemoryFilesService } from './domain/services/dotagents-memory-files.service';
 import { DotAgentsMemoryScopeService } from './domain/services/dotagents-memory-scope.service';
@@ -126,6 +127,7 @@ import { MemoryEngineRouter } from './inbound/routers/memory-engine.router';
     DotAgentsMemoryFilesService,
     DotAgentsMemoryScopeService,
     DotAgentsConsolidationService,
+    DotAgentsExternalMemoryImportService,
   ],
   exports: [
     NativeMemoryStoreService,
@@ -156,6 +158,7 @@ import { MemoryEngineRouter } from './inbound/routers/memory-engine.router';
     DotAgentsMemoryFilesService,
     DotAgentsMemoryScopeService,
     DotAgentsConsolidationService,
+    DotAgentsExternalMemoryImportService,
   ],
 })
 export class MemoriesModule {}

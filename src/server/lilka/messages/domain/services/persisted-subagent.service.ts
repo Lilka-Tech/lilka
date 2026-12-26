@@ -145,7 +145,6 @@ export class PersistedSubagentService {
           model: { id: input.model.id },
           executionSequence: [{ type: 'model', id: input.model.id }],
           fallbackModelIds: [],
-          fallbackAcpProviderIds: [],
           acpProvider: null,
           acpCommand: null,
           acpArgs: null,

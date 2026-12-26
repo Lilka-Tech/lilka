@@ -51,6 +51,7 @@ export type SubagentToolScope = {
  */
 export type CodeModeToolScope = {
   dispatch?: (name: string, args: Record<string, unknown>, abortSignal?: AbortSignal) => Promise<unknown>;
+  listTools?: () => Promise<string[]>;
   parentToolCallId?: string;
 };
 
@@ -63,11 +64,9 @@ export type ToolExecutionScope = {
   taskId?: string | null;
   runId?: string | null;
   memoryPrincipal?: string | null;
-  /** Active LLM model of the executing turn (primary agent or subagent). */
   activeModel?: AiModelConfig | null;
-  /** Optional support/fast LLM model override for the executing agent/subagent. */
   supportModel?: AiModelConfig | null;
-  /** Agnostic actor identity (primary agent or subagent). */
+  agentModels?: import('@/shared/models/capability-defaults.schema').AgentCapabilityModelsConfig | null;
   actor?: DotAgentsActor | null;
   /** Static fallback workspace root captured for the turn (e.g., checkout/worktree). */
   workspacePath?: string | null;
@@ -80,6 +79,10 @@ export type ToolExecutionScope = {
 export type ToolDefinition = {
   name: string;
   description: string;
+  /** Optional curated tags used by tool discovery search. */
+  tags?: string[];
+  /** Optional alternative names/aliases matched with high priority in tool search. */
+  aliases?: string[];
   /** Explicit effect declaration. Read-only consumers must reject absent values. */
   readOnly?: boolean;
   /** The code-defined description before any user edits. Set by ToolMetadataSyncSeed. */
@@ -96,7 +99,7 @@ export type ToolDefinition = {
   executeIn?: ToolExecuteIn;
   /** Registered from the project's DotAgents files instead of a native provider. */
   dotAgentsManaged?: boolean;
-  /** Exposed to the model directly instead of through the execute_tool proxy (needed for streaming tools). */
+  /** Exposed to the model directly instead of through the execute_tools proxy (needed for streaming tools). */
   directExpose?: boolean;
   /** The executor can return an AsyncIterable of preliminary results followed by the terminal value. */
   streaming?: boolean;
@@ -113,10 +116,23 @@ export const ToolQueryFilterSchema = z.object({
 });
 export type ToolQueryFilter = z.infer<typeof ToolQueryFilterSchema>;
 
+export type ToolSearchFormat = 'summary' | 'typescript' | 'json_schema';
+
 export type ToolSearchResult = {
   name: string;
   description: string;
+  group?: string;
+  requiredArguments?: string[];
   parameters?: ToolParametersSchema;
+  /** Compact TypeScript call signature emitted when format='typescript'. */
+  signature?: string;
+};
+
+export type ToolGroupSummary = {
+  group: string;
+  description: string;
+  toolCount: number;
+  tools: string[];
 };
 
 export const WORKSPACE_TOOL_GROUP = 'workspace';

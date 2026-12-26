@@ -35,19 +35,27 @@ afterEach(async () => {
 });
 
 describe('work right-panel navigation', () => {
-  it('renders a horizontal toolbar without a more menu and keeps the other views on the right when split', async () => {
+  it('renders a horizontal toolbar in fixed order without shifting the active view out of the right group when split', async () => {
     const selected: ReviewAuxiliaryView[] = [];
-    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} split />));
+    await act(async () =>
+      root.render(
+        <ReviewPanelViewToggle view="files" showConversationsOption showTasksOption showChangesOption onViewChange={(view) => selected.push(view)} split />,
+      ),
+    );
     const toolbar = container.querySelector('.lk-work-aux-nav');
     expect(toolbar?.getAttribute('aria-orientation')).toBe('horizontal');
     expect(container.querySelector('.lk-work-aux-more')).toBeNull();
     const groups = [...container.querySelectorAll('.lk-work-aux-group')];
     expect(groups).toHaveLength(1);
     expect([...groups[0]!.querySelectorAll('.lk-work-aux-segment')].map((segment) => segment.getAttribute('data-view'))).toEqual([
+      'conversations',
+      'tasks',
+      'files',
       'changes',
       'terminal',
       'browser',
     ]);
+    expect(groups[0]!.querySelector('[data-view="files"]')?.getAttribute('data-active')).toBe('true');
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Terminal"]')?.click());
     expect(selected).toEqual(['terminal']);
     expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(true);
@@ -126,5 +134,37 @@ describe('work right-panel navigation', () => {
     );
     expect(band?.getAttribute('data-has-tabs')).toBe('false');
     expect(band?.querySelector('.lk-worktree-bar-band__title')?.textContent).toBe('Conversations');
+  });
+
+  it('omits duplicate pinned tabs when docked inside the split top bar (preventing two-level Browser globe tabs)', async () => {
+    await act(async () =>
+      root.render(
+        <WorkPanelTabsHostProvider>
+          <WorkPanelTopTabBar
+            view="browser"
+            ariaLabel="Side panel view"
+            navigation={(middle) => (
+              <ReviewPanelViewToggle view="browser" showConversationsOption showTasksOption showChangesOption onViewChange={() => {}} split middle={middle} />
+            )}
+          />
+          <WorkPanelTabBarPortal
+            dockView="browser"
+            dockActive
+            ariaLabel="Browser tabs"
+            pinnedTab={
+              <div role="tab" data-browser-home-tab="true" aria-selected="false" tabIndex={0}>
+                Home
+              </div>
+            }
+          >
+            <div role="tab" aria-selected="true" tabIndex={0}>
+              localhost
+            </div>
+          </WorkPanelTabBarPortal>
+        </WorkPanelTabsHostProvider>,
+      ),
+    );
+    expect(container.querySelector('[data-browser-home-tab="true"]')).toBeNull();
+    expect(container.querySelector('.lk-work-aux-group [data-view="browser"]')?.getAttribute('data-active')).toBe('true');
   });
 });

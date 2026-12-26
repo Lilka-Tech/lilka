@@ -8,6 +8,7 @@ import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { OPEN_NOTIFICATIONS_POPOVER_EVENT } from '@/client/lilka/lib/events';
 import styles from './command-palette.module.css';
 import type { CommandPaletteApi, PaletteCommand } from './types';
 
@@ -245,11 +246,13 @@ export function DefaultCommandPaletteCommands() {
         run: go(appModePath('settings'), 'settings'),
       },
       {
-        id: 'nav.inbox',
-        label: uiText('commandPalette.nav.inbox'),
+        id: 'nav.notifications',
+        label: uiText('commandPalette.nav.notifications'),
         group: uiText('commandPalette.group.navigate'),
         icon: 'Bell',
-        run: go(projectsHubPath('notifications'), 'inbox'),
+        run: () => {
+          window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_POPOVER_EVENT));
+        },
       },
       {
         id: 'nav.marketplace',
@@ -271,7 +274,7 @@ export function DefaultCommandPaletteCommands() {
         label: uiText('commandPalette.appearance.open'),
         group: uiText('commandPalette.group.appearance'),
         icon: 'Palette',
-        run: go(personalSettingsPath('appearance'), 'settings'),
+        run: go(projectsHubPath('marketplace', 'theme'), 'marketplace'),
       },
       {
         id: 'settings.account',

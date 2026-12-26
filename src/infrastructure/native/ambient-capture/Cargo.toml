@@ -1,0 +1,38 @@
+[package]
+name = "lilka-ambient-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi6", "napi8", "async", "serde-json"] }
+napi-derive = "3"
+png = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+core-foundation = "0.10"
+core-graphics = { version = "0.24", features = ["elcapitan", "highsierra"] }
+cpal = "0.15"
+objc2 = "0.6.4"
+objc2-app-kit = "0.3.2"
+objc2-core-audio = "0.3.2"
+objc2-core-audio-types = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-foundation = "0.3.2"
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+# macOS dyld requires 8-byte aligned LC_SYMTAB stroff; running post-link `strip`
+# removes linker padding when nindirectsyms is odd and breaks dlopen on macOS 27+.
+strip = false
+codegen-units = 1
+opt-level = "z"

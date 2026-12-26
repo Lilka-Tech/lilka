@@ -23,7 +23,7 @@ type AcpCatalogGridProps = {
   isLoading: boolean;
   errorMessage?: string | null;
   installingId: string | null;
-  onInstall: (registryId: string) => void;
+  onInstall: (registryId: string, options?: { createNewInstance?: boolean; profileMode?: 'default' | 'isolated' | 'auth_overlay' }) => void;
   onCustomAgent: () => void;
 };
 
@@ -40,7 +40,11 @@ function distributionLabel(type: AcpCatalogAgent['distributionType']): string {
   }
 }
 
-function toCatalogItem(agent: AcpCatalogAgent, installingId: string | null, onInstall: (registryId: string) => void): ConsoleCatalogGridItem {
+function toCatalogItem(
+  agent: AcpCatalogAgent,
+  installingId: string | null,
+  onInstall: (registryId: string, options?: { createNewInstance?: boolean; profileMode?: 'default' | 'isolated' | 'auth_overlay' }) => void,
+): ConsoleCatalogGridItem {
   const installed = Boolean(agent.installedProviderId);
   const unsupported = agent.distributionType === 'unsupported';
   const busy = installingId === agent.id;
@@ -63,18 +67,33 @@ function toCatalogItem(agent: AcpCatalogAgent, installingId: string | null, onIn
       </>
     ),
     footer: (
-      <Button
-        variant={installed ? 'ghost' : 'primary'}
-        size="sm"
-        disabled={unsupported || busy}
-        title={unsupported ? uiText('console.this.agent.has.no.supported.distribution.for.this.platform.eb12bf') : undefined}
-        onClick={(event) => {
-          event.stopPropagation();
-          onInstall(agent.id);
-        }}
-      >
-        {busy ? uiText('components.installing.199bac') : installed ? uiText('components.reinstall.f6fdf6') : uiText('components.install.ccb19c')}
-      </Button>
+      <>
+        <Button
+          variant={installed ? 'ghost' : 'primary'}
+          size="sm"
+          disabled={unsupported || busy}
+          title={unsupported ? uiText('console.this.agent.has.no.supported.distribution.for.this.platform.eb12bf') : undefined}
+          onClick={(event) => {
+            event.stopPropagation();
+            onInstall(agent.id);
+          }}
+        >
+          {busy ? uiText('components.installing.199bac') : installed ? uiText('components.reinstall.f6fdf6') : uiText('components.install.ccb19c')}
+        </Button>
+        {installed && !unsupported ? (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              onInstall(agent.id, { createNewInstance: true, profileMode: 'isolated' });
+            }}
+          >
+            {uiText('acp.addInstance')}
+          </Button>
+        ) : null}
+      </>
     ),
   };
 }

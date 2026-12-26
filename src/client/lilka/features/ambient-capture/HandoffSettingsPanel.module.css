@@ -1,0 +1,287 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.topologyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.topologyCard[data-ready="false"] {
+  border-color: var(--lk-border-strong);
+}
+
+.topologyHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topologyTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.statusDot[data-tone="ready"] {
+  background: var(--lk-ok, #22c55e);
+}
+
+.statusDot[data-tone="warn"] {
+  background: var(--lk-run, #f59e0b);
+}
+
+.statusDot[data-tone="error"] {
+  background: var(--lk-err, #ef4444);
+}
+
+.statusMeta {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.activePieceList {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+
+.pieceSummary {
+  font-size: 11.5px;
+  color: var(--lk-fg-2);
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+}
+
+.warningList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.warningItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border-strong);
+  background: var(--lk-bg);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lk-fg-2);
+}
+
+.slotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.slotCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  min-width: 0;
+}
+
+.slotCard[data-status="error"],
+.slotCard[data-status="unavailable"] {
+  border-color: color-mix(in oklab, var(--lk-err, #ef4444) 45%, var(--lk-border));
+}
+
+.slotHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slotLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.slotOrigin {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slotFeedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.slotFeedbackText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slotFeedback[data-tone="error"] .slotFeedbackText {
+  color: var(--lk-err, #ef4444);
+}
+
+.slotFeedback[data-tone="ok"] .slotFeedbackText,
+.slotFeedback[data-tone="muted"] .slotFeedbackText {
+  color: var(--lk-fg-3);
+}
+
+.slotActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.slotActionBtn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lk-fg-2);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--lk-border-strong);
+  text-underline-offset: 2px;
+}
+
+.slotActionBtn:hover:not(:disabled),
+.slotActionBtn:focus-visible:not(:disabled) {
+  color: var(--lk-fg);
+  text-decoration-color: var(--lk-fg);
+  outline: none;
+}
+
+.slotActionBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.probeResult {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  font-size: 12px;
+}
+
+.probeResult[data-ok="false"] {
+  border-color: color-mix(in oklab, var(--lk-err, #ef4444) 45%, var(--lk-border));
+}
+
+.probeLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.toolTag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg-2);
+}
+
+.inlineForm {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 34px;
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--lk-fg);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 1px;
+}
+
+.bundleList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bundleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  font-size: 12px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}

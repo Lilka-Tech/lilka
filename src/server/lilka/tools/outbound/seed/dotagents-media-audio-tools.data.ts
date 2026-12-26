@@ -57,6 +57,61 @@ export default defineTool({
 `,
   },
   {
+    slug: 'generate_audio',
+    packSlug: 'media-audio',
+    description:
+      'Generate general audio, music, ambient soundscapes, or sound effects (text-to-audio) from a text prompt using ctx.audio, saving the file into the workspace with an inline player.',
+    tags: ['media', 'audio', 'text-to-audio', 'music', 'sfx'],
+    timeoutMs: 240_000,
+    source: `import { defineTool, z } from '@dotagents/sdk';
+
+export default defineTool({
+  name: 'generate_audio',
+  description:
+    'Generate general audio, music, ambient soundscapes, or sound effects (text-to-audio) from a text prompt using ctx.audio, saving the file into the workspace with an inline player.',
+  pack: 'media-audio',
+  tags: ['media', 'audio', 'text-to-audio', 'music', 'sfx'],
+  timeoutMs: 240_000,
+  input: z.object({
+    prompt: z.string().min(1).describe('Detailed description of the sound, music genre, instruments, mood, or sound effect to generate.'),
+    kind: z.enum(['music', 'sfx', 'ambient', 'auto']).default('auto').describe('Type of audio to generate.'),
+    durationSeconds: z.number().min(1).max(120).optional().describe('Target audio duration in seconds (1-120).'),
+    format: z.enum(['mp3', 'wav', 'flac', 'ogg']).optional().describe('Desired audio output format (default: wav).'),
+    seed: z.number().int().optional().describe('Optional deterministic seed.'),
+    outputPath: z.string().optional().describe('Optional workspace-relative or absolute output file path.'),
+  }),
+  async execute(input, ctx) {
+    if (!ctx.audio) {
+      return {
+        error:
+          'No Audio Generation (text-to-audio) model is configured. Select an audio-generation model (e.g., Hugging Face MusicGen / Stable Audio or Replicate) in Console › Models › Padrões or override it in the Models tab of this tool/pack.',
+        code: 'audio_model_unconfigured',
+      };
+    }
+    const promptWithKind = input.kind === 'auto' ? input.prompt : \`[\${input.kind}] \${input.prompt}\`;
+    const result = await ctx.audio.generateAudio({
+      prompt: promptWithKind,
+      kind: input.kind,
+      ...(input.durationSeconds !== undefined ? { durationSeconds: input.durationSeconds } : {}),
+      ...(input.format ? { format: input.format } : {}),
+      ...(input.seed !== undefined ? { seed: input.seed } : {}),
+      ...(input.outputPath ? { outputPath: input.outputPath } : {}),
+      signal: ctx.signal,
+    });
+    return {
+      __lilka_render: 'media',
+      kind: 'audio',
+      model: result.model,
+      provider: result.provider,
+      prompt: input.prompt,
+      format: result.format,
+      items: [result.audio],
+    };
+  },
+});
+`,
+  },
+  {
     slug: 'analyze_audio',
     packSlug: 'media-audio',
     description:

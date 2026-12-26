@@ -104,6 +104,16 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
     };
   }, [open, updateFloatingStyle]);
 
+  const { customAgents, directAcpAgents } = useMemo(() => {
+    const custom: AgentPickerItem[] = [];
+    const direct: AgentPickerItem[] = [];
+    for (const agent of visibleAgents) {
+      if (agent.type === 'acp_direct') direct.push(agent);
+      else custom.push(agent);
+    }
+    return { customAgents: custom, directAcpAgents: direct };
+  }, [visibleAgents]);
+
   if (compact) {
     return (
       <Inline align="center" className={styles.compactRoot}>
@@ -142,12 +152,32 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
               {uiText('components.agent.unavailable.0f7897')}
             </option>
           )}
-          {visibleAgents.map((agent) => (
-            <option key={agent.id} value={agent.id}>
-              {agent.name}
-              {isAcpAgent(agent) ? ' · ACP' : ''}
-            </option>
-          ))}
+          {directAcpAgents.length > 0 && customAgents.length > 0 ? (
+            <>
+              <optgroup label={uiText('acp.picker.groupAgents')}>
+                {customAgents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                    {isAcpAgent(agent) ? ' · ACP' : ''}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={uiText('acp.picker.groupHarnesses')}>
+                {directAcpAgents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            visibleAgents.map((agent) => (
+              <option key={agent.id} value={agent.id}>
+                {agent.name}
+                {isAcpAgent(agent) ? ' · ACP' : ''}
+              </option>
+            ))
+          )}
         </select>
         <Icon name="Chev" size="sm" className={styles.compactChevron} />
       </Inline>

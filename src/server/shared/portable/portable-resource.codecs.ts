@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import { parsePortableMarkdown, serializePortableMarkdown } from './portable-markdown';
 import {
   type PortableAgencyConfig,
@@ -107,6 +108,15 @@ export const PortableAgentCodec = {
         contextStrategy: context?.strategy,
         agentType: attributes.type,
         executionSequence: attributes.execution_sequence ?? [],
+        hookPack: typeof attributes.hook_pack === 'string' && attributes.hook_pack.trim() ? attributes.hook_pack.trim() : undefined,
+        supportModel:
+          typeof attributes.support_model === 'string' && attributes.support_model.trim()
+            ? attributes.support_model.trim()
+            : normalizeAgentCapabilityModels(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null)?.support,
+        capabilityModels: normalizeAgentCapabilityModels({
+          ...(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null),
+          ...(typeof attributes.support_model === 'string' && attributes.support_model.trim() ? { support: attributes.support_model.trim() } : {}),
+        }),
         decisionGraph: attributes.decision_graph,
         actionSurface: attributes.action_surface,
         generation,
@@ -180,6 +190,13 @@ export const PortableAgentCodec = {
       mcps: Object.keys(mcps).length ? mcps : undefined,
       advisors: config.advisorBindings?.length ? config.advisorBindings : undefined,
       knowledge: config.knowledgeLabRefs?.length ? config.knowledgeLabRefs : undefined,
+      hook_pack: config.hookPack ?? undefined,
+      support_model: config.supportModel ?? config.capabilityModels?.support ?? undefined,
+      capability_models:
+        normalizeAgentCapabilityModels({
+          ...(config.capabilityModels ?? {}),
+          ...(config.supportModel && !config.capabilityModels?.support ? { support: config.supportModel } : {}),
+        }) ?? undefined,
       decision_graph: config.decisionGraph ?? undefined,
       action_surface: config.actionSurface ?? undefined,
     });

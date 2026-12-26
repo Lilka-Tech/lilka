@@ -1,0 +1,267 @@
+version: 1
+
+# Pricing per 1,000,000 tokens in USD.
+# Used identically by test/benchmarks/analyze.ts and Harbor Python adapters.
+models:
+  claude-sonnet-4-5:
+    provider: anthropic
+    tier: workhorse
+    input_per_1m: 3.00
+    cache_read_per_1m: 0.30
+    cache_write_per_1m: 3.75
+    output_per_1m: 15.00
+  claude-opus-4-1:
+    provider: anthropic
+    tier: frontier
+    input_per_1m: 15.00
+    cache_read_per_1m: 1.50
+    cache_write_per_1m: 18.75
+    output_per_1m: 75.00
+  claude-haiku-4-5:
+    provider: anthropic
+    tier: weak
+    input_per_1m: 0.80
+    cache_read_per_1m: 0.08
+    cache_write_per_1m: 1.00
+    output_per_1m: 4.00
+  deepseek-chat:
+    provider: deepseek
+    tier: weak
+    input_per_1m: 0.27
+    cache_read_per_1m: 0.07
+    cache_write_per_1m: 0.27
+    output_per_1m: 1.10
+  deepseek-reasoner:
+    provider: deepseek
+    tier: workhorse
+    input_per_1m: 0.55
+    cache_read_per_1m: 0.14
+    cache_write_per_1m: 0.55
+    output_per_1m: 2.19
+  gpt-5:
+    provider: openai
+    tier: frontier
+    input_per_1m: 1.25
+    cache_read_per_1m: 0.125
+    cache_write_per_1m: 1.25
+    output_per_1m: 10.00
+  gpt-4.1:
+    provider: openai
+    tier: workhorse
+    input_per_1m: 2.00
+    cache_read_per_1m: 0.50
+    cache_write_per_1m: 2.00
+    output_per_1m: 8.00
+  o3:
+    provider: openai
+    tier: frontier
+    input_per_1m: 2.00
+    cache_read_per_1m: 0.50
+    cache_write_per_1m: 2.00
+    output_per_1m: 8.00
+  gemini-2.5-flash-lite:
+    provider: google
+    tier: weak
+    input_per_1m: 0.10
+    cache_read_per_1m: 0.01
+    cache_write_per_1m: 0.10
+    output_per_1m: 0.40
+  gemini-3.5-flash-lite:
+    provider: google
+    tier: weak
+    input_per_1m: 0.10
+    cache_read_per_1m: 0.01
+    cache_write_per_1m: 0.10
+    output_per_1m: 0.40
+  gemini-3-flash-preview:
+    provider: google
+    tier: workhorse
+    input_per_1m: 0.50
+    cache_read_per_1m: 0.05
+    cache_write_per_1m: 0.50
+    output_per_1m: 3.00
+  gemini-3.1-pro-preview:
+    provider: google
+    tier: frontier
+    input_per_1m: 2.00
+    cache_read_per_1m: 0.20
+    cache_write_per_1m: 2.00
+    output_per_1m: 12.00
+
+budget:
+  max_usd_per_task: 2.50
+  max_usd_total: 150.00
+  repeats_k: 3
+  pilot_tasks: 5
+  default_timeout_sec: 900
+
+harnesses:
+  lilka-meta:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/harbor/lilka_agent.py
+    mode: meta
+    self_authoring: true
+    persistence_paths:
+      - .agents/
+    description: Production Lilka CLI (lilkagent) with pure progressive discovery, Code Mode, and natively seeded Lilka Harness Engineer skill.
+  dsh:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/harbor/dsh_agent.py
+    self_authoring: false
+    persistence_paths:
+      - .dsh/
+    description: DeepSeek Shell (@deepseek-ai/dsh) evaluated on the identical model/provider endpoint.
+  claude-code:
+    comparison_group: controlled_same_model
+    adapter: harbor://claude-code
+    self_authoring: false
+    persistence_paths:
+      - CLAUDE.md
+      - .claude/
+    description: Claude Code CLI evaluated under controlled same-model constraints.
+  codex:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/adapters/multi-harness-runner.ts
+    self_authoring: false
+    persistence_paths:
+      - AGENTS.md
+    description: OpenAI Codex CLI evaluated on the identical model via local Responses protocol bridge.
+  opencode:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/adapters/multi-harness-runner.ts
+    self_authoring: false
+    persistence_paths:
+      - AGENTS.md
+      - .opencode/
+    description: OpenCode CLI evaluated on the identical model via local OpenAI-compatible protocol bridge.
+  gemini-cli:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/adapters/multi-harness-runner.ts
+    harbor_agent: gemini-cli
+    self_authoring: false
+    persistence_paths:
+      - .gemini/
+    description: Google Gemini CLI (@google/gemini-cli) evaluated natively via GEMINI_API_KEY in headless JSON mode.
+  aider:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/adapters/multi-harness-runner.ts
+    harbor_agent: aider
+    self_authoring: false
+    persistence_paths:
+      - .aider.conf.yml
+    description: Aider CLI evaluated on the identical model via local OpenAI-compatible protocol bridge.
+  goose:
+    comparison_group: controlled_same_model
+    adapter: test/benchmarks/adapters/multi-harness-runner.ts
+    harbor_agent: goose
+    self_authoring: false
+    persistence_paths:
+      - .goose/
+    description: Block Goose CLI evaluated on the identical model via local OpenAI-compatible protocol bridge.
+  openhands:
+    comparison_group: controlled_same_model
+    adapter: harbor://openhands
+    harbor_agent: openhands
+    self_authoring: false
+    persistence_paths:
+      - .openhands/
+    description: OpenHands CLI/SDK evaluated via Harbor built-in adapter under controlled same-model constraints.
+  cline:
+    comparison_group: controlled_same_model
+    adapter: harbor://cline-cli
+    harbor_agent: cline-cli
+    self_authoring: false
+    persistence_paths:
+      - .clinerules/
+    description: Cline CLI evaluated via Harbor built-in adapter under controlled same-model constraints.
+  cursor-cli:
+    comparison_group: end_to_end_product
+    adapter: harbor://cursor-cli
+    self_authoring: false
+    persistence_paths:
+      - .cursor/rules/
+    description: Cursor CLI evaluated in the end-to-end product cohort (couples harness, indexing, and routing).
+
+layers:
+  layer1_harbor:
+    description: Single-task standardized evaluations executed via Harbor.
+    datasets:
+      terminal-bench@2.0:
+        unrestricted_fs: true
+        timeout_sec: 1200
+        repeats_k: 3
+      terminal-bench@2.0-hard:
+        harbor_dataset: terminal-bench@2.0
+        manifest: test/benchmarks/harbor/manifests/terminal-bench-2.0-hard.json
+        unrestricted_fs: true
+        timeout_sec: 1200
+        repeats_k: 3
+      swe-bench-verified:
+        unrestricted_fs: false
+        timeout_sec: 900
+        repeats_k: 3
+      swe-bench-pro-public-hard:
+        harbor_dataset: swebenchpro@1.0
+        manifest: test/benchmarks/harbor/manifests/swe-bench-pro-hard.json
+        unrestricted_fs: false
+        timeout_sec: 1200
+        repeats_k: 3
+      featurebench-subset:
+        harbor_dataset: featurebench-lite@1.0
+        manifest: test/benchmarks/harbor/manifests/featurebench-subset.json
+        unrestricted_fs: false
+        timeout_sec: 1200
+        repeats_k: 3
+    harnesses:
+      - lilka-meta
+      - dsh
+      - claude-code
+      - codex
+      - opencode
+      - gemini-cli
+      - aider
+      - goose
+      - openhands
+      - cline
+      - cursor-cli
+  layer2_stateful:
+    description: Sequential multi-task amortization in a single persistent workspace (t = 1..N).
+    runner: test/benchmarks/suites/stateful/runner.ts
+    datasets:
+      hard-stateful:
+        suite: test/benchmarks/suites/hard-stateful/suite.ts
+        tasks: 6
+        dual_score: false
+      hard-stateful-v2:
+        suite: test/benchmarks/suites/hard-stateful-v2/suite.ts
+        tasks: 10
+        dual_score: true
+    symmetric_persistence:
+      lilka-meta:
+        - .agents/
+      dsh:
+        - .dsh/
+      claude-code:
+        - CLAUDE.md
+        - .claude/
+      codex:
+        - AGENTS.md
+      opencode:
+        - AGENTS.md
+        - .opencode/
+      gemini-cli:
+        - .gemini/
+      aider:
+        - .aider.conf.yml
+      goose:
+        - .goose/
+      openhands:
+        - .openhands/
+      cline:
+        - .clinerules/
+      cursor-cli:
+        - .cursor/rules/
+  layer3_invariants:
+    description: Multi-constraint deterministic invariant checks and false-positive completion detection.
+    runner: test/benchmarks/suites/invariants/runner.ts
+    sample_suite: test/benchmarks/suites/invariants/sample-suite.json

@@ -45,34 +45,34 @@ describe('Code tools integration (ast, file-edit, grep, lsp, project-structure)'
     await harness?.close();
   });
 
-  it('ast_grep finds AST matches or reports missing sg cleanly', async () => {
+  it('ast_grep finds AST matches or rejects cleanly when sg is missing', async () => {
     harness.workspace.writeFile('code-fixtures/ast.ts', 'function foo() { console.log("hello"); }\nfoo();');
     const tool = getTool('ast_grep');
-    const result = await tool.execute({ pattern: 'console.log($A)', path: fixturesDir });
-    expect(typeof result).toBe('string');
     if (hasSg) {
+      const result = await tool.execute({ pattern: 'console.log($A)', path: fixturesDir });
+      expect(typeof result).toBe('string');
       expect(result).toContain('console.log("hello")');
     } else {
-      expect(result).toContain('not installed');
+      await expect(tool.execute({ pattern: 'console.log($A)', path: fixturesDir })).rejects.toThrow(/not installed/i);
     }
   });
 
-  it('ast_edit performs dry-run and real AST replacements (or reports missing sg cleanly)', async () => {
+  it('ast_edit performs dry-run and real AST replacements (or rejects cleanly when sg is missing)', async () => {
     const fixturePath = harness.workspace.writeFile('code-fixtures/edit-ast.ts', 'console.log("test");');
     const tool = getTool('ast_edit');
-    const dryResult = await tool.execute({ pattern: 'console.log($A)', replacement: 'console.error($A)', path: fixturePath, dryRun: true });
-    expect(typeof dryResult).toBe('string');
     if (hasSg) {
+      const dryResult = await tool.execute({ pattern: 'console.log($A)', replacement: 'console.error($A)', path: fixturePath, dryRun: true });
+      expect(typeof dryResult).toBe('string');
       expect(dryResult).toContain('- console.log("test");');
       expect(dryResult).toContain('+ console.error("test");');
-    } else {
-      expect(dryResult).toContain('not installed');
-    }
 
-    await tool.execute({ pattern: 'console.log($A)', replacement: 'console.error($A)', path: fixturePath, dryRun: false });
-    if (hasSg) {
+      await tool.execute({ pattern: 'console.log($A)', replacement: 'console.error($A)', path: fixturePath, dryRun: false });
       const content = await fs.readFile(fixturePath, 'utf8');
       expect(content).toContain('console.error("test");');
+    } else {
+      await expect(tool.execute({ pattern: 'console.log($A)', replacement: 'console.error($A)', path: fixturePath, dryRun: true })).rejects.toThrow(
+        /not installed/i,
+      );
     }
   });
 

@@ -47,4 +47,18 @@ describe('StreamIdlePauseTracker', () => {
     tracker.exit(runId);
     expect(tracker.isPaused(runId)).toBe(false);
   });
+
+  test('observeStreamChunk pauses on tool-call and resumes on tool-result or tool-error', () => {
+    const tracker = new StreamIdlePauseTracker();
+    const runId = 'run-5';
+    tracker.observeStreamChunk(runId, { type: 'text-delta' });
+    expect(tracker.isPaused(runId)).toBe(false);
+    tracker.observeStreamChunk(runId, { type: 'tool-call', toolCallId: 'call-1' });
+    tracker.observeStreamChunk(runId, { type: 'tool-call', toolCallId: 'call-2' });
+    expect(tracker.isPaused(runId)).toBe(true);
+    tracker.observeStreamChunk(runId, { type: 'tool-result', toolCallId: 'call-1' });
+    expect(tracker.isPaused(runId)).toBe(true);
+    tracker.observeStreamChunk(runId, { type: 'tool-error', toolCallId: 'call-2' });
+    expect(tracker.isPaused(runId)).toBe(false);
+  });
 });

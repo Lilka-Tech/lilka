@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import {
+  filterFreeCatalogPayload,
+  getCuratedFreeModelSpec,
+  getFreeProviderCatalogRule,
+} from '@/server/lilka/providers/domain/services/free-provider-catalog.config';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import type { ProviderSeedConfig } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
@@ -14,10 +19,17 @@ import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ModelsRepository } from '../../domain/repositories/models.repository';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
+import {
+  buildHuggingFaceModelPatch,
+  extractHuggingFaceRouterModels,
+  fetchHuggingFaceHubTaskModels,
+  type HuggingFaceDiscoveredModelMeta,
+  resolveHuggingFaceRouterBaseUrl,
+} from './huggingface-catalog.helper';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
 
-const WHISPER_LOCAL_MODEL_NAMES = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
+const WHISPER_LOCAL_MODEL_NAMES = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3', 'cohere_transcribe_2'] as const;
 
 @Injectable()
 export class ModelsSeed {
@@ -96,112 +108,181 @@ export class ModelsSeed {
       });
     }
 
+    if (ProviderClassifier.hasUnconfiguredBaseUrlTemplate(providerConfig.baseUrl)) {
+      return ResultHelper.execute(async () => {
+        this.logger.debug(`Skipping ${providerConfig.name} model sync: baseUrl still contains an unconfigured template placeholder`);
+      });
+    }
+
     this.logger.info(`Fetching models from ${providerConfig.name} API...`);
 
     return ResultHelper.execute(async () => {
       const authConfig = this.buildProviderAuth(providerConfig, apiKey);
-      const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey);
-      if (discoveredModelNames === null) {
+      const discovered = await this.fetchProviderModels(providerConfig, authConfig.headers, authConfig.query, apiKey);
+      if (discovered === null) {
         return;
       }
 
-      this.logger.info(`Found ${discoveredModelNames.length} models for ${providerConfig.name}, syncing...`);
+      this.logger.info(`Found ${discovered.names.length} models for ${providerConfig.name}, syncing...`);
 
-      const syncResult = await this.syncProviderModelsUseCase.execute(providerId, discoveredModelNames, providerConfig.name);
+      const syncResult = await this.syncProviderModelsUseCase.execute(providerId, discovered.names, providerConfig.name);
 
       this.logger.info(
         `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
       );
 
-      // Enrich models with provider-specific metadata (context window, capabilities, etc.)
-      await this.enrichModelsMetadata(providerId, providerConfig);
+      // Enrich models with provider-specific metadata (context window, capabilities, free pricing, HF pipeline_tag)
+      await this.enrichModelsMetadata(providerId, providerConfig, discovered.metadata, discovered.huggingFaceMetadata);
     });
   }
 
   /** No inference: prove this endpoint distinguishes candidate from random invalid auth. */
   async testCandidateAuthentication(providerConfig: ProviderSeedConfig, apiKey: string): Promise<boolean> {
-    // Existing custom credentials would mask the candidate, so cannot prove it.
-    if (providerConfig.authFields?.some((field) => field.value.trim())) return false;
-    if (providerConfig.name === ProviderName.TYPESAFE || ProviderClassifier.isLocal(providerConfig.name)) return false;
-    let endpoint = `${providerConfig.baseUrl}/models`;
-    const isOpenRouter = providerConfig.name === ProviderName.OPENROUTER;
-    if (isOpenRouter) {
-      try {
-        const base = new URL(providerConfig.baseUrl);
-        if (
-          base.origin !== 'https://openrouter.ai' ||
-          base.pathname.replace(/\/$/, '') !== '/api/v1' ||
-          base.username ||
-          base.password ||
-          base.search ||
-          base.hash
-        )
-          return false;
-        endpoint = new URL('key', `${base.href.replace(/\/$/, '')}/`).href;
-      } catch {
-        return false;
-      }
+    if (!this.canProbeCandidateAuth(providerConfig)) return false;
+
+    const catalogRule = getFreeProviderCatalogRule(providerConfig.name);
+    if (catalogRule?.skipModelsFetch) {
+      return this.probeChatAuthDifferentiation(providerConfig, apiKey, catalogRule.staticModels?.[0]?.id ?? 'probe');
     }
-    const probe = async (key: string) => {
-      const auth = this.buildProviderAuth(providerConfig, key);
-      const query = {
-        ...(providerConfig.name === ProviderName.GOOGLE ? { key } : {}),
-        ...(auth.query ?? {}),
-      };
-      const [response, error] = await this.httpPort.get({
-        url: endpoint,
-        headers: auth.headers,
-        query: Object.keys(query).length ? query : undefined,
-        timeout: 8000,
-        failureLogLevel: 'debug',
-      });
-      if (error || !response) return null;
-      if (isOpenRouter && response.statusCode === 200) {
-        const body = this.asRecord(response.body);
-        if (!body || !this.asRecord(body.data)) return null;
-      }
-      return response.statusCode;
-    };
+
+    const endpoint = this.resolveCandidateProbeEndpoint(providerConfig);
+    if (!endpoint) return false;
+
     try {
-      const candidateStatus = await probe(apiKey);
-      if (candidateStatus !== 200) return false;
-      const invalidStatus = await probe(`lilka-invalid-${randomUUID()}`);
-      return invalidStatus === 401 || invalidStatus === 403;
+      return await this.runModelsAuthProbe(providerConfig, endpoint, apiKey, catalogRule);
     } catch {
       return false;
     }
   }
 
+  private canProbeCandidateAuth(providerConfig: ProviderSeedConfig): boolean {
+    if (providerConfig.authFields?.some((field) => field.value.trim())) return false;
+    if (providerConfig.name === ProviderName.TYPESAFE || ProviderClassifier.isLocal(providerConfig.name)) return false;
+    return !ProviderClassifier.isKeylessFreeApi(providerConfig.name) && !ProviderClassifier.hasUnconfiguredBaseUrlTemplate(providerConfig.baseUrl);
+  }
+
+  private resolveCandidateProbeEndpoint(providerConfig: ProviderSeedConfig): string | null {
+    if (providerConfig.name !== ProviderName.OPENROUTER) return `${providerConfig.baseUrl}/models`;
+    try {
+      const base = new URL(providerConfig.baseUrl);
+      const validOrigin = base.origin === 'https://openrouter.ai' && base.pathname.replace(/\/$/, '') === '/api/v1';
+      if (!validOrigin || base.username || base.password || base.search || base.hash) return null;
+      return new URL('key', `${base.href.replace(/\/$/, '')}/`).href;
+    } catch {
+      return null;
+    }
+  }
+
+  private async probeGetEndpointStatus(providerConfig: ProviderSeedConfig, endpoint: string, key: string): Promise<number | null> {
+    const auth = this.buildProviderAuth(providerConfig, key);
+    const query = this.buildModelsQuery(providerConfig.name, auth.query, providerConfig.name === ProviderName.GOOGLE ? key : undefined);
+    const [response, error] = await this.httpPort.get({
+      url: endpoint,
+      headers: auth.headers,
+      query,
+      timeout: 8000,
+      failureLogLevel: 'debug',
+    });
+    if (error || !response) return null;
+    if (providerConfig.name === ProviderName.OPENROUTER && response.statusCode === 200) {
+      return this.asRecord(this.asRecord(response.body)?.data) ? 200 : null;
+    }
+    return response.statusCode;
+  }
+
+  private isAuthRejected(status: number | null): boolean {
+    return status === 401 || status === 403;
+  }
+
+  private runPublicCatalogFallbackProbe(
+    providerConfig: ProviderSeedConfig,
+    apiKey: string,
+    catalogRule: ReturnType<typeof getFreeProviderCatalogRule>,
+  ): Promise<boolean> {
+    if (!catalogRule?.publicModelsCatalog) return Promise.resolve(false);
+    return this.probeChatAuthDifferentiation(providerConfig, apiKey, catalogRule.staticModels?.[0]?.id ?? 'probe');
+  }
+
+  private async runModelsAuthProbe(
+    providerConfig: ProviderSeedConfig,
+    endpoint: string,
+    apiKey: string,
+    catalogRule: ReturnType<typeof getFreeProviderCatalogRule>,
+  ): Promise<boolean> {
+    const candidateStatus = await this.probeGetEndpointStatus(providerConfig, endpoint, apiKey);
+    if (this.isAuthRejected(candidateStatus)) return false;
+    if (candidateStatus !== 200) return this.runPublicCatalogFallbackProbe(providerConfig, apiKey, catalogRule);
+
+    const invalidStatus = await this.probeGetEndpointStatus(providerConfig, endpoint, `lilka-invalid-${randomUUID()}`);
+    if (this.isAuthRejected(invalidStatus)) return true;
+    return invalidStatus === 200 ? this.runPublicCatalogFallbackProbe(providerConfig, apiKey, catalogRule) : false;
+  }
+
+  /**
+   * For OpenAI-compatible providers whose `/models` catalog is public (or absent),
+   * submit an empty-messages chat payload so auth middleware still runs without
+   * triggering model inference or token consumption.
+   */
+  private async probeChatAuthDifferentiation(providerConfig: ProviderSeedConfig, apiKey: string, modelId: string): Promise<boolean> {
+    if (typeof this.httpPort.post !== 'function') return false;
+    const endpoint = `${providerConfig.baseUrl.replace(/\/$/, '')}/chat/completions`;
+    const postProbe = async (key: string) => {
+      const auth = this.buildProviderAuth(providerConfig, key);
+      const [response, error] = await this.httpPort.post({
+        url: endpoint,
+        headers: auth.headers,
+        query: auth.query,
+        // biome-ignore lint/style/useNamingConvention: OpenAI chat completions API schema
+        body: { model: modelId, messages: [], max_tokens: 1 },
+        timeout: 8000,
+        failureLogLevel: 'debug',
+      });
+      return error || !response ? null : response.statusCode;
+    };
+    const candidateStatus = await postProbe(apiKey);
+    if (candidateStatus === null || ![200, 400, 422].includes(candidateStatus)) return false;
+    const invalidStatus = await postProbe(`lilka-invalid-${randomUUID()}`);
+    return invalidStatus === 401 || invalidStatus === 403;
+  }
+
   async testProviderConnection(providerConfig: ProviderSeedConfig, apiKey?: string): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
-    const hasConfiguredAuth = Boolean(apiKey?.trim()) || (providerConfig.authFields?.some((field) => field.value.trim()) ?? false);
-    const isLocal = ProviderClassifier.isLocal(providerConfig.name);
+    const preflightError = this.validateConnectionPreflight(providerConfig, apiKey);
+    if (preflightError) return { ok: false, error: preflightError };
+    if (providerConfig.name === ProviderName.TYPESAFE) return this.testTypesafeConnection(apiKey);
+    if (providerConfig.name === ProviderName.WHISPER_LOCAL) return { ok: true, modelCount: WHISPER_LOCAL_MODEL_NAMES.length };
 
-    if (!hasConfiguredAuth && !isLocal && ProviderClassifier.needsApiKey(providerConfig.name)) {
-      return {
-        ok: false,
-        error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields'),
-      };
-    }
-
-    if (providerConfig.name === ProviderName.TYPESAFE) {
-      return this.testTypesafeConnection(apiKey);
-    }
-
-    if (providerConfig.name === ProviderName.WHISPER_LOCAL) {
-      return { ok: true, modelCount: WHISPER_LOCAL_MODEL_NAMES.length };
-    }
+    const staticResult = await this.testStaticCatalogConnection(providerConfig, apiKey);
+    if (staticResult) return staticResult;
 
     const authConfig = this.buildProviderAuth(providerConfig, apiKey);
     let diagnostic = 'Não foi possível acessar o endpoint de modelos do provider.';
-    const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey, (message) => {
+    const discovered = await this.fetchProviderModels(providerConfig, authConfig.headers, authConfig.query, apiKey, (message) => {
       diagnostic = message;
     });
+    return discovered === null ? { ok: false, error: diagnostic } : { ok: true, modelCount: discovered.names.length };
+  }
 
-    if (discoveredModelNames === null) {
-      return { ok: false, error: diagnostic };
+  private validateConnectionPreflight(providerConfig: ProviderSeedConfig, apiKey?: string): string | null {
+    if (ProviderClassifier.hasUnconfiguredBaseUrlTemplate(providerConfig.baseUrl)) {
+      return 'Configure a URL base completa do provedor antes de testar a conexão.';
     }
+    const hasConfiguredAuth = Boolean(apiKey?.trim()) || (providerConfig.authFields?.some((field) => field.value.trim()) ?? false);
+    if (!hasConfiguredAuth && !ProviderClassifier.isLocal(providerConfig.name) && ProviderClassifier.needsApiKey(providerConfig.name)) {
+      return serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields');
+    }
+    return null;
+  }
 
-    return { ok: true, modelCount: discoveredModelNames.length };
+  private async testStaticCatalogConnection(
+    providerConfig: ProviderSeedConfig,
+    apiKey?: string,
+  ): Promise<{ ok: true; modelCount: number } | { ok: false; error: string } | null> {
+    const catalogRule = getFreeProviderCatalogRule(providerConfig.name);
+    if (!catalogRule?.skipModelsFetch || !apiKey?.trim()) return null;
+    const valid = await this.probeChatAuthDifferentiation(providerConfig, apiKey.trim(), catalogRule.staticModels?.[0]?.id ?? 'probe');
+    return valid
+      ? { ok: true, modelCount: catalogRule.staticModels?.length ?? 0 }
+      : { ok: false, error: 'Autenticação recusada. Revise as credenciais configuradas.' };
   }
 
   private async testTypesafeConnection(apiKey?: string): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
@@ -277,31 +358,124 @@ export class ModelsSeed {
     };
   }
 
-  private async fetchProviderModelNames(
+  private buildStaticProviderModels(rule: ReturnType<typeof getFreeProviderCatalogRule>): DiscoveredProviderModels {
+    const metadata = new Map<string, DiscoveredFreeModelMetadata>();
+    const specs = rule?.staticModels ?? [];
+    for (const spec of specs) {
+      metadata.set(spec.id, { contextWindow: spec.contextWindow, free: true });
+    }
+    return { names: specs.map((spec) => spec.id), metadata };
+  }
+
+  private fallbackStaticModels(rule: ReturnType<typeof getFreeProviderCatalogRule>): DiscoveredProviderModels | null {
+    return rule?.allowStaticFallback && rule.staticModels?.length ? this.buildStaticProviderModels(rule) : null;
+  }
+
+  private buildModelsQuery(providerName: string, queryAuth?: Record<string, string>, apiKey?: string): Record<string, string> | undefined {
+    const query = {
+      ...(providerName === ProviderName.GOOGLE && apiKey ? { key: apiKey } : {}),
+      ...(queryAuth ?? {}),
+    };
+    return Object.keys(query).length ? query : undefined;
+  }
+
+  private async fetchProviderModels(
     providerConfig: ProviderSeedConfig,
     headers: Record<string, string>,
     queryAuth?: Record<string, string>,
     apiKey?: string,
     onFailure?: (message: string) => void,
-  ): Promise<string[] | null> {
+  ): Promise<DiscoveredProviderModels | null> {
+    const rule = getFreeProviderCatalogRule(providerConfig.name);
+    if (rule?.skipModelsFetch) return this.buildStaticProviderModels(rule);
     if (providerConfig.name === ProviderName.REPLICATE) {
-      return this.fetchReplicateModelNames(providerConfig, headers, onFailure);
+      const names = await this.fetchReplicateModelNames(providerConfig, headers, onFailure);
+      return names === null ? null : { names, metadata: new Map() };
     }
+    if (providerConfig.name === ProviderName.HUGGINGFACE) {
+      return this.fetchHuggingFaceModels(providerConfig, headers, onFailure);
+    }
+    return this.fetchStandardProviderModels(providerConfig, rule, headers, queryAuth, apiKey, onFailure);
+  }
 
-    const query = {
-      ...(providerConfig.name === ProviderName.GOOGLE && apiKey ? { key: apiKey } : {}),
-      ...(queryAuth ?? {}),
-    };
-    const url = `${providerConfig.baseUrl}/models`;
-    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, Object.keys(query).length ? query : undefined, onFailure);
-    if (!response) return null;
+  private async fetchStandardProviderModels(
+    providerConfig: ProviderSeedConfig,
+    rule: ReturnType<typeof getFreeProviderCatalogRule>,
+    headers: Record<string, string>,
+    queryAuth?: Record<string, string>,
+    apiKey?: string,
+    onFailure?: (message: string) => void,
+  ): Promise<DiscoveredProviderModels | null> {
+    const url = rule?.modelsUrl ?? `${providerConfig.baseUrl}/models`;
+    const query = this.buildModelsQuery(providerConfig.name, queryAuth, apiKey);
+    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, query, onFailure);
+    if (!response) return this.fallbackStaticModels(rule);
 
     const payload = this.asRecord(response);
     if (!payload || !Array.isArray(payload.data ?? payload.models)) {
+      const fallback = this.fallbackStaticModels(rule);
+      if (fallback) return fallback;
       onFailure?.('Resposta inválida: o endpoint não retornou uma lista de modelos.');
       return null;
     }
-    return this.extractProviderModelNames(providerConfig.name, response);
+    return this.extractDiscoveredModels(providerConfig.name, rule, response);
+  }
+
+  private extractDiscoveredModels(providerName: string, rule: ReturnType<typeof getFreeProviderCatalogRule>, response: unknown): DiscoveredProviderModels {
+    const metadata = new Map<string, DiscoveredFreeModelMetadata>();
+    if (rule?.filterOnSync) {
+      const filtered = filterFreeCatalogPayload(providerName, response) ?? [];
+      if (filtered.length === 0) {
+        const fallback = this.fallbackStaticModels(rule);
+        if (fallback) return fallback;
+      }
+      for (const entry of filtered) {
+        metadata.set(entry.id, { contextWindow: entry.contextWindow, free: true });
+      }
+      return { names: filtered.map((entry) => entry.id), metadata };
+    }
+
+    const names = this.extractProviderModelNames(providerName, response);
+    for (const name of names) {
+      const spec = getCuratedFreeModelSpec(providerName, name);
+      if (spec) metadata.set(name, { contextWindow: spec.contextWindow, free: true });
+    }
+    return { names, metadata };
+  }
+
+  private async fetchHuggingFaceModels(
+    providerConfig: ProviderSeedConfig,
+    headers: Record<string, string>,
+    onFailure?: (message: string) => void,
+  ): Promise<DiscoveredProviderModels | null> {
+    const routerBase = resolveHuggingFaceRouterBaseUrl(providerConfig.baseUrl);
+    const routerResponse = await this.requestProviderEndpoint(providerConfig.name, `${routerBase}/models`, headers, undefined, onFailure);
+    if (!routerResponse) return null;
+
+    const routerExtracted = extractHuggingFaceRouterModels(routerResponse);
+    const huggingFaceMetadata = new Map<string, HuggingFaceDiscoveredModelMeta>(routerExtracted.metadata);
+    const hubTaskModels = await fetchHuggingFaceHubTaskModels(this.httpPort, headers);
+    const allNames = new Set<string>(routerExtracted.names);
+
+    for (const [modelId, meta] of hubTaskModels) {
+      allNames.add(modelId);
+      const existing = huggingFaceMetadata.get(modelId);
+      huggingFaceMetadata.set(modelId, {
+        ...existing,
+        ...(meta.pipelineTag ? { pipelineTag: meta.pipelineTag } : {}),
+      });
+    }
+
+    if (allNames.size === 0) {
+      onFailure?.('Resposta inválida: o endpoint não retornou uma lista de modelos.');
+      return null;
+    }
+
+    return {
+      names: [...allNames],
+      metadata: new Map(),
+      huggingFaceMetadata,
+    };
   }
 
   private async fetchReplicateModelNames(
@@ -464,11 +638,57 @@ export class ModelsSeed {
     return value as Record<string, unknown>;
   }
 
-  private async enrichModelsMetadata(providerId: string, providerConfig: ProviderSeedConfig): Promise<void> {
+  private async enrichModelsMetadata(
+    providerId: string,
+    providerConfig: ProviderSeedConfig,
+    discoveredMetadata?: Map<string, DiscoveredFreeModelMetadata>,
+    huggingFaceMetadata?: Map<string, HuggingFaceDiscoveredModelMeta>,
+  ): Promise<void> {
     if (providerConfig.name === ProviderName.LMSTUDIO) {
       await this.enrichLmStudioModels(providerId, providerConfig);
     }
-    // Other local providers (ollama, etc.) can be added here in the future
+    if (discoveredMetadata?.size) {
+      await this.enrichFreeCatalogModels(providerId, discoveredMetadata);
+    }
+    if (huggingFaceMetadata?.size) {
+      await this.enrichHuggingFaceModels(providerId, huggingFaceMetadata);
+    }
+  }
+
+  private async enrichHuggingFaceModels(providerId: string, huggingFaceMetadata: Map<string, HuggingFaceDiscoveredModelMeta>): Promise<void> {
+    const existingModels = await this.modelsRepository.findByProvider(providerId);
+    let enriched = 0;
+    for (const model of existingModels) {
+      const patch = buildHuggingFaceModelPatch(model, huggingFaceMetadata.get(model.name));
+      if (!patch) continue;
+      await this.modelsRepository.update(model.id, patch);
+      enriched += 1;
+    }
+    if (enriched > 0) {
+      this.logger.info(`Enriched ${enriched} Hugging Face models with pipeline_tag and modalities`);
+    }
+  }
+
+  private async enrichFreeCatalogModels(providerId: string, discoveredMetadata: Map<string, DiscoveredFreeModelMetadata>): Promise<void> {
+    const existingModels = await this.modelsRepository.findByProvider(providerId);
+    for (const model of existingModels) {
+      const update = this.buildFreeMetadataPatch(model, discoveredMetadata.get(model.name));
+      if (update) await this.modelsRepository.update(model.id, update);
+    }
+  }
+
+  private buildFreeMetadataPatch(
+    model: { contextWindow?: number | null; pricePerMTokensIn?: number | null; pricePerMTokensOut?: number | null },
+    meta?: DiscoveredFreeModelMetadata,
+  ): Partial<{ contextWindow: number; pricePerMTokensIn: number; pricePerMTokensOut: number }> | null {
+    if (!meta) return null;
+    const patch: Partial<{ contextWindow: number; pricePerMTokensIn: number; pricePerMTokensOut: number }> = {};
+    if (meta.contextWindow && !(model.contextWindow && model.contextWindow > 0)) patch.contextWindow = meta.contextWindow;
+    if (meta.free && model.pricePerMTokensIn == null && model.pricePerMTokensOut == null) {
+      patch.pricePerMTokensIn = 0;
+      patch.pricePerMTokensOut = 0;
+    }
+    return Object.keys(patch).length ? patch : null;
   }
 
   private async enrichLmStudioModels(providerId: string, providerConfig: ProviderSeedConfig): Promise<void> {
@@ -542,6 +762,17 @@ export class ModelsSeed {
       this.logger.info(`Enriched ${enriched} LM Studio models with native metadata (context window, capabilities)`);
     }
   }
+}
+
+interface DiscoveredFreeModelMetadata {
+  contextWindow?: number;
+  free: boolean;
+}
+
+interface DiscoveredProviderModels {
+  names: string[];
+  metadata: Map<string, DiscoveredFreeModelMetadata>;
+  huggingFaceMetadata?: Map<string, HuggingFaceDiscoveredModelMeta>;
 }
 
 interface ReplicateModelsResponse {

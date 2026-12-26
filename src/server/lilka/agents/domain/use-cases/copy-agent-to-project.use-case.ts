@@ -253,8 +253,8 @@ export class CopyAgentToProjectUseCase {
         injectUserMemory: source.injectUserMemory,
         // Portable definition only: logical requirements, no credentials or local bindings.
         ...(source.ioProfile ? { ioProfile: structuredClone(source.ioProfile) } : {}),
+        ...(source.capabilityModels ? { capabilityModels: structuredClone(source.capabilityModels) } : {}),
         fallbackModelIds: source.fallbackModelIds,
-        fallbackAcpProviderIds: source.fallbackAcpProviderIds,
         executionSequence: source.executionSequence,
         temperature: source.temperature,
         topP: source.topP,

@@ -13,6 +13,11 @@ import { TaskEntity } from '../../domain/entities/task.entity';
 import { TaskRepository } from '../../domain/repositories/task.repository';
 import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../../domain/types/task.types';
 
+function normalizeOptionalTitle(title: string | null | undefined): string | null {
+  const trimmed = typeof title === 'string' ? title.trim() : '';
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 @Injectable()
 export class TaskRepositoryAdapter implements TaskRepository {
   constructor(
@@ -66,6 +71,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
         'id',
         'type',
         'status',
+        'title',
         'input',
         'output',
         'agencyId',
@@ -218,6 +224,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     const task = this.repo.create({
       ...(data.id ? { id: data.id } : {}),
       type: data.type,
+      title: normalizeOptionalTitle(data.title),
       input: data.input ?? '',
       agencyId: data.agencyId as string,
       projectId: data.projectId ?? null,
@@ -255,6 +262,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       this.repo.create({
         ...(input.id ? { id: input.id } : {}),
         type: input.type,
+        title: normalizeOptionalTitle(input.title),
         input: input.input ?? '',
         agencyId: input.agencyId as string,
         projectId: input.projectId ?? null,
@@ -373,7 +381,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       status,
       ...(output !== undefined ? { output } : {}),
       ...(status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED
-        ? { executionRunnerId: null, executionHeartbeatAt: null }
+        ? { executionRunnerId: null, executionHeartbeatAt: null, pendingHumanGate: null, pendingResumeRoute: null }
         : {}),
     };
     if (this.repo.manager) {
@@ -444,6 +452,30 @@ export class TaskRepositoryAdapter implements TaskRepository {
       .execute();
   }
 
+  async claimHumanGateResolution(
+    id: string,
+    patch: Pick<TaskUpdateData, 'stepId' | 'completedStepIds' | 'stepExecutions' | 'pendingResumeRoute'>,
+  ): Promise<boolean> {
+    return this.withAuthorizedExecutionLease(id, async (repository) => {
+      const result = await repository
+        .createQueryBuilder()
+        .update(TaskEntity)
+        .set({
+          status: TaskStatus.PENDING,
+          stepId: patch.stepId ?? null,
+          completedStepIds: patch.completedStepIds ?? [],
+          stepExecutions: patch.stepExecutions ?? [],
+          pendingHumanGate: null,
+          pendingResumeRoute: patch.pendingResumeRoute ?? null,
+          executionRunnerId: null,
+          executionHeartbeatAt: null,
+        })
+        .where('id = :id AND status = :status', { id, status: TaskStatus.WAITING_HUMAN })
+        .execute();
+      return (result.affected ?? 0) === 1;
+    });
+  }
+
   async findStaleRunningExecutions(staleBefore: Date): Promise<TaskEntity[]> {
     return this.repo
       .createQueryBuilder('task')
@@ -480,6 +512,8 @@ export class TaskRepositoryAdapter implements TaskRepository {
       worktreePath: null,
       executionRunnerId: null,
       executionHeartbeatAt: null,
+      pendingHumanGate: null,
+      pendingResumeRoute: null,
     };
     if (this.repo.manager) {
       await runSerializedManagerTransaction(this.repo.manager, async (manager) => {

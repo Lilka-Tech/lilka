@@ -166,6 +166,13 @@ export class PortableConfigurationProjectionService {
             contextStrategy: agent.contextStrategy,
             agentType: agent.type,
             executionSequence,
+            hookPack: previous?.kind === 'agent' ? previous.document.config.hookPack : undefined,
+            supportModel:
+              (agent as { capabilityModels?: { support?: string | null } | null }).capabilityModels?.support ??
+              (previous?.kind === 'agent' ? previous.document.config.supportModel : undefined),
+            capabilityModels:
+              (agent as { capabilityModels?: Record<string, string | null | undefined> | null }).capabilityModels ??
+              (previous?.kind === 'agent' ? previous.document.config.capabilityModels : undefined),
             decisionGraph: normalizeProjectedDecisionGraph(agent.decisionGraph),
             actionSurface: null,
             generation: {

@@ -123,6 +123,9 @@ describe('owned backend exit acknowledgement', () => {
           fetchImpl: (async () => Response.json(healthy)) as typeof fetch,
           spawnImpl: ((_executable, _args, options) => {
             expect(options?.env?.LILKA_PLATFORM_API_URL).toBe(resolveDesktopPlatformApiOrigin(true));
+            expect(options?.env?.LILKA_COMPUTER_USE_PATH).toBe(
+              path.join(paths.root, 'native', process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use'),
+            );
             child = spawn(
               process.execPath,
               ['-e', "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),250));setInterval(()=>{},1000);console.log('READY');"],

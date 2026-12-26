@@ -4,6 +4,7 @@ import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/message
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
+import { isDefaultHooksDisabled } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
@@ -21,6 +22,7 @@ import {
 type Scope = { user: string; project: string; agent: string };
 type Captured = { definitions: HookPlanDefinition[]; scope: Scope };
 const NO_OWNER = '00000000-0000-0000-0000-000000000000';
+const MAX_CAPTURED_RUN_SCOPES = 256;
 
 /**
  * A lifecycle event as seen by the sink. The emit-path ({@link StableAgentLifecycle})
@@ -74,8 +76,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   private async executeCaptured(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
-    // Internal DotAgents extraction/consolidation runs must never re-trigger hooks.
-    if (process.env.DOTAGENTS_INTERNAL === '1') return initialState;
+    if (process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1') return initialState;
     const runId = event.runId ?? event.operationId;
     if ((event.trigger ?? 'conversation') === 'conversation' && !event.parentRunId) {
       if (event.boundary === 'run' && event.phase === 'before') this.idleReviews?.activity(runId, true);
@@ -83,12 +84,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       if (event.boundary === 'run' && ['after', 'error', 'cancel'].includes(event.phase)) this.idleReviews?.finished(runId);
     }
     const activityGeneration = this.idleReviews?.generation;
-    // Direct callers (context assembly/compression, tool execution) build event
-    // objects without a precomputed eventName; the emit-path (StableAgentLifecycle)
-    // injects one. Resolve it here so both paths key off the same flat event.
     const eventName = event.eventName ?? resolveEventName(event.boundary, event.phase, event);
-    // No mapped event (e.g. context cancel, or an unrecognized operationKind):
-    // nothing to resolve or execute.
     if (!eventName) {
       this.releaseCompletedRun(eventName, runId);
       await this.onBoundary?.(event);
@@ -96,7 +92,9 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     }
     let state = initialState;
     const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
-    if (this.memoryRuntime) {
+    const defaultHooksDisabled = isDefaultHooksDisabled();
+    const lilkaHooksActive = Boolean(await this.tsHookExecutor?.isHookPackActive?.(resolvedEvent, 'lilka-hooks').catch(() => false));
+    if (this.memoryRuntime && !lilkaHooksActive && !defaultHooksDisabled) {
       const beforeMemory = snapshotStateForInspection(eventName, resolvedEvent, state);
       const beforeMemoryList = readMemorySections(state);
       const memoryStartedAt = Date.now();
@@ -169,7 +167,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       }
     }
     const captured = await this.captureForEvent(event, runId);
-    if (this.tsHookExecutor) {
+    const shouldSkipDefaultTsPack = defaultHooksDisabled && lilkaHooksActive;
+    if (this.tsHookExecutor && !shouldSkipDefaultTsPack) {
       const tsOutcome = await this.tsHookExecutor.executeForEvent({
         eventName,
         event: resolvedEvent,
@@ -221,7 +220,10 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     if (this.memoryTasks && deferred.length > 0) {
       await this.memoryTasks.execute(deferred, resolvedEvent, captured.scope, state);
     }
-    const plan = structuredClone(await this.resolvePlan(eventName, resolvedEvent, state, captured));
+    const plan = structuredClone(await this.resolvePlan(eventName, resolvedEvent, state, captured, defaultHooksDisabled));
+    if ((lilkaHooksActive || defaultHooksDisabled) && plan?.definitions.length) {
+      plan.definitions = filterPlanDefinitions(plan.definitions, eventName, lilkaHooksActive, defaultHooksDisabled);
+    }
     if (
       plan &&
       this.idleReviews &&
@@ -307,29 +309,45 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       project: event.projectId ?? NO_OWNER,
       agent: event.agentId ?? NO_OWNER,
     });
+    if (this.captured.size >= MAX_CAPTURED_RUN_SCOPES) {
+      const oldestKey = this.captured.keys().next().value;
+      if (oldestKey !== undefined) this.captured.delete(oldestKey);
+    }
     this.captured.set(scopeKey, captured);
     return captured;
   }
 
-  private async resolvePlan(eventName: HookEventName, event: SinkLifecycleEvent, state: Record<string, unknown>, captured: Captured) {
-    const baseMetadata = {
+  private buildPlanMetadata(event: SinkLifecycleEvent, state: Record<string, unknown>): Record<string, unknown> {
+    const toolErrorCount = event.toolErrorCount ?? (event.runId ? (this.runDiagnostics?.toolErrors(event.runId) ?? 0) : numberOrZero(state.toolErrorCount));
+    const contextObj = isRecord(state.context) ? state.context : {};
+    return {
       trigger: { kind: event.trigger ?? 'conversation' },
       operation: { kind: event.operationKind ?? event.boundary },
       tool: { name: event.toolName, status: event.toolStatus },
       conversation: {
         userMessageCount: event.userMessageCount ?? numberOrZero(state.userMessageCount),
-        toolErrorCount: event.toolErrorCount ?? (event.runId ? (this.runDiagnostics?.toolErrors(event.runId) ?? 0) : numberOrZero(state.toolErrorCount)),
+        toolErrorCount,
       },
       context: {
-        ...(state.context && typeof state.context === 'object' ? state.context : {}),
-        tokenCount: (state.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
+        ...contextObj,
+        tokenCount: typeof contextObj.tokenCount === 'number' ? contextObj.tokenCount : 0,
       },
     };
+  }
+
+  private async resolvePlan(
+    eventName: HookEventName,
+    event: SinkLifecycleEvent,
+    state: Record<string, unknown>,
+    captured: Captured,
+    defaultHooksDisabled = false,
+  ) {
+    const definitions = defaultHooksDisabled ? captured.definitions.filter((definition) => !isDefaultSeededDbDefinition(definition)) : captured.definitions;
     return this.resolver.resolve({
       event: eventName,
       owners: captured.scope,
-      metadata: baseMetadata,
-      definitions: captured.definitions,
+      metadata: this.buildPlanMetadata(event, state),
+      definitions,
     });
   }
 
@@ -337,7 +355,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     // A run completes on its terminal event (session/subagent stop or cancel).
     // run_cancel may arrive without a mapped eventName only when the boundary is
     // not `run`; guard on the resolved name.
-    const terminal = eventName === 'session_end' || eventName === 'subagent_stop' || eventName === 'run_cancel';
+    const terminal = eventName === 'session_end' || eventName === 'subagent_stop' || eventName === 'run_cancel' || eventName === 'turn_interrupt';
     if (!terminal) return;
     this.runDiagnostics?.clear(runId);
     for (const key of this.captured.keys()) if (key.startsWith(`${runId}:`)) this.captured.delete(key);
@@ -392,4 +410,59 @@ function isProjectImprovement(action: RuntimeAction): boolean {
     (action.config.agent as { id?: string } | undefined)?.id === IMPROVEMENT_MANAGER_AGENT_ID &&
     action.config.memoryScope === 'project'
   );
+}
+
+const LEGACY_MEMORY_RETRIEVAL_IDS = new Set(['project-chronicles', 'agents-md', 'user-memory', 'project-memory']);
+
+function isDefaultSeededDbDefinition(definition: HookPlanDefinition): boolean {
+  const source = (definition as HookPlanDefinition & { migrationSource?: { kind?: string } | null }).migrationSource;
+  if (!source?.kind || !source.kind.startsWith('lilkagent-')) return false;
+  return !source.kind.startsWith('lilkagent-compression');
+}
+
+function isDefaultSystemAction(action: RuntimeAction, eventName: HookEventName): boolean {
+  if (isSupersededByLilkaHooks(action, eventName)) return true;
+  if (eventName === 'session_end' && action.config.kind === 'agent') {
+    const agentId = (action.config.agent as { id?: string } | undefined)?.id;
+    return agentId === CONVERSATION_TITLER_AGENT_ID;
+  }
+  return false;
+}
+
+function filterPlanDefinitions<T extends { actions: RuntimeAction[] }>(
+  definitions: T[],
+  eventName: HookEventName,
+  lilkaHooksActive: boolean,
+  defaultHooksDisabled: boolean,
+): T[] {
+  return definitions
+    .map((definition) => ({
+      ...definition,
+      actions: definition.actions.filter((action) => {
+        if (defaultHooksDisabled && isDefaultSystemAction(action, eventName)) return false;
+        if (lilkaHooksActive && isSupersededByLilkaHooks(action, eventName)) return false;
+        return true;
+      }),
+    }))
+    .filter((definition) => definition.actions.length > 0);
+}
+
+const SUPERSEDED_IMPROVEMENT_EVENTS = new Set<HookEventName>(['tool_calling_error', 'session_end']);
+
+function readActionTargetId(action: RuntimeAction, key: 'transform' | 'source' | 'agent'): string {
+  const target = action.config[key] as { id?: string } | undefined;
+  return target?.id ?? '';
+}
+
+function isSupersededByLilkaHooks(action: RuntimeAction, eventName: HookEventName): boolean {
+  switch (action.config.kind) {
+    case 'transform':
+      return readActionTargetId(action, 'transform') === 'memory-extraction';
+    case 'retrieval':
+      return LEGACY_MEMORY_RETRIEVAL_IDS.has(readActionTargetId(action, 'source'));
+    case 'agent':
+      return SUPERSEDED_IMPROVEMENT_EVENTS.has(eventName) && readActionTargetId(action, 'agent') === IMPROVEMENT_MANAGER_AGENT_ID;
+    default:
+      return false;
+  }
 }

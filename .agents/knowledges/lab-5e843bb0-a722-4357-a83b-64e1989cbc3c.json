@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "ref": "5e843bb0-a722-4357-a83b-64e1989cbc3c",
+  "deleted": false,
+  "kind": "lab",
+  "name": "Lilka Architecture & DotAgents Specs",
+  "description": "Referência técnica sobre Lines, Stations, protocolo send_task, armazenamento portátil em .agents/ e guardrails de NestJS DI.",
+  "tags": [
+    "architecture",
+    "dotagents",
+    "lines",
+    "nestjs"
+  ],
+  "status": "active"
+}

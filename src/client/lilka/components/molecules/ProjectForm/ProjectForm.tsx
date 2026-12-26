@@ -14,10 +14,12 @@ export interface ProjectFormValues {
   description?: string;
   localFolderPath?: string;
   recordingsTtlDays?: number | null;
+  initializeHarness?: boolean;
 }
 
 export interface ProjectFormProps {
   initialValues?: Partial<ProjectFormValues>;
+  showInitializeHarnessOption?: boolean;
   onSubmit: (values: ProjectFormValues) => void | Promise<unknown>;
   onCancel: () => void;
 }
@@ -35,15 +37,23 @@ type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
  *
  * Performs client-side validation before calling `onSubmit`.
  */
-export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormProps) {
+function folderBasename(folderPath: string): string {
+  const normalized = folderPath.replace(/\\/g, '/').replace(/\/+$/, '');
+  const segments = normalized.split('/').filter(Boolean);
+  return segments[segments.length - 1] ?? '';
+}
+
+export function ProjectForm({ initialValues, showInitializeHarnessOption = false, onSubmit, onCancel }: ProjectFormProps) {
   const generatedId = useId().replace(/:/g, '');
   const fieldPrefix = `project-form-${generatedId}`;
   const nameId = `${fieldPrefix}-name`;
   const descriptionId = `${fieldPrefix}-description`;
   const descriptionErrorId = `${descriptionId}-error`;
+  const initHarnessId = `${fieldPrefix}-init-harness`;
   const [name, setName] = useState(initialValues?.name ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
+  const [initializeHarness, setInitializeHarness] = useState(Boolean(initialValues?.initializeHarness));
   const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>(() => recordingsTtlFromDays(initialValues?.recordingsTtlDays));
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -53,6 +63,18 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
     const path = await pickNativeFolder(localFolderPath);
     if (path) {
       setLocalFolderPath(path);
+      if (!name.trim()) {
+        const inferred = folderBasename(path);
+        if (inferred) {
+          setName(inferred.slice(0, NAME_MAX));
+          setErrors((current) => {
+            if (!current.name) return current;
+            const next = { ...current };
+            delete next.name;
+            return next;
+          });
+        }
+      }
       setErrors((current) => {
         if (!current.localFolderPath) return current;
         const next = { ...current };
@@ -67,7 +89,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         localFolderPath: uiText('projects.native.folder.picker.requires.desktop.e4c91a'),
       }));
     }
-  }, [localFolderPath]);
+  }, [localFolderPath, name]);
 
   const clearError = useCallback((field: keyof ProjectFormErrors) => {
     setErrors((current) => {
@@ -116,6 +138,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       const trimmedPath = localFolderPath.trim();
       if (trimmedPath) {
         values.localFolderPath = trimmedPath;
+        if (showInitializeHarnessOption && initializeHarness) {
+          values.initializeHarness = true;
+        }
       }
 
       values.recordingsTtlDays = recordingsTtlToDays(recordingsTtl);
@@ -128,7 +153,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         setSubmitting(false);
       }
     },
-    [name, description, localFolderPath, recordingsTtl, validate, onSubmit, submitting],
+    [name, description, localFolderPath, initializeHarness, showInitializeHarnessOption, recordingsTtl, validate, onSubmit, submitting],
   );
 
   return (
@@ -184,6 +209,24 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
             {uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
           </p>
         )}
+        {showInitializeHarnessOption ? (
+          <label htmlFor={initHarnessId} className={localFolderPath.trim() ? styles.checkboxRow : `${styles.checkboxRow} ${styles.checkboxRowDisabled}`}>
+            <input
+              id={initHarnessId}
+              type="checkbox"
+              checked={Boolean(localFolderPath.trim()) && initializeHarness}
+              disabled={!localFolderPath.trim()}
+              onChange={(event) => setInitializeHarness(event.target.checked)}
+              className={styles.checkboxInput}
+            />
+            <span className={styles.checkboxCopy}>
+              <span className={styles.checkboxLabel}>{uiText('projects.hub.form.initHarness')}</span>
+              <span className={styles.helper}>
+                {localFolderPath.trim() ? uiText('projects.hub.form.initHarnessHint') : uiText('projects.hub.form.initHarnessRequiresFolder')}
+              </span>
+            </span>
+          </label>
+        ) : null}
       </div>
 
       <RecordingsTtlSelect

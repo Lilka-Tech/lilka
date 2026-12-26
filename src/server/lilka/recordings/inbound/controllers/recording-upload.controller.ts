@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
-import { HttpException, Injectable, type OnModuleInit } from '@nestjs/common';
+import { HttpException, Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
@@ -47,17 +47,18 @@ function isRecordingSourcePayload(value: unknown): value is RecordingSourcePaylo
 @Injectable()
 export class RecordingFileServer implements OnModuleInit {
   constructor(
-    private readonly httpAdapterHost: HttpAdapterHost,
+    @Optional() @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost | undefined,
     private readonly createRecordingUseCase: CreateRecordingUseCase,
     private readonly transcriptionService: TranscriptionService,
   ) {}
 
   onModuleInit() {
-    const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
+    const fastify = this.httpAdapterHost?.httpAdapter?.getInstance<FastifyInstance>();
 
-    // Module-level tests may boot Nest with the Express adapter. This upload
-    // boundary relies on Fastify's parser and three-argument route APIs.
-    if (typeof fastify.hasContentTypeParser !== 'function' || typeof fastify.addContentTypeParser !== 'function') return;
+    // Headless contexts (e.g. CLI) have no HTTP adapter, and module-level tests
+    // may boot Nest with the Express adapter. This upload boundary relies on
+    // Fastify's parser and three-argument route APIs.
+    if (!fastify || typeof fastify.hasContentTypeParser !== 'function' || typeof fastify.addContentTypeParser !== 'function') return;
     if (!fastify.hasContentTypeParser('application/octet-stream')) {
       fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => {
         done(null, payload);

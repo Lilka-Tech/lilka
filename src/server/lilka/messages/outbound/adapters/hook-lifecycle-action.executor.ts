@@ -246,7 +246,7 @@ export class HookLifecycleActionExecutor {
     if (!tool || !permitted || (tool.projectId && tool.projectId !== scope.project)) throw new Error('HOOK_TOOL_NOT_AUTHORIZED');
     const definition = tool.kind === 'custom' ? await this.customTools.definition(tool, scope.project, new Set([tool.ref ?? ''])) : this.tools.get(tool.name);
     if (!definition?.execute) throw new Error('HOOK_TOOL_UNAVAILABLE');
-    const payload = JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>;
+    const payload = this.parseHookJsonTemplate(config.inputTemplate, event, state);
     const result =
       tool.kind === 'custom'
         ? await definition.execute(payload, event.signal, {
@@ -260,16 +260,11 @@ export class HookLifecycleActionExecutor {
           });
     assertHookToolResult(result);
     if (event.boundary === 'tool' && event.phase === 'after') {
-      const filtered =
-        typeof result === 'string'
-          ? result
-          : result && typeof result === 'object' && 'output' in result
-            ? String((result as { output?: unknown }).output ?? '')
-            : '';
+      const filtered = extractFilteredHookToolOutput(result);
       if (filtered.trim()) {
         return {
           identity: { toolId: tool.id },
-          effects: [{ type: 'tool.output.patch', patch: [{ op: 'replace', path: '/output', value: filtered }] }],
+          effects: [{ type: 'tool.output.patch', patch: buildToolOutputPatch(state.toolOutput, filtered) }],
         };
       }
     }
@@ -291,12 +286,7 @@ export class HookLifecycleActionExecutor {
       },
     });
     if (!mcp || !permitted || (mcp.originProjectId && mcp.originProjectId !== scope.project)) throw new Error('HOOK_MCP_NOT_AUTHORIZED');
-    const result = await this.discovery.executeMcp(
-      config.toolName,
-      JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>,
-      [mcp.name],
-      event.signal,
-    );
+    const result = await this.discovery.executeMcp(config.toolName, this.parseHookJsonTemplate(config.inputTemplate, event, state), [mcp.name], event.signal);
     assertHookToolResult(result);
     return {};
   }
@@ -519,33 +509,37 @@ export class HookLifecycleActionExecutor {
     return memory ? `## Delegated memory context\n${memory}\n\n${prompt}` : prompt;
   }
 
-  private resolveHookTemplate(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {
+  private parseHookJsonTemplate(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): Record<string, unknown> {
+    const escaped = this.resolveHookTemplate(template, event, state, { escapeJsonStrings: true });
+    try {
+      return JSON.parse(escaped) as Record<string, unknown>;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return JSON.parse(this.resolveHookTemplate(template, event, state)) as Record<string, unknown>;
+    }
+  }
+
+  private resolveHookTemplate(
+    template: string,
+    event: EmittableLifecycleEvent,
+    state: Record<string, unknown>,
+    options?: { escapeJsonStrings?: boolean },
+  ): string {
     const context = state.context as { query?: string } | undefined;
-    // `{{event.json}}` is a value placeholder for harness hooks that expect the
-    // event payload on stdin. It is serialized first so JSON escaping is safe.
-    const eventJson = JSON.stringify({
-      hook_event_name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? null,
-      boundary: event.boundary,
-      phase: event.phase,
-      trigger: event.trigger ?? null,
-      operation_kind: event.operationKind ?? null,
-      tool_name: event.toolName ?? null,
-      tool_status: event.toolStatus ?? null,
-      conversation_id: event.conversationId ?? null,
-      project_id: event.projectId ?? null,
-      agent_id: event.agentId ?? null,
-      task_id: event.taskId ?? null,
-      run_id: event.runId ?? event.operationId ?? null,
-      prompt: context?.query ?? null,
-    });
+    const eventJson = buildHookEventJson(event, context);
+    const shouldEscape = options?.escapeJsonStrings === true;
+    const formatValue = (value: string | undefined): string | undefined =>
+      value === undefined ? undefined : shouldEscape ? escapeJsonStringContent(value) : value;
+    const eventName = event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '';
+    const rawToolOutput = formatToolOutputForTemplate(state.toolOutput);
     // Resolve through a brace-free placeholder: the JSON payload itself ends
     // with `}}`, which the prompt-template validator would reject.
     const placeholder = '__LILKA_EVENT_JSON__';
     const resolved = resolveAgentPromptTemplate(String(template).replaceAll('{{event.json}}', placeholder), {
-      name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '',
-      prompt: context?.query,
-      toolOutput: state.toolOutput,
-      conversationId: event.conversationId,
+      name: formatValue(eventName) ?? '',
+      prompt: formatValue(context?.query),
+      toolOutput: formatValue(rawToolOutput),
+      conversationId: formatValue(event.conversationId),
     });
     return resolved.replaceAll(placeholder, eventJson);
   }
@@ -734,4 +728,81 @@ function assertHookToolResult(result: unknown): void {
   if (result && typeof result === 'object' && (('success' in result && result.success === false) || ('error' in result && typeof result.error === 'string'))) {
     throw new Error('HOOK_TOOL_EXECUTION_FAILED');
   }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function escapeJsonStringContent(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
+}
+
+function unwrapToolOutputEnvelope(toolOutput: unknown): unknown {
+  if (isPlainRecord(toolOutput) && 'output' in toolOutput && Object.keys(toolOutput).length === 1) {
+    return toolOutput.output;
+  }
+  return toolOutput;
+}
+
+function formatToolOutputForTemplate(toolOutput: unknown): string {
+  const value = unwrapToolOutputEnvelope(toolOutput);
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (isPlainRecord(value) && typeof value.output === 'string') return value.output;
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return '';
+    }
+  }
+  return String(value);
+}
+
+function extractFilteredHookToolOutput(result: unknown): string {
+  if (typeof result === 'string') return result;
+  if (!isPlainRecord(result) || !('output' in result) || result.output === null || result.output === undefined) return '';
+  if (typeof result.output === 'string') return result.output;
+  if (typeof result.output === 'object') {
+    try {
+      return JSON.stringify(result.output);
+    } catch {
+      return '';
+    }
+  }
+  return String(result.output);
+}
+
+function buildToolOutputPatch(toolOutput: unknown, filtered: string): Array<{ op: 'replace'; path: string; value: string }> {
+  if (isPlainRecord(toolOutput) && isPlainRecord(toolOutput.output)) {
+    return [{ op: 'replace', path: '/output/output', value: filtered }];
+  }
+  return [{ op: 'replace', path: '/output', value: filtered }];
+}
+
+function orNull<T>(value: T | null | undefined): T | null {
+  return value ?? null;
+}
+
+function buildHookEventJson(event: EmittableLifecycleEvent, context: { query?: string } | undefined): string {
+  const hookEventName = event.eventName ?? resolveEventName(event.boundary, event.phase, event);
+  const runId = event.runId ?? event.operationId;
+  // biome-ignore-start lint/style/useNamingConvention: external hook stdin JSON contract uses snake_case keys
+  return JSON.stringify({
+    hook_event_name: orNull(hookEventName),
+    boundary: event.boundary,
+    phase: event.phase,
+    trigger: orNull(event.trigger),
+    operation_kind: orNull(event.operationKind),
+    tool_name: orNull(event.toolName),
+    tool_status: orNull(event.toolStatus),
+    conversation_id: orNull(event.conversationId),
+    project_id: orNull(event.projectId),
+    agent_id: orNull(event.agentId),
+    task_id: orNull(event.taskId),
+    run_id: orNull(runId),
+    prompt: orNull(context?.query),
+  });
+  // biome-ignore-end lint/style/useNamingConvention: external hook stdin JSON contract uses snake_case keys
 }

@@ -303,4 +303,33 @@ describe('PromptDirectiveResolverService', () => {
     expect(statPaths).toEqual([]);
     expect(readPaths).toEqual([]);
   });
+
+  it('preserves unquoted @tokens as literal text when the target path does not exist (ENOENT)', async () => {
+    const readPaths: string[] = [];
+    const service = createService({
+      stat: async (path: string) => {
+        if (path === 'src/app.ts') return { size: 24, isFile: true };
+        throw new Error(`Invalid path — ENOENT: no such file or directory, lstat '/repo/${path}'`);
+      },
+      readText: async (path: string) => {
+        readPaths.push(path);
+        return `FILE:${path}`;
+      },
+    });
+
+    const result = await service.resolve('Remove // @ts-ignore and @Injectable() in @src/app.ts');
+    expect(result.prompt).toBe('Remove // @ts-ignore and @Injectable() in');
+    expect(result.fileMentions).toEqual(['src/app.ts']);
+    expect(readPaths).toEqual(['src/app.ts']);
+  });
+
+  it('still rejects explicitly quoted @"missing.ts" file mentions when ENOENT occurs', async () => {
+    const service = createService({
+      stat: async (path: string) => {
+        throw new Error(`Invalid path — ENOENT: no such file or directory, lstat '/repo/${path}'`);
+      },
+    });
+
+    await expect(service.resolve('Check @"missing.ts"')).rejects.toThrow('ENOENT');
+  });
 });

@@ -69,6 +69,7 @@ import { extractExplorationDossierPresentation } from './exploration-dossier.hel
 import { FileEditDiffCard } from './FileEditDiffCard';
 import { extractFileEditDiffPresentation } from './file-edit-diff.helpers';
 import { GenerationMetricsView } from './GenerationMetricsView';
+import { InlineDelegationCard, parseInlineDelegationMarker } from './InlineDelegationCard';
 import { MediaResultPreview, parseMediaRenderMarker } from './MediaResultPreview';
 import { OperationalResultView, parseOperationalResult } from './OperationalResultView';
 import { SecretRequestCard } from './SecretRequestCard';
@@ -938,6 +939,7 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
   const configRender = useMemo(() => parseConfigRenderMarker(toolCall.out), [toolCall.out]);
   const secretRequestRender = useMemo(() => parseSecretRequestRenderMarker(toolCall.out), [toolCall.out]);
   const delegationRender = useMemo(() => parseDelegationRenderMarker(toolCall.out), [toolCall.out]);
+  const inlineDelegationRender = useMemo(() => parseInlineDelegationMarker(toolCall.out), [toolCall.out]);
   const mediaRender = useMemo(() => parseMediaRenderMarker(toolCall.out), [toolCall.out]);
   const fileEditDiff = useMemo(() => extractFileEditDiffPresentation(toolCall), [toolCall]);
   const explorationDossier = useMemo(() => extractExplorationDossierPresentation(toolCall), [toolCall]);
@@ -979,6 +981,17 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
     event.preventDefault();
     setOpen(!open);
   };
+  if (inlineDelegationRender && !toolCall.children?.length) {
+    return (
+      <div
+        className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`}
+        data-tool-call-id={toolCall.id}
+        data-tool-error={inlineDelegationRender.status === 'error' ? 'true' : 'false'}
+      >
+        <InlineDelegationCard {...inlineDelegationRender} />
+      </div>
+    );
+  }
   if (secretRequestRender && !failure && !toolCall.children?.length) {
     return (
       <div className={`${styles.toolCallRoot}${embedded ? ` ${styles.toolCallEmbedded}` : ''}`} data-tool-call-id={toolCall.id} data-tool-error="false">
@@ -1042,6 +1055,7 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey, embedded }: { toolCal
         {configRender && <ConfigCardPreview section={configRender.section} title={configRender.title} />}
         {secretRequestRender && <SecretRequestCard marker={secretRequestRender} projectId={messageProjectId} onContinue={onUserReply} />}
         {delegationRender && <DelegationCardPreview {...delegationRender} />}
+        {inlineDelegationRender && <InlineDelegationCard {...inlineDelegationRender} />}
         {toolCall.children?.length ? (
           <div className={styles.codeModeChildren}>
             {toolCall.children.map((child) => (

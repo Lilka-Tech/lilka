@@ -1120,6 +1120,23 @@
   flex-shrink: 1;
   min-width: 0;
 }
+.lk-model-picker__open-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.lk-model-picker__option-tasks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.lk-model-picker__task-chip {
+  font-size: 10px;
+}
 .lk-model-picker__option-provider {
   font-size: 11px;
   color: var(--lk-fg-3);

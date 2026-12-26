@@ -6,13 +6,16 @@ import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-proj
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { SubmitA2uiActionUseCase } from '@/server/lilka/messages/domain/use-cases/submit-a2ui-action.use-case';
+import { ExecutionTargetRefSchema } from '@/server/shared/types/execution-target.type';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 import { MessagesRepository } from '../../domain/repositories/messages.repository';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
+import { ExecutionTargetResolverService } from '../../domain/services/execution-target-resolver.service';
 import { diagnoseExecutor } from '../../domain/services/executor-readiness';
 import { MessageJournalReferenceService } from '../../domain/services/message-journal-reference.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
@@ -107,7 +110,32 @@ export class MessageRouter {
     readonly _conversations: ConversationRepository,
     private readonly messages: MessagesRepository,
     @Optional() private readonly messageJournal?: MessageJournalReferenceService,
+    @Optional() private readonly executionTargetResolver?: ExecutionTargetResolverService,
   ) {}
+
+  @Query({
+    input: z
+      .object({
+        projectId: UuidSchema.nullable().optional(),
+        query: z.string().max(200).optional(),
+      })
+      .optional(),
+    output: z.array(
+      z.object({
+        ref: ExecutionTargetRefSchema,
+        kind: z.enum(['agent', 'harness-model', 'model']),
+        mentionToken: z.string(),
+        harnessLabel: z.string(),
+        modelLabel: z.string(),
+        displayLabel: z.string(),
+        description: z.string().optional(),
+      }),
+    ),
+  })
+  async queryExecutionTargets(@Input() input?: { projectId?: string | null; query?: string }) {
+    if (!this.executionTargetResolver) return [];
+    return this.executionTargetResolver.listAvailableTargets(input?.projectId, input?.query);
+  }
 
   @Query({ input: QueryConversationMessageJournalPageSchema, output: MessageJournalReferencePageSchema })
   queryConversationMessageJournalPage(@Input() input: z.infer<typeof QueryConversationMessageJournalPageSchema>) {

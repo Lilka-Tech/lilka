@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -132,6 +133,65 @@ describe('ToolDiscoveryService', () => {
     const result = await service.execute(custom.name, { mode: 7 }, [custom.name], undefined, [], { customTools: new Map([[custom.name, custom]]) });
     expect(attempts).toEqual([{ mode: 7 }]);
     expect(result).toMatchObject({ error: expect.stringContaining('input does not match the approved schema') });
+  });
+
+  it('invalidates Ajv validator cache by tool name and schema digest when a dotAgentsManaged tool schema changes mid-turn', async () => {
+    const service = createService();
+    const v1 = {
+      name: 'dynamic_calc',
+      description: 'Adds two numbers',
+      group: 'bench',
+      dotAgentsManaged: true,
+      parametersSchema: {
+        type: 'object',
+        properties: { a: { type: 'number' }, b: { type: 'number' } },
+        required: ['a', 'b'],
+      },
+      execute: async (args: { a: number; b: number }) => ({ result: args.a + args.b }),
+    };
+
+    const first = await service.execute('dynamic_calc', { a: 2, b: 3 }, ['dynamic_calc'], undefined, [], {
+      customTools: new Map([['dynamic_calc', v1]]),
+    });
+    expect(first).toEqual({ result: 5 });
+
+    const v2 = {
+      name: 'dynamic_calc',
+      description: 'Adds or multiplies two numbers',
+      group: 'bench',
+      dotAgentsManaged: true,
+      parametersSchema: {
+        type: 'object',
+        properties: { a: { type: 'number' }, b: { type: 'number' }, op: { type: 'string', enum: ['add', 'mul'] } },
+        required: ['a', 'b', 'op'],
+      },
+      execute: async (args: { a: number; b: number; op: 'add' | 'mul' }) => ({
+        result: args.op === 'mul' ? args.a * args.b : args.a + args.b,
+      }),
+    };
+
+    // Old args must fail validation against v2's schema instead of hitting v1's cached Ajv validator
+    const staleAttempt = await service.execute('dynamic_calc', { a: 2, b: 3 }, ['dynamic_calc'], undefined, [], {
+      customTools: new Map([['dynamic_calc', v2]]),
+    });
+    expect(staleAttempt).toMatchObject({
+      success: false,
+      code: 'TOOL_VALIDATION_ERROR',
+      error: expect.stringContaining('op'),
+    });
+
+    const updatedAttempt = await service.execute('dynamic_calc', { a: 2, b: 3, op: 'mul' }, ['dynamic_calc'], undefined, [], {
+      customTools: new Map([['dynamic_calc', v2]]),
+    });
+    expect(updatedAttempt).toEqual({ result: 6 });
+
+    const validatorCache = (service as unknown as { validatorCache: WeakMap<object, unknown> }).validatorCache;
+    expect(validatorCache).toBeInstanceOf(WeakMap);
+    const compiledV1 = validatorCache.get(v1.parametersSchema);
+    const compiledV2 = validatorCache.get(v2.parametersSchema);
+    expect(typeof compiledV1).toBe('function');
+    expect(typeof compiledV2).toBe('function');
+    expect(compiledV1).not.toBe(compiledV2);
   });
 
   const allPermissions = ['file_read', 'file_write', 'git_status', 'run_shell', 'list_agencies'];
@@ -295,22 +355,53 @@ describe('ToolDiscoveryService', () => {
       expect(names).toContain('list_agencies');
     });
 
-    it('returns all permitted tools when query is whitespace-only', async () => {
+    it('returns all permitted tools when query is whitespace-only or wildcard', async () => {
       const service = createService();
-      const results = await service.search('   ', false, allPermissions);
-      expect(results).toHaveLength(5);
-      const names = results.map((r: any) => r.name);
-      expect(names).toContain('file_read');
-      expect(names).toContain('file_write');
-      expect(names).toContain('git_status');
-      expect(names).toContain('run_shell');
-      expect(names).toContain('list_agencies');
+      for (const q of ['   ', '*', '.*']) {
+        const results = await service.search(q, false, allPermissions);
+        expect(results).toHaveLength(5);
+        const names = results.map((r: any) => r.name);
+        expect(names).toContain('file_read');
+        expect(names).toContain('file_write');
+        expect(names).toContain('git_status');
+        expect(names).toContain('run_shell');
+        expect(names).toContain('list_agencies');
+      }
     });
 
     it('returns empty array when empty query but no permissions', async () => {
       const service = createService();
       const results = await service.search('', false, []);
       expect(results).toHaveLength(0);
+    });
+  });
+
+  describe('listCatalog', () => {
+    it('lists permitted native and MCP groups sorted by priority and supports group filtering', async () => {
+      const service = createService();
+      const groupsOutcome = await service.listCatalog(['file_read', 'list_agencies', 'git_reset_hard'], { permittedMcpNames: ['fetch'] });
+      expect(groupsOutcome.matchMode).toBe('groups');
+      if (groupsOutcome.matchMode !== 'groups') return;
+      expect(groupsOutcome.groups.map((g) => g.group)).toEqual(['workspace', 'git', 'system', 'mcp']);
+      expect(groupsOutcome.totalGroups).toBe(4);
+      expect(groupsOutcome.totalTools).toBe(4);
+
+      const queriedGroups = await service.listCatalog(['file_read', 'list_agencies', 'git_reset_hard'], { permittedMcpNames: ['fetch'] }, { query: 'fetch' });
+      expect(queriedGroups.matchMode).toBe('groups');
+      if (queriedGroups.matchMode === 'groups') {
+        expect(queriedGroups.groups[0].group).toBe('mcp');
+      }
+
+      const inGroup = await service.listCatalog(['file_read', 'file_write', 'git_reset_hard'], undefined, {
+        group: 'system',
+        format: 'typescript',
+      });
+      expect(inGroup.matchMode).toBe('catalog');
+      if (inGroup.matchMode === 'groups') return;
+      expect(inGroup.group).toBe('system');
+      expect(inGroup.tools.map((t) => t.name)).toContain('file_read');
+      expect(inGroup.tools.map((t) => t.name)).not.toContain('git_reset_hard');
+      expect(inGroup.tools[0].signature).toContain('Promise<unknown>');
     });
   });
 
@@ -393,7 +484,162 @@ describe('ToolDiscoveryService', () => {
         attachedSkills: [{ id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent' }],
       });
 
-      expect(result).toEqual([{ id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent', groupId: null, groupName: null }]);
+      expect(result).toEqual([{ ref: 'skill-1', id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent', groupId: null, groupName: null }]);
+    });
+
+    it('exposes workspace/system catalog skills on list_skills({}) when caller has create_agent while honoring explicit scope="attached"', async () => {
+      const catalogSkills = [
+        { id: 'sys-1', name: 'Lilka Harness Engineer', description: 'Core harness guide' },
+        { id: 'sys-2', name: 'Lilka Station Implementer', description: 'Work station protocol' },
+        { id: 'sys-3', name: 'Lilka Station Quality Reviewer', description: 'Reviewer protocol' },
+      ];
+      const listSkillsTool = {
+        name: 'list_skills',
+        description: 'List installed skills',
+        group: 'workspace',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            scope: { type: 'string', enum: ['attached', 'workspace'] },
+            includeAll: { type: 'boolean' },
+          },
+        },
+        execute: async () => catalogSkills,
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        mockRegistry,
+        {
+          has: (name: string) => name === 'list_skills',
+          getSchema: (name: string) => (name === 'list_skills' ? listSkillsTool : null),
+          execute: async () => listSkillsTool.execute(),
+          listAll: () => [listSkillsTool],
+        } as any,
+        mockMcpToolClient,
+      );
+      const attachedSkills = [{ id: 'sys-1', name: 'Lilka Harness Engineer', description: 'Core harness guide' }];
+
+      // Agent with create_agent (e.g. lilkagent) sees full workspace/system skill catalog on list_skills({})
+      const catalogResult = await service.execute('list_skills', {}, ['list_skills', 'create_agent'], undefined, [], { attachedSkills });
+      expect(catalogResult).toEqual(catalogSkills);
+
+      // Explicit scope: "attached" still returns only attached skills
+      const attachedOnly = await service.execute('list_skills', { scope: 'attached' }, ['list_skills', 'create_agent'], undefined, [], { attachedSkills });
+      expect(attachedOnly).toEqual([
+        { ref: 'sys-1', id: 'sys-1', name: 'Lilka Harness Engineer', description: 'Core harness guide', groupId: null, groupName: null },
+      ]);
+
+      // Falls back to attachedSkills cleanly when no executable workspace lister is registered
+      const serviceWithoutLister = createService();
+      const fallback = await serviceWithoutLister.execute('list_skills', {}, ['list_skills', 'create_agent'], undefined, [], { attachedSkills });
+      expect(fallback).toEqual([
+        { ref: 'sys-1', id: 'sys-1', name: 'Lilka Harness Engineer', description: 'Core harness guide', groupId: null, groupName: null },
+      ]);
+    });
+
+    it('normalizes read_skill and execute_skill_script ref aliases and validates schema before permission checks', async () => {
+      const readSkillTool = {
+        name: 'read_skill',
+        description: 'Read a file from a skill',
+        group: 'skills',
+        parametersSchema: {
+          type: 'object',
+          properties: { ref: { type: 'string' }, path: { type: 'string' } },
+          required: ['ref'],
+          additionalProperties: false,
+        },
+        execute: async ({ ref }: { ref: string }) => ({ ref }),
+      };
+      const execScriptTool = {
+        name: 'execute_skill_script',
+        description: 'Run a skill script',
+        group: 'skills',
+        parametersSchema: {
+          type: 'object',
+          properties: { ref: { type: 'string' }, scriptName: { type: 'string' } },
+          required: ['ref', 'scriptName'],
+          additionalProperties: false,
+        },
+        execute: async ({ ref, scriptName }: { ref: string; scriptName: string }) => ({ ref, scriptName }),
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        {
+          ...mockRegistry,
+          get: (name: string) => (name === 'read_skill' ? readSkillTool : name === 'execute_skill_script' ? execScriptTool : mockRegistry.get(name)),
+          values: () => [...Object.values(registryTools), readSkillTool, execScriptTool],
+        } as any,
+        mockDispatcher,
+        mockMcpToolClient,
+      );
+      const attachedSkills = [{ id: 'skill-meta', name: 'lilka-meta', description: 'Meta skill' }];
+      const skillRefs = ['skill-meta', 'lilka-meta'];
+
+      // Missing ref returns TOOL_VALIDATION_ERROR instead of Permission denied for skill ""
+      const missingRef = await service.execute('read_skill', {}, ['read_skill'], undefined, skillRefs, { attachedSkills });
+      expect(missingRef).toMatchObject({ success: false, code: 'TOOL_VALIDATION_ERROR' });
+
+      // Alias normalization: name / skill / id -> ref
+      expect(await service.execute('read_skill', { name: 'lilka-meta' }, ['read_skill'], undefined, skillRefs, { attachedSkills })).toEqual({
+        ref: 'lilka-meta',
+      });
+      expect(await service.execute('read_skill', { skill: 'lilka-meta' }, ['read_skill'], undefined, skillRefs, { attachedSkills })).toEqual({
+        ref: 'lilka-meta',
+      });
+      expect(
+        await service.execute('execute_skill_script', { id: 'skill-meta', scriptName: 'check' }, ['execute_skill_script'], undefined, skillRefs, {
+          attachedSkills,
+        }),
+      ).toEqual({ ref: 'skill-meta', scriptName: 'check' });
+
+      // Genuine permission denial lists permitted skill names
+      const denied = (await service.execute('read_skill', { ref: 'other-skill' }, ['read_skill'], undefined, skillRefs, { attachedSkills })) as {
+        error: string;
+      };
+      expect(denied.error).toContain('Permission denied for skill "other-skill"');
+      expect(denied.error).toContain('lilka-meta');
+    });
+
+    it('classifies ENOENT as TOOL_NOT_FOUND, surfaces HttpException payloads cleanly, and omits duplicate originalError', async () => {
+      const enoentTool = {
+        name: 'read_missing',
+        description: 'Reads missing file',
+        group: 'system',
+        parametersSchema: { type: 'object', properties: {} },
+        execute: async () => {
+          throw new BadRequestException({ code: 'ENOENT', message: 'File or directory not found: "nope.ts"' });
+        },
+      };
+      const conflictTool = {
+        name: 'delete_busy',
+        description: 'Deletes busy resource',
+        group: 'system',
+        parametersSchema: { type: 'object', properties: {} },
+        execute: async () => {
+          throw new ConflictException({ code: 'RESOURCE_IN_USE', message: 'Agent is referenced by Line A', references: [{ id: 'line-1' }] });
+        },
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        {
+          ...mockRegistry,
+          get: (name: string) => (name === 'read_missing' ? enoentTool : name === 'delete_busy' ? conflictTool : mockRegistry.get(name)),
+          values: () => [...Object.values(registryTools), enoentTool, conflictTool],
+        } as any,
+        mockDispatcher,
+        mockMcpToolClient,
+      );
+
+      const notFound = (await service.execute('read_missing', {}, ['read_missing'])) as Record<string, any>;
+      expect(notFound.code).toBe('TOOL_NOT_FOUND');
+      expect(notFound.error).toBe('Execution error: File or directory not found: "nope.ts"');
+      expect(notFound.details.originalError).toBeUndefined();
+
+      const conflict = (await service.execute('delete_busy', {}, ['delete_busy'])) as Record<string, any>;
+      expect(conflict.code).toBe('TOOL_EXECUTION_ERROR');
+      expect(conflict.error).toBe('Execution error: Agent is referenced by Line A');
+      expect(conflict.details).toMatchObject({ tool: 'delete_busy', code: 'RESOURCE_IN_USE', references: [{ id: 'line-1' }] });
+      expect(conflict.details.originalError).toBeUndefined();
     });
 
     it('returns error for unknown tool', async () => {
@@ -424,11 +670,18 @@ describe('ToolDiscoveryService', () => {
       expect(result).toBe('shell ok');
     });
 
-    it('returns validation error for invalid args', async () => {
+    it('returns validation error with compact 1-line TypeScript expectedSignature for invalid args', async () => {
       const service = createService();
-      const result = (await service.execute('file_read', {}, allPermissions)) as { error: string };
-      expect(result).toHaveProperty('error');
+      const result = (await service.execute('file_read', {}, allPermissions)) as {
+        code?: string;
+        error: string;
+        expectedSignature?: string;
+        nextStep?: string;
+      };
+      expect(result.code).toBe('TOOL_VALIDATION_ERROR');
       expect(result.error).toContain('Validation error');
+      expect(result.expectedSignature).toBe('file_read(args: { path: string }): Promise<unknown>');
+      expect(result.nextStep).toContain('file_read(args: { path: string }): Promise<unknown>');
     });
 
     it('returns validation error for wrong arg type', async () => {
@@ -454,13 +707,19 @@ describe('ToolDiscoveryService', () => {
       expect(result.error).toContain('not available');
     });
 
-    it('validates arguments for MCP tools before executing', async () => {
+    it('validates arguments for MCP tools before executing and embeds expectedSignature on mismatch', async () => {
       const service = createService();
       const result = (await service.execute('fetch_fetch', {}, [], undefined, [], { permittedMcpNames: ['fetch'] })) as {
+        code?: string;
         error: string;
+        expectedSignature?: string;
+        nextStep?: string;
       };
 
+      expect(result.code).toBe('TOOL_VALIDATION_ERROR');
       expect(result.error).toContain('Validation error');
+      expect(result.expectedSignature).toBe('fetch_fetch(args: { url: string }): Promise<unknown>');
+      expect(result.nextStep).toContain('fetch_fetch(args: { url: string }): Promise<unknown>');
     });
 
     it('keeps native discovery working when the MCP catalog fails', async () => {
@@ -738,6 +997,124 @@ describe('ToolDiscoveryService', () => {
 
       expect(result).toEqual({ text: 'answered' });
       expect(executed).toEqual([['ask_parent', { question: 'next?' }]]);
+    });
+  });
+
+  describe('enhanced search engine integration & similarTools', () => {
+    it('finds built-in tools via curated metadata synonyms without bloating descriptions', async () => {
+      const service = createService();
+      const results = await service.search('bash terminal', false, allPermissions);
+      expect(results.map((r) => r.name)).toEqual(['run_shell']);
+    });
+
+    it('supports inline directives (group:, pack:, mcp:) and explicit options (group, mode, limit)', async () => {
+      const service = createService();
+
+      const byGroup = await service.search('group:git', false, destructiveGitPermissions);
+      expect(byGroup.map((r) => r.name)).toEqual(['git_reset_hard']);
+
+      const byPack = await service.search('pack:workspace agencies', false, allPermissions);
+      expect(byPack.map((r) => r.name)).toEqual(['list_agencies']);
+
+      const byMcp = await service.search('mcp:fetch', false, allPermissions, { permittedMcpNames: ['fetch', 'free-web-search'] });
+      expect(byMcp.map((r) => r.name)).toEqual(['fetch_fetch']);
+
+      const byRegex = await service.search('^file_(read|write)$', false, allPermissions, undefined, { mode: 'auto', limit: 1 });
+      expect(byRegex).toHaveLength(1);
+      expect(byRegex[0].name).toBe('file_read');
+    });
+
+    it('supports custom tags and aliases on customTools and reports matchMode via searchWithMeta', async () => {
+      const service = createService();
+      const custom = {
+        name: 'deploy_preview',
+        description: 'Publishes a preview environment',
+        group: 'ops',
+        tags: ['release', 'staging'],
+        aliases: ['ship_preview'],
+        parametersSchema: { type: 'object', properties: { branch: { type: 'string' } }, required: ['branch'] },
+        execute: async () => ({ ok: true }),
+      };
+
+      const specific = await service.searchWithMeta('ship_preview', false, [...allPermissions, 'deploy_preview'], {
+        customTools: new Map([['deploy_preview', custom]]),
+      });
+      expect(specific.matchMode).toBe('specific');
+      expect(specific.tools.map((t) => t.name)).toEqual(['deploy_preview']);
+      expect(specific.tools[0].requiredArguments).toEqual(['branch']);
+
+      const broad = await service.searchWithMeta('publishes environment', false, [...allPermissions, 'deploy_preview'], {
+        customTools: new Map([['deploy_preview', custom]]),
+      });
+      expect(broad.matchMode).toBe('broad');
+      expect(broad.tools.map((t) => t.name)).toEqual(['deploy_preview']);
+
+      const relaxed = await service.searchWithMeta('staging nonexistent_token', false, [...allPermissions, 'deploy_preview'], {
+        customTools: new Map([['deploy_preview', custom]]),
+      });
+      expect(relaxed.matchMode).toBe('relaxed');
+      expect(relaxed.tools.map((t) => t.name)).toEqual(['deploy_preview']);
+    });
+
+    it('includes similarTools (top 5) on unknown tool errors in execute() but not on permission denied', async () => {
+      const service = createService();
+
+      const unknown = (await service.execute('file_raed', {}, allPermissions)) as { error: string; similarTools?: string[] };
+      expect(unknown.error).toContain('not found');
+      expect(unknown.similarTools).toBeDefined();
+      expect(unknown.similarTools).toContain('file_read');
+      expect((unknown.similarTools ?? []).length).toBeLessThanOrEqual(5);
+
+      const denied = (await service.execute('file_read', { path: '/a.txt' }, ['git_status'])) as { error: string; similarTools?: string[] };
+      expect(denied.error).toContain('Permission denied');
+      expect(denied.similarTools).toBeUndefined();
+    });
+
+    it('ignores server-injected __active* scope keys during strict additionalProperties validation while rejecting genuine unknown keys', async () => {
+      const strictTool = {
+        name: 'strict_create',
+        description: 'Strict schema tool',
+        group: 'harness-control',
+        dotAgentsManaged: true,
+        parametersSchema: {
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          required: ['name'],
+          additionalProperties: false,
+        },
+        execute: async (args: Record<string, unknown>) => ({ ok: true, name: args.name }),
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        {
+          ...mockRegistry,
+          get: (name: string) => (name === 'strict_create' ? strictTool : mockRegistry.get(name)),
+          values: () => [...Object.values(registryTools), strictTool],
+        } as any,
+        mockDispatcher,
+        mockMcpToolClient,
+      );
+
+      const allowed = await service.execute(
+        'strict_create',
+        {
+          name: 'Impl',
+          __activeProjectId: 'proj-1',
+          __activeAgentId: 'agent-1',
+          __activeConversationId: 'conv-1',
+          __activeTaskId: 'task-1',
+          __activeMemoryPrincipal: 'user-1',
+        },
+        ['strict_create'],
+      );
+      expect(allowed).toEqual({ ok: true, name: 'Impl' });
+
+      const rejected = (await service.execute('strict_create', { name: 'Impl', __activeProjectId: 'proj-1', bogus: 123 }, ['strict_create'])) as {
+        code?: string;
+        error?: string;
+      };
+      expect(rejected.code).toBe('TOOL_VALIDATION_ERROR');
+      expect(rejected.error).toContain('additional properties');
     });
   });
 });

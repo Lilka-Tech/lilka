@@ -212,4 +212,43 @@ describe('MidGenerationCompactionService checkpoints', () => {
       }),
     ).rejects.toThrow('checkpoint storage unavailable');
   });
+
+  it('estimates real serialized token weight of large tool results instead of undercounting at 4000 chars', async () => {
+    const snapshots: Array<Record<string, unknown>> = [];
+    const service = new MidGenerationCompactionService(
+      createPinoLoggerMock() as any,
+      {
+        append: async (input: Record<string, unknown>) => ({ id: 'cp-real-size', version: 1, ...input }),
+      } as any,
+      {
+        ensureTaskTrace: async () => ({ id: 'trace-real-size' }),
+        appendTaskEvent: async () => ({ id: 'event-real-size' }),
+        captureTaskContext: async (_taskId: string, snapshot: Record<string, unknown>) => {
+          snapshots.push(snapshot);
+          return { id: 'snap-real-size' };
+        },
+      } as any,
+    );
+
+    // 10 steps each carrying a ~60 KB tool output (~25k tokens each -> ~250k total).
+    // With a 100k context window (20% retained budget = 20k tokens), accurate estimation
+    // must NOT retain all 10 steps (the old 4000-char estimate saw them as only ~10k tokens total).
+    const steps = Array.from({ length: 10 }, (_, idx) => ({
+      type: 'tool-result' as const,
+      toolCallId: `giant-${idx}`,
+      toolName: 'run_shell',
+      output: `step-${idx}:${'X'.repeat(60_000)}`,
+    }));
+
+    const result = await service.compact({
+      model: {} as any,
+      userPrompt: 'finish build',
+      steps: steps as any,
+      contextWindow: 100_000,
+      taskId: 'task-real-size',
+    });
+
+    expect(result.retainedSteps.length).toBeLessThanOrEqual(1);
+    expect(snapshots.length).toBeGreaterThan(0);
+  });
 });

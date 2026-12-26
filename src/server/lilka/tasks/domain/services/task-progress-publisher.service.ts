@@ -31,6 +31,11 @@ export class TaskProgressPublisher {
     await this.persistThenPublish(taskId, event.kind, event);
   }
 
+  async publishStepWaitingHuman(taskId: string, step: ExecutableAgencyStep, attempt: number): Promise<void> {
+    const event = this.mapper.stepWaitingHuman(taskId, step, attempt);
+    await this.persistThenPublish(taskId, event.kind, event);
+  }
+
   async publishQualityGateResult(taskId: string, step: ExecutableAgencyStep, result: QualityGateResult, attempt: number): Promise<void> {
     const event = this.mapper.qualityGateResult(taskId, step, result, attempt);
     await this.persistThenPublish(taskId, event.kind, event);

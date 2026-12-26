@@ -23,6 +23,7 @@ export interface LineStationsEditorProps {
     data: {
       name?: string;
       description?: string;
+      stepKind?: 'normal' | 'quality_gate' | 'human_gate';
       agentId?: string | null;
       subAgencyId?: string | null;
       maxRetries?: number;
@@ -38,6 +39,7 @@ export interface LineStationsEditorProps {
 function stationKindLabel(step: StepResponse, hasParallelChildren: boolean): string {
   if (step.stepKind === 'final') return 'Final';
   if (step.stepKind === 'fail') return 'Falha';
+  if (step.stepKind === 'human_gate') return uiText('lines.stations.humanGateBadge');
   if (step.stepKind === 'quality_gate') return 'Quality Gate';
   if (step.subAgencyId) return 'Sub-line';
   if (hasParallelChildren) return 'Paralela';
@@ -184,6 +186,28 @@ export function LineStationsEditor({
                 {!isTerminal ? (
                   <div className={styles.fieldsGrid}>
                     {!step.subAgencyId && parallelChildren.length === 0 ? (
+                      <label className={styles.field}>
+                        <span className={styles.fieldLabel}>{uiText('lines.stations.kindLabel')}</span>
+                        <select
+                          className={styles.selectControl}
+                          value={step.stepKind === 'human_gate' || step.stepKind === 'quality_gate' ? step.stepKind : 'normal'}
+                          disabled={isSaving}
+                          onChange={(event) => {
+                            const nextKind = event.target.value as 'normal' | 'quality_gate' | 'human_gate';
+                            onUpdateStep(step.id, {
+                              stepKind: nextKind,
+                              ...(nextKind === 'human_gate' ? { agentId: null } : !step.agentId && agents[0]?.id ? { agentId: agents[0].id } : {}),
+                            });
+                          }}
+                        >
+                          <option value="normal">{uiText('lines.stations.kindNormal')}</option>
+                          <option value="quality_gate">{uiText('lines.stations.kindQualityGate')}</option>
+                          <option value="human_gate">{uiText('lines.stations.kindHumanGate')}</option>
+                        </select>
+                      </label>
+                    ) : null}
+
+                    {!step.subAgencyId && parallelChildren.length === 0 && step.stepKind !== 'human_gate' ? (
                       <label className={styles.field}>
                         <span className={styles.fieldLabel}>
                           {uiText('console.responsible.agent.06aeaf')}

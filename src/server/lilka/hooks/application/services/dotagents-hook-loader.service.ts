@@ -1,4 +1,4 @@
-import { access, copyFile, mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -15,13 +15,10 @@ import {
   DotAgentsSdkSyncService,
   importDotAgentsModule,
   invalidateDotAgentsPackModules,
-  isProjectDotAgentsSourceTrusted,
   isValidDotAgentsSlug,
   parseAgentMarkdown,
   parseDotAgentsBackendEntry,
-  parseStaticDotAgentsHookMetadata,
   patchDotAgentsModelsInSource,
-  recordTrustedDotAgentsDigest,
   registerDotAgentsModuleResolver,
   serializeAgentMarkdown,
   toDotAgentsSlug,
@@ -133,6 +130,54 @@ const TS_FILE = /\.(?:ts|mts)$/i;
 const TEST_OR_TYPE_FILE = /(?:\.test|\.spec|\.d)\.(?:ts|mts)$/i;
 const REEXPORT_PATTERN = /export\s+(?:\{\s*default(?:\s+as\s+\w+)?\s*\}|\*)\s+from\s+['"](@agents\/hooks\/[^'"]+)['"]/;
 const EXTEND_IMPORT_PATTERN = /from\s+['"](@agents\/hooks\/[^'"]+)['"]/;
+const packSiblingFingerprints = new Map<string, string>();
+const PROJECT_ROOT_CACHE_TTL_MS = 5_000;
+const MAX_BINDINGS_CACHE_ENTRIES = 256;
+const MAX_RUNTIME_CATALOG_CACHE_ENTRIES = 64;
+
+interface RuntimePackCatalogEntry {
+  pack: DefinedHookPack;
+  scope: DotAgentsHookScope;
+  scopeRoot: string;
+  absolutePath: string;
+}
+
+interface RuntimeHookCatalogEntry {
+  hook: AnyDefinedHook;
+  scope: DotAgentsHookScope;
+  scopeRoot: string;
+  absolutePath: string;
+}
+
+interface CachedAgentBindingsEntry {
+  agentPath: string;
+  scope: DotAgentsHookScope;
+  fingerprint: string;
+  projectAgentsDir: string | null;
+  projectAgentsDirFp: string;
+  bindings: AgentDotAgentsBindings;
+}
+
+function formatStatFingerprint(info: { ino: number; mtimeMs: number; size: number } | null): string {
+  return info ? `${info.ino}:${info.mtimeMs}:${info.size}` : 'missing';
+}
+
+function setBoundedMapEntry<K, V>(map: Map<K, V>, key: K, value: V, limit: number): void {
+  if (map.has(key)) map.delete(key);
+  if (map.size >= limit) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
+function isPackWatchFile(name: string): boolean {
+  return TS_FILE.test(name) && !TEST_OR_TYPE_FILE.test(name) && name !== 'index.ts';
+}
+
+function isEventHookFile(name: string): boolean {
+  return TS_FILE.test(name) && !TEST_OR_TYPE_FILE.test(name) && !name.startsWith('_') && name !== 'index.ts';
+}
 
 function detectLinkMetadata(source: string): {
   linkKind: DotAgentsHookLinkKind;
@@ -191,10 +236,20 @@ function parseEventFolder(name: string): HookEventName | null {
  */
 @Injectable()
 export class DotAgentsHookLoaderService {
+  private readonly projectRootCache = new Map<string, { root: string | null; expiresAt: number }>();
+  private readonly agentBindingsCache = new Map<string, CachedAgentBindingsEntry>();
+  private readonly runtimePackCatalogCache = new Map<string, { fingerprint: string; packs: Map<string, RuntimePackCatalogEntry> }>();
+  private readonly runtimeHookCatalogCache = new Map<string, { fingerprint: string; hooks: Map<string, RuntimeHookCatalogEntry> }>();
+
   constructor(
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
     @Optional() private readonly sdkSync?: DotAgentsSdkSyncService,
   ) {}
+
+  private invalidateRuntimeCaches(): void {
+    this.runtimePackCatalogCache.clear();
+    this.runtimeHookCatalogCache.clear();
+  }
 
   async list(projectId: string | null): Promise<ScopedDotAgentsHooks> {
     registerDotAgentsModuleResolver();
@@ -249,6 +304,7 @@ export class DotAgentsHookLoaderService {
     const previous = await readFile(absolutePath, 'utf8').catch(() => null);
     await this.writeAtomically(absolutePath, input.source);
     invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
 
     try {
       const inspected = await this.readHook(absolutePath, root, input.scope, input.projectId, validEvent, true);
@@ -342,6 +398,18 @@ export class DotAgentsHookLoaderService {
     }));
   }
 
+  private async writeOfficialPackHelpers(root: string, packSlug: string, helpers: Record<string, string> | undefined): Promise<void> {
+    if (!helpers) return;
+    const packDirectory = join(root, DOTAGENTS_LAYOUT.hooksDir, packSlug);
+    await mkdir(packDirectory, { recursive: true });
+    for (const [fileName, source] of Object.entries(helpers)) {
+      if (!fileName.startsWith('_') || !TS_FILE.test(fileName) || fileName.includes('/') || fileName.includes('\\')) continue;
+      await this.writeAtomically(join(packDirectory, fileName), source);
+    }
+    invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
+  }
+
   async installOfficialHookPack(input: {
     packSlug: string;
     scope: DotAgentsHookScope;
@@ -355,7 +423,6 @@ export class DotAgentsHookLoaderService {
     const root = await this.rootFor(input.scope, input.projectId);
     const indexPath = join(root, DOTAGENTS_LAYOUT.hooksDir, spec.slug, 'index.ts');
 
-    // Create base pack manifest if missing, or reset manifest before syncing official hook files.
     if (!(await this.exists(indexPath))) {
       await this.createHookPack({
         scope: input.scope,
@@ -365,6 +432,8 @@ export class DotAgentsHookLoaderService {
         description: spec.description,
       });
     }
+
+    await this.writeOfficialPackHelpers(root, spec.slug, spec.helpers);
 
     for (const hook of spec.hooks) {
       await this.savePackHookSource({
@@ -382,16 +451,55 @@ export class DotAgentsHookLoaderService {
     }
 
     let boundAgent: string | null = null;
-    if (input.agentName?.trim()) {
+    const trimmedAgent = input.agentName?.trim();
+    if (trimmedAgent) {
       const bindings = await this.writeAgentBindings({
         projectId: input.projectId,
-        agentName: input.agentName.trim(),
+        agentName: trimmedAgent,
         hookPack: spec.slug,
       }).catch(() => null);
       if (bindings) boundAgent = bindings.agentSlug;
     }
 
     return { pack: refreshed, boundAgent };
+  }
+
+  async syncOfficialHookPack(input: { packSlug: string; scope: DotAgentsHookScope; projectId: string | null }): Promise<ScopedDotAgentsHookPack> {
+    const spec = findOfficialHookPack(input.packSlug);
+    if (!spec) {
+      throw new NotFoundException(`OFFICIAL_HOOK_PACK_NOT_FOUND:${input.packSlug}`);
+    }
+    const root = await this.rootFor(input.scope, input.projectId);
+    const indexPath = join(root, DOTAGENTS_LAYOUT.hooksDir, spec.slug, 'index.ts');
+
+    if (!(await this.exists(indexPath))) {
+      const installed = await this.installOfficialHookPack(input);
+      return installed.pack;
+    }
+
+    if (spec.helpers) {
+      await this.writeOfficialPackHelpers(root, spec.slug, spec.helpers);
+    }
+
+    const existing = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
+    const existingSlugs = new Set((existing?.hooks ?? []).map((hook) => hook.slug));
+
+    for (const hook of spec.hooks) {
+      if (existingSlugs.has(hook.slug)) continue;
+      await this.savePackHookSource({
+        scope: input.scope,
+        projectId: input.projectId,
+        packSlug: spec.slug,
+        slug: hook.slug,
+        source: hook.source,
+      });
+    }
+
+    const refreshed = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
+    if (!refreshed) {
+      throw new BadRequestException(`INVALID_DOTAGENTS_HOOK_PACK:${spec.slug}`);
+    }
+    return refreshed;
   }
 
   async createHookPack(input: {
@@ -442,6 +550,7 @@ export default defineHookPack({
     const previous = await readFile(absolutePath, 'utf8').catch(() => null);
     await this.writeAtomically(absolutePath, input.source);
     invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
 
     try {
       const inspected = await this.readHookPack(absolutePath, root, input.scope, input.projectId, input.packSlug);
@@ -487,6 +596,7 @@ export default defineHookPack({
     const previous = await readFile(absolutePath, 'utf8').catch(() => null);
     await this.writeAtomically(absolutePath, input.source);
     invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
 
     try {
       const inspected = await this.readPackHook(absolutePath, root, input.scope, input.projectId, input.packSlug);
@@ -615,6 +725,7 @@ export default defineHookPack({
     const indexPath = join(directory, 'index.ts');
     await this.removeHookFromPackIndex(indexPath, input.slug);
     invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
   }
 
   /**
@@ -635,6 +746,7 @@ export default defineHookPack({
     const targetPackDir = join(projectRoot, DOTAGENTS_LAYOUT.hooksDir, input.packSlug);
     await copyHookDirectoryFiles(globalPackDir, targetPackDir, true);
     invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
     const inspected = await this.readHookPack(join(targetPackDir, 'index.ts'), projectRoot, 'project', input.projectId, input.packSlug);
     if (!inspected) {
       throw new BadRequestException(`INVALID_DOTAGENTS_HOOK_PACK:${input.packSlug}/index.ts must export default defineHookPack(...)`);
@@ -651,7 +763,10 @@ export default defineHookPack({
     await this.sdkSync?.syncUserSdk(this.userRoot());
     await this.sdkSync?.cleanupLegacyAgentsSdkArtifacts(projectRoot);
     const result = await cloneGlobalHooksDirectory(this.userRoot(), projectRoot, { overwriteExisting: input.overwriteExisting });
-    if (result.files > 0) invalidateDotAgentsPackModules();
+    if (result.files > 0) {
+      invalidateDotAgentsPackModules();
+      this.invalidateRuntimeCaches();
+    }
     return result;
   }
 
@@ -664,6 +779,8 @@ export default defineHookPack({
     }).catch(() => {
       throw new NotFoundException(`HOOK_PACK_NOT_FOUND:${input.packSlug}`);
     });
+    invalidateDotAgentsPackModules();
+    this.invalidateRuntimeCaches();
   }
 
   async deleteHook(input: { scope: DotAgentsHookScope; projectId: string | null; event: HookEventName; slug: string }): Promise<void> {
@@ -677,48 +794,62 @@ export default defineHookPack({
     await unlink(join(directory, `${input.slug}.ts`)).catch(() => {
       throw new NotFoundException(`HOOK_NOT_FOUND:${validEvent}/${input.slug}`);
     });
+    this.invalidateRuntimeCaches();
   }
 
   /**
    * Reads an agent's portable tool and per-event hook selection from `AGENT.md` / `agent.md`.
    */
   async readAgentBindings(input: { projectId: string | null; agentName: string }): Promise<AgentDotAgentsBindings | null> {
-    const located = await this.locateAgentFile(input.projectId, input.agentName);
-    if (!located) return null;
-    const raw = await readFile(located.agentPath, 'utf8');
-    const doc = parseAgentMarkdown(raw);
-    const supportModel = typeof doc.frontmatter.support_model === 'string' ? doc.frontmatter.support_model : null;
-    const hookPack = typeof doc.frontmatter.hook_pack === 'string' && doc.frontmatter.hook_pack.trim() ? doc.frontmatter.hook_pack.trim() : null;
-    const rawToolsField = (doc.frontmatter as Record<string, unknown>).tools;
-    const topLevelTools = Array.isArray(rawToolsField)
-      ? rawToolsField.filter((item): item is string => typeof item === 'string')
-      : rawToolsField && typeof rawToolsField === 'object' && Array.isArray((rawToolsField as { allow?: unknown }).allow)
-        ? (rawToolsField as { allow: unknown[] }).allow.filter((item): item is string => typeof item === 'string')
-        : [];
-    const capTools = [...(doc.frontmatter.capabilities?.tools?.allow ?? [])];
-    const tools = [...new Set([...capTools, ...topLevelTools])];
+    const userRoot = this.userRoot();
+    const projectRoot = await this.projectRoot(input.projectId);
+    const cacheKey = `${input.projectId ?? ''}\0${userRoot}\0${input.agentName}`;
+    const cached = await this.tryReadCachedAgentBindings(cacheKey, projectRoot);
+    if (cached) return cached;
 
-    const normalizedHooks: Partial<Record<HookEventName, string | null>> = {};
-    const rawHooks = doc.frontmatter.hooks ?? {};
-    for (const [eventKey, value] of Object.entries(rawHooks)) {
-      const event = parseEventFolder(eventKey);
-      if (!event) continue;
-      if (typeof value === 'string' && value.trim()) {
-        normalizedHooks[event] = normalizeSelectedHookSlug(event, value);
-      } else if (value === null) {
-        normalizedHooks[event] = null;
-      }
+    const located = await this.locateAgentFile(input.projectId, input.agentName, projectRoot);
+    if (!located) return null;
+    const [raw, fileStat] = await Promise.all([readFile(located.agentPath, 'utf8'), stat(located.agentPath).catch(() => null)]);
+    const bindings = parseAgentBindingsDocument(raw, located);
+
+    if (fileStat) {
+      const projectAgentsDir = located.scope === 'user' && projectRoot ? join(projectRoot, DOTAGENTS_LAYOUT.agentsDir) : null;
+      const projectAgentsDirFp = projectAgentsDir ? formatStatFingerprint(await stat(projectAgentsDir).catch(() => null)) : '';
+      setBoundedMapEntry(
+        this.agentBindingsCache,
+        cacheKey,
+        {
+          agentPath: located.agentPath,
+          scope: located.scope,
+          fingerprint: formatStatFingerprint(fileStat),
+          projectAgentsDir,
+          projectAgentsDirFp,
+          bindings,
+        },
+        MAX_BINDINGS_CACHE_ENTRIES,
+      );
     }
 
-    return {
-      agentSlug: located.agentSlug,
-      agentPath: located.agentPath,
-      scope: located.scope,
-      supportModel,
-      hookPack,
-      tools,
-      hooks: normalizedHooks,
-    };
+    return bindings;
+  }
+
+  private async tryReadCachedAgentBindings(cacheKey: string, projectRoot: string | null): Promise<AgentDotAgentsBindings | null> {
+    const cached = this.agentBindingsCache.get(cacheKey);
+    if (!cached) return null;
+    const currentStat = await stat(cached.agentPath).catch(() => null);
+    if (!currentStat || formatStatFingerprint(currentStat) !== cached.fingerprint) {
+      this.agentBindingsCache.delete(cacheKey);
+      return null;
+    }
+    if (cached.scope === 'user' && projectRoot) {
+      const expectedDir = join(projectRoot, DOTAGENTS_LAYOUT.agentsDir);
+      const dirFp = formatStatFingerprint(await stat(expectedDir).catch(() => null));
+      if (expectedDir !== cached.projectAgentsDir || dirFp !== cached.projectAgentsDirFp) {
+        this.agentBindingsCache.delete(cacheKey);
+        return null;
+      }
+    }
+    return cached.bindings;
   }
 
   /**
@@ -776,6 +907,7 @@ export default defineHookPack({
     };
     const serialized = serializeAgentMarkdown({ frontmatter: nextFrontmatter, systemPrompt: doc.systemPrompt }, existingSource);
     await this.writeAtomically(located.agentPath, serialized);
+    this.agentBindingsCache.clear();
     const refreshed = await this.readAgentBindings({
       projectId: input.projectId,
       agentName: input.agentName,
@@ -879,102 +1011,171 @@ export default defineHookPack({
     };
   }
 
-  private async loadRuntimePackCatalog(projectId: string | null): Promise<
-    Map<
-      string,
-      {
-        pack: DefinedHookPack;
-        scope: DotAgentsHookScope;
-        scopeRoot: string;
-        absolutePath: string;
-      }
-    >
-  > {
-    const packs = new Map<
-      string,
-      {
-        pack: DefinedHookPack;
-        scope: DotAgentsHookScope;
-        scopeRoot: string;
-        absolutePath: string;
-      }
-    >();
-
-    const roots: Array<{ scope: DotAgentsHookScope; root: string }> = [{ scope: 'user', root: this.userRoot() }];
+  private async loadRuntimePackCatalog(projectId: string | null): Promise<Map<string, RuntimePackCatalogEntry>> {
+    const userRoot = this.userRoot();
     const projectRoot = await this.projectRoot(projectId);
+    const roots: Array<{ scope: DotAgentsHookScope; root: string }> = [{ scope: 'user', root: userRoot }];
     if (projectRoot) roots.push({ scope: 'project', root: projectRoot });
 
-    // Project overrides user when pack slugs match
-    for (const { scope, root } of roots) {
-      const scanned = await this.scanPacks(root, scope, scope === 'project' ? projectId : null);
-      for (const packItem of scanned) {
-        if (packItem.definition?.trusted === false) continue;
-        const mod = await importDotAgentsModule<{ default?: unknown }>(packItem.absolutePath).catch(() => null);
-        if (!mod || !isDefinedHookPack(mod.default)) continue;
-        packs.set(packItem.slug, {
-          pack: mod.default,
-          scope,
-          scopeRoot: root,
-          absolutePath: packItem.absolutePath,
-        });
-      }
+    const { fingerprint, descriptors } = await this.fingerprintRuntimePacks(roots);
+    const cacheKey = `${userRoot}\0${projectRoot ?? ''}`;
+    const cached = this.runtimePackCatalogCache.get(cacheKey);
+    if (cached && cached.fingerprint === fingerprint) {
+      return cached.packs;
     }
+
+    const packs = new Map<string, RuntimePackCatalogEntry>();
+    for (const item of descriptors) {
+      const mod = await importDotAgentsModule<{ default?: unknown }>(item.indexPath).catch(() => null);
+      if (!mod || !isDefinedHookPack(mod.default)) continue;
+      packs.set(item.slug, {
+        pack: mod.default,
+        scope: item.scope,
+        scopeRoot: item.root,
+        absolutePath: item.indexPath,
+      });
+    }
+    setBoundedMapEntry(this.runtimePackCatalogCache, cacheKey, { fingerprint, packs }, MAX_RUNTIME_CATALOG_CACHE_ENTRIES);
     return packs;
   }
 
-  private async loadRuntimeCatalog(projectId: string | null): Promise<
-    Map<
-      string,
-      {
-        hook: AnyDefinedHook;
-        scope: DotAgentsHookScope;
-        scopeRoot: string;
-        absolutePath: string;
-      }
-    >
-  > {
-    const hooks = new Map<
-      string,
-      {
-        hook: AnyDefinedHook;
-        scope: DotAgentsHookScope;
-        scopeRoot: string;
-        absolutePath: string;
-      }
-    >();
+  private async fingerprintRuntimePacks(roots: ReadonlyArray<{ scope: DotAgentsHookScope; root: string }>): Promise<{
+    fingerprint: string;
+    descriptors: Array<{ slug: string; scope: DotAgentsHookScope; root: string; indexPath: string }>;
+  }> {
+    const parts: string[] = [];
+    const descriptors: Array<{ slug: string; scope: DotAgentsHookScope; root: string; indexPath: string }> = [];
+    for (const { scope, root } of roots) {
+      const scanned = await this.fingerprintRootPacks(root, scope);
+      parts.push(...scanned.parts);
+      descriptors.push(...scanned.descriptors);
+    }
+    return { fingerprint: parts.join('\n'), descriptors };
+  }
 
-    const roots: Array<{ scope: DotAgentsHookScope; root: string }> = [{ scope: 'user', root: this.userRoot() }];
+  private async fingerprintRootPacks(
+    root: string,
+    scope: DotAgentsHookScope,
+  ): Promise<{
+    parts: string[];
+    descriptors: Array<{ slug: string; scope: DotAgentsHookScope; root: string; indexPath: string }>;
+  }> {
+    const hooksDirectory = join(root, DOTAGENTS_LAYOUT.hooksDir);
+    const entries = await readdir(hooksDirectory, { withFileTypes: true }).catch(() => []);
+    const parts: string[] = [];
+    const descriptors: Array<{ slug: string; scope: DotAgentsHookScope; root: string; indexPath: string }> = [];
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+      if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name.startsWith('_') || parseEventFolder(entry.name)) continue;
+      const packDir = join(hooksDirectory, entry.name);
+      const indexPath = join(packDir, 'index.ts');
+      const indexStat = await stat(indexPath).catch(() => null);
+      if (!indexStat?.isFile()) continue;
+      const siblingFp = await this.fingerprintPackSiblings(packDir);
+      parts.push(`${scope}:${entry.name}:${formatStatFingerprint(indexStat)}|${siblingFp}`);
+      descriptors.push({ slug: entry.name, scope, root, indexPath });
+    }
+    return { parts, descriptors };
+  }
+
+  private async fingerprintPackSiblings(directory: string): Promise<string> {
+    const dirEntries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    const watchFiles = dirEntries.filter((file) => file.isFile() && isPackWatchFile(file.name)).sort((a, b) => a.name.localeCompare(b.name));
+    const watchStats = await Promise.all(
+      watchFiles.map(async (file) => `${file.name}:${formatStatFingerprint(await stat(join(directory, file.name)).catch(() => null))}`),
+    );
+    const fingerprint = watchStats.join('|');
+    const watchKey = resolve(directory);
+    const previousFingerprint = packSiblingFingerprints.get(watchKey);
+    if (previousFingerprint !== undefined && previousFingerprint !== fingerprint) {
+      invalidateDotAgentsPackModules();
+    }
+    packSiblingFingerprints.set(watchKey, fingerprint);
+    return fingerprint;
+  }
+
+  private async loadRuntimeCatalog(projectId: string | null): Promise<Map<string, RuntimeHookCatalogEntry>> {
+    const userRoot = this.userRoot();
     const projectRoot = await this.projectRoot(projectId);
+    const roots: Array<{ scope: DotAgentsHookScope; root: string }> = [{ scope: 'user', root: userRoot }];
     if (projectRoot) roots.push({ scope: 'project', root: projectRoot });
 
-    // Project overrides user when event/slug refs match
+    const { fingerprint, descriptors } = await this.fingerprintRuntimeEventHooks(roots);
+    const cacheKey = `${userRoot}\0${projectRoot ?? ''}`;
+    const cached = this.runtimeHookCatalogCache.get(cacheKey);
+    if (cached && cached.fingerprint === fingerprint) {
+      return cached.hooks;
+    }
+
+    const hooks = new Map<string, RuntimeHookCatalogEntry>();
+    for (const item of descriptors) {
+      const mod = await importDotAgentsModule<{ default?: unknown }>(item.absolutePath).catch(() => null);
+      if (!mod || !isDefinedHook(mod.default) || mod.default.event !== item.event) continue;
+      hooks.set(item.ref, {
+        hook: mod.default,
+        scope: item.scope,
+        scopeRoot: item.root,
+        absolutePath: item.absolutePath,
+      });
+    }
+    setBoundedMapEntry(this.runtimeHookCatalogCache, cacheKey, { fingerprint, hooks }, MAX_RUNTIME_CATALOG_CACHE_ENTRIES);
+    return hooks;
+  }
+
+  private async fingerprintRuntimeEventHooks(roots: ReadonlyArray<{ scope: DotAgentsHookScope; root: string }>): Promise<{
+    fingerprint: string;
+    descriptors: Array<{ ref: string; event: HookEventName; scope: DotAgentsHookScope; root: string; absolutePath: string }>;
+  }> {
+    const parts: string[] = [];
+    const descriptors: Array<{ ref: string; event: HookEventName; scope: DotAgentsHookScope; root: string; absolutePath: string }> = [];
     for (const { scope, root } of roots) {
-      const scanned = await this.scan(root, scope, scope === 'project' ? projectId : null);
-      for (const hookItem of scanned.hooks) {
-        if (hookItem.definition?.trusted === false) continue;
-        const mod = await importDotAgentsModule<{ default?: unknown }>(hookItem.absolutePath).catch(() => null);
-        if (!mod || !isDefinedHook(mod.default)) continue;
-        hooks.set(hookItem.ref, {
-          hook: mod.default,
-          scope,
-          scopeRoot: root,
-          absolutePath: hookItem.absolutePath,
-        });
+      const scanned = await this.fingerprintRootEventHooks(root, scope);
+      parts.push(...scanned.parts);
+      descriptors.push(...scanned.descriptors);
+    }
+    return { fingerprint: parts.join('\n'), descriptors };
+  }
+
+  private async fingerprintRootEventHooks(
+    root: string,
+    scope: DotAgentsHookScope,
+  ): Promise<{
+    parts: string[];
+    descriptors: Array<{ ref: string; event: HookEventName; scope: DotAgentsHookScope; root: string; absolutePath: string }>;
+  }> {
+    const hooksDirectory = join(root, DOTAGENTS_LAYOUT.hooksDir);
+    const entries = await readdir(hooksDirectory, { withFileTypes: true }).catch(() => []);
+    const parts: string[] = [];
+    const descriptors: Array<{ ref: string; event: HookEventName; scope: DotAgentsHookScope; root: string; absolutePath: string }> = [];
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+      if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name.startsWith('_')) continue;
+      const event = parseEventFolder(entry.name);
+      if (!event) continue;
+      const eventDir = join(hooksDirectory, event);
+      const files = (await readdir(eventDir, { withFileTypes: true }).catch(() => []))
+        .filter((file) => file.isFile() && isEventHookFile(file.name))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const fileStats = await Promise.all(files.map((file) => stat(join(eventDir, file.name)).catch(() => null)));
+      for (const [idx, file] of files.entries()) {
+        const absolutePath = join(eventDir, file.name);
+        const slug = file.name.replace(TS_FILE, '');
+        parts.push(`${scope}:${event}/${slug}:${formatStatFingerprint(fileStats[idx] ?? null)}`);
+        descriptors.push({ ref: `${event}/${slug}`, event, scope, root, absolutePath });
       }
     }
-    return hooks;
+    return { parts, descriptors };
   }
 
   private async locateAgentFile(
     projectId: string | null,
     agentName: string,
+    resolvedProjectRoot?: string | null,
   ): Promise<{
     agentSlug: string;
     agentPath: string;
     scope: DotAgentsHookScope;
   } | null> {
     const candidates = [agentName.trim(), toDotAgentsSlug(agentName)];
-    const projectRoot = await this.projectRoot(projectId);
+    const projectRoot = resolvedProjectRoot !== undefined ? resolvedProjectRoot : await this.projectRoot(projectId);
     const searchRoots: Array<{ scope: DotAgentsHookScope; root: string }> = [
       ...(projectRoot ? [{ scope: 'project' as const, root: projectRoot }] : []),
       { scope: 'user', root: this.userRoot() },
@@ -1038,30 +1239,6 @@ export default defineHookPack({
     const slug = basename(absolutePath).replace(TS_FILE, '');
     const relativePath = join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, folderEvent, basename(absolutePath));
     const { linkKind, linkedFrom } = detectLinkMetadata(source);
-    if (scope === 'project' && projectId && !strictMismatch) {
-      const project = await this.projectTrustState(projectId);
-      const trust = await isProjectDotAgentsSourceTrusted({ projectId, project, relativePath, source, linkKind });
-      if (!trust.trusted) {
-        const staticMeta = parseStaticDotAgentsHookMetadata(source, slug, folderEvent, trust.digest);
-        if (!staticMeta) return null;
-        return {
-          slug,
-          event: folderEvent,
-          ref: `${folderEvent}/${slug}`,
-          scope,
-          projectId,
-          scopeRoot: root,
-          relativePath,
-          absolutePath,
-          overridesGlobal: false,
-          overriddenByProject: false,
-          linkKind,
-          linkedFrom,
-          definition: staticMeta as unknown as Record<string, unknown>,
-          source,
-        };
-      }
-    }
     const mod = await importDotAgentsModule<{ default?: unknown }>(absolutePath).catch(() => null);
     if (!mod || !isDefinedHook(mod.default)) return null;
     const defined = mod.default;
@@ -1072,9 +1249,6 @@ export default defineHookPack({
         );
       }
       return null;
-    }
-    if (scope === 'project' && projectId && strictMismatch) {
-      await recordTrustedDotAgentsDigest(projectId, relativePath, source);
     }
     return {
       slug,
@@ -1092,20 +1266,6 @@ export default defineHookPack({
       definition: serializeHookMetadata(defined),
       source,
     };
-  }
-
-  private async projectTrustState(projectId: string | null): Promise<{ harnessSharingEnabled?: boolean | null; harnessAdoptionStatus?: string | null } | null> {
-    if (!projectId || !this.dataSource) return null;
-    const project = await this.dataSource
-      .getRepository(ProjectEntity)
-      .findOneBy({ id: projectId as never })
-      .catch(() => null);
-    return project
-      ? {
-          harnessSharingEnabled: project.harnessSharingEnabled,
-          harnessAdoptionStatus: project.harnessAdoptionStatus,
-        }
-      : null;
   }
 
   private async scanPacks(root: string, scope: DotAgentsHookScope, projectId: string | null): Promise<ScopedDotAgentsHookPack[]> {
@@ -1140,46 +1300,31 @@ export default defineHookPack({
     if (!source) return null;
     const relativePath = join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, packSlug, 'index.ts');
     const { linkKind, linkedFrom } = detectLinkMetadata(source);
-    if (scope === 'project' && projectId) {
-      const project = await this.projectTrustState(projectId);
-      const trust = await isProjectDotAgentsSourceTrusted({ projectId, project, relativePath, source, linkKind });
-      if (!trust.trusted) {
-        return {
-          slug: packSlug,
-          scope,
-          projectId,
-          scopeRoot: root,
-          relativePath,
-          absolutePath,
-          overridesGlobal: false,
-          overriddenByProject: false,
-          linkKind,
-          linkedFrom,
-          definition: {
-            name: packSlug,
-            description: 'Untrusted project hook pack (awaiting trust approval)',
-            version: '1.0.0',
-            tags: [],
-            enabled: false,
-            trusted: false,
-            trustDigest: trust.digest,
-          },
-          source,
-          hooks: [],
-        };
-      }
+
+    const directory = dirname(absolutePath);
+    const dirEntries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    const packWatchFiles = dirEntries
+      .filter((file) => file.isFile() && TS_FILE.test(file.name) && !TEST_OR_TYPE_FILE.test(file.name) && file.name !== 'index.ts')
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const watchKey = resolve(directory);
+    const watchStats = await Promise.all(
+      packWatchFiles.map(async (file) => {
+        const info = await stat(join(directory, file.name)).catch(() => null);
+        return info ? `${file.name}:${info.ino}:${Math.round(info.mtimeMs)}:${info.size}` : `${file.name}:missing`;
+      }),
+    );
+    const fingerprint = watchStats.join('|');
+    const previousFingerprint = packSiblingFingerprints.get(watchKey);
+    if (previousFingerprint !== undefined && previousFingerprint !== fingerprint) {
+      invalidateDotAgentsPackModules();
     }
+    packSiblingFingerprints.set(watchKey, fingerprint);
+
     const mod = await importDotAgentsModule<{ default?: unknown }>(absolutePath).catch(() => null);
     if (!mod || !isDefinedHookPack(mod.default)) return null;
     const defined = mod.default;
 
-    const directory = dirname(absolutePath);
-    const dirEntries = await readdir(directory, { withFileTypes: true }).catch(() => []);
-    const siblingFiles = dirEntries
-      .filter(
-        (file) => file.isFile() && TS_FILE.test(file.name) && !TEST_OR_TYPE_FILE.test(file.name) && !file.name.startsWith('_') && file.name !== 'index.ts',
-      )
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const siblingFiles = packWatchFiles.filter((file) => !file.name.startsWith('_'));
 
     const hooks: ScopedDotAgentsHook[] = [];
     for (const file of siblingFiles) {
@@ -1198,7 +1343,7 @@ export default defineHookPack({
           scope,
           projectId,
           scopeRoot: root,
-          relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, packSlug, 'index.ts'),
+          relativePath,
           absolutePath,
           overridesGlobal: false,
           overriddenByProject: false,
@@ -1215,7 +1360,7 @@ export default defineHookPack({
       scope,
       projectId,
       scopeRoot: root,
-      relativePath: join(DOTAGENTS_DIR, DOTAGENTS_LAYOUT.hooksDir, packSlug, 'index.ts'),
+      relativePath,
       absolutePath,
       overridesGlobal: false,
       overriddenByProject: false,
@@ -1343,11 +1488,15 @@ export default defineHookPack({
 
   private async projectRoot(projectId: string | null): Promise<string | null> {
     if (!projectId || !this.dataSource) return null;
+    const now = Date.now();
+    const cached = this.projectRootCache.get(projectId);
+    if (cached && cached.expiresAt > now) return cached.root;
     const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as never });
     const dedicated = project?.harnessRepositoryPath?.trim();
-    if (dedicated) return dedicated;
     const folder = project?.localFolderPath?.trim();
-    return folder ? join(folder, DOTAGENTS_DIR) : null;
+    const root = dedicated || (folder ? join(folder, DOTAGENTS_DIR) : null);
+    setBoundedMapEntry(this.projectRootCache, projectId, { root, expiresAt: now + PROJECT_ROOT_CACHE_TTL_MS }, MAX_BINDINGS_CACHE_ENTRIES);
+    return root;
   }
 
   private async writeAtomically(path: string, content: string): Promise<void> {
@@ -1362,6 +1511,45 @@ export default defineHookPack({
       throw new BadRequestException(`INVALID_${label.toUpperCase()}_SLUG:${value}`);
     }
   }
+}
+
+function extractFrontmatterTools(frontmatter: ReturnType<typeof parseAgentMarkdown>['frontmatter']): string[] {
+  const rawToolsField = (frontmatter as Record<string, unknown>).tools;
+  const topLevelTools = Array.isArray(rawToolsField)
+    ? rawToolsField.filter((item): item is string => typeof item === 'string')
+    : rawToolsField && typeof rawToolsField === 'object' && Array.isArray((rawToolsField as { allow?: unknown }).allow)
+      ? (rawToolsField as { allow: unknown[] }).allow.filter((item): item is string => typeof item === 'string')
+      : [];
+  return [...new Set([...(frontmatter.capabilities?.tools?.allow ?? []), ...topLevelTools])];
+}
+
+function normalizeFrontmatterHooks(rawHooks: Record<string, unknown> | undefined): Partial<Record<HookEventName, string | null>> {
+  const normalizedHooks: Partial<Record<HookEventName, string | null>> = {};
+  for (const [eventKey, value] of Object.entries(rawHooks ?? {})) {
+    const event = parseEventFolder(eventKey);
+    if (!event) continue;
+    if (typeof value === 'string' && value.trim()) {
+      normalizedHooks[event] = normalizeSelectedHookSlug(event, value);
+    } else if (value === null) {
+      normalizedHooks[event] = null;
+    }
+  }
+  return normalizedHooks;
+}
+
+function parseAgentBindingsDocument(raw: string, located: { agentSlug: string; agentPath: string; scope: DotAgentsHookScope }): AgentDotAgentsBindings {
+  const doc = parseAgentMarkdown(raw);
+  const supportModel = typeof doc.frontmatter.support_model === 'string' ? doc.frontmatter.support_model : null;
+  const hookPack = typeof doc.frontmatter.hook_pack === 'string' && doc.frontmatter.hook_pack.trim() ? doc.frontmatter.hook_pack.trim() : null;
+  return {
+    agentSlug: located.agentSlug,
+    agentPath: located.agentPath,
+    scope: located.scope,
+    supportModel,
+    hookPack,
+    tools: extractFrontmatterTools(doc.frontmatter),
+    hooks: normalizeFrontmatterHooks(doc.frontmatter.hooks),
+  };
 }
 
 function normalizeSelectedHookSlug(event: HookEventName, value: string): string {

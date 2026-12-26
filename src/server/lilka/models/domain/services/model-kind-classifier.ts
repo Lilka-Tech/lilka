@@ -1,5 +1,6 @@
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { MODEL_INTERACTION_KINDS, type ModelInteractionKind, modelSupportsTextChat, normalizeModalityList } from '@/shared/models/model-capabilities';
+import type { ModelPipelineTask } from '@/shared/models/model-pipeline-tasks';
 import { isJevFamily, JEV_OUTPUT_MODALITIES } from './jev-family';
 
 export { MODEL_INTERACTION_KINDS, type ModelInteractionKind };
@@ -8,6 +9,7 @@ export interface InferredModelProfile {
   readonly interactionKind: ModelInteractionKind;
   readonly inputModalities: string[];
   readonly outputModalities: string[];
+  readonly pipelineTag?: ModelPipelineTask;
   readonly supportsTools: boolean;
   readonly supportsStreaming: boolean;
 }
@@ -47,6 +49,19 @@ const VIDEO_GENERATION_PATTERNS = [
   /(?:^|[/_-])cogvideo/i,
 ];
 
+const AUDIO_GENERATION_GENERAL_PATTERNS = [
+  /(?:^|[/_-])musicgen(?:$|[/_.-])/i,
+  /(?:^|[/_-])audiogen(?:$|[/_.-])/i,
+  /(?:^|[/_-])stable[-_]?audio/i,
+  /(?:^|[/_-])lyria(?:$|[/_.-])/i,
+  /(?:^|[/_-])riffusion/i,
+  /(?:^|[/_-])ace[-_]?step/i,
+  /(?:^|[/_-])mmaudio/i,
+  /(?:^|[/_-])bark(?:$|[/_.-])/i,
+  /(?:^|[/_-])audio[-_]?ldm/i,
+  /(?:^|[/_-])eleven[-_]?sfx/i,
+];
+
 const AUDIO_GENERATION_ONLY_PATTERNS = [
   /(?:^|[/_-])tts[-_]?\d/i,
   /(?:^|[/_-])tts(?:$|[/_.-])/i,
@@ -54,9 +69,17 @@ const AUDIO_GENERATION_ONLY_PATTERNS = [
   /(?:^|[/_-])kokoro(?:$|[/_.-])/i,
   /(?:^|[/_-])orpheus[-_]?tts/i,
   /(?:^|[/_-])chatterbox/i,
-  /(?:^|[/_-])bark(?:$|[/_.-])/i,
   /(?:^|[/_-])eleven[-_]?/i,
-  /(?:^|[/_-])lyria/i,
+];
+
+const IMAGE_TO_TEXT_DEDICATED_PATTERNS = [
+  /(?:^|[/_-])blip(?:[-_]?\d)?(?:$|[/_.-])/i,
+  /(?:^|[/_-])florence[-_]?\d/i,
+  /(?:^|[/_-])trocr(?:$|[/_.-])/i,
+  /(?:^|[/_-])donut(?:$|[/_.-])/i,
+  /(?:^|[/_-])nougat(?:$|[/_.-])/i,
+  /(?:^|[/_-])olmocr/i,
+  /(?:^|[/_-])dots\.ocr/i,
 ];
 
 const IMAGE_GENERATION_ONLY_PATTERNS = [
@@ -87,7 +110,16 @@ const IMAGE_EDIT_CAPABLE_PATTERNS = [
 
 const HYBRID_TEXT_AND_IMAGE_GEN_PATTERNS = [/gemini.*image/i, /nano[-_]?banana/i];
 
-const HYBRID_TEXT_AND_AUDIO_GEN_PATTERNS = [/gpt[-_]?4o[-_]?(?:mini[-_]?)?audio/i, /gpt[-_]?realtime/i, /qwen[\d.]*[-_]?omni/i, /gemini.*native[-_]?audio/i];
+const HYBRID_TEXT_AND_AUDIO_GEN_PATTERNS = [
+  /gpt[-_]?4o[-_]?(?:mini[-_]?)?audio/i,
+  /gpt(?:[-_]?4o[-_]?(?:mini[-_]?)?)?[-_]?realtime/i,
+  /qwen[\d.]*[-_]?omni/i,
+  /gemini.*native[-_]?audio/i,
+  /(?:^|[/_-])gemini[-_]?[\d.]*[-_]?live/i,
+  /(?:^|[/_-])gemini.*[-_]live(?:$|[/_.-])/i,
+];
+
+const OMNI_LIVE_INPUT_PATTERNS = [/omni/i, /(?:^|[/_-])gemini[-_]?[\d.]*[-_]?live/i, /(?:^|[/_-])gemini.*[-_]live(?:$|[/_.-])/i, /gemini.*native[-_]?audio/i];
 
 const GEMINI_OMNI_INPUT_PATTERNS = [/(?:^|[/_-])gemini[-_]?(?:1\.5|2|2\.5|3)/i];
 
@@ -144,24 +176,59 @@ const PROFILE_RULES: readonly ProfileRule[] = [
   },
   {
     matches: (candidates) => matchesAny(candidates, HYBRID_TEXT_AND_AUDIO_GEN_PATTERNS),
-    profile: (candidates) => ({
-      interactionKind: 'generative',
-      inputModalities: matchesAny(candidates, [/omni/i]) ? ['text', 'image', 'audio', 'video'] : ['text', 'audio'],
-      outputModalities: ['text', 'audio'],
-      ...GENERATIVE_FLAGS,
+    profile: (candidates) => {
+      const isOmniInput = matchesAny(candidates, OMNI_LIVE_INPUT_PATTERNS);
+      return {
+        interactionKind: 'generative',
+        inputModalities: isOmniInput ? ['text', 'image', 'audio', 'video'] : ['text', 'audio'],
+        outputModalities: ['text', 'audio'],
+        ...(isOmniInput ? { pipelineTag: 'any-to-any' as const } : {}),
+        ...GENERATIVE_FLAGS,
+      };
+    },
+  },
+  {
+    matches: (candidates) => matchesAny(candidates, AUDIO_GENERATION_GENERAL_PATTERNS),
+    profile: () => ({
+      interactionKind: 'media',
+      inputModalities: ['text'],
+      outputModalities: ['audio'],
+      pipelineTag: 'text-to-audio',
+      ...NON_GENERATIVE_FLAGS,
     }),
   },
   {
     matches: (candidates) => matchesAny(candidates, AUDIO_GENERATION_ONLY_PATTERNS),
-    profile: () => ({ interactionKind: 'media', inputModalities: ['text'], outputModalities: ['audio'], ...NON_GENERATIVE_FLAGS }),
+    profile: () => ({
+      interactionKind: 'media',
+      inputModalities: ['text'],
+      outputModalities: ['audio'],
+      pipelineTag: 'text-to-speech',
+      ...NON_GENERATIVE_FLAGS,
+    }),
   },
   {
     matches: (candidates) => matchesAny(candidates, IMAGE_GENERATION_ONLY_PATTERNS),
-    profile: (candidates) => ({
-      interactionKind: 'media',
-      inputModalities: matchesAny(candidates, IMAGE_EDIT_CAPABLE_PATTERNS) ? ['text', 'image'] : ['text'],
-      outputModalities: ['image'],
-      ...NON_GENERATIVE_FLAGS,
+    profile: (candidates) => {
+      const editable = matchesAny(candidates, IMAGE_EDIT_CAPABLE_PATTERNS);
+      return {
+        interactionKind: 'media',
+        inputModalities: editable ? ['text', 'image'] : ['text'],
+        outputModalities: ['image'],
+        pipelineTag: editable ? 'image-to-image' : 'text-to-image',
+        ...NON_GENERATIVE_FLAGS,
+      };
+    },
+  },
+  {
+    matches: (candidates) => matchesAny(candidates, IMAGE_TO_TEXT_DEDICATED_PATTERNS),
+    profile: () => ({
+      interactionKind: 'generative',
+      inputModalities: ['image'],
+      outputModalities: ['text'],
+      pipelineTag: 'image-to-text',
+      supportsTools: false,
+      supportsStreaming: true,
     }),
   },
   {

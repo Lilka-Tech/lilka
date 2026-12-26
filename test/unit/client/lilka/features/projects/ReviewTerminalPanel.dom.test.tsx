@@ -111,6 +111,9 @@ describe('ReviewTerminalPanel Files-style list/window switching', () => {
     expect(host.querySelector('[data-terminal-mode="list"]')).not.toBeNull();
     const listSection = host.querySelector('[data-terminal-list-view="true"]') as HTMLElement;
     expect(listSection).not.toBeNull();
+    const listHeader = listSection.querySelector('[data-terminal-list-header="true"]');
+    expect(listHeader).not.toBeNull();
+    expect(listHeader?.textContent).toContain('Terminals');
     const footer = listSection.querySelector('[data-terminal-list-footer="true"]');
     expect(footer).not.toBeNull();
     expect(footer?.getAttribute('data-work-panel-footer')).toBe('true');

@@ -178,6 +178,7 @@ describe('Electron Preload Script', () => {
       expect(api).toBeDefined();
       const keys = Object.keys(api).sort();
       expect(keys).toEqual([
+        'ambient',
         'appVersion',
         'captureWebview',
         'checkForUpdates',
@@ -192,6 +193,7 @@ describe('Electron Preload Script', () => {
         'getWorkBrowserCollabStatus',
         'getWorkBrowserGuestProtection',
         'getWorkBrowserWebMcpStatus',
+        'handoff',
         'injectCookies',
         'isElectron',
         'localServerUrl',

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -8,8 +8,9 @@ import { GiveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilitie
 import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
+import { LILKA_HOOKS_PACK_SLUG } from '@/server/lilka/hooks/outbound/packs/lilka-hooks';
 import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
-import { CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
+import { LILKAGENT_CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 import {
   GLOBAL_LILKAGENT_DESCRIPTION,
   GLOBAL_LILKAGENT_PROMPT,
@@ -24,6 +25,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { isDefaultHooksDisabled } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -54,6 +56,8 @@ const RETIRED_LILKAGENT_TOOL_SLUGS = new Set([
   'link_agency_to_project',
   'unlink_agency_from_project',
   'list_tasks_by_agency',
+  'execute',
+  'list_tools',
 ]);
 
 export const RETIRED_SEEDED_SYSTEM_AGENT_NAMES = [
@@ -105,17 +109,16 @@ export class GlobalDefaultAgentSeed {
         name: LILKAGENT_NAME,
         description: GLOBAL_LILKAGENT_DESCRIPTION,
         systemPrompt: GLOBAL_LILKAGENT_PROMPT,
-        temperature: 0.7,
         scopeType: AgentScopeType.GLOBAL,
         scopeProjectId: null,
-        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        toolUseMode: AgentCapabilityMode.TOOL_NAMES,
         skillUseMode: AgentCapabilityMode.DISCOVERY,
         mcpUseMode: AgentCapabilityMode.DISCOVERY,
         toolExecutionMode: ToolExecutionMode.SYNC,
         injectProjectMemory: true,
         injectUserMemory: true,
         injectKnowledgeContext: true,
-        injectSkillMarkdown: false,
+        injectSkillMarkdown: true,
       },
       { nativeIdentityMigration: true },
     );
@@ -131,7 +134,11 @@ export class GlobalDefaultAgentSeed {
     const currentPrompt = existing.systemPrompt?.trim() ?? '';
     if (this.shouldUpgradePrompt(currentPrompt)) {
       patch.systemPrompt = GLOBAL_LILKAGENT_PROMPT;
-      patch.injectSkillMarkdown = false;
+      patch.toolUseMode = AgentCapabilityMode.TOOL_NAMES;
+      patch.injectSkillMarkdown = true;
+      if (existing.temperature === 0.7) {
+        patch.temperature = null;
+      }
     }
     const currentDescription = existing.description?.trim() ?? '';
     if (!currentDescription || currentDescription === LILKAGENT_DESCRIPTION.trim()) {
@@ -193,21 +200,36 @@ export class GlobalDefaultAgentSeed {
     const currentTools = doc.frontmatter.capabilities?.tools?.allow ?? [];
     const cleanedTools = currentTools.filter((slug) => !RETIRED_LILKAGENT_TOOL_SLUGS.has(slug));
     const toolsChanged = cleanedTools.length !== currentTools.length;
+    const currentToolMode = doc.frontmatter.capabilities?.tools?.mode;
+    const needsToolModeUpgrade = (needsPromptUpgrade || toolsChanged) && (!currentToolMode || currentToolMode === AgentCapabilityMode.DISCOVERY);
+    const currentHookPack = doc.frontmatter.hook_pack?.trim() ?? '';
+    const hasCustomPerEventHooks = Object.values(doc.frontmatter.hooks ?? {}).some((value) => Boolean(value));
+    const needsHookPackUpgrade = currentHookPack === 'default-safety' || (!currentHookPack && !hasCustomPerEventHooks);
+    const shouldStripLegacyTemperature = needsPromptUpgrade && doc.frontmatter.parameters?.temperature === 0.7;
 
-    if (!needsPromptUpgrade && !needsDescriptionUpgrade && !skillsChanged && !toolsChanged) return;
+    if (!needsPromptUpgrade && !needsDescriptionUpgrade && !skillsChanged && !toolsChanged && !needsToolModeUpgrade && !needsHookPackUpgrade) return;
 
+    let nextParameters = doc.frontmatter.parameters;
+    if (shouldStripLegacyTemperature && doc.frontmatter.parameters) {
+      const { temperature: _legacyTemperature, ...remainingParameters } = doc.frontmatter.parameters;
+      nextParameters = Object.keys(remainingParameters).length > 0 ? remainingParameters : undefined;
+    }
+
+    const { parameters: _existingParameters, ...baseFrontmatter } = doc.frontmatter;
     const nextFrontmatter = {
-      ...doc.frontmatter,
+      ...baseFrontmatter,
+      ...(nextParameters ? { parameters: nextParameters } : {}),
       ...(needsDescriptionUpgrade ? { description: GLOBAL_LILKAGENT_DESCRIPTION } : {}),
-      ...(needsPromptUpgrade
+      ...(needsHookPackUpgrade ? { hook_pack: LILKA_HOOKS_PACK_SLUG } : {}),
+      ...(needsPromptUpgrade && doc.frontmatter.context
         ? {
             context: {
               ...doc.frontmatter.context,
-              inject_skill_markdown: false,
+              inject_skill_markdown: true,
             },
           }
         : {}),
-      ...(skillsChanged || toolsChanged
+      ...(skillsChanged || toolsChanged || needsToolModeUpgrade
         ? {
             capabilities: {
               ...doc.frontmatter.capabilities,
@@ -220,10 +242,12 @@ export class GlobalDefaultAgentSeed {
                     },
                   }
                 : {}),
-              ...(toolsChanged
+              ...(toolsChanged || needsToolModeUpgrade
                 ? {
                     tools: {
-                      mode: doc.frontmatter.capabilities?.tools?.mode ?? AgentCapabilityMode.DISCOVERY,
+                      mode: needsToolModeUpgrade
+                        ? AgentCapabilityMode.TOOL_NAMES
+                        : (doc.frontmatter.capabilities?.tools?.mode ?? AgentCapabilityMode.DISCOVERY),
                       execution: doc.frontmatter.capabilities?.tools?.execution ?? ToolExecutionMode.SYNC,
                       deny: doc.frontmatter.capabilities?.tools?.deny ?? [],
                       allow: cleanedTools,
@@ -260,7 +284,7 @@ export class GlobalDefaultAgentSeed {
     // so explicit user curation/revocation of individual skills is preserved.
     if (existingSkills.length > 0) return;
 
-    for (const definition of CORE_SKILL_DEFINITIONS) {
+    for (const definition of LILKAGENT_CORE_SKILL_DEFINITIONS) {
       const skill = await this.querySkillByName.execute(definition.name, null, true);
       if (!skill || skill.originProjectId || skill.installationOrigin !== 'system' || skill.originCapabilityId) continue;
       const alreadyBound = await this.toolCallPermissionRepo.findOne({
@@ -279,20 +303,62 @@ export class GlobalDefaultAgentSeed {
     }
   }
 
+  private shouldAssignDefaultHookPack(bindings: { hookPack?: string | null; hooks?: Record<string, unknown> } | null | undefined): boolean {
+    if (!bindings) return true;
+    if (bindings.hookPack && bindings.hookPack !== 'default-safety') return false;
+    return Boolean(bindings.hookPack) || !Object.values(bindings.hooks ?? {}).some(Boolean);
+  }
+
+  private async ensureGlobalLilkagentFileExists(): Promise<void> {
+    const agentDir = join(resolveDotAgentsUserRoot(), DOTAGENTS_LAYOUT.agentsDir, LILKAGENT_NAME);
+    const agentPath = join(agentDir, DOTAGENTS_LAYOUT.agentFile);
+    const legacyPath = join(agentDir, 'agent.md');
+    const existing = (await readFile(agentPath, 'utf8').catch(() => null)) ?? (await readFile(legacyPath, 'utf8').catch(() => null));
+    if (existing !== null) return;
+    await mkdir(agentDir, { recursive: true });
+    const serialized = serializeAgentMarkdown({
+      frontmatter: {
+        schema: 1,
+        name: LILKAGENT_NAME,
+        description: GLOBAL_LILKAGENT_DESCRIPTION,
+        type: AgentType.INTERNAL,
+        hook_pack: LILKA_HOOKS_PACK_SLUG,
+        capabilities: {
+          tools: {
+            mode: AgentCapabilityMode.TOOL_NAMES,
+            execution: ToolExecutionMode.SYNC,
+            allow: [],
+            deny: [],
+          },
+          advisors: [],
+          knowledge: [],
+        },
+        default_responses: [],
+      },
+      systemPrompt: GLOBAL_LILKAGENT_PROMPT,
+    });
+    await writeFile(agentPath, serialized, 'utf8');
+  }
+
   private async ensureDefaultHookPackBinding(): Promise<void> {
-    if (!this.dotAgentsHooks) return;
+    if (!this.dotAgentsHooks || isDefaultHooksDisabled()) return;
     try {
+      await this.ensureGlobalLilkagentFileExists();
       const bindings = await this.dotAgentsHooks.readAgentBindings({ projectId: null, agentName: LILKAGENT_NAME });
-      if (!bindings || bindings.hookPack || Object.values(bindings.hooks ?? {}).some(Boolean)) return;
-      const globalPacks = await this.dotAgentsHooks.listGlobalHookPacks();
-      if (!globalPacks.packs.some((pack) => pack.slug === 'default-safety')) return;
+      if (!this.shouldAssignDefaultHookPack(bindings)) return;
+      await this.dotAgentsHooks.syncOfficialHookPack({
+        packSlug: LILKA_HOOKS_PACK_SLUG,
+        scope: 'user',
+        projectId: null,
+      });
+      if (bindings?.hookPack === LILKA_HOOKS_PACK_SLUG) return;
       await this.dotAgentsHooks.writeAgentBindings({
         projectId: null,
         agentName: LILKAGENT_NAME,
-        hookPack: 'default-safety',
+        hookPack: LILKA_HOOKS_PACK_SLUG,
       });
     } catch {
-      // Non-fatal: AGENT.md projection may not exist yet on a brand-new installation.
+      return;
     }
   }
 

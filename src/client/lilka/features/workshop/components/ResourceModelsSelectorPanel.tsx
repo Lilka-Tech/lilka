@@ -6,7 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { Inline } from '@/client/lilka/components/ui/layout';
-import { type ModelListItem, providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
+import { formatModelPipelineSummary, type ModelListItem, providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -149,20 +149,25 @@ function resolveInheritLabel(slotKey: ModelSlotKey, isItemLevel: boolean, defaul
 function toCatalogOptions(models: ModelListItem[]): CatalogOption[] {
   return models
     .filter((m) => m.provider?.name !== 'custom-models' && m.provider?.name !== 'lilka-free')
-    .map((m) => ({
-      id: m.id,
-      ref: m.provider?.name ? `${m.provider.name}/${m.name}` : m.name,
-      label: m.provider?.name ? `${providerDisplayName(m.provider.name)} / ${m.name}` : m.name,
-    }))
+    .map((m) => {
+      const baseLabel = m.provider?.name ? `${providerDisplayName(m.provider.name)} / ${m.name}` : m.name;
+      const taskSummary = formatModelPipelineSummary(m);
+      return {
+        id: m.id,
+        ref: m.provider?.name ? `${m.provider.name}/${m.name}` : m.name,
+        label: taskSummary ? `${baseLabel} ${taskSummary}` : baseLabel,
+      };
+    })
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export interface ResourceModelsSelectorPanelProps {
-  resourceKind: 'tool' | 'hook';
+  resourceKind: 'tool' | 'hook' | 'agent';
   isItemLevel: boolean;
   packSlug: string;
   itemSlug?: string | null;
   currentModels?: DotAgentsModelsConfig | null;
+  excludeSlots?: readonly ModelSlotKey[];
   readOnly?: boolean;
   compact?: boolean;
   isSaving?: boolean;
@@ -189,6 +194,7 @@ export function ResourceModelsSelectorPanel({
   isItemLevel,
   packSlug,
   currentModels = null,
+  excludeSlots = [],
   readOnly = false,
   compact = false,
   isSaving = false,
@@ -235,13 +241,21 @@ export function ResourceModelsSelectorPanel({
     return found.provider?.name ? `${providerDisplayName(found.provider.name)} / ${found.name}` : found.name;
   };
 
-  const dirty = ALL_SLOT_KEYS.some((key) => draft[key] !== initial[key]);
-  const hasCustomSelection = ALL_SLOT_KEYS.some((key) => Boolean(draft[key]));
-  const multimodalCount = MULTIMODAL_SLOTS.filter((slot) => Boolean(draft[slot.key])).length;
+  const excludedSet = useMemo(() => new Set<ModelSlotKey>(excludeSlots), [excludeSlots]);
+  const visibleBaseSlots = useMemo(() => BASE_SLOTS.filter((slot) => !excludedSet.has(slot.key)), [excludedSet]);
+  const visibleMultimodalSlots = useMemo(() => MULTIMODAL_SLOTS.filter((slot) => !excludedSet.has(slot.key)), [excludedSet]);
+  const visibleSlotKeys = useMemo(
+    () => [...visibleBaseSlots.map((slot) => slot.key), ...visibleMultimodalSlots.map((slot) => slot.key)],
+    [visibleBaseSlots, visibleMultimodalSlots],
+  );
+
+  const dirty = visibleSlotKeys.some((key) => draft[key] !== initial[key]);
+  const hasCustomSelection = visibleSlotKeys.some((key) => Boolean(draft[key]));
+  const multimodalCount = visibleMultimodalSlots.filter((slot) => Boolean(draft[slot.key])).length;
 
   const handleSave = () => {
     const payload: Record<string, string | null> = {};
-    for (const key of ALL_SLOT_KEYS) {
+    for (const key of visibleSlotKeys) {
       payload[key] = draft[key] || null;
     }
     onSave(payload as DotAgentsModelsConfig);
@@ -285,7 +299,7 @@ export function ResourceModelsSelectorPanel({
 
   const fields = (
     <>
-      <div className={editorialStyles.grid2}>{BASE_SLOTS.map(renderSlot)}</div>
+      <div className={editorialStyles.grid2}>{visibleBaseSlots.map(renderSlot)}</div>
 
       <div className={styles.mediaToggleRow}>
         <Inline gap={8} align="center">
@@ -297,7 +311,7 @@ export function ResourceModelsSelectorPanel({
         </Button>
       </div>
 
-      {showMultimodal ? <div className={editorialStyles.grid2}>{MULTIMODAL_SLOTS.map(renderSlot)}</div> : null}
+      {showMultimodal ? <div className={editorialStyles.grid2}>{visibleMultimodalSlots.map(renderSlot)}</div> : null}
 
       <Inline gap={8} align="center" wrap>
         {!readOnly ? (

@@ -8,6 +8,7 @@ import { CustomToolCatalogService } from '@/server/lilka/tools/application/servi
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
+import { ProjectPermissionsSeederRegistry } from '@/server/lilka/tools/application/services/project-permissions-seeder-registry.service';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { WorkBrowserExecuteRunnerService } from '@/server/lilka/tools/application/services/work-browser-execute-runner.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
@@ -101,6 +102,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     ToolRouter,
     DotAgentsSdkSyncService,
     DotAgentsToolFilesService,
+    ProjectPermissionsSeederRegistry,
     DotAgentsScriptRunnerService,
     DotAgentsScriptToolsSeed,
     CustomToolRouter,
@@ -167,6 +169,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
   exports: [
     DotAgentsSdkSyncService,
     DotAgentsToolFilesService,
+    ProjectPermissionsSeederRegistry,
     DotAgentsScriptRunnerService,
     DotAgentsScriptToolsSeed,
     QueryToolsUseCase,

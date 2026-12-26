@@ -4,7 +4,7 @@ import { mkdir, open, realpath, rename, rm, stat } from 'node:fs/promises';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { HttpException, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
+import { HttpException, Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { FastifyInstance } from 'fastify';
@@ -105,7 +105,7 @@ export function isKnowledgeMimeCompatible(mimeType: string, extension: string): 
 @Injectable()
 export class KnowledgeUploadController implements OnModuleInit {
   constructor(
-    private readonly httpAdapterHost: HttpAdapterHost,
+    @Optional() @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost | undefined,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly accessPolicy: KnowledgeAccessPolicyService,
     private readonly addSource: AddKnowledgeSourceUseCase,
@@ -113,10 +113,11 @@ export class KnowledgeUploadController implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
-    // Some module-level tests boot Nest without the production Fastify adapter.
-    // The upload route is a Fastify-native boundary and is registered by the real app.
-    if (typeof fastify.hasContentTypeParser !== 'function' || typeof fastify.addContentTypeParser !== 'function') return;
+    const fastify = this.httpAdapterHost?.httpAdapter?.getInstance<FastifyInstance>();
+    // Headless contexts (e.g. CLI) have no HTTP adapter, and some module-level
+    // tests boot Nest without the production Fastify adapter. The upload route
+    // is a Fastify-native boundary and is registered by the real app.
+    if (!fastify || typeof fastify.hasContentTypeParser !== 'function' || typeof fastify.addContentTypeParser !== 'function') return;
     if (!fastify.hasContentTypeParser('application/octet-stream')) {
       fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
     }

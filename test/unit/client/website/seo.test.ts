@@ -79,4 +79,19 @@ describe('website SEO', () => {
       });
     }
   });
+
+  it('marks /papers and /papers/:slug as pt-BR noindex routes during local preview', () => {
+    expect(normalizeWebsitePath('/papers/')).toBe('/papers');
+    expect(normalizeWebsitePath('/papers/harness-como-multiplicador-de-modelos/')).toBe('/papers/harness-como-multiplicador-de-modelos');
+
+    for (const path of ['/papers', '/papers/harness-como-multiplicador-de-modelos']) {
+      withDom(`https://lilka.tech${path}`, () => {
+        applyPageSeo(path);
+
+        expect(document.documentElement.lang).toBe('pt-BR');
+        expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex, follow');
+        expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`https://lilka.tech${path}`);
+      });
+    }
+  });
 });

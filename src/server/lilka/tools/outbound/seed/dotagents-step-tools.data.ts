@@ -20,6 +20,34 @@ const PARALLEL_TASKS = {
   },
 };
 
+const STATION_CONFIG_SCHEMA = {
+  type: ['object', 'null'],
+  description:
+    'Optional station configuration: onMaxRetriesExceeded ("fail" default, or "bypass" opt-in for advisory quality_gate) and optional deterministic preCheck ({ mode?: "auto", command?, toolName?, args?, timeoutMs? }).',
+  properties: {
+    onMaxRetriesExceeded: {
+      type: 'string',
+      enum: ['fail', 'bypass'],
+      description: 'Policy when a quality_gate exhausts retries: "fail" (default) or "bypass" (opt-in advisory gate).',
+    },
+    preCheck: {
+      type: 'object',
+      description: 'Deterministic check run before the station model, injected in <station_precheck_evidence>.',
+      properties: {
+        mode: {
+          type: 'string',
+          enum: ['auto'],
+          description: 'Automatically detect and run project typecheck/test commands from workspace markers.',
+        },
+        command: { type: 'string', description: 'Shell command executed in the task workspace before the station runs.' },
+        toolName: { type: 'string', description: 'Authorized tool name executed before the station runs.' },
+        args: { type: 'object', description: 'Optional arguments for preCheck.toolName.' },
+        timeoutMs: { type: 'integer', minimum: 1000, maximum: 300000, description: 'Timeout in milliseconds (1000..300000, default 60000).' },
+      },
+    },
+  },
+};
+
 export const STEP_TOOL_SPECS: readonly StepToolSpec[] = [
   {
     slug: 'list_stations',
@@ -42,10 +70,11 @@ export const STEP_TOOL_SPECS: readonly StepToolSpec[] = [
         name: { type: 'string', description: 'Action-oriented station label (e.g., "MarketAnalysis", "CodeReview").' },
         stationKind: {
           type: 'string',
-          enum: ['normal', 'quality_gate'],
-          description: 'Station kind: "normal" for work stations or "quality_gate" for review/approval gates.',
+          enum: ['normal', 'quality_gate', 'human_gate'],
+          description:
+            'Station kind: "normal" for agent work stations, "quality_gate" for automated JSON review gates, or "human_gate" to pause the Line for a human reviewer who routes via send_task.',
         },
-        agentId: { type: 'string', description: 'The worker agent ID. Required for standard stations.' },
+        agentId: { type: 'string', description: 'The worker agent ID. Required for standard agent stations; omit for human_gate stations.' },
         subLineId: { type: 'string', description: 'The ID of another line to run as a nested sub-process.' },
         parentId: { type: 'string', description: 'The ID of a station to execute this one in parallel with.' },
         numberOfReexecutions: { type: 'number', description: 'Number of times to repeat this station before moving on.' },
@@ -54,7 +83,12 @@ export const STEP_TOOL_SPECS: readonly StepToolSpec[] = [
           items: { type: 'string' },
           description: 'Station IDs this agent may route to. Empty means sequential flow.',
         },
+        returnStationId: {
+          type: 'string',
+          description: 'For quality_gate stations: station ID to route back to on rework/changes_required.',
+        },
         maxRetries: { type: 'integer', minimum: 1, maximum: 10, description: 'Maximum allowed iterations through loop (1-10).' },
+        stationConfig: STATION_CONFIG_SCHEMA,
         description: { type: 'string', description: 'Technical summary of the station input/output expectations.' },
       },
       required: ['lineId', 'name'],
@@ -117,14 +151,23 @@ export const STEP_TOOL_SPECS: readonly StepToolSpec[] = [
       properties: {
         id: { type: 'string', description: 'The unique identifier (UUID) of the station to update.' },
         name: { type: 'string', description: 'Updated station label.' },
-        stationKind: { type: 'string', enum: ['normal', 'quality_gate'], description: 'Updated station kind: "normal" or "quality_gate".' },
+        stationKind: {
+          type: 'string',
+          enum: ['normal', 'quality_gate', 'human_gate'],
+          description: 'Updated station kind: "normal", "quality_gate", or "human_gate".',
+        },
         description: { type: 'string', description: 'Updated technical summary.' },
         agentId: { type: ['string', 'null'], description: 'ID of the new agent to assign.' },
         subLineId: { type: ['string', 'null'], description: 'ID of the sub-line to attach (null reverts to agent station).' },
         parentId: { type: ['string', 'null'], description: 'New parent for parallel branching (null makes it a root station).' },
         numberOfReexecutions: { type: 'number', description: 'Number of repeated executions.' },
         allowedNextStationIds: { type: 'array', items: { type: 'string' }, description: 'Allowed target station IDs this agent can route to.' },
+        returnStationId: {
+          type: ['string', 'null'],
+          description: 'For quality_gate stations: station ID to route back to on rework/changes_required (null clears it).',
+        },
         maxRetries: { type: 'integer', minimum: 1, maximum: 10, description: 'Updated maximum iteration count.' },
+        stationConfig: STATION_CONFIG_SCHEMA,
         parallelTasks: { ...PARALLEL_TASKS, description: 'Replace all branches of a parallel parent station. Requires at least two tasks.' },
         parallelAgentIds: {
           type: 'array',

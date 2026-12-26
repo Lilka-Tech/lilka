@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-export const ConversationTransitionKindSchema = z.enum(['agent-switch', 'model-change', 'acp-mode-change', 'provider-fallback']);
+export const ConversationTransitionKindSchema = z.enum([
+  'agent-switch',
+  'model-change',
+  'account-switch',
+  'harness-switch',
+  'acp-mode-change',
+  'provider-fallback',
+]);
 
 export const ConversationTransitionSchema = z.object({
   id: z.string().uuid(),

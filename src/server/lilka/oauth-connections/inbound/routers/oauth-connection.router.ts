@@ -8,10 +8,14 @@ import {
   CompleteOAuthFlowResponseSchema,
   CompleteOAuthFlowSchema,
   DisconnectOAuthSchema,
+  type InitOAuthFlowInput,
   InitOAuthFlowResponseSchema,
   InitOAuthFlowSchema,
   OAuthConnectionListSchema,
+  OAuthConnectionResponseSchema,
   OAuthSupportedProvidersSchema,
+  SetDefaultOAuthConnectionSchema,
+  UpdateOAuthConnectionLabelSchema,
 } from '../dtos/oauth-connection.dto';
 import { OAuthConnectionFormatter } from '../formatters/oauth-connection.formatter';
 
@@ -31,6 +35,7 @@ export class OAuthConnectionRouter {
     return listLlmSubscriptionOAuthProviders().map((c) => ({
       name: c.name.replace('-account', ''),
       displayName: c.displayName,
+      supportsMultipleAccounts: c.strategy === 'authorization_code_pkce',
     }));
   }
 
@@ -41,22 +46,44 @@ export class OAuthConnectionRouter {
   }
 
   @Mutation({ input: InitOAuthFlowSchema, output: InitOAuthFlowResponseSchema })
-  async initOAuthFlow(@Input() providerName: string) {
-    this.logger.info(`Initiating OAuth flow for ${providerName}`);
-    return this.connectUseCase.initiate(providerName);
+  async initOAuthFlow(@Input() input: InitOAuthFlowInput) {
+    const providerName = typeof input === 'string' ? input : input.providerName;
+    const options =
+      typeof input === 'string'
+        ? undefined
+        : {
+            mode: input.mode,
+            replaceConnectionId: input.replaceConnectionId,
+            label: input.label,
+          };
+    this.logger.info(`Initiating OAuth flow for ${providerName}${options?.mode ? ` (${options.mode})` : ''}`);
+    return this.connectUseCase.initiate(providerName, options);
   }
 
   @Mutation({ input: CompleteOAuthFlowSchema, output: CompleteOAuthFlowResponseSchema })
   async completeOAuthFlow(@Input() providerName: string) {
     this.logger.info(`Completing OAuth flow for ${providerName}`);
     const result = await this.connectUseCase.completeFlow(providerName);
-    return { email: result.email ?? null, models: result.models };
+    return { connectionId: result.connectionId ?? null, email: result.email ?? null, models: result.models };
   }
 
   @Mutation({ input: InitOAuthFlowSchema })
-  async cancelOAuthFlow(@Input() providerName: string) {
+  async cancelOAuthFlow(@Input() input: InitOAuthFlowInput) {
+    const providerName = typeof input === 'string' ? input : input.providerName;
     this.connectUseCase.cancel(providerName);
     return { success: true };
+  }
+
+  @Mutation({ input: UpdateOAuthConnectionLabelSchema, output: OAuthConnectionResponseSchema.nullable() })
+  async updateOAuthConnectionLabel(@Input() input: { connectionId: string; label: string | null }) {
+    const updated = await this.repo.updateLabel(input.connectionId, input.label);
+    return updated ? this.formatter.toConnectionResponse(updated) : null;
+  }
+
+  @Mutation({ input: SetDefaultOAuthConnectionSchema, output: OAuthConnectionResponseSchema.nullable() })
+  async setDefaultOAuthConnection(@Input() input: { connectionId: string }) {
+    const updated = await this.repo.setDefault(input.connectionId);
+    return updated ? this.formatter.toConnectionResponse(updated) : null;
   }
 
   @Mutation({ input: DisconnectOAuthSchema })

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { userInfo } from 'node:os';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -9,6 +10,7 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { LocalSecretVaultService } from '@/server/lilka/secrets/domain/services/local-secret-vault.service';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import {
   createDotAgentsAudioClient,
   createDotAgentsDecisionsClient,
@@ -28,6 +30,7 @@ import {
   defaultBaseUrlForProvider,
   PROJECT_SYSTEM_ONE_SETTINGS_VERSION,
   type ProjectSystemOneSettings,
+  resolveSystemOneEndpoint,
 } from '@/server/shared/hooks/project-system-one-settings.schema';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -47,7 +50,12 @@ import type {
   DotAgentsTranscriptionClient,
   DotAgentsVideoClient,
 } from '@/shared/dotagents-sdk';
-import type { CapabilityModelBinding, CapabilityModelSlot } from '@/shared/models/capability-defaults.schema';
+import {
+  type AgentCapabilityModelsConfig,
+  type CapabilityModelBinding,
+  type CapabilityModelSlot,
+  resolveCascadedModelSlot,
+} from '@/shared/models/capability-defaults.schema';
 import { type ModelCapability, modelHasCapability, modelSupportsTextChat } from '@/shared/models/model-capabilities';
 
 export type LocalWhisperRunner = (req: { path: string; model: string; language?: string }) => Promise<{
@@ -73,14 +81,119 @@ export interface BuildDotAgentsContextInput<THost extends Record<string, unknown
   readonly signal?: AbortSignal;
   readonly activeModel?: AiModelConfig | null;
   readonly supportModel?: AiModelConfig | null;
-  /** Unified model overrides for tools, tool packs, hooks, and hook packs. */
+  readonly agentModels?: AgentCapabilityModelsConfig | null;
   readonly models?: DotAgentsModelsConfig | null;
-  /** Backwards-compatible alias for `models`. */
   readonly hookModels?: DotAgentsHookModelsConfig | null;
   readonly runLocalWhisper?: LocalWhisperRunner;
   readonly actor?: Partial<DotAgentsActor> | null;
   readonly host?: THost;
   readonly allowUnavailableModel?: boolean;
+}
+
+const CONTEXT_CACHE_TTL_MS = 5_000;
+const MAX_ENTITY_CACHE_ENTRIES = 128;
+
+interface TimedCacheEntry<T> {
+  readonly value: T;
+  readonly expiresAt: number;
+}
+
+interface ResolvedDecisionsDescriptor {
+  readonly settings: ProjectSystemOneSettings;
+  readonly apiKey: string;
+}
+
+interface ResolvedEmbeddingsDescriptor {
+  readonly model: ModelEntity;
+  readonly credentialId?: string | null;
+}
+
+interface ResolvedMediaDescriptor {
+  readonly config: AiModelConfig;
+  readonly model?: ModelEntity;
+}
+
+interface ResolvedContextDescriptors {
+  readonly primaryResolved: { config: AiModelConfig | null; entity: ModelEntity | null };
+  readonly supportModelConfig: AiModelConfig | null;
+  readonly decisions: ResolvedDecisionsDescriptor | null;
+  readonly embeddings: ResolvedEmbeddingsDescriptor | null;
+  readonly transcription: ResolvedMediaDescriptor | null;
+  readonly image: ResolvedMediaDescriptor | null;
+  readonly audio: ResolvedMediaDescriptor | null;
+  readonly video: ResolvedMediaDescriptor | null;
+  readonly vision: AiModelConfig | null;
+  readonly audioInput: AiModelConfig | null;
+  readonly videoInput: AiModelConfig | null;
+  readonly subprojects: Array<{ name: string; path: string; root: string }>;
+  readonly userName: string | null;
+}
+
+function readTimedCache<T>(cache: Map<string, TimedCacheEntry<T>>, key: string, now: number): { hit: true; value: T } | { hit: false } {
+  const entry = cache.get(key);
+  if (!entry) return { hit: false };
+  if (entry.expiresAt <= now) {
+    cache.delete(key);
+    return { hit: false };
+  }
+  return { hit: true, value: entry.value };
+}
+
+function writeTimedCache<T>(cache: Map<string, TimedCacheEntry<T>>, key: string, value: T, now: number): void {
+  if (cache.has(key)) cache.delete(key);
+  if (cache.size >= MAX_ENTITY_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { value, expiresAt: now + CONTEXT_CACHE_TTL_MS });
+}
+
+function extractModelCacheId(model: AiModelConfig | null | undefined): string | null {
+  return model?.id ?? model?.name ?? null;
+}
+
+function buildContextDescriptorsCacheKey(
+  input: BuildDotAgentsContextInput<Record<string, unknown>>,
+  cascadedModels: DotAgentsModelsConfig | null,
+  globalAgentsRoot: string,
+): string {
+  return JSON.stringify([
+    globalAgentsRoot,
+    input.projectId ?? null,
+    input.projectRoot ?? null,
+    input.agentId ?? null,
+    extractModelCacheId(input.activeModel),
+    extractModelCacheId(input.supportModel),
+    cascadedModels,
+  ]);
+}
+
+function slotRef(models: DotAgentsModelsConfig | null, key: keyof DotAgentsModelsConfig): string | null {
+  return models?.[key] ?? null;
+}
+
+function isExplicitOverrideRef(trimmed: string): boolean {
+  return Boolean(trimmed) && trimmed !== 'default' && trimmed !== 'inherit';
+}
+
+function parseModelReference(trimmed: string): { modelName: string; providerHint: string } {
+  const parsed = parseDotAgentsBackendEntry(trimmed);
+  return parsed.kind === 'model' ? { modelName: parsed.model, providerHint: parsed.provider } : { modelName: trimmed, providerHint: 'default' };
+}
+
+function selectMatchingModelEntity(models: ModelEntity[], providerHint: string, requiredCapability?: ModelCapability): ModelEntity | null {
+  const eligible = requiredCapability ? models.filter((item) => modelHasCapability(item, requiredCapability)) : models;
+  const loweredHint = providerHint.toLowerCase();
+  const preferred = eligible.find((item) => Boolean(item.provider) && (providerHint === 'default' || item.provider.name.toLowerCase() === loweredHint));
+  return preferred ?? eligible.find((item) => Boolean(item.provider)) ?? null;
+}
+
+function omitUndefinedFields<T extends Record<string, unknown>>(entries: T): Partial<T> {
+  const output: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entries)) {
+    if (value !== undefined) output[key] = value;
+  }
+  return output as Partial<T>;
 }
 
 /**
@@ -90,6 +203,13 @@ export interface BuildDotAgentsContextInput<THost extends Record<string, unknown
  */
 @Injectable()
 export class DotAgentsRuntimeContextFactory {
+  private userSettingsCache: TimedCacheEntry<UserSettingsEntity | null> | null = null;
+  private readonly projectCache = new Map<string, TimedCacheEntry<ProjectEntity | null>>();
+  private readonly agentCapabilityCache = new Map<string, TimedCacheEntry<AgentCapabilityModelsConfig | null>>();
+  private readonly modelByIdCache = new Map<string, TimedCacheEntry<ModelEntity | null>>();
+  private readonly modelsByNameCache = new Map<string, TimedCacheEntry<ModelEntity[]>>();
+  private readonly descriptorsCache = new Map<string, TimedCacheEntry<ResolvedContextDescriptors>>();
+
   constructor(
     @InjectPinoLogger(DotAgentsRuntimeContextFactory.name) private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
@@ -98,96 +218,384 @@ export class DotAgentsRuntimeContextFactory {
     @Optional() private readonly fileValidator?: FileValidationService,
   ) {}
 
+  invalidateCache(): void {
+    this.userSettingsCache = null;
+    this.projectCache.clear();
+    this.agentCapabilityCache.clear();
+    this.modelByIdCache.clear();
+    this.modelsByNameCache.clear();
+    this.descriptorsCache.clear();
+  }
+
   async build<THost extends Record<string, unknown> = Record<string, unknown>>(input: BuildDotAgentsContextInput<THost>): Promise<DotAgentsContext<THost>> {
     const globalAgentsRoot = resolveDotAgentsUserRoot();
     const effectiveModels: DotAgentsModelsConfig | null = input.models ?? input.hookModels ?? null;
-    const actor = await this.resolveActor(input);
-    const userSettings = await this.loadUserSettings();
-    const mediaPolicy = this.buildMediaIoPolicy(input.projectRoot ?? null, globalAgentsRoot);
+    const [agentModels, actor] = await Promise.all([this.resolveAgentCapabilityModels(input), this.resolveActor(input)]);
+    const cascadedModels = mergeCascadedModelsConfig(effectiveModels, agentModels);
+    const descriptors = await this.resolveOrCacheContextDescriptors(input, cascadedModels, globalAgentsRoot);
 
-    const primaryResolved = await this.resolvePrimaryModel(input, effectiveModels);
-    if (!primaryResolved.config && !input.allowUnavailableModel) {
+    if (!descriptors.primaryResolved.config && !input.allowUnavailableModel) {
       throw new Error('DOTAGENTS_MODEL_UNAVAILABLE: No active or fallback language model is configured for this execution.');
     }
 
-    const model = primaryResolved.config ? this.toModelClient(primaryResolved.config, input.signal, mediaPolicy) : createUnavailableModelClient();
-    const supportModelConfig = await this.resolveSupportModelConfig(input, effectiveModels);
-    const supportModel = supportModelConfig ? this.toModelClient(supportModelConfig, input.signal, mediaPolicy) : undefined;
+    return this.assembleContextFromDescriptors(input, descriptors, actor, globalAgentsRoot);
+  }
 
-    const decisions = await this.resolveDecisionsClient(input.projectId ?? null, effectiveModels?.decisions ?? null, userSettings, input.signal);
-    const embeddings = await this.resolveEmbeddingsClient(effectiveModels?.embeddings ?? null, userSettings, input.signal);
-    const transcription = await this.resolveTranscriptionClient(
-      effectiveModels?.transcription ?? null,
-      userSettings,
-      mediaPolicy,
-      input.runLocalWhisper,
-      input.signal,
-    );
-    const image = await this.resolveImageClient(effectiveModels?.image ?? null, userSettings, mediaPolicy, input.signal);
-    const audio = await this.resolveAudioClient(effectiveModels?.audio ?? null, userSettings, mediaPolicy, input.signal);
-    const video = await this.resolveVideoClient(effectiveModels?.video ?? null, userSettings, mediaPolicy, input.signal);
+  private async resolveOrCacheContextDescriptors(
+    input: BuildDotAgentsContextInput<Record<string, unknown>>,
+    cascadedModels: DotAgentsModelsConfig | null,
+    globalAgentsRoot: string,
+  ): Promise<ResolvedContextDescriptors> {
+    const cacheKey = buildContextDescriptorsCacheKey(input, cascadedModels, globalAgentsRoot);
+    const cached = readTimedCache(this.descriptorsCache, cacheKey, Date.now());
+    if (cached.hit) return cached.value;
 
-    const vision = await this.resolveMultimodalInputClient(
-      effectiveModels?.vision ?? null,
-      'imageInput',
-      'image_input',
-      primaryResolved.entity,
-      primaryResolved.config,
-      userSettings,
-      mediaPolicy,
-      input.signal,
-    );
-    const audioInput = await this.resolveMultimodalInputClient(
-      effectiveModels?.audioInput ?? null,
-      'audioInput',
-      'audio_input',
-      primaryResolved.entity,
-      primaryResolved.config,
-      userSettings,
-      mediaPolicy,
-      input.signal,
-    );
-    const videoInput = await this.resolveMultimodalInputClient(
-      effectiveModels?.videoInput ?? null,
-      'videoInput',
-      'video_input',
-      primaryResolved.entity,
-      primaryResolved.config,
-      userSettings,
-      mediaPolicy,
-      input.signal,
-    );
+    const projectId = input.projectId ?? null;
+    const [userSettings, project, primaryResolved, supportModelConfig] = await Promise.all([
+      this.loadUserSettings(),
+      this.loadProjectById(projectId),
+      this.resolvePrimaryModel(input, cascadedModels),
+      this.resolveSupportModelConfig(input, cascadedModels),
+    ]);
+    const optionalSlots = await this.resolveOptionalSlotDescriptors(projectId, project, cascadedModels, primaryResolved, userSettings);
+    const descriptors: ResolvedContextDescriptors = {
+      primaryResolved,
+      supportModelConfig,
+      ...optionalSlots,
+      subprojects: this.extractProjectSubprojects(project, input.projectRoot ?? null),
+      userName: this.resolveUserFirstName(userSettings),
+    };
+    writeTimedCache(this.descriptorsCache, cacheKey, descriptors, Date.now());
+    return descriptors;
+  }
+
+  private async resolveOptionalSlotDescriptors(
+    projectId: string | null,
+    project: ProjectEntity | null,
+    cascadedModels: DotAgentsModelsConfig | null,
+    primaryResolved: { config: AiModelConfig | null; entity: ModelEntity | null },
+    userSettings: UserSettingsEntity | null,
+  ) {
+    const [decisions, embeddings, transcription, image, audio, video, vision, audioInput, videoInput] = await Promise.all([
+      this.resolveDecisionsDescriptor(projectId, project, slotRef(cascadedModels, 'decisions'), userSettings),
+      this.resolveEmbeddingsDescriptor(slotRef(cascadedModels, 'embeddings'), userSettings),
+      this.resolveTranscriptionDescriptor(slotRef(cascadedModels, 'transcription'), userSettings),
+      this.resolveMediaSlotDescriptor(slotRef(cascadedModels, 'image'), 'imageGeneration', 'image_generation', userSettings),
+      this.resolveMediaSlotDescriptor(slotRef(cascadedModels, 'audio'), 'audioGeneration', 'audio_generation', userSettings),
+      this.resolveMediaSlotDescriptor(slotRef(cascadedModels, 'video'), 'videoGeneration', 'video_generation', userSettings),
+      this.resolveMultimodalInputConfig(
+        slotRef(cascadedModels, 'vision'),
+        'imageInput',
+        'image_input',
+        primaryResolved.entity,
+        primaryResolved.config,
+        userSettings,
+      ),
+      this.resolveMultimodalInputConfig(
+        slotRef(cascadedModels, 'audioInput'),
+        'audioInput',
+        'audio_input',
+        primaryResolved.entity,
+        primaryResolved.config,
+        userSettings,
+      ),
+      this.resolveMultimodalInputConfig(
+        slotRef(cascadedModels, 'videoInput'),
+        'videoInput',
+        'video_input',
+        primaryResolved.entity,
+        primaryResolved.config,
+        userSettings,
+      ),
+    ]);
+    return { decisions, embeddings, transcription, image, audio, video, vision, audioInput, videoInput };
+  }
+
+  private buildOptionalTextClients(descriptors: ResolvedContextDescriptors, mediaPolicy: DotAgentsMediaIoPolicy, signal?: AbortSignal) {
+    const toOptionalModel = (config: AiModelConfig | null) => (config ? this.toModelClient(config, signal, mediaPolicy) : undefined);
+    return omitUndefinedFields({
+      supportModel: toOptionalModel(descriptors.supportModelConfig),
+      decisions: descriptors.decisions
+        ? createDotAgentsDecisionsClient({ settings: descriptors.decisions.settings, apiKey: descriptors.decisions.apiKey, defaultSignal: signal })
+        : undefined,
+      embeddings: descriptors.embeddings
+        ? this.buildEmbeddingsClientFromModel(descriptors.embeddings.model, descriptors.embeddings.credentialId, signal)
+        : undefined,
+      vision: toOptionalModel(descriptors.vision),
+      audioInput: toOptionalModel(descriptors.audioInput),
+      videoInput: toOptionalModel(descriptors.videoInput),
+    });
+  }
+
+  private buildOptionalMediaClients(
+    descriptors: ResolvedContextDescriptors,
+    mediaPolicy: DotAgentsMediaIoPolicy,
+    runLocalWhisper: LocalWhisperRunner | undefined,
+    signal?: AbortSignal,
+  ) {
+    return omitUndefinedFields({
+      transcription: descriptors.transcription?.model
+        ? this.buildTranscriptionClientFromDescriptor(descriptors.transcription.model, descriptors.transcription.config, mediaPolicy, runLocalWhisper, signal)
+        : undefined,
+      image: descriptors.image ? this.buildImageClientFromConfig(descriptors.image.config, mediaPolicy, signal) : undefined,
+      audio: descriptors.audio ? this.buildAudioClientFromConfig(descriptors.audio.config, mediaPolicy, signal) : undefined,
+      video: descriptors.video ? this.buildVideoClientFromConfig(descriptors.video.config, mediaPolicy, signal) : undefined,
+    });
+  }
+
+  private buildWorkspaceMeta<THost extends Record<string, unknown>>(
+    input: BuildDotAgentsContextInput<THost>,
+    descriptors: ResolvedContextDescriptors,
+    globalAgentsRoot: string,
+  ) {
+    const projectRoot = input.projectRoot ?? null;
+    return {
+      projectId: input.projectId ?? null,
+      projectRoot,
+      agentsRoot: input.agentsRoot,
+      globalAgentsRoot,
+      cwd: input.cwd ?? projectRoot,
+      ...(descriptors.subprojects.length > 0 ? { subprojects: descriptors.subprojects } : {}),
+    };
+  }
+
+  private buildSessionMeta<THost extends Record<string, unknown>>(input: BuildDotAgentsContextInput<THost>, descriptors: ResolvedContextDescriptors) {
+    return {
+      runId: input.runId ?? null,
+      conversationId: input.conversationId ?? null,
+      taskId: input.taskId ?? null,
+      principal: input.principal ?? null,
+      ...omitUndefinedFields({
+        userName: descriptors.userName ?? undefined,
+        toolCallId: input.toolCallId || undefined,
+      }),
+    };
+  }
+
+  private assembleContextFromDescriptors<THost extends Record<string, unknown>>(
+    input: BuildDotAgentsContextInput<THost>,
+    descriptors: ResolvedContextDescriptors,
+    actor: DotAgentsActor,
+    globalAgentsRoot: string,
+  ): DotAgentsContext<THost> {
+    const mediaPolicy = this.buildMediaIoPolicy(input.projectRoot ?? null, globalAgentsRoot);
+    const model = descriptors.primaryResolved.config
+      ? this.toModelClient(descriptors.primaryResolved.config, input.signal, mediaPolicy)
+      : createUnavailableModelClient();
+    const textClients = this.buildOptionalTextClients(descriptors, mediaPolicy, input.signal);
+    const mediaClients = this.buildOptionalMediaClients(descriptors, mediaPolicy, input.runLocalWhisper, input.signal);
 
     return {
       model,
-      ...(supportModel ? { supportModel } : {}),
-      ...(decisions ? { decisions } : {}),
-      ...(embeddings ? { embeddings } : {}),
-      ...(transcription ? { transcription } : {}),
-      ...(image ? { image } : {}),
-      ...(vision ? { vision } : {}),
-      ...(audio ? { audio } : {}),
-      ...(audioInput ? { audioInput } : {}),
-      ...(video ? { video } : {}),
-      ...(videoInput ? { videoInput } : {}),
+      ...textClients,
+      ...mediaClients,
       actor,
-      workspace: {
-        projectId: input.projectId ?? null,
-        projectRoot: input.projectRoot ?? null,
-        agentsRoot: input.agentsRoot,
-        globalAgentsRoot,
-        cwd: input.cwd ?? input.projectRoot ?? null,
-      },
-      session: {
-        runId: input.runId ?? null,
-        conversationId: input.conversationId ?? null,
-        taskId: input.taskId ?? null,
-        principal: input.principal ?? null,
-        ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}),
-      },
+      workspace: this.buildWorkspaceMeta(input, descriptors, globalAgentsRoot),
+      session: this.buildSessionMeta(input, descriptors),
       ...(input.signal ? { signal: input.signal } : {}),
       log: this.createLogger(actor),
       host: (input.host ?? ({} as THost)) as THost,
+    };
+  }
+
+  /**
+   * Resolves a single global capability slot (`transcriptCleanup`, `imageInput`,
+   * `videoInput`, `audioInput`, `embeddings`) from `UserSettings.defaultCapabilityModels`
+   * for ambient/out-of-project services without requiring an active chat conversation.
+   */
+  async resolveGlobalTextClient(
+    slot: CapabilityModelSlot,
+    requiredCapability: ModelCapability,
+    options?: { signal?: AbortSignal; mediaRoot?: string | null },
+  ): Promise<{ client: DotAgentsModelClient; modelId: string; modelName: string; providerName: string } | null> {
+    const settings = await this.loadUserSettings();
+    const resolved = await this.resolveCapabilityModel(null, slot, requiredCapability, settings);
+    if (!resolved) return null;
+    const globalAgentsRoot = resolveDotAgentsUserRoot();
+    const mediaPolicy = this.buildMediaIoPolicy(options?.mediaRoot ?? null, globalAgentsRoot);
+    const config = toAiModelConfig(resolved.model, resolved.credentialId);
+    return {
+      client: this.toModelClient(config, options?.signal, mediaPolicy),
+      modelId: resolved.model.id,
+      modelName: resolved.model.name,
+      providerName: resolved.model.provider.name,
+    };
+  }
+
+  async resolveGlobalEmbeddingsClient(signal?: AbortSignal): Promise<DotAgentsEmbeddingsClient | null> {
+    const settings = await this.loadUserSettings();
+    return (await this.resolveEmbeddingsClient(null, settings, signal)) ?? null;
+  }
+
+  async resolveGlobalDecisionsClient(overrideRef?: string | null, signal?: AbortSignal): Promise<DotAgentsDecisionsClient | null> {
+    const descriptor = await this.resolveGlobalDecisionsDescriptor(overrideRef, signal);
+    return descriptor?.client ?? null;
+  }
+
+  async resolveGlobalDecisionsDescriptor(
+    overrideRef?: string | null,
+    signal?: AbortSignal,
+  ): Promise<{
+    client: DotAgentsDecisionsClient;
+    modelId: string;
+    modelName: string;
+    providerName: string;
+    endpoint: string;
+    apiKey: string | null;
+  } | null> {
+    const settings = await this.loadUserSettings();
+    const resolved = await this.resolveCapabilityModel(overrideRef ?? null, 'decisions', 'decisions', settings);
+    if (!resolved) return null;
+    const descriptor = buildDecisionsDescriptorFromModel(resolved.model, resolved.credentialId);
+    return {
+      client: createDotAgentsDecisionsClient({
+        settings: descriptor.settings,
+        apiKey: descriptor.apiKey,
+        defaultSignal: signal,
+      }),
+      modelId: resolved.model.id,
+      modelName: resolved.model.name,
+      providerName: resolved.model.provider.name,
+      endpoint: resolveSystemOneEndpoint(descriptor.settings),
+      apiKey: descriptor.apiKey === 'local' ? null : descriptor.apiKey,
+    };
+  }
+
+  async resolveGlobalAudioClient(options?: {
+    modelRef?: string | null;
+    signal?: AbortSignal;
+    mediaRoot?: string | null;
+  }): Promise<DotAgentsAudioClient | null> {
+    const settings = await this.loadUserSettings();
+    const globalAgentsRoot = resolveDotAgentsUserRoot();
+    const mediaPolicy = this.buildMediaIoPolicy(options?.mediaRoot ?? null, globalAgentsRoot);
+    return (await this.resolveAudioClient(options?.modelRef ?? null, settings, mediaPolicy, options?.signal)) ?? null;
+  }
+
+  async resolveGlobalLiveClient(options?: { modelRef?: string | null; signal?: AbortSignal; mediaRoot?: string | null }): Promise<{
+    client: DotAgentsModelClient;
+    modelId: string;
+    modelName: string;
+    providerName: string;
+    baseUrl: string | null;
+    apiKey: string | null;
+    realtimeProtocol: 'gemini_live_ws' | 'openai_realtime_ws' | 'omni_ws' | 'omni_http';
+  } | null> {
+    const settings = await this.loadUserSettings();
+    const resolved = await this.resolveCapabilityModel(options?.modelRef ?? null, 'live', 'live', settings);
+    if (!resolved) return null;
+    const globalAgentsRoot = resolveDotAgentsUserRoot();
+    const mediaPolicy = this.buildMediaIoPolicy(options?.mediaRoot ?? null, globalAgentsRoot);
+    const config = toAiModelConfig(resolved.model, resolved.credentialId);
+    const baseUrl = config.provider.baseUrl?.trim() || null;
+    const apiKey = config.provider.apiKey?.trim() || null;
+    return {
+      client: this.toModelClient(config, options?.signal, mediaPolicy),
+      modelId: resolved.model.id,
+      modelName: resolved.model.name,
+      providerName: resolved.model.provider.name,
+      baseUrl,
+      apiKey,
+      realtimeProtocol: inferLiveRealtimeProtocol(resolved.model.provider.name, resolved.model.name, baseUrl),
+    };
+  }
+
+  async resolveGlobalTextClientByRef(
+    modelRef: string | null | undefined,
+    fallbackSlot: CapabilityModelSlot | null,
+    requiredCapability: ModelCapability,
+    options?: { signal?: AbortSignal; mediaRoot?: string | null },
+  ): Promise<{ client: DotAgentsModelClient; modelId: string; modelName: string; providerName: string } | null> {
+    const trimmed = modelRef?.trim() ?? '';
+    if (trimmed === 'disabled') return null;
+
+    const globalAgentsRoot = resolveDotAgentsUserRoot();
+    const resolved = isExplicitOverrideRef(trimmed)
+      ? await this.resolveExplicitTextModelByRef(trimmed, requiredCapability)
+      : await this.resolveGlobalFallbackTextModel(fallbackSlot, requiredCapability, globalAgentsRoot);
+    return resolved ? this.buildGlobalTextClientResult(resolved, globalAgentsRoot, options) : null;
+  }
+
+  async resolveGlobalFallbackTextClients(
+    requiredCapability: 'text_generation' | 'image_input',
+    options?: { excludeModelIds?: readonly string[]; signal?: AbortSignal; mediaRoot?: string | null; limit?: number },
+  ): Promise<Array<{ client: DotAgentsModelClient; modelId: string; modelName: string; providerName: string }>> {
+    if (!this.dataSource) return [];
+    const excluded = new Set(options?.excludeModelIds ?? []);
+    const limit = Math.max(1, Math.min(6, options?.limit ?? 3));
+    const globalAgentsRoot = resolveDotAgentsUserRoot();
+
+    const allGenerative = await this.dataSource.getRepository(ModelEntity).find({
+      where: { interactionKind: 'generative' },
+      relations: { provider: true },
+    });
+
+    const eligible = allGenerative.filter((candidate) => {
+      if (!candidate.provider || excluded.has(candidate.id)) return false;
+      const providerName = candidate.provider.name.toLowerCase();
+      if (providerName === 'custom-models' || providerName === ProviderName.WHISPER_LOCAL || providerName === ProviderName.TYPESAFE) return false;
+      if (!modelHasCapability(candidate, requiredCapability)) return false;
+      const hasKey = Boolean(extractProviderApiKey(candidate.provider));
+      if (candidate.provider.configurationRequired && !hasKey) return false;
+      return Boolean(candidate.provider.baseUrl?.trim());
+    });
+
+    eligible.sort((a, b) => scoreFallbackModelCandidate(b) - scoreFallbackModelCandidate(a));
+
+    return eligible.slice(0, limit).map((entity) => this.buildGlobalTextClientResult({ config: toAiModelConfig(entity), entity }, globalAgentsRoot, options));
+  }
+
+  private async resolveExplicitTextModelByRef(
+    trimmed: string,
+    requiredCapability: ModelCapability,
+  ): Promise<{ config: AiModelConfig; entity: ModelEntity } | null> {
+    const entity = await this.findModelEntityByReference(trimmed, requiredCapability);
+    return entity?.provider ? { config: toAiModelConfig(entity), entity } : null;
+  }
+
+  private async resolveGlobalFallbackTextModel(
+    fallbackSlot: CapabilityModelSlot | null,
+    requiredCapability: ModelCapability,
+    globalAgentsRoot: string,
+  ): Promise<{ config: AiModelConfig; entity: ModelEntity } | null> {
+    const settings = await this.loadUserSettings();
+    if (fallbackSlot) {
+      const resolved = await this.resolveCapabilityModel(null, fallbackSlot, requiredCapability, settings);
+      return resolved ? { config: toAiModelConfig(resolved.model, resolved.credentialId), entity: resolved.model } : null;
+    }
+    if (requiredCapability !== 'text_generation') return null;
+    const primary = await this.resolvePrimaryModel({ agentsRoot: globalAgentsRoot }, null);
+    return primary.config && primary.entity?.provider ? { config: primary.config, entity: primary.entity } : null;
+  }
+
+  private buildGlobalTextClientResult(
+    resolved: { config: AiModelConfig; entity: ModelEntity },
+    globalAgentsRoot: string,
+    options?: { signal?: AbortSignal; mediaRoot?: string | null },
+  ): {
+    client: DotAgentsModelClient;
+    modelId: string;
+    modelName: string;
+    providerName: string;
+    baseUrl: string | null;
+    apiKey: string | null;
+    authHeaderEntries: Array<[string, string]>;
+  } {
+    const mediaPolicy = this.buildMediaIoPolicy(options?.mediaRoot ?? null, globalAgentsRoot);
+    const authHeaderEntries: Array<[string, string]> = [];
+    for (const field of resolved.config.provider.authFields ?? []) {
+      if (field.target === 'header' && field.value?.trim()) {
+        authHeaderEntries.push([field.name, `${field.prefix ?? ''}${field.value}`]);
+      }
+    }
+    return {
+      client: this.toModelClient(resolved.config, options?.signal, mediaPolicy),
+      modelId: resolved.entity.id,
+      modelName: resolved.entity.name,
+      providerName: resolved.entity.provider.name,
+      baseUrl: resolved.config.provider.baseUrl?.trim() || null,
+      apiKey: resolved.config.provider.apiKey?.trim() || null,
+      authHeaderEntries,
     };
   }
 
@@ -206,12 +614,78 @@ export class DotAgentsRuntimeContextFactory {
     };
   }
 
-  private loadUserSettings(): Promise<UserSettingsEntity | null> {
-    if (!this.dataSource) return Promise.resolve(null);
-    return this.dataSource
+  private async loadUserSettings(): Promise<UserSettingsEntity | null> {
+    if (!this.dataSource) return null;
+    const now = Date.now();
+    if (this.userSettingsCache && this.userSettingsCache.expiresAt > now) {
+      return this.userSettingsCache.value;
+    }
+    const settings = await this.dataSource
       .getRepository(UserSettingsEntity)
       .findOne({ where: {} })
       .catch(() => null);
+    this.userSettingsCache = { value: settings, expiresAt: now + CONTEXT_CACHE_TTL_MS };
+    return settings;
+  }
+
+  private async loadProjectById(projectId: string | null): Promise<ProjectEntity | null> {
+    if (!projectId || !this.dataSource) return null;
+    const now = Date.now();
+    const cached = readTimedCache(this.projectCache, projectId, now);
+    if (cached.hit) return cached.value;
+    const project = await this.dataSource
+      .getRepository(ProjectEntity)
+      .findOneBy({ id: projectId as UUID })
+      .catch(() => null);
+    writeTimedCache(this.projectCache, projectId, project, now);
+    return project;
+  }
+
+  private async resolveAgentCapabilityModels(input: BuildDotAgentsContextInput<Record<string, unknown>>): Promise<AgentCapabilityModelsConfig | null> {
+    if (input.agentModels !== undefined) return input.agentModels;
+    if (!input.agentId || !this.dataSource) return null;
+    const now = Date.now();
+    const cached = readTimedCache(this.agentCapabilityCache, input.agentId, now);
+    if (cached.hit) return cached.value;
+    const agent = await this.dataSource
+      .getRepository(AgentEntity)
+      .findOne({
+        where: { id: input.agentId as UUID },
+        select: { id: true, capabilityModels: true },
+      })
+      .catch(() => null);
+    const value = agent?.capabilityModels ?? null;
+    writeTimedCache(this.agentCapabilityCache, input.agentId, value, now);
+    return value;
+  }
+
+  private resolveSubprojectEntry(base: string, item: { name?: string; path: string }): { name: string; path: string; root: string } | null {
+    const candidate = resolve(base, item.path);
+    const rel = relative(base, candidate);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+    return { name: item.name ?? item.path, path: item.path, root: candidate };
+  }
+
+  private extractProjectSubprojects(project: ProjectEntity | null, projectRoot: string | null): Array<{ name: string; path: string; root: string }> {
+    if (!project || !projectRoot || !isAbsolute(projectRoot)) return [];
+    const base = resolve(projectRoot);
+    return (project.subprojects ?? [])
+      .map((item) => this.resolveSubprojectEntry(base, item))
+      .filter((entry): entry is { name: string; path: string; root: string } => entry !== null);
+  }
+
+  private resolveUserFirstName(settings: UserSettingsEntity | null): string | null {
+    if (settings) {
+      const identity = resolveAuthorIdentity(settings);
+      const first = identity.authorName.trim().split(/\s+/)[0];
+      if (first && first.toLowerCase() !== 'local') return first;
+    }
+    try {
+      const osUser = userInfo().username?.trim();
+      return osUser || null;
+    } catch {
+      return null;
+    }
   }
 
   private readDefaultSlotBinding(settings: UserSettingsEntity | null, slot: CapabilityModelSlot): CapabilityModelBinding | null {
@@ -349,16 +823,33 @@ export class DotAgentsRuntimeContextFactory {
 
   private async findModelEntityById(modelId: string, requiredCapability?: ModelCapability): Promise<ModelEntity | null> {
     if (!this.dataSource) return null;
-    const model = await this.dataSource
-      .getRepository(ModelEntity)
-      .findOne({
-        where: { id: modelId as UUID },
-        relations: { provider: true },
-      })
-      .catch(() => null);
+    const now = Date.now();
+    const cached = readTimedCache(this.modelByIdCache, modelId, now);
+    const model = cached.hit
+      ? cached.value
+      : await this.dataSource
+          .getRepository(ModelEntity)
+          .findOne({
+            where: { id: modelId as UUID },
+            relations: { provider: true },
+          })
+          .catch(() => null);
+    if (!cached.hit) writeTimedCache(this.modelByIdCache, modelId, model, now);
     if (!model?.provider) return null;
     if (requiredCapability && !modelHasCapability(model, requiredCapability)) return null;
     return model;
+  }
+
+  private async loadModelsByName(dataSource: DataSource, modelName: string): Promise<ModelEntity[]> {
+    const now = Date.now();
+    const cached = readTimedCache(this.modelsByNameCache, modelName, now);
+    if (cached.hit) return cached.value;
+    const models = await dataSource.getRepository(ModelEntity).find({
+      where: { name: modelName },
+      relations: { provider: true },
+    });
+    writeTimedCache(this.modelsByNameCache, modelName, models, now);
+    return models;
   }
 
   private async findModelEntityByReference(reference: string, requiredCapability?: ModelCapability): Promise<ModelEntity | null> {
@@ -369,19 +860,9 @@ export class DotAgentsRuntimeContextFactory {
     const byId = await this.findModelEntityById(trimmed, requiredCapability);
     if (byId) return byId;
 
-    const parsed = parseDotAgentsBackendEntry(trimmed);
-    const modelName = parsed.kind === 'model' ? parsed.model : trimmed;
-    const providerHint = parsed.kind === 'model' ? parsed.provider : 'default';
-    const models = await this.dataSource.getRepository(ModelEntity).find({
-      where: { name: modelName },
-      relations: { provider: true },
-    });
-    const eligible = requiredCapability ? models.filter((item) => modelHasCapability(item, requiredCapability)) : models;
-    return (
-      eligible.find((item) => item.provider && (providerHint === 'default' || item.provider.name.toLowerCase() === providerHint.toLowerCase())) ??
-      eligible.find((item) => Boolean(item.provider)) ??
-      null
-    );
+    const { modelName, providerHint } = parseModelReference(trimmed);
+    const models = await this.loadModelsByName(this.dataSource, modelName);
+    return selectMatchingModelEntity(models, providerHint, requiredCapability);
   }
 
   private async resolveCapabilityModel(
@@ -424,67 +905,38 @@ export class DotAgentsRuntimeContextFactory {
     return matched?.provider ? { config: toAiModelConfig(matched), entity: matched } : null;
   }
 
-  private async resolveDecisionsClient(
+  private async resolveProjectSystemOneDescriptor(projectId: string | null, project: ProjectEntity | null): Promise<ResolvedDecisionsDescriptor | null> {
+    if (!projectId || !project?.systemOneSettings?.enabled || !this.secrets) return null;
+    const principalId = await this.secrets.resolvePrincipalId();
+    const apiKey = await this.secrets.resolveUserProjectByName(principalId, projectId, project.systemOneSettings.secretName);
+    return apiKey?.trim() ? { settings: project.systemOneSettings, apiKey: apiKey.trim() } : null;
+  }
+
+  private async resolveDecisionsDescriptor(
     projectId: string | null,
+    project: ProjectEntity | null,
     overrideRef: string | null,
     settings: UserSettingsEntity | null,
-    signal?: AbortSignal,
-  ): Promise<DotAgentsDecisionsClient | undefined> {
+  ): Promise<ResolvedDecisionsDescriptor | null> {
     const trimmedOverride = overrideRef?.trim() ?? '';
-    if (trimmedOverride === 'disabled') return undefined;
-    if (!this.dataSource) return undefined;
+    if (trimmedOverride === 'disabled' || !this.dataSource) return null;
 
-    if (trimmedOverride && trimmedOverride !== 'default' && trimmedOverride !== 'inherit') {
+    if (isExplicitOverrideRef(trimmedOverride)) {
       const model = await this.findModelEntityByReference(trimmedOverride, 'decisions');
-      if (model?.provider) {
-        return this.buildDecisionsClientFromModel(model, undefined, signal);
-      }
+      if (model?.provider) return buildDecisionsDescriptorFromModel(model);
       this.logger.warn({ decisionsOverride: trimmedOverride }, 'Decisions model reference did not match any configured decisions model.');
     }
 
-    if (projectId && this.secrets) {
-      const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as UUID });
-      const projectSettings = project?.systemOneSettings;
-      if (projectSettings?.enabled) {
-        const principalId = await this.secrets.resolvePrincipalId();
-        const apiKey = await this.secrets.resolveUserProjectByName(principalId, projectId, projectSettings.secretName);
-        if (apiKey?.trim()) {
-          return createDotAgentsDecisionsClient({
-            settings: projectSettings,
-            apiKey: apiKey.trim(),
-            defaultSignal: signal,
-          });
-        }
-      }
-    }
+    const fromProject = await this.resolveProjectSystemOneDescriptor(projectId, project);
+    if (fromProject) return fromProject;
 
     const fromDefault = await this.resolveCapabilityModel(null, 'decisions', 'decisions', settings);
-    if (fromDefault) {
-      return this.buildDecisionsClientFromModel(fromDefault.model, fromDefault.credentialId, signal);
-    }
-
-    return undefined;
+    return fromDefault ? buildDecisionsDescriptorFromModel(fromDefault.model, fromDefault.credentialId) : null;
   }
 
-  private buildDecisionsClientFromModel(model: ModelEntity, credentialId?: string | null, signal?: AbortSignal): DotAgentsDecisionsClient {
-    const provider = model.provider;
-    const providerKind: ProjectSystemOneSettings['provider'] = provider.name === ProviderName.TYPESAFE ? 'typesafe-systemone' : 'openai-compat';
-    const apiKey = extractProviderApiKey(provider, credentialId);
-    const baseUrl = (provider.baseUrl?.trim() || defaultBaseUrlForProvider(providerKind)).replace(/\/+$/, '');
-    return createDotAgentsDecisionsClient({
-      settings: {
-        version: PROJECT_SYSTEM_ONE_SETTINGS_VERSION,
-        enabled: true,
-        provider: providerKind,
-        baseUrl,
-        model: model.name,
-        secretName: DEFAULT_PROJECT_SYSTEM_ONE_SETTINGS.secretName,
-        timeoutMs: 15_000,
-        onProviderError: 'failOpen',
-      },
-      apiKey: apiKey || 'local',
-      defaultSignal: signal,
-    });
+  private async resolveEmbeddingsDescriptor(overrideRef: string | null, settings: UserSettingsEntity | null): Promise<ResolvedEmbeddingsDescriptor | null> {
+    const resolved = await this.resolveCapabilityModel(overrideRef, 'embeddings', 'embeddings', settings);
+    return resolved ?? null;
   }
 
   private async resolveEmbeddingsClient(
@@ -492,10 +944,12 @@ export class DotAgentsRuntimeContextFactory {
     settings: UserSettingsEntity | null,
     defaultSignal?: AbortSignal,
   ): Promise<DotAgentsEmbeddingsClient | undefined> {
-    const resolved = await this.resolveCapabilityModel(overrideRef, 'embeddings', 'embeddings', settings);
+    const resolved = await this.resolveEmbeddingsDescriptor(overrideRef, settings);
     if (!resolved) return undefined;
+    return this.buildEmbeddingsClientFromModel(resolved.model, resolved.credentialId, defaultSignal);
+  }
 
-    const { model: modelEntity, credentialId } = resolved;
+  private buildEmbeddingsClientFromModel(modelEntity: ModelEntity, credentialId?: string | null, defaultSignal?: AbortSignal): DotAgentsEmbeddingsClient {
     const provider = modelEntity.provider;
     const isOllama = provider.name === ProviderName.OLLAMA;
     const backend: 'ollama' | 'openai-compatible' = isOllama ? 'ollama' : 'openai-compatible';
@@ -545,21 +999,26 @@ export class DotAgentsRuntimeContextFactory {
     };
   }
 
-  private async resolveImageClient(
+  private async resolveMediaSlotDescriptor(
     overrideRef: string | null,
+    slot: CapabilityModelSlot,
+    requiredCapability: ModelCapability,
     settings: UserSettingsEntity | null,
-    mediaPolicy: DotAgentsMediaIoPolicy,
-    defaultSignal?: AbortSignal,
-  ): Promise<DotAgentsImageClient | undefined> {
-    const resolved = await this.resolveCapabilityModel(overrideRef, 'imageGeneration', 'image_generation', settings);
-    if (!resolved) return undefined;
-    const config = toAiModelConfig(resolved.model, resolved.credentialId);
+  ): Promise<ResolvedMediaDescriptor | null> {
+    const resolved = await this.resolveCapabilityModel(overrideRef, slot, requiredCapability, settings);
+    return resolved ? { config: toAiModelConfig(resolved.model, resolved.credentialId), model: resolved.model } : null;
+  }
+
+  private buildImageClientFromConfig(config: AiModelConfig, mediaPolicy: DotAgentsMediaIoPolicy, defaultSignal?: AbortSignal): DotAgentsImageClient {
     const provider = config.provider.name;
     const id = config.name.includes('/') ? config.name : `${provider}/${config.name}`;
     return createDotAgentsImageClient({
       id,
       modelName: config.name,
       provider,
+      baseUrl: config.provider.baseUrl,
+      apiKey: config.provider.apiKey,
+      authFields: config.provider.authFields,
       getImageModel: () => this.aiPort.getImageModelInstanceAsync(config),
       getLanguageModel: () => this.aiPort.getModelInstanceAsync(config),
       mediaPolicy,
@@ -573,9 +1032,11 @@ export class DotAgentsRuntimeContextFactory {
     mediaPolicy: DotAgentsMediaIoPolicy,
     defaultSignal?: AbortSignal,
   ): Promise<DotAgentsAudioClient | undefined> {
-    const resolved = await this.resolveCapabilityModel(overrideRef, 'audioGeneration', 'audio_generation', settings);
-    if (!resolved) return undefined;
-    const config = toAiModelConfig(resolved.model, resolved.credentialId);
+    const resolved = await this.resolveMediaSlotDescriptor(overrideRef, 'audioGeneration', 'audio_generation', settings);
+    return resolved ? this.buildAudioClientFromConfig(resolved.config, mediaPolicy, defaultSignal) : undefined;
+  }
+
+  private buildAudioClientFromConfig(config: AiModelConfig, mediaPolicy: DotAgentsMediaIoPolicy, defaultSignal?: AbortSignal): DotAgentsAudioClient {
     const provider = config.provider.name;
     const id = config.name.includes('/') ? config.name : `${provider}/${config.name}`;
     return createDotAgentsAudioClient({
@@ -591,15 +1052,7 @@ export class DotAgentsRuntimeContextFactory {
     });
   }
 
-  private async resolveVideoClient(
-    overrideRef: string | null,
-    settings: UserSettingsEntity | null,
-    mediaPolicy: DotAgentsMediaIoPolicy,
-    defaultSignal?: AbortSignal,
-  ): Promise<DotAgentsVideoClient | undefined> {
-    const resolved = await this.resolveCapabilityModel(overrideRef, 'videoGeneration', 'video_generation', settings);
-    if (!resolved) return undefined;
-    const config = toAiModelConfig(resolved.model, resolved.credentialId);
+  private buildVideoClientFromConfig(config: AiModelConfig, mediaPolicy: DotAgentsMediaIoPolicy, defaultSignal?: AbortSignal): DotAgentsVideoClient {
     const provider = config.provider.name;
     const id = config.name.includes('/') ? config.name : `${provider}/${config.name}`;
     return createDotAgentsVideoClient({
@@ -612,29 +1065,29 @@ export class DotAgentsRuntimeContextFactory {
     });
   }
 
-  private async resolveTranscriptionClient(
-    overrideRef: string | null,
-    settings: UserSettingsEntity | null,
-    mediaPolicy: DotAgentsMediaIoPolicy,
-    runLocalWhisper?: LocalWhisperRunner,
-    defaultSignal?: AbortSignal,
-  ): Promise<DotAgentsTranscriptionClient | undefined> {
+  private async resolveTranscriptionDescriptor(overrideRef: string | null, settings: UserSettingsEntity | null): Promise<ResolvedMediaDescriptor | null> {
     const trimmed = overrideRef?.trim() ?? '';
-    if (trimmed === 'disabled') return undefined;
+    if (trimmed === 'disabled') return null;
 
     let resolved = await this.resolveCapabilityModel(overrideRef, 'transcription', 'transcription', settings);
-    if (!resolved && trimmed && trimmed !== 'default' && trimmed !== 'inherit') {
-      // Allow an explicit override pointing to a multimodal audio-input model as well.
+    if (!resolved && isExplicitOverrideRef(trimmed)) {
       const audioFallback = await this.findModelEntityByReference(trimmed, 'audio_input');
       if (audioFallback?.provider) resolved = { model: audioFallback };
     }
-    if (!resolved) return undefined;
+    return resolved ? { config: toAiModelConfig(resolved.model, resolved.credentialId), model: resolved.model } : null;
+  }
 
-    const config = toAiModelConfig(resolved.model, resolved.credentialId);
+  private buildTranscriptionClientFromDescriptor(
+    model: ModelEntity,
+    config: AiModelConfig,
+    mediaPolicy: DotAgentsMediaIoPolicy,
+    runLocalWhisper?: LocalWhisperRunner,
+    defaultSignal?: AbortSignal,
+  ): DotAgentsTranscriptionClient {
     const provider = config.provider.name;
     const id = config.name.includes('/') ? config.name : `${provider}/${config.name}`;
     const isWhisperLocal = provider === ProviderName.WHISPER_LOCAL;
-    const isAudioLlm = !modelHasCapability(resolved.model, 'transcription') && modelHasCapability(resolved.model, 'audio_input');
+    const isAudioLlm = !modelHasCapability(model, 'transcription') && modelHasCapability(model, 'audio_input');
 
     return createDotAgentsTranscriptionClient({
       id,
@@ -651,30 +1104,25 @@ export class DotAgentsRuntimeContextFactory {
     });
   }
 
-  private async resolveMultimodalInputClient(
+  private async resolveMultimodalInputConfig(
     overrideRef: string | null,
     slot: CapabilityModelSlot,
     requiredCapability: ModelCapability,
     activeEntity: ModelEntity | null,
     activeConfig: AiModelConfig | null,
     settings: UserSettingsEntity | null,
-    mediaPolicy: DotAgentsMediaIoPolicy,
-    defaultSignal?: AbortSignal,
-  ): Promise<DotAgentsModelClient | undefined> {
+  ): Promise<AiModelConfig | null> {
     const trimmed = overrideRef?.trim() ?? '';
-    if (trimmed === 'disabled') return undefined;
+    if (trimmed === 'disabled') return null;
 
     const resolved = await this.resolveCapabilityModel(overrideRef, slot, requiredCapability, settings);
-    if (resolved) {
-      return this.toModelClient(toAiModelConfig(resolved.model, resolved.credentialId), defaultSignal, mediaPolicy);
-    }
+    if (resolved) return toAiModelConfig(resolved.model, resolved.credentialId);
 
-    // Automatic fallback: if the executing agent's own active model supports this input modality, expose it directly.
     if (activeConfig && activeEntity && modelHasCapability(activeEntity, requiredCapability)) {
-      return this.toModelClient(activeConfig, defaultSignal, mediaPolicy);
+      return activeConfig;
     }
 
-    return undefined;
+    return null;
   }
 
   private createLogger(actor: DotAgentsActor): DotAgentsLogger {
@@ -686,6 +1134,59 @@ export class DotAgentsRuntimeContextFactory {
       error: (message, meta) => this.logger.error(meta ?? {}, `${prefix} ${message}`),
     };
   }
+}
+
+type LiveRealtimeProtocol = 'gemini_live_ws' | 'openai_realtime_ws' | 'omni_ws' | 'omni_http';
+
+const LOCAL_OMNI_PROVIDERS = new Set<string>([
+  ProviderName.OLLAMA,
+  ProviderName.LMSTUDIO,
+  ProviderName.LLAMACPP,
+  ProviderName.VLLM,
+  'local',
+  'mlx',
+  'openai-compat',
+  'openai-compatible',
+]);
+
+const GEMINI_LIVE_PROVIDERS = new Set<string>([ProviderName.GOOGLE, ProviderName.GOOGLE_VERTEX]);
+const OPENAI_REALTIME_PROVIDERS = new Set<string>([ProviderName.OPENAI, 'openai-account']);
+const LOCAL_HOST_URL_PATTERN = /^https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|192\.168\.|10\.)/i;
+
+function isLocalOmniEndpoint(provider: string, baseUrl?: string | null): boolean {
+  if (LOCAL_OMNI_PROVIDERS.has(provider)) return true;
+  return Boolean(baseUrl && LOCAL_HOST_URL_PATTERN.test(baseUrl.trim()));
+}
+
+function inferLiveRealtimeProtocol(providerName: string, modelName: string, baseUrl?: string | null): LiveRealtimeProtocol {
+  const provider = providerName.trim().toLowerCase();
+  const model = modelName.trim();
+
+  if (GEMINI_LIVE_PROVIDERS.has(provider) && /live|native[-_]?audio|2\.0|2\.5|3/i.test(model)) {
+    return 'gemini_live_ws';
+  }
+  if (OPENAI_REALTIME_PROVIDERS.has(provider) && /realtime/i.test(model)) {
+    return 'openai_realtime_ws';
+  }
+  if (isLocalOmniEndpoint(provider, baseUrl) && /omni/i.test(model)) {
+    return 'omni_ws';
+  }
+  return 'omni_http';
+}
+
+function scoreFallbackModelCandidate(model: ModelEntity): number {
+  const name = model.name.toLowerCase();
+  const provider = model.provider?.name.toLowerCase() ?? '';
+  let score = 0;
+  if (name === 'free::auto' || provider === 'free-auto' || provider === 'models-proxy') score += 120;
+  if (name === 'kilo-auto/free' || name === 'openrouter/free') score += 90;
+  if (name.includes('nemotron-3.5-super-vl') || name.includes('nemotron-3.5-lightning')) score += 75;
+  if (name.includes('flint-latest') || name.includes('laguna-xs')) score += 65;
+  if (name.includes('solar-mini') || name.includes('particle-1')) score -= 30;
+  if (extractProviderApiKey(model.provider)) score += 50;
+  if (provider === 'kilo-gateway' || provider === 'ovhcloud' || provider === 'opencode-zen') score += 20;
+  if (model.supportsTools) score += 10;
+  return score;
 }
 
 function extractProviderApiKey(provider: ModelEntity['provider'], credentialId?: string | null): string {
@@ -701,8 +1202,29 @@ function extractProviderApiKey(provider: ModelEntity['provider'], credentialId?:
   );
 }
 
+function buildDecisionsDescriptorFromModel(model: ModelEntity, credentialId?: string | null): ResolvedDecisionsDescriptor {
+  const provider = model.provider;
+  const providerKind: ProjectSystemOneSettings['provider'] = provider.name === ProviderName.TYPESAFE ? 'typesafe-systemone' : 'openai-compat';
+  const apiKey = extractProviderApiKey(provider, credentialId);
+  const baseUrl = (provider.baseUrl?.trim() || defaultBaseUrlForProvider(providerKind)).replace(/\/+$/, '');
+  return {
+    settings: {
+      version: PROJECT_SYSTEM_ONE_SETTINGS_VERSION,
+      enabled: true,
+      provider: providerKind,
+      baseUrl,
+      model: model.name,
+      secretName: DEFAULT_PROJECT_SYSTEM_ONE_SETTINGS.secretName,
+      timeoutMs: 15_000,
+      onProviderError: 'failOpen',
+    },
+    apiKey: apiKey || 'local',
+  };
+}
+
 function toAiModelConfig(model: ModelEntity, credentialId?: string | null): AiModelConfig {
-  const apiKey = extractProviderApiKey(model.provider, credentialId);
+  const effectiveCredentialId = credentialId ?? model.credentialId ?? undefined;
+  const apiKey = extractProviderApiKey(model.provider, effectiveCredentialId);
   return {
     id: model.id,
     name: model.name,
@@ -710,8 +1232,9 @@ function toAiModelConfig(model: ModelEntity, credentialId?: string | null): AiMo
       name: model.provider.name,
       apiKey,
       baseUrl: model.provider.baseUrl ?? '',
-      authFields: credentialId ? [] : (model.provider.authFields ?? []),
+      authFields: effectiveCredentialId ? [] : (model.provider.authFields ?? []),
       configurationRequired: model.provider.configurationRequired,
+      ...(effectiveCredentialId ? { credentialId: effectiveCredentialId } : {}),
     },
   };
 }
@@ -726,4 +1249,36 @@ function createUnavailableModelClient(): DotAgentsModelClient {
     generateText: async () => unavailable(),
     generateObject: async () => unavailable(),
   };
+}
+
+const CASCADED_MODEL_SLOTS: readonly (keyof AgentCapabilityModelsConfig)[] = [
+  'support',
+  'decisions',
+  'embeddings',
+  'transcription',
+  'image',
+  'vision',
+  'audio',
+  'audioInput',
+  'video',
+  'videoInput',
+];
+
+function mergeCascadedSlotValues(overrides: Partial<DotAgentsModelsConfig>, agentSlots: Partial<AgentCapabilityModelsConfig>): Record<string, string | null> {
+  const merged: Record<string, string | null> = {};
+  if (overrides.model) merged.model = overrides.model;
+  for (const slot of CASCADED_MODEL_SLOTS) {
+    const resolved = resolveCascadedModelSlot(overrides[slot], agentSlots[slot]);
+    if (resolved) merged[slot] = resolved;
+  }
+  return merged;
+}
+
+function mergeCascadedModelsConfig(
+  overrideModels: DotAgentsModelsConfig | null | undefined,
+  agentModels: AgentCapabilityModelsConfig | null | undefined,
+): DotAgentsModelsConfig | null {
+  if (!overrideModels && !agentModels) return null;
+  const merged = mergeCascadedSlotValues(overrideModels ?? {}, agentModels ?? {});
+  return Object.keys(merged).length > 0 ? (merged as DotAgentsModelsConfig) : null;
 }

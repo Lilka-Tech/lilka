@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import type { UpdateConversationInput } from '@/server/lilka/conversations/domain/types/update-conversation.input';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
@@ -47,7 +48,7 @@ export class ConversationAdapter implements ConversationContract {
 
   async touch(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`id=${id}`);
-    const conversation = await this.updateConversationUseCase.execute({ id, updatedAt: new Date() });
+    const conversation = await this.updateConversationUseCase.execute({ id, settled: false, updatedAt: new Date() });
     this.logger.debug(`completed`);
     return conversation;
   }
@@ -55,6 +56,13 @@ export class ConversationAdapter implements ConversationContract {
   async updateTitle(id: UUID, title: string): Promise<ConversationEntity> {
     this.logger.debug(`input=${JSON.stringify({ id, titleLength: title.length })}`);
     const conversation = await this.updateConversationUseCase.execute({ id, title });
+    this.logger.debug(`completed`);
+    return conversation;
+  }
+
+  async update(id: UUID, input: Omit<UpdateConversationInput, 'id'>): Promise<ConversationEntity> {
+    this.logger.debug(`update id=${id}`);
+    const conversation = await this.updateConversationUseCase.execute({ id, ...input });
     this.logger.debug(`completed`);
     return conversation;
   }

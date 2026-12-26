@@ -779,12 +779,11 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               <Button
                 size="sm"
                 variant="primary"
-                iconOnly
                 onClick={guardedStartCreate}
                 aria-label={uiText('console.new.trigger.caa770')}
                 title={uiText('console.new.trigger.caa770')}
               >
-                <Icon name="Plus" size="sm" />
+                <Icon name="Plus" size="sm" /> {uiText('ui.new.b73f28')}
               </Button>
             </>
           }

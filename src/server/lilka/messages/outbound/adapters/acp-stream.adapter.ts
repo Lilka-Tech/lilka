@@ -12,7 +12,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { resolveAgentCapabilityMode, resolveAgentToolUseMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
@@ -26,7 +26,6 @@ import {
   toElicitationCreateResponse,
 } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
 import { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
-import { lilkaFreeAcpOptions } from '@/server/lilka/messages/domain/services/lilka-free-acp-options';
 import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -47,7 +46,13 @@ import { FileValidationService } from '@/server/shared/modules/filesystem/file-v
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
-import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import type {
+  AssistantGenerationResult,
+  DomainLanguageModelUsage,
+  DomainToolSet,
+  MessageStreamChunk,
+  StoredStreamPart,
+} from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
@@ -61,6 +66,7 @@ import { AgentCapabilityResolverService } from '../../domain/services/agent-capa
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
 import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { CrossHarnessDelegationService } from '../../domain/services/cross-harness-delegation.service';
 import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import {
@@ -86,7 +92,7 @@ import { AcpNativeDelegation } from './acp-native-delegation';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpPromptCursor } from './acp-prompt-cursor';
-import { AcpMapperRetention, AcpSessionUpdateMapper } from './acp-session-update.mapper';
+import { AcpMapperRetention, AcpSessionUpdateMapper, type AcpUsageCost, extractAcpUsageCost } from './acp-session-update.mapper';
 import { acpSetupBudget } from './acp-setup-budget';
 import { AcpStructuredPublicationBridge } from './acp-structured-publication.bridge';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
@@ -156,6 +162,284 @@ type SandboxedCommand = { command: string; args: string[] };
 
 const TERMINAL_METHODS = new Set(['terminal/create', 'terminal/output', 'terminal/wait_for_exit', 'terminal/kill', 'terminal/release']);
 const ACP_DISCOVERY_TIMEOUT_MS = 45_000;
+
+const sessionModelByConnection = new WeakMap<AcpLiveConnection, string>();
+const overrideModelByConnection = new WeakMap<AcpLiveConnection, string>();
+const previousSessionCostUsdByConnection = new WeakMap<AcpLiveConnection, number>();
+
+export type ExtractedAcpPromptUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  cachedInputTokens?: number;
+  cacheWriteTokens?: number;
+  reasoningTokens?: number;
+  costUsd?: number;
+};
+
+const ACP_USAGE_TERMINAL_BUDGET_BYTES = 800;
+const OPTIONAL_ACP_PROVENANCE_KEYS = ['acpSessionId', 'acpModel', 'acpRegistryId', 'acpProviderId', 'acpProviderName'] as const;
+
+function nonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function firstNonNegativeNumber(record: Record<string, unknown> | null, keys: readonly string[]): number | undefined {
+  if (!record) return undefined;
+  for (const key of keys) {
+    const num = nonNegativeNumber(record[key]);
+    if (num !== undefined) return num;
+  }
+  return undefined;
+}
+
+function sumOptionalCounts(a?: number, b?: number): number | undefined {
+  if (a === undefined && b === undefined) return undefined;
+  return (a ?? 0) + (b ?? 0);
+}
+
+function stripAsciiControlChars(value: string): string {
+  let cleaned = '';
+  for (const ch of value) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp >= 0x20 && cp !== 0x7f) cleaned += ch;
+  }
+  return cleaned;
+}
+
+function jsonStringPayloadBytes(value: string): number {
+  return Buffer.byteLength(JSON.stringify(value), 'utf8') - 2;
+}
+
+function truncateToJsonByteBudget(value: string, maxBytes: number): string | undefined {
+  let bounded = '';
+  for (const cp of Array.from(value)) {
+    const next = bounded + cp;
+    if (jsonStringPayloadBytes(next) > maxBytes) break;
+    bounded = next;
+  }
+  return bounded || undefined;
+}
+
+function boundCompactString(value: unknown, maxBytes: number): string | undefined {
+  if (typeof value !== 'string' || maxBytes <= 0) return undefined;
+  const cleaned = stripAsciiControlChars(value).trim();
+  if (!cleaned) return undefined;
+  return jsonStringPayloadBytes(cleaned) <= maxBytes ? cleaned : truncateToJsonByteBudget(cleaned, maxBytes);
+}
+
+function roundUsd(amount: number): number {
+  return Math.round(amount * 1e9) / 1e9;
+}
+
+function asPlainObject(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function compactExtractedPromptUsage(raw: ExtractedAcpPromptUsage): ExtractedAcpPromptUsage | null {
+  const result: ExtractedAcpPromptUsage = {};
+  let hasAny = false;
+  for (const [key, value] of Object.entries(raw) as Array<[keyof ExtractedAcpPromptUsage, number | undefined]>) {
+    if (value !== undefined) {
+      result[key] = value;
+      hasAny = true;
+    }
+  }
+  return hasAny ? result : null;
+}
+
+function resolvePromptTotalTokens(rawUsage: Record<string, unknown> | null, inputTokens?: number, outputTokens?: number): number | undefined {
+  const explicit = firstNonNegativeNumber(rawUsage, ['totalTokens', 'total_tokens']);
+  if (explicit !== undefined) return explicit;
+  return inputTokens !== undefined && outputTokens !== undefined ? inputTokens + outputTokens : undefined;
+}
+
+function extractPromptUsdCost(record: Record<string, unknown>, rawUsage: Record<string, unknown> | null): number | undefined {
+  const cost = extractAcpUsageCost(record) ?? (rawUsage ? extractAcpUsageCost(rawUsage) : null);
+  return cost && cost.currency === 'USD' ? cost.amount : undefined;
+}
+
+/**
+ * Extracts per-turn token usage and direct USD cost from an ACP `session/prompt` JSON-RPC result.
+ * Supports both camelCase and snake_case field conventions across ACP agent implementations.
+ */
+export function extractAcpPromptUsage(result: unknown): ExtractedAcpPromptUsage | null {
+  const record = asPlainObject(result);
+  if (!record) return null;
+  const rawUsage = asPlainObject(record.usage);
+
+  const inputTokens = firstNonNegativeNumber(rawUsage, ['inputTokens', 'input_tokens']);
+  const outputTokens = firstNonNegativeNumber(rawUsage, ['outputTokens', 'output_tokens']);
+
+  return compactExtractedPromptUsage({
+    inputTokens,
+    outputTokens,
+    totalTokens: resolvePromptTotalTokens(rawUsage, inputTokens, outputTokens),
+    cachedInputTokens: firstNonNegativeNumber(rawUsage, ['cachedReadTokens', 'cached_read_tokens', 'cachedInputTokens', 'cached_input_tokens']),
+    cacheWriteTokens: firstNonNegativeNumber(rawUsage, ['cachedWriteTokens', 'cached_write_tokens', 'cacheWriteTokens', 'cache_write_tokens']),
+    reasoningTokens: firstNonNegativeNumber(rawUsage, ['thoughtTokens', 'thought_tokens', 'reasoningTokens', 'reasoning_tokens']),
+    costUsd: extractPromptUsdCost(record, rawUsage),
+  });
+}
+
+function mergeExtractedAcpPromptUsage(base: ExtractedAcpPromptUsage | null, next: ExtractedAcpPromptUsage | null): ExtractedAcpPromptUsage | null {
+  if (!base) return next;
+  if (!next) return base;
+  const costUsd = sumOptionalCounts(base.costUsd, next.costUsd);
+  return compactExtractedPromptUsage({
+    inputTokens: sumOptionalCounts(base.inputTokens, next.inputTokens),
+    outputTokens: sumOptionalCounts(base.outputTokens, next.outputTokens),
+    totalTokens: sumOptionalCounts(base.totalTokens, next.totalTokens),
+    cachedInputTokens: sumOptionalCounts(base.cachedInputTokens, next.cachedInputTokens),
+    cacheWriteTokens: sumOptionalCounts(base.cacheWriteTokens, next.cacheWriteTokens),
+    reasoningTokens: sumOptionalCounts(base.reasoningTokens, next.reasoningTokens),
+    costUsd: costUsd !== undefined ? roundUsd(costUsd) : undefined,
+  });
+}
+
+function resolveActiveAcpModel(agent: AgentEntity, connection: AcpLiveConnection): string | undefined {
+  const override = overrideModelByConnection.get(connection);
+  if (override) return override;
+  const configured = agent.acpOptions?.model;
+  if (typeof configured === 'string' && configured.trim()) return configured.trim();
+  const modelOption = connection.discovery?.configOptions?.find(
+    (option) => (option.category ?? '').trim().toLowerCase() === 'model' || option.id.trim().toLowerCase() === 'model',
+  );
+  if (typeof modelOption?.currentValue === 'string' && modelOption.currentValue.trim()) return modelOption.currentValue.trim();
+  return sessionModelByConnection.get(connection);
+}
+
+function hasExactPromptTokens(usage: ExtractedAcpPromptUsage | null): usage is ExtractedAcpPromptUsage {
+  if (!usage) return false;
+  return (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0 || (usage.totalTokens ?? 0) > 0;
+}
+
+function buildExactTokenMetrics(usage: ExtractedAcpPromptUsage): Partial<DomainLanguageModelUsage> {
+  const fields: Partial<DomainLanguageModelUsage> = { tokenAccuracy: 'exact' };
+  const keys = ['inputTokens', 'outputTokens', 'totalTokens', 'cachedInputTokens', 'cacheWriteTokens', 'reasoningTokens'] as const;
+  for (const key of keys) {
+    if (usage[key] !== undefined) fields[key] = usage[key];
+  }
+  return fields;
+}
+
+function buildAcpTokenMetrics(
+  promptResultUsage: ExtractedAcpPromptUsage | null,
+  totalPromptChars: number,
+  accumulatedTextLength: number,
+  observedOutputActivity: boolean,
+): Partial<DomainLanguageModelUsage> {
+  if (hasExactPromptTokens(promptResultUsage)) {
+    return buildExactTokenMetrics(promptResultUsage);
+  }
+  if (!observedOutputActivity || (totalPromptChars <= 0 && accumulatedTextLength <= 0)) {
+    return {};
+  }
+  const inputTokens = Math.max(1, Math.ceil(totalPromptChars / 4));
+  const outputTokens = Math.ceil(accumulatedTextLength / 4);
+  return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, tokenAccuracy: 'estimated' };
+}
+
+function buildAcpContextWindowFields(
+  latestContextUsage: { usedTokens: number; contextWindow: number; effectiveContextWindow?: number } | null,
+): Partial<DomainLanguageModelUsage> {
+  if (!latestContextUsage) return {};
+  // ACP usage_update.used is context occupancy, not per-call consumption.
+  return {
+    contextWindow: latestContextUsage.contextWindow,
+    effectiveContextWindow: latestContextUsage.effectiveContextWindow ?? latestContextUsage.contextWindow,
+  };
+}
+
+function resolveAcpProviderId(agent: AgentEntity, engine: { kind: 'acp' | 'model'; id: string } | undefined): string | undefined {
+  if (agent.acpProvider?.id) return boundCompactString(agent.acpProvider.id, 48);
+  return engine?.kind === 'acp' ? boundCompactString(engine.id, 48) : undefined;
+}
+
+function resolveAcpProviderName(agent: AgentEntity, acpCommand: string | null | undefined): string {
+  const candidate = agent.acpProvider?.name ?? acpCommand ?? agent.acpCommand ?? 'ACP';
+  return boundCompactString(candidate, 64) ?? 'ACP';
+}
+
+function buildAcpProvenanceFields(
+  agent: AgentEntity,
+  acpCommand: string | null | undefined,
+  engine: { kind: 'acp' | 'model'; id: string } | undefined,
+  connection: AcpLiveConnection,
+): Partial<DomainLanguageModelUsage> {
+  const fields: Partial<DomainLanguageModelUsage> = {
+    acpProviderName: resolveAcpProviderName(agent, acpCommand),
+  };
+  const optionalPairs: Array<[(typeof OPTIONAL_ACP_PROVENANCE_KEYS)[number], string | undefined]> = [
+    ['acpProviderId', resolveAcpProviderId(agent, engine)],
+    ['acpRegistryId', boundCompactString(agent.acpProvider?.registryId, 48)],
+    ['acpModel', boundCompactString(resolveActiveAcpModel(agent, connection), 96)],
+    ['acpSessionId', boundCompactString(connection.sessionId, 96)],
+  ];
+  for (const [key, value] of optionalPairs) {
+    if (value) fields[key] = value;
+  }
+  return fields;
+}
+
+function serializedTerminalUsageBytes(usage: DomainLanguageModelUsage): number {
+  return Buffer.byteLength(JSON.stringify({ finishReason: 'stop', usage }), 'utf8');
+}
+
+function omitUsageProperty(usage: DomainLanguageModelUsage, key: (typeof OPTIONAL_ACP_PROVENANCE_KEYS)[number]): DomainLanguageModelUsage {
+  const entries = Object.entries(usage).filter(([entryKey]) => entryKey !== key);
+  return Object.fromEntries(entries) as DomainLanguageModelUsage;
+}
+
+function enforceAcpUsageBudget(usage: DomainLanguageModelUsage): DomainLanguageModelUsage {
+  if (serializedTerminalUsageBytes(usage) <= ACP_USAGE_TERMINAL_BUDGET_BYTES) return usage;
+  let trimmed = usage;
+  for (const key of OPTIONAL_ACP_PROVENANCE_KEYS) {
+    trimmed = omitUsageProperty(trimmed, key);
+    if (serializedTerminalUsageBytes(trimmed) <= ACP_USAGE_TERMINAL_BUDGET_BYTES) return trimmed;
+  }
+  return trimmed;
+}
+
+function buildAcpGenerationUsage(input: {
+  agent: AgentEntity;
+  acpCommand?: string | null;
+  engine?: { kind: 'acp' | 'model'; id: string };
+  connection: AcpLiveConnection;
+  promptResultUsage: ExtractedAcpPromptUsage | null;
+  latestSessionUsageCostUsd?: number;
+  latestContextUsage: { usedTokens: number; contextWindow: number; effectiveContextWindow?: number } | null;
+  totalPromptChars: number;
+  accumulatedTextLength: number;
+  observedOutputActivity: boolean;
+}): DomainLanguageModelUsage | undefined {
+  const {
+    agent,
+    acpCommand,
+    engine,
+    connection,
+    promptResultUsage,
+    latestSessionUsageCostUsd,
+    latestContextUsage,
+    totalPromptChars,
+    accumulatedTextLength,
+    observedOutputActivity,
+  } = input;
+  if (promptResultUsage === null && latestContextUsage === null && accumulatedTextLength <= 0 && totalPromptChars <= 0) {
+    return undefined;
+  }
+
+  const resolvedCostUsd = promptResultUsage?.costUsd ?? latestSessionUsageCostUsd;
+  const usage: DomainLanguageModelUsage = {
+    ...buildAcpTokenMetrics(promptResultUsage, totalPromptChars, accumulatedTextLength, observedOutputActivity),
+    ...(resolvedCostUsd !== undefined ? { costUsd: resolvedCostUsd } : {}),
+    costStatus: resolvedCostUsd !== undefined ? 'calculated' : 'unavailable',
+    ...buildAcpContextWindowFields(latestContextUsage),
+    ...buildAcpProvenanceFields(agent, acpCommand, engine, connection),
+  };
+
+  return enforceAcpUsageBudget(usage);
+}
 
 function escapeSandboxLiteral(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
@@ -254,6 +538,7 @@ export type OpenAcpConnectionParams = {
   acpArgs?: string | null;
   acpEnv?: string | null;
   generationRunId?: UUID;
+  subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext;
 };
 
 type AcpStreamParams = {
@@ -296,6 +581,7 @@ type AcpStreamParams = {
   modelCallId?: string;
   engine?: { kind: 'acp' | 'model'; id: string };
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+  subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext;
 };
 
 @Injectable()
@@ -406,6 +692,7 @@ export class AcpStreamAdapter {
         readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
         structuredPublication: params.structuredPublication,
+        subagentExecutionContext: params.subagentExecutionContext,
       }));
     connection.requestContext.toolAfterPlan = toolAfterPlan;
     if (params.nativePermissionPolicy === 'deny') connection.requestContext.nativePermissionPolicy = 'deny';
@@ -439,6 +726,10 @@ export class AcpStreamAdapter {
       contextWindow: number;
       effectiveContextWindow?: number;
     } | null = null;
+    let promptResultUsage: ExtractedAcpPromptUsage | null = null;
+    let latestSessionUsageCostUsd: number | undefined;
+    let totalPromptChars = 0;
+    let observedOutputActivity = false;
     let currentHistory = history;
     let currentUserPrompt = userPrompt;
     let currentConversationContext = conversationContext;
@@ -471,7 +762,7 @@ export class AcpStreamAdapter {
           hasWorkspace: Boolean(params.workspaceCwd ?? connection.requestContext.workspaceCwd),
           workspacePath: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
           toolNames: connection.workspaceBridge?.toolNames ?? [],
-          toolMode: connection.workspaceBridge?.toolCount ? 'progressive' : 'none',
+          toolMode: connection.workspaceBridge?.toolCount ? resolveAgentToolUseMode(agent.toolUseMode) : 'none',
           nativeCapabilities: [
             ...(connection.requestContext.clientCapabilities.fs?.readTextFile ? ['fs/read_text_file'] : []),
             ...(connection.requestContext.clientCapabilities.fs?.writeTextFile ? ['fs/write_text_file'] : []),
@@ -516,6 +807,11 @@ export class AcpStreamAdapter {
       });
       if (existingConnection) {
         Object.defineProperties(existingConnection, Object.getOwnPropertyDescriptors(replacement));
+        const replacementModel = sessionModelByConnection.get(replacement);
+        if (replacementModel) sessionModelByConnection.set(existingConnection, replacementModel);
+        else sessionModelByConnection.delete(existingConnection);
+        overrideModelByConnection.delete(existingConnection);
+        previousSessionCostUsdByConnection.delete(existingConnection);
         connection = existingConnection;
       } else {
         connection = replacement;
@@ -720,7 +1016,9 @@ export class AcpStreamAdapter {
           throw error;
         }
         activeCancellation.activate();
+        totalPromptChars += promptText.length;
         let cancelForCompaction = false;
+        const turnUsageCost: { latest: AcpUsageCost | null } = { latest: null };
         for await (const chunk of this.readPromptTurn(connection.iterator, promptRequest, connection.handleClientRequest, {
           cursor: promptCursor,
           cancellation: activeCancellation,
@@ -730,6 +1028,12 @@ export class AcpStreamAdapter {
           writeMethodNotFound: connection.writeMethodNotFound,
           toolInputTracker: connection.requestContext.toolInputTracker,
           pendingToolInputChunks: connection.pendingToolInputChunks,
+          onPromptResult: (result) => {
+            promptResultUsage = mergeExtractedAcpPromptUsage(promptResultUsage, extractAcpPromptUsage(result));
+          },
+          onUsageCost: (cost) => {
+            turnUsageCost.latest = cost;
+          },
         })) {
           if (chunk.type === 'tool-call' && chunk.toolCallId) await admission.toolStarted(chunk.toolCallId);
           if ((chunk.type === 'tool-result' || chunk.type === 'tool-error') && chunk.toolCallId) await admission.toolFinished(chunk.toolCallId);
@@ -738,6 +1042,7 @@ export class AcpStreamAdapter {
               ? { ...chunk, occurredAt: new Date().toISOString() }
               : chunk;
           if (!isEphemeralStreamPartType(observedChunk.type)) {
+            observedOutputActivity = true;
             if (params.transcriptRetention) params.transcriptRetention.append(streamParts, observedChunk);
             else streamParts.push(observedChunk);
           }
@@ -762,6 +1067,12 @@ export class AcpStreamAdapter {
         }
         await activeCancellation.settle();
         await admission.endTurn();
+        if (turnUsageCost.latest && turnUsageCost.latest.currency === 'USD') {
+          const previousCost = previousSessionCostUsdByConnection.get(connection) ?? 0;
+          const delta = turnUsageCost.latest.amount >= previousCost ? turnUsageCost.latest.amount - previousCost : turnUsageCost.latest.amount;
+          previousSessionCostUsdByConnection.set(connection, turnUsageCost.latest.amount);
+          latestSessionUsageCostUsd = roundUsd((latestSessionUsageCostUsd ?? 0) + delta);
+        }
         if (!cancelForCompaction) break;
         if (++compactionIteration > 3) throw new Error('ACP_CONTEXT_COMPACTION_DID_NOT_REDUCE_USAGE');
 
@@ -907,18 +1218,26 @@ export class AcpStreamAdapter {
       );
     }
 
+    const usage = buildAcpGenerationUsage({
+      agent,
+      acpCommand: params.acpCommand,
+      engine: params.engine,
+      connection,
+      promptResultUsage,
+      latestSessionUsageCostUsd,
+      latestContextUsage: latestUsage,
+      totalPromptChars,
+      accumulatedTextLength: accumulatedText.length,
+      observedOutputActivity,
+    });
+
     return {
       text: accumulatedText,
       streamParts,
       finishReason: 'stop',
+      ...(usage ? { usage } : {}),
       ...(latestUsage
         ? {
-            usage: {
-              // ACP usage_update.used is context occupancy, not per-call consumption.
-              contextWindow: latestUsage.contextWindow,
-              effectiveContextWindow: latestUsage.effectiveContextWindow ?? latestUsage.contextWindow,
-              costStatus: 'unavailable' as const,
-            },
             providerMetadata: {
               contextWindowSource: 'acp-usage-update',
               contextUsedTokens: latestUsage.usedTokens,
@@ -1277,6 +1596,7 @@ export class AcpStreamAdapter {
             params.userPrompt,
             params.skills,
             params.abortSignal,
+            params.subagentExecutionContext,
           );
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
@@ -1382,13 +1702,14 @@ export class AcpStreamAdapter {
         if (next) availableCommands = next;
       });
       const sessionId = this.extractSessionId(sessionResult);
+      const sessionModelId = this.extractSessionModelId(sessionResult);
       requestContext.sessionId = sessionId;
 
       const applied = await this.applySavedAcpOptions({
         sessionId,
         sessionResult,
-        acpOptions: agent.lilkaFreeRouting ? lilkaFreeAcpOptions(this.parseDiscoveryOptions(sessionResult)) : agent.acpOptions,
-        strict: params.isolatedEvaluation || agent.lilkaFreeRouting,
+        acpOptions: agent.acpOptions,
+        strict: params.isolatedEvaluation,
         lockAgentMode:
           params.isolatedEvaluation && basename(isolatedAcpExecutableFingerprint(params.acpCommand ?? agent.acpCommand ?? '').configuredPath) === 'kiro-cli',
         writeRequest,
@@ -1421,7 +1742,7 @@ export class AcpStreamAdapter {
       // a replacement created during compaction) can outlive that generation.
       // Prompt reads/finally own cancellation after initialization completes.
       acpProcess.detachAbortSignal?.();
-      return {
+      const liveConnection: AcpLiveConnection = {
         acpProcess,
         rl,
         iterator,
@@ -1453,6 +1774,8 @@ export class AcpStreamAdapter {
         writeMethodNotFound,
         handleClientRequest,
       };
+      if (sessionModelId) sessionModelByConnection.set(liveConnection, sessionModelId);
+      return liveConnection;
     } catch (error) {
       await orchestrationBridge?.close().catch(() => undefined);
       await workspaceBridge?.close().catch(() => undefined);
@@ -1620,6 +1943,14 @@ export class AcpStreamAdapter {
       // If the ACP now exposes a config-mode option, prefer it over the legacy modes surface.
       modes: this.hasConfigModeOption(nextConfigOptions) ? null : discovery.modes,
     };
+    const updatedModelOption = nextConfigOptions.find(
+      (option) => (option.category ?? '').trim().toLowerCase() === 'model' || option.id.trim().toLowerCase() === 'model',
+    );
+    if (updatedModelOption && typeof updatedModelOption.currentValue === 'string' && updatedModelOption.currentValue.trim()) {
+      overrideModelByConnection.set(connection, updatedModelOption.currentValue.trim());
+    } else if (change.optionId.trim().toLowerCase() === 'model' && typeof change.value === 'string' && change.value.trim()) {
+      overrideModelByConnection.set(connection, change.value.trim());
+    }
     return connection.discovery;
   }
 
@@ -1685,10 +2016,12 @@ export class AcpStreamAdapter {
       writeMethodNotFound: (id: number | string, method?: string) => void;
       toolInputTracker?: AcpToolInputTracker;
       pendingToolInputChunks?: MessageStreamChunk[];
+      onPromptResult?: (result: unknown) => void;
+      onUsageCost?: (cost: AcpUsageCost) => void;
     },
   ): AsyncGenerator<MessageStreamChunk> {
     const mapperRetention = new AcpMapperRetention(4 * 1024 * 1024);
-    const sessionUpdateMapper = new AcpSessionUpdateMapper((value) => this.extractText(value), mapperRetention);
+    const sessionUpdateMapper = new AcpSessionUpdateMapper((value) => this.extractText(value), mapperRetention, promptContext?.onUsageCost);
     try {
       while (true) {
         await yieldToEventLoop();
@@ -1731,6 +2064,7 @@ export class AcpStreamAdapter {
           promptContext?.cancellation?.markPromptResponseComplete();
           yield* this.flushPendingToolInputChunks(promptContext);
           if (message.error) throw new Error(`ACP session/prompt failed: ${JSON.stringify(message.error)}`);
+          promptContext?.onPromptResult?.(message.result);
           if (promptContext?.generationRunId) this.streamIdlePauseTracker.clearInFlightTools(promptContext.generationRunId);
           return;
         }
@@ -2260,6 +2594,7 @@ export class AcpStreamAdapter {
     objective?: string,
     suppliedSkills: SkillWithFiles[] = [],
     abortSignal?: AbortSignal,
+    subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext,
   ): Promise<AcpWorkspaceBridge | null> {
     if (taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(taskId);
@@ -2291,6 +2626,15 @@ export class AcpStreamAdapter {
       permittedToolNames.length +
       (initialCapabilities?.skills.length ?? suppliedSkills.length) +
       (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
+    const crossHarnessService = this.moduleRef
+      ? (() => {
+          try {
+            return this.moduleRef.get(CrossHarnessDelegationService, { strict: false });
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
     const delegation =
       this.dataSource && this.moduleRef && activeProjectId && generationRunId
         ? new AcpNativeDelegation(
@@ -2304,6 +2648,7 @@ export class AcpStreamAdapter {
             this.moduleRef.get(SubagentMessageDispatcherContract, { strict: false }),
             this.moduleRef.get(PersistedSubagentService, { strict: false }),
             this.moduleRef.get(AcpTeamCoordinatorService, { strict: false }),
+            crossHarnessService,
           )
         : undefined;
     const resolveTools = this.toolSetBuilder
@@ -2320,7 +2665,7 @@ export class AcpStreamAdapter {
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
             memoryPrincipal: context.memoryPrincipal ?? null,
             conversationId: context.conversationId,
-            toolUseMode: resolveAgentCapabilityMode(agent.toolUseMode),
+            toolUseMode: resolveAgentToolUseMode(agent.toolUseMode),
             skillUseMode: resolveAgentCapabilityMode(agent.skillUseMode),
             mcpUseMode: resolveAgentCapabilityMode(agent.mcpUseMode),
             agentId: agent.id,
@@ -2338,7 +2683,7 @@ export class AcpStreamAdapter {
               files: skill.files?.map((file) => ({ path: file.path, content: file.content })),
             })),
           });
-          if (!allowed && delegation)
+          if (!allowed && delegation) {
             Object.assign(
               tools,
               await delegation.tools({
@@ -2349,8 +2694,24 @@ export class AcpStreamAdapter {
                 memoryPrincipal: context.memoryPrincipal,
                 workspaceRoot,
                 abortSignal: context.abortSignal ?? abortSignal,
+                ancestry: subagentExecutionContext,
               }),
             );
+          } else if (!allowed && crossHarnessService) {
+            Object.assign(
+              tools,
+              await crossHarnessService.buildDelegationTools({
+                callerAgent: agent,
+                projectId: activeProjectId as UUID | undefined,
+                conversationId: context.conversationId as UUID | undefined,
+                workspaceContext: workspaceRoot ? { currentPath: workspaceRoot } : undefined,
+                currentDepth: subagentExecutionContext?.currentDepth ?? 0,
+                maxDepth: subagentExecutionContext?.maxDepth ?? 3,
+                disableSelfDelegation: subagentExecutionContext?.disableSelfDelegation,
+                abortSignal: context.abortSignal ?? abortSignal,
+              }),
+            );
+          }
           return allowed ? Object.fromEntries(Object.entries(tools).filter(([name]) => allowed.has(name))) : tools;
         }
       : undefined;
@@ -2922,6 +3283,12 @@ export class AcpStreamAdapter {
       return result.sessionId;
     }
     throw new Error(`ACP session/new response did not include sessionId: ${JSON.stringify(result)}`);
+  }
+
+  private extractSessionModelId(result: unknown): string | undefined {
+    const models = this.asRecord(this.asRecord(result)?.models);
+    const candidate = models?.currentModelId ?? models?.current_model_id;
+    return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : undefined;
   }
 
   private extractText(value: unknown): string {

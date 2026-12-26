@@ -336,6 +336,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       BUN_PTY_LIB: runtime.ptyLibrary,
       NODE_PATH: path.join(runtime.root, 'node_modules'),
       LILKA_COPILOT_CLI_PATH: path.join(runtime.root, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot'),
+      LILKA_COMPUTER_USE_PATH: path.join(runtime.root, 'native', platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use'),
     };
     const next = spawnImpl(runtime.executable, [runtime.serverEntry], {
       cwd: options.userDataPath,

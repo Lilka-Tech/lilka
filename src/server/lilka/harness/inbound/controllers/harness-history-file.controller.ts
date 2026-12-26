@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { HistoryCaptureCredentialService } from '@/server/lilka/memories/domain/services/history-capture-credential.service';
@@ -11,14 +11,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 @Injectable()
 export class HarnessHistoryFileController implements OnModuleInit {
   constructor(
-    private readonly adapters: HttpAdapterHost,
+    @Optional() @Inject(HttpAdapterHost) private readonly adapters: HttpAdapterHost | undefined,
     private readonly bundles: HarnessCloudBundleService,
     private readonly credentials: HistoryCaptureCredentialService,
   ) {}
 
   onModuleInit(): void {
-    const server = this.adapters.httpAdapter.getInstance<FastifyInstance>();
-    if (typeof server.get !== 'function') return;
+    const server = this.adapters?.httpAdapter?.getInstance<FastifyInstance>();
+    if (!server || typeof server.get !== 'function') return;
     server.get('/api/harness/:projectId/history', async (request, reply) => {
       if (!this.authorized(request.headers)) return reply.status(401).send({ error: 'Unauthorized' });
       const { projectId } = request.params as { projectId: string };

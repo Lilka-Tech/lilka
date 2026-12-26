@@ -20,6 +20,7 @@ import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgentsModule } from './agents/agents.module';
 import { AgentCapabilitiesModule } from './agents/capabilities/agent-capabilities.module';
+import { AmbientCaptureModule } from './ambient-capture/ambient-capture.module';
 import { BackgroundsModule } from './backgrounds/backgrounds.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
 import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
@@ -31,6 +32,7 @@ import { ExplorationModule } from './exploration/exploration.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
 import { GoalsModule } from './goals/goals.module';
+import { HandoffModule } from './handoff/handoff.module';
 import { HarnessModule } from './harness/harness.module';
 import { HooksModule } from './hooks/hooks.module';
 import { IconsModule } from './icons/icons.module';
@@ -59,6 +61,7 @@ import { ThemesModule } from './themes/themes.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
+import { UsageModule } from './usage/usage.module';
 import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 
@@ -108,6 +111,7 @@ const DomainModules = [
   AcpsModule,
   AgencyModule,
   AgentsModule,
+  AmbientCaptureModule,
   BackgroundsModule,
   IconsModule,
   ThemesModule,
@@ -115,6 +119,7 @@ const DomainModules = [
   ConversationsModule,
   ExplorationModule,
   FilesystemModule,
+  HandoffModule,
   HarnessModule,
   HooksModule,
   MarketplaceCatalogModule,
@@ -141,6 +146,7 @@ const DomainModules = [
   ToolsModule,
   WorkspaceToolsModule,
   TriggersModule,
+  UsageModule,
   UserSettingsModule,
   ConnectorsModule,
   FreeSetupModule,

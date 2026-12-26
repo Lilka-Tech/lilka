@@ -365,7 +365,7 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
         name: 'Portable route',
         executionSequence: [
           { type: 'model', id: modelId, credentialId: keyId },
-          { type: 'acp', id: acpId },
+          { type: 'model', id: modelId },
         ],
       },
       { ref: `model:${modelId}`, providerRef: 'provider:remote', name: 'gpt-concrete' },
@@ -390,11 +390,20 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
         mcpRefs: [],
         skillRefs: [],
       },
+      {
+        ref: 'agent:acp',
+        name: 'Standalone ACP',
+        type: 'acp',
+        executionSequence: [{ type: 'acp', id: acpId }],
+        toolPermissionRefs: [],
+        mcpRefs: [],
+        skillRefs: [],
+      },
     ];
     return { useCase, snapshot, mappings, agents, models, providers };
   }
 
-  it('imports custom routes and direct selections with new blank local keys and mapped model/ACP IDs', async () => {
+  it('imports custom routes, direct selections and standalone ACP agents with new blank local keys and mapped IDs', async () => {
     const f = fixture();
     await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } });
     const provider = f.providers.get(f.mappings.get('provider:remote')!)!;
@@ -407,11 +416,29 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
     const custom = f.models.get(f.mappings.get(`model:${customId}`)!)!;
     expect(custom.executionSequence).toEqual([
       { type: 'model', id: f.mappings.get(`model:${modelId}`), credentialId: provider.credentials[0].id },
-      { type: 'acp', id: localAcp, registryId: undefined },
+      { type: 'model', id: f.mappings.get(`model:${modelId}`) },
     ]);
     const direct = [...f.agents.values()].find((agent) => agent.name === 'Direct');
     expect(direct.executionSequence[0].credentialId).toBe(provider.credentials[0].id);
+    const standaloneAcp = [...f.agents.values()].find((agent) => agent.name === 'Standalone ACP');
+    expect(standaloneAcp.executionSequence).toEqual([{ type: 'acp', id: localAcp, registryId: undefined }]);
     expect(f.providers.get('unrelated').credentials[0].apiKey).toBe('local-named-secret');
+  });
+
+  it('rejects ACP entries inside custom models and ACP fallbacks on agents before writing', async () => {
+    const f = fixture();
+    f.snapshot.harness.models[0].executionSequence.push({ type: 'acp', id: acpId });
+    await expect(f.useCase.execute(projectId, f.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } })).rejects.toThrow(
+      /não podem participar de modelos personalizados/i,
+    );
+    expect(f.mappings.size).toBe(0);
+
+    const f2 = fixture();
+    f2.snapshot.harness.agents[2].executionSequence.push({ type: 'model', id: modelId });
+    await expect(f2.useCase.execute(projectId, f2.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } })).rejects.toThrow(
+      /não suportam fallback/i,
+    );
+    expect(f2.mappings.size).toBe(0);
   });
 
   it('reapplying the same origin preserves configured local secrets and unrelated keys', async () => {
@@ -430,7 +457,7 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
     expect(updated.credentials[0]).toMatchObject({ id: localKeyId, apiKey: 'configured-after-import' });
     expect(updated.apiKey).toBe('configured-primary');
     expect(updated.credentials[1].apiKey).toBe('other-secret');
-    expect(f.agents.size).toBe(2);
+    expect(f.agents.size).toBe(3);
     expect(f.models.size).toBe(2);
   });
 

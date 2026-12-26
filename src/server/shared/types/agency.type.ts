@@ -1,5 +1,20 @@
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 
+export type StepMaxRetriesExceededPolicy = 'fail' | 'bypass';
+
+export type StepPreCheckConfig = {
+  mode?: 'auto';
+  command?: string;
+  toolName?: string;
+  args?: Record<string, unknown>;
+  timeoutMs?: number;
+};
+
+export type StepStationConfig = {
+  onMaxRetriesExceeded?: StepMaxRetriesExceededPolicy;
+  preCheck?: StepPreCheckConfig;
+};
+
 export type SharedAgencyStep = {
   id: string;
   name: string;
@@ -8,9 +23,11 @@ export type SharedAgencyStep = {
   agent?: { id: string; name?: string | null } | null;
   subAgency?: { id: string; name?: string | null } | null;
   parentId?: string | null;
+  returnStepId?: string | null;
   numberOfReexecutions?: number | null;
   allowedNextStepIds: string[];
   maxRetries?: number;
+  stationConfig?: StepStationConfig | null;
   parallelChildren?: SharedAgencyStep[];
 };
 

@@ -483,13 +483,12 @@ export function HarnessToolsContent({
           <Button
             size="sm"
             variant="primary"
-            iconOnly
             onClick={handleCreateTool}
             disabled={saveTool.isPending}
             aria-label={uiText('workshop.create.65fcd4', { value0: 'Tool' })}
             title={uiText('workshop.create.65fcd4', { value0: 'Tool' })}
           >
-            <Icon name="Plus" size="sm" />
+            <Icon name="Plus" size="sm" /> {uiText('ui.new.b73f28')}
           </Button>
         </>
       }

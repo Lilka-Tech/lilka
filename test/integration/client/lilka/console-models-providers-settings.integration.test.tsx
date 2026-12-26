@@ -7,7 +7,10 @@ import { ModelsTab } from '@/client/lilka/features/console/views/SettingsView/ta
 import { ProvidersTab } from '@/client/lilka/features/console/views/SettingsView/tabs/ProvidersTab';
 import { SettingsContent, SettingsPage } from '@/client/lilka/features/settings/SettingsPage';
 import { UsageView } from '@/client/lilka/features/usage/UsageView';
+import type { UsageDashboardData, UsageSubscriptionListData } from '@/client/lilka/features/usage/usageFormatters';
 import { t as uiText } from '@/client/lilka/i18n';
+import { UsageBillingCategory } from '@/server/lilka/usage/domain/enums/usage-billing-category.enum';
+import { UsagePricingMethod } from '@/server/lilka/usage/domain/enums/usage-pricing-method.enum';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { renderWithProviders, type TrpcHandlerMap, useClientDom } from '../../../harnesses/client-dom.harness';
 
@@ -47,6 +50,193 @@ function LocationProbe() {
   return <output data-testid="settings-location">{`${pathname}${search}`}</output>;
 }
 
+function makeUsageDashboard(overrides: Partial<UsageDashboardData> = {}): UsageDashboardData {
+  return {
+    totals: {
+      requests: 42,
+      hookCalls: 9,
+      unmeasuredCalls: 0,
+      localCalls: 5,
+      pricedCalls: 37,
+      unpricedCalls: 0,
+      inputTokens: 120_000,
+      outputTokens: 35_000,
+      cacheReadTokens: 12_000,
+      cacheWriteTokens: 0,
+      reasoningTokens: 0,
+      totalTokens: 155_000,
+      providerCredits: 0,
+      apiEquivUsd: 1.85,
+      exactApiEquivUsd: 1.85,
+      estimatedApiEquivUsd: 0,
+      meteredSpendUsd: 1.85,
+      subscriptionApiEquivUsd: 0,
+      enterpriseApiEquivUsd: 0,
+      freeApiEquivUsd: 0,
+      localApiEquivUsd: 0,
+    },
+    savings: {
+      rangeDays: 30,
+      totalApiEquivUsd: 1.85,
+      meteredSpendUsd: 1.85,
+      personalSubscriptionPeriodCostUsd: 0,
+      totalPersonalOutOfPocketUsd: 1.85,
+      personalSubscriptionApiEquivUsd: 0,
+      enterpriseApiEquivUsd: 0,
+      freeApiEquivUsd: 0,
+      personalSavingsUsd: 0,
+      personalRoiMultiplier: null,
+      overallRoiMultiplier: null,
+      corporateSeatPeriodCostUsd: 0,
+      corporateNetValueUsd: null,
+      corporateRoiMultiplier: null,
+      bySubscription: [],
+    },
+    today: { day: '2026-12-16', requests: 42, totalTokens: 155_000, apiEquivUsd: 1.85, meteredSpendUsd: 1.85 },
+    comparison: null,
+    series: [
+      {
+        bucket: '2026-12-16',
+        requests: 42,
+        totalTokens: 155_000,
+        inputTokens: 120_000,
+        outputTokens: 35_000,
+        cacheTokens: 12_000,
+        apiEquivUsd: 1.85,
+        meteredSpendUsd: 1.85,
+        providerCredits: 0,
+        byBillingCategoryUsd: { metered: 1.85, subscription: 0, enterprise: 0, free: 0, local: 0, unknown: 0 },
+        byBillingCategoryTokens: { metered: 155_000, subscription: 0, enterprise: 0, free: 0, local: 0, unknown: 0 },
+      },
+    ],
+    projects: [
+      {
+        projectId: 'proj-atlas',
+        projectName: 'Atlas Core',
+        projectKind: 'lilka',
+        isHome: false,
+        requests: 30,
+        totalTokens: 115_000,
+        apiEquivUsd: 1.4,
+        directSpendUsd: 1.4,
+        pricedCalls: 30,
+        unpricedCalls: 0,
+        modelCount: 2,
+        providerBreakdown: [
+          {
+            providerKey: 'openai',
+            providerName: 'OpenAI',
+            billingCategory: UsageBillingCategory.METERED,
+            requests: 30,
+            totalTokens: 115_000,
+            apiEquivUsd: 1.4,
+            directSpendUsd: 1.4,
+            sharePct: 100,
+          },
+        ],
+      },
+      {
+        projectId: 'proj-ops',
+        projectName: 'Ops Tools',
+        projectKind: 'lilka',
+        isHome: false,
+        requests: 12,
+        totalTokens: 40_000,
+        apiEquivUsd: 0.45,
+        directSpendUsd: 0.45,
+        pricedCalls: 7,
+        unpricedCalls: 0,
+        modelCount: 1,
+        providerBreakdown: [
+          {
+            providerKey: 'openai',
+            providerName: 'OpenAI',
+            billingCategory: UsageBillingCategory.METERED,
+            requests: 12,
+            totalTokens: 40_000,
+            apiEquivUsd: 0.45,
+            directSpendUsd: 0.45,
+            sharePct: 100,
+          },
+        ],
+      },
+    ],
+    providers: [
+      {
+        providerKey: 'openai',
+        providerId: 'prov-openai',
+        providerName: 'OpenAI',
+        sources: ['lilka'],
+        billingCategory: UsageBillingCategory.METERED,
+        subscriptionId: null,
+        requests: 37,
+        inputTokens: 110_000,
+        outputTokens: 30_000,
+        cacheReadTokens: 12_000,
+        cacheWriteTokens: 0,
+        reasoningTokens: 0,
+        totalTokens: 140_000,
+        providerCredits: 0,
+        apiEquivUsd: 1.85,
+        directSpendUsd: 1.85,
+        pricedCalls: 37,
+        unpricedCalls: 0,
+        accuracyMode: 'exact',
+        lastEventAtMs: Date.parse(NOW),
+        models: [],
+      },
+    ],
+    models: [
+      {
+        rawModel: 'gpt-4o-mini',
+        resolvedModel: 'openai/gpt-4o-mini',
+        pricingMethod: UsagePricingMethod.CONFIGURED,
+        sources: ['lilka'],
+        providers: ['openai'],
+        requests: 37,
+        inputTokens: 110_000,
+        outputTokens: 30_000,
+        cacheTokens: 12_000,
+        reasoningTokens: 0,
+        totalTokens: 140_000,
+        apiEquivUsd: 1.85,
+        directSpendUsd: 1.85,
+        promptPerMillion: 0.15,
+        completionPerMillion: 0.6,
+      },
+    ],
+    byBillingCategory: [{ category: UsageBillingCategory.METERED, requests: 42, totalTokens: 155_000, apiEquivUsd: 1.85, directSpendUsd: 1.85 }],
+    availableProviders: [
+      {
+        providerKey: 'openai',
+        providerName: 'OpenAI',
+        billingCategory: UsageBillingCategory.METERED,
+        requests: 37,
+        apiEquivUsd: 1.85,
+      },
+    ],
+    quotas: { liveQuotas: [], configuredQuotas: [] },
+    meta: {
+      generatedAt: NOW,
+      timezone: 'UTC',
+      granularity: 'daily',
+      range: '30d',
+      fromDay: '2026-11-17',
+      toDay: '2026-12-16',
+      rangeDays: 30,
+      scope: 'all',
+      selectedProjectId: null,
+      deduplicatedAcpEvents: 0,
+      enrichedAcpCalls: 0,
+      openRouterCatalog: { modelCount: 250, fetchedAtMs: Date.parse(NOW) },
+      syncRuns: [{ source: 'lilka', status: 'ok', eventsUpserted: 42, durationMs: 12, errorCode: null, errorDetail: null, lastSyncAtMs: Date.parse(NOW) }],
+      externalSyncEnabled: true,
+      liveQuotasEnabled: true,
+    },
+    ...overrides,
+  };
+}
+
 describe('Console providers, 4-category models catalog, usage & settings integration', () => {
   useClientDom();
 
@@ -54,6 +244,13 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     const providersStore = [
       makeProvider({ id: 'prov-openai', name: 'openai', hasApiKey: true }),
       makeProvider({ id: 'prov-ollama', name: 'ollama', baseUrl: 'http://localhost:11434/v1', billingMode: ProviderBillingMode.LOCAL, hasApiKey: false }),
+      makeProvider({
+        id: 'prov-kilo',
+        name: 'kilo-gateway',
+        baseUrl: 'https://api.kilo.ai/api/gateway',
+        billingMode: ProviderBillingMode.FREE,
+        hasApiKey: false,
+      }),
       makeProvider({ id: 'prov-custom', name: 'acme-gateway', baseUrl: 'https://llm.acme.internal/v1', hasApiKey: true }),
     ];
 
@@ -86,8 +283,10 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     await view.waitFor(() => {
       expect(view.container.textContent).toContain('openai');
       expect(view.container.textContent).toContain('ollama');
+      expect(view.container.textContent).toContain('Kilo Gateway');
       expect(view.container.textContent).toContain('acme-gateway');
     });
+    expect(view.container.textContent).toContain(uiText('lilkaFree.keylessReady'));
 
     // Built-in providers cannot be deleted; custom provider shows delete button.
     expect(view.container.querySelector('button[aria-label*="openai"]')).toBeNull();
@@ -161,11 +360,8 @@ describe('Console providers, 4-category models catalog, usage & settings integra
         lastModelsSyncFailedCount: null,
       }),
       'freeSetupRouter.describeFreeSetup': () => ({
-        apiKeys: [{ provider: 'openai', displayName: 'OpenAI', keyCreationUrl: 'https://example.test', configured: true }],
-        oauth: [],
-        acps: [],
+        apiKeys: [{ provider: 'kilo-gateway', displayName: 'Kilo Gateway', keyCreationUrl: 'https://kilo.ai', configured: true, keyless: true }],
       }),
-      'acpRouter.queryAcpProviders': () => [],
       'modelRouter.createModel': (input: { providerId: string; name: string; interactionKind: string }) => {
         const provider = [openai, typesafe, ollama].find((p) => p.id === input.providerId) ?? openai;
         const created = makeModel({
@@ -177,7 +373,7 @@ describe('Console providers, 4-category models catalog, usage & settings integra
         modelsStore.push(created);
         return created;
       },
-      'modelRouter.saveCustomModel': (input: { name: string; executionSequence?: Array<{ type: 'model' | 'acp'; id: string }> }) => {
+      'modelRouter.saveCustomModel': (input: { name: string; executionSequence?: Array<{ type: 'model'; id: string }> }) => {
         const created = makeModel({
           id: `m-custom-${modelsStore.length + 1}`,
           name: input.name,
@@ -302,108 +498,71 @@ describe('Console providers, 4-category models catalog, usage & settings integra
   });
 
   it('mounts real UsageView, switches date ranges, drills down by project, and handles empty usage cleanly', async () => {
-    const usageRequests: Array<{ scope: string; projectId?: string; rangeDays: number | null }> = [];
-
-    const allProjectsPayload = {
-      calls: 42,
-      hookCalls: 9,
-      inputTokens: 120_000,
-      outputTokens: 35_000,
-      totalTokens: 155_000,
-      costUsd: 1.85,
-      localCalls: 5,
-      pricedCalls: 37,
-      unpricedCalls: 0,
-      projects: [
-        {
-          projectId: 'proj-atlas',
-          projectName: 'Atlas Core',
-          isHome: false,
-          calls: 30,
-          hookCalls: 6,
-          modelCount: 2,
-          inputTokens: 90_000,
-          outputTokens: 25_000,
-          totalTokens: 115_000,
-          costUsd: 1.4,
-          localCalls: 0,
-          pricedCalls: 30,
-          unpricedCalls: 0,
-        },
-        {
-          projectId: 'proj-ops',
-          projectName: 'Ops Tools',
-          isHome: false,
-          calls: 12,
-          hookCalls: 3,
-          modelCount: 1,
-          inputTokens: 30_000,
-          outputTokens: 10_000,
-          totalTokens: 40_000,
-          costUsd: 0.45,
-          localCalls: 5,
-          pricedCalls: 7,
-          unpricedCalls: 0,
-        },
-      ],
-      providers: [
-        {
-          providerId: 'prov-openai',
-          providerName: 'OpenAI',
-          calls: 37,
-          totalTokens: 140_000,
-          models: [
-            {
-              modelId: 'm-1',
-              modelName: 'gpt-4o-mini',
-              calls: 37,
-              inputTokens: 110_000,
-              outputTokens: 30_000,
-              cachedInputTokens: 12_000,
-              reasoningTokens: 0,
-              totalTokens: 140_000,
-              costUsd: 1.85,
-              localCalls: 0,
-              pricedCalls: 37,
-              unpricedCalls: 0,
-            },
-          ],
-        },
-      ],
-    };
-
-    const atlasOnlyPayload = {
-      ...allProjectsPayload,
-      calls: 30,
-      hookCalls: 6,
-      totalTokens: 115_000,
-      costUsd: 1.4,
-      localCalls: 0,
-      pricedCalls: 30,
-    };
+    const usageRequests: Array<{ scope: string; projectId?: string | null; range: string }> = [];
+    const allProjectsPayload = makeUsageDashboard();
+    const atlasOnlyPayload = makeUsageDashboard({
+      totals: {
+        ...allProjectsPayload.totals,
+        requests: 30,
+        hookCalls: 6,
+        totalTokens: 115_000,
+        apiEquivUsd: 1.4,
+        exactApiEquivUsd: 1.4,
+        meteredSpendUsd: 1.4,
+        localCalls: 0,
+        pricedCalls: 30,
+      },
+      savings: { ...allProjectsPayload.savings, totalApiEquivUsd: 1.4, meteredSpendUsd: 1.4, totalPersonalOutOfPocketUsd: 1.4 },
+      meta: { ...allProjectsPayload.meta, scope: 'project', selectedProjectId: 'proj-atlas' },
+    });
+    const emptyUsagePayload = makeUsageDashboard({
+      totals: {
+        ...allProjectsPayload.totals,
+        requests: 0,
+        hookCalls: 0,
+        localCalls: 0,
+        pricedCalls: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        totalTokens: 0,
+        apiEquivUsd: 0,
+        exactApiEquivUsd: 0,
+        meteredSpendUsd: 0,
+      },
+      savings: { ...allProjectsPayload.savings, totalApiEquivUsd: 0, meteredSpendUsd: 0, totalPersonalOutOfPocketUsd: 0 },
+      series: [],
+      projects: [],
+      providers: [],
+      models: [],
+      byBillingCategory: [],
+      availableProviders: [],
+      meta: { ...allProjectsPayload.meta, range: '7d', rangeDays: 7 },
+    });
+    const emptySubscriptions: UsageSubscriptionListData = { subscriptions: [], presets: [], suggestions: [] };
 
     const view = await renderWithProviders(<UsageView />, {
       trpcHandlers: {
-        'modelRouter.queryAiUsage': (input: { scope: string; projectId?: string; rangeDays: number | null }) => {
+        'usageRouter.getDashboard': (input: { scope: string; projectId?: string | null; range: 'today' | '7d' | '30d' | '90d' | 'month' | 'all' }) => {
           usageRequests.push(input);
-          if (input.rangeDays === 7) {
-            return { ...allProjectsPayload, calls: 0, projects: [], providers: [] };
-          }
+          if (input.range === '7d') return emptyUsagePayload;
           if (input.scope === 'project' && input.projectId === 'proj-atlas') {
-            return atlasOnlyPayload;
+            return { ...atlasOnlyPayload, meta: { ...atlasOnlyPayload.meta, range: input.range } };
           }
-          return allProjectsPayload;
+          return { ...allProjectsPayload, meta: { ...allProjectsPayload.meta, range: input.range } };
         },
+        'usageRouter.listSubscriptions': () => emptySubscriptions,
       },
     });
 
-    // Global metrics, project breakdown table, and provider/model table render.
+    // Global metrics, project breakdown table, and provider/model table render on initial 30d range.
     await view.waitFor(() => {
-      expect(view.container.textContent).toContain('42');
-      expect(view.container.textContent).toContain('$1.85');
-      expect(view.container.textContent).toContain('Atlas Core');
-      expect(view.container.textContent).toContain('Ops Tools');
-      expect(view.container.textContent).toContain('gpt-4o-mini');
+      const text = view.container.textContent ?? '';
+      expect(text).toContain('42');
+      expect(text).toContain('$1.85');
+      expect(text).toContain('Atlas Core');
+      expect(text).toContain('Ops Tools');
+      expect(text).toContain('gpt-4o-mini');
     });
 
     // Click Atlas Core row button -> filters usage to project scope.
@@ -412,18 +571,38 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     await view.click(atlasBtn!);
 
     await view.waitFor(() => {
-      expect(usageRequests.some((r) => r.scope === 'project' && r.projectId === 'proj-atlas' && r.rangeDays === 30)).toBe(true);
+      expect(usageRequests.some((r) => r.scope === 'project' && r.projectId === 'proj-atlas' && r.range === '30d')).toBe(true);
       expect(view.container.textContent).toContain('$1.40');
     });
 
-    // Switch time range to 7 dias -> triggers rangeDays: 7 query and renders empty state.
-    const sevenDaysBtn = [...view.container.querySelectorAll<HTMLButtonElement>('fieldset button')].find((btn) => btn.textContent?.trim() === '7 dias');
+    // Switch through 90d and all-time ranges.
+    const findRangeBtn = (label: string) =>
+      [...view.container.querySelectorAll<HTMLButtonElement>('fieldset button')].find((btn) => btn.textContent?.trim() === label);
+
+    const ninetyDaysBtn = findRangeBtn(uiText('usage.range.90d'));
+    expect(ninetyDaysBtn).toBeDefined();
+    await view.click(ninetyDaysBtn!);
+    await view.waitFor(() => {
+      expect(usageRequests.some((r) => r.range === '90d' && r.scope === 'project')).toBe(true);
+    });
+
+    const allTimeBtn = findRangeBtn(uiText('usage.range.all'));
+    expect(allTimeBtn).toBeDefined();
+    await view.click(allTimeBtn!);
+    await view.waitFor(() => {
+      expect(usageRequests.some((r) => r.range === 'all' && r.scope === 'project')).toBe(true);
+    });
+
+    // Switch time range to 7d -> returns empty usage and renders empty state with back navigation.
+    const sevenDaysBtn = findRangeBtn(uiText('usage.range.7d'));
     expect(sevenDaysBtn).toBeDefined();
     await view.click(sevenDaysBtn!);
 
     await view.waitFor(() => {
-      expect(usageRequests.some((r) => r.rangeDays === 7)).toBe(true);
-      expect(view.container.textContent).toContain('No recorded usage');
+      expect(usageRequests.some((r) => r.range === '7d')).toBe(true);
+      const text = view.container.textContent ?? '';
+      expect(text).toContain(uiText('console.no.recorded.usage.1d1560'));
+      expect(text).toContain(uiText('usage.backToAllProjects'));
     });
   });
 
@@ -485,6 +664,97 @@ describe('Console providers, 4-category models catalog, usage & settings integra
           },
           'modelRouter.queryModels': () => [makeModel({ id: 'm-whisper', name: 'whisper-1', interactionKind: 'transcription' })],
           'providerRouter.queryProviders': () => [makeProvider()],
+          'mcpRouter.queryMcps': () => [],
+          'ambientCaptureRouter.getConfig': () => ({
+            enabled: true,
+            dictationMode: 'hold',
+            preferredMicDevice: null,
+            preserveClipboard: true,
+            dictationHotkey: { keyCode: 0x31, command: false, option: true, control: false, shift: false, displayLabel: '⌥ Space' },
+            annotateHotkey: { keyCode: 0x00, command: false, option: true, control: false, shift: true, displayLabel: '⌥⇧ A' },
+            meetingToggleHotkey: null,
+            pasteLastHotkey: null,
+            cleanupMode: 'auto',
+            cleanupSkipUnderWords: 6,
+            removeFillerWords: true,
+            vocabulary: [],
+            replacements: [],
+            autoRunImageInput: false,
+            autoRunVideoInput: false,
+            copyPromptAfterAnnotate: true,
+            clipboardPromptTemplate: null,
+            meetingDetectionEnabled: false,
+            meetingAppPolicies: {},
+            handoff: {
+              enabled: true,
+              hotkey: { keyCode: 0x31, command: false, option: false, control: true, shift: false, displayLabel: '⌃ Space' },
+              voiceInputMode: 'vad',
+              outputMode: 'text',
+              confirmationPolicy: 'strict',
+              protectedBundleIds: [],
+              mcpServerId: null,
+              mcpCommandOverride: null,
+              slots: { llm: 'default', image: 'default', decisions: 'default', voiceStt: 'default', voiceTts: 'default', live: 'default' },
+              maxBatchActions: 4,
+              maxStepsPerTurn: 12,
+              vadSilenceMs: 700,
+              sessionRetentionDays: 14,
+            },
+          }),
+          'ambientCaptureRouter.getPermissions': () => ({
+            platform: 'darwin',
+            accessibility: true,
+            screenRecording: true,
+            microphone: 'authorized',
+            systemAudioSupported: true,
+          }),
+          'ambientCaptureRouter.getGlobalModelSlots': () => ({
+            transcription: null,
+            audioInput: null,
+            audioGeneration: null,
+            transcriptCleanup: null,
+            imageInput: null,
+            videoInput: null,
+            embeddings: null,
+            decisions: null,
+            live: null,
+          }),
+          'ambientCaptureRouter.listAudioInputs': () => [],
+          'ambientCaptureRouter.getCleanupCapabilities': () => ({
+            appleIntelligence: { available: false, code: 'unavailable', reason: '' },
+            catalogModelConfigured: false,
+            catalogModelId: null,
+            effectiveDefault: 'deterministic',
+          }),
+          'handoffRouter.getConfig': () => ({
+            enabled: true,
+            hotkey: { keyCode: 0x31, command: false, option: false, control: true, shift: false, displayLabel: '⌃ Space' },
+            voiceInputMode: 'vad',
+            outputMode: 'text',
+            confirmationPolicy: 'strict',
+            protectedBundleIds: [],
+            mcpServerId: null,
+            mcpCommandOverride: null,
+            slots: { llm: 'default', image: 'default', decisions: 'default', voiceStt: 'default', voiceTts: 'default', live: 'default' },
+            maxBatchActions: 4,
+            maxStepsPerTurn: 12,
+            vadSilenceMs: 700,
+            sessionRetentionDays: 14,
+          }),
+          'handoffRouter.previewTopology': () => ({
+            topologyId: 'unconfigured',
+            ready: false,
+            label: 'Unconfigured',
+            description: 'Configure at least one model.',
+            activePieces: [],
+            primaryRole: 'none',
+            supportsFreeTextGeneration: false,
+            supportsVisualGrounding: false,
+            supportsLiveStreaming: false,
+            supportsVoiceInput: false,
+            supportsVoiceOutput: false,
+            warnings: [],
+          }),
           'appearanceThemeRouter.queryActiveAppearanceTheme': null,
           'appearanceThemeRouter.queryAppearanceThemes': [],
           'appearanceIconRouter.queryActiveAppearanceIcon': null,
@@ -515,12 +785,20 @@ describe('Console providers, 4-category models catalog, usage & settings integra
       expect(view.trpcCalls.filter((c) => c.path === 'userSettingsRouter.queryUserSettings').length).toBeGreaterThanOrEqual(2);
     });
 
-    // Navigate to Transcription settings via ContextNav -> loads transcription models.
-    const transcriptionTabBtn = [...view.container.querySelectorAll<HTMLButtonElement>('nav button, aside button')].find((btn) =>
-      /transcription/i.test(btn.textContent ?? ''),
-    );
-    expect(transcriptionTabBtn).toBeDefined();
-    await view.click(transcriptionTabBtn!);
+    // Verify Settings sidebar has strictly 3 sections: Account, Handoff, Execution.
+    const navButtons = [...view.container.querySelectorAll<HTMLButtonElement>('nav button, aside button')];
+    expect(navButtons.map((btn) => btn.textContent?.trim())).toEqual(['Account', 'Handoff', 'Execution']);
+
+    // Navigate to Handoff -> Transcription tab -> loads transcription models.
+    const handoffTabBtn = navButtons.find((btn) => /handoff/i.test(btn.textContent ?? ''));
+    expect(handoffTabBtn).toBeDefined();
+    await view.click(handoffTabBtn!);
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-testid="handoff-settings-tab-transcription"]')).not.toBeNull();
+    });
+    const transcriptionTabBtn = view.container.querySelector<HTMLButtonElement>('[data-testid="handoff-settings-tab-transcription"]')!;
+    await view.click(transcriptionTabBtn);
 
     await view.waitFor(() => {
       expect(view.container.textContent).toContain('whisper-1');

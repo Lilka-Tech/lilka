@@ -2,11 +2,13 @@ import { z } from 'zod';
 import type { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
+import { AmbientCaptureConfigSchema, normalizeAmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import { type DefaultCapabilityModelsMap, DefaultCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
 export const UpdateUserSettingsSchema = z.object({
   id: z.uuid(),
-  defaultTemperature: z.number().min(0).max(2).optional(),
+  defaultTemperature: z.number().min(0).max(2).nullable().optional(),
   defaultTopP: z.number().min(0).max(1).optional(),
   defaultPresencePenalty: z.number().min(-2).max(2).optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).optional(),
@@ -25,6 +27,7 @@ export const UpdateUserSettingsSchema = z.object({
   embeddingModelId: z.uuid().nullable().optional(),
   embeddingCredentialId: z.string().trim().min(1).max(200).nullable().optional(),
   defaultCapabilityModels: DefaultCapabilityModelsSchema.nullable().optional(),
+  ambientCaptureConfig: AmbientCaptureConfigSchema.nullable().optional(),
   localDisplayName: z.string().trim().min(1).max(80).nullable().optional(),
   interfaceLanguage: z.enum(['en', 'pt', 'es']).optional(),
   fileViewPreset: z.enum(['ide', 'finder', 'doc']).optional(),
@@ -33,6 +36,7 @@ export const UpdateUserSettingsSchema = z.object({
     .nullable()
     .optional(),
   onboardingCompleted: z.boolean().optional(),
+  rateLimitSwitchPolicy: z.enum(RateLimitSwitchPolicy).optional(),
 });
 
 export const SyncActiveAccountSchema = z.object({
@@ -83,9 +87,11 @@ export const UserSettingsResponseSchema = z.object({
   embeddingModelId: z.uuid().nullable(),
   embeddingCredentialId: z.string().nullable(),
   defaultCapabilityModels: DefaultCapabilityModelsSchema.nullable(),
+  ambientCaptureConfig: AmbientCaptureConfigSchema.nullable().optional(),
   fileViewPreset: z.enum(['ide', 'finder', 'doc']),
   fileViewTypes: z.array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other'])).nullable(),
   onboardingCompleted: z.boolean(),
+  rateLimitSwitchPolicy: z.enum(RateLimitSwitchPolicy),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -99,7 +105,7 @@ export const ModelPreferenceListResponseSchema = ModelPreferenceResponseSchema.a
 export const RemoveModelPreferenceResponseSchema = z.boolean();
 
 export const SaveRemotePreferencesSchema = z.object({
-  defaultTemperature: z.number().min(0).max(2).optional(),
+  defaultTemperature: z.number().min(0).max(2).nullable().optional(),
   defaultTopP: z.number().min(0).max(1).nullable().optional(),
   defaultPresencePenalty: z.number().min(-2).max(2).nullable().optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).nullable().optional(),
@@ -149,9 +155,11 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     embeddingModelId: entity.embeddingModelId ?? null,
     embeddingCredentialId: entity.embeddingCredentialId ?? null,
     defaultCapabilityModels: hydrateDefaultCapabilityModels(entity),
+    ambientCaptureConfig: normalizeAmbientCaptureConfig(entity.ambientCaptureConfig),
     fileViewPreset: (entity.fileViewPreset || 'finder') as UserSettingsResponse['fileViewPreset'],
     fileViewTypes: entity.fileViewTypes ?? null,
     onboardingCompleted: entity.onboardingCompleted ?? false,
+    rateLimitSwitchPolicy: entity.rateLimitSwitchPolicy ?? RateLimitSwitchPolicy.MANUAL,
   };
 }
 

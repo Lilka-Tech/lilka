@@ -518,14 +518,28 @@ export class WorktreeService {
 
   async queryChanges(
     projectId: string,
-    selection: WorkspaceSelection,
+    selection?: WorkspaceSelection,
     repositoryPath?: string,
     comparison?: { baseBranch: string; headBranch: string; mode?: 'direct' | 'merge-base'; includeWorkingTree?: boolean },
   ): Promise<{ changes: FileChangeEntry[] }> {
-    await this.validateSelection(projectId, selection);
-    const members = repositoryPath ? selection.members.filter((member) => member.repositoryPath === repositoryPath) : selection.members;
-    if (repositoryPath && members.length !== 1) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
-    const changes = (await Promise.all(members.map((member) => (comparison ? this.branchChanges(member, comparison) : this.memberChanges(member))))).flat();
+    if (repositoryPath) {
+      const targetRepoPath = canonicalPath(repositoryPath);
+      let member = selection?.members.find((candidate) => canonicalPath(candidate.repositoryPath) === targetRepoPath);
+      if (!member && !selection) {
+        const stored = await this.projectStoredSelection(projectId);
+        const fallback = stored ?? (await this.defaultSelection(projectId));
+        member = fallback.members.find((candidate) => canonicalPath(candidate.repositoryPath) === targetRepoPath);
+      }
+      if (!member) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
+      await this.validateSelectionMember(projectId, member);
+      const changes = comparison ? await this.branchChanges(member, comparison) : await this.memberChanges(member);
+      return { changes };
+    }
+    const effectiveSelection = selection ?? (await this.projectStoredSelection(projectId)) ?? (await this.defaultSelection(projectId));
+    await this.validateSelection(projectId, effectiveSelection);
+    const changes = (
+      await Promise.all(effectiveSelection.members.map((member) => (comparison ? this.branchChanges(member, comparison) : this.memberChanges(member))))
+    ).flat();
     return { changes };
   }
 
@@ -880,6 +894,23 @@ export class WorktreeService {
       repositoryRelativePath: member.repositoryRelativePath,
       workspaceRelativePath: `${prefix}${entry.path}`,
     };
+  }
+
+  private async projectStoredSelection(projectId: string): Promise<WorkspaceSelection | null> {
+    const project = await this.projects.findOneBy({ id: projectId });
+    return (project?.workspaceSelection as WorkspaceSelection | null | undefined) ?? null;
+  }
+
+  private async validateSelectionMember(projectId: string, member: WorkspaceSelectionMember): Promise<void> {
+    const { repositories } = await this.projectRepositories(projectId, true);
+    const expected = new Set(repositories);
+    const repositoryPath = await realpath(member.repositoryPath);
+    const worktreePath = await realpath(member.worktreePath);
+    if (!expected.has(repositoryPath)) throw new BadRequestException('A seleção contém um repositório fora do projeto.');
+    const available = await this.listRepositoryWorktrees(repositoryPath);
+    if (!available.some((entry) => entry.worktreePath === worktreePath)) {
+      throw new BadRequestException('A seleção contém um diretório que não é um worktree registrado.');
+    }
   }
 
   private async validateSelection(projectId: string, selection: WorkspaceSelection): Promise<void> {

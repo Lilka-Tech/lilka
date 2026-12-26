@@ -194,3 +194,16 @@ export const MemoryDirectoryCreateResponseSchema = z.object({
 export const MemoryDirectoryDeleteResponseSchema = z.object({
   deleted: z.boolean(),
 });
+
+export const ExternalMemoryImportInputSchema = DotAgentsMemoryScopeTargetSchema.extend({
+  sourcePath: z.string().trim().min(1).max(1024).optional(),
+});
+
+export const ExternalMemoryImportResponseSchema = z.object({
+  targetAgentsRoot: z.string(),
+  importedFiles: z.array(z.string()),
+  updatedAgentsMd: z.boolean(),
+  updatedBriefMd: z.boolean(),
+  workFiles: z.array(z.string()),
+  skippedDuplicates: z.number().int().nonnegative(),
+});

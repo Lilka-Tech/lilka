@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -27,12 +27,13 @@ export class WorkspaceAssetController implements OnModuleInit {
   constructor(
     @InjectPinoLogger(WorkspaceAssetController.name)
     private readonly logger: PinoLogger,
-    private readonly httpAdapterHost: HttpAdapterHost,
+    @Optional() @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost | undefined,
     private readonly fileValidation: FileValidationService,
   ) {}
 
   onModuleInit() {
-    const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
+    const fastify = this.httpAdapterHost?.httpAdapter?.getInstance<FastifyInstance>();
+    if (!fastify || typeof fastify.get !== 'function') return;
 
     fastify.get('/api/workspace-asset', async (request, reply) => {
       const { path: rawPath, projectRoot, download } = request.query as WorkspaceAssetQuery;

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "id": "swe-bench-pro-hard",
+  "title": "SWE-bench Pro Public Hard Subset (Multi-Language Enterprise Codebases)",
+  "dataset": "swebenchpro@1.0",
+  "alternatePackageDataset": "cais/swebenchpro",
+  "fallbackDataset": "swebench-verified@1.0",
+  "registrySource": "harbor-legacy-registry:https://raw.githubusercontent.com/laude-institute/harbor/main/registry.json",
+  "verifiedAt": "2026-12-22",
+  "unrestrictedFs": false,
+  "defaultTimeoutSec": 1200,
+  "repeatsK": 3,
+  "budget": {
+    "maxUsdPerTask": 2.5,
+    "maxUsdTotal": 150.0
+  },
+  "filterSpec": {
+    "languages": ["typescript", "javascript", "go", "python"],
+    "repos": [
+      "element-hq/element-web",
+      "protonmail/webclients",
+      "tutao/tutanota",
+      "nodebb/nodebb",
+      "gravitational/teleport",
+      "flipt-io/flipt",
+      "future-architect/vuls",
+      "navidrome/navidrome",
+      "ansible/ansible",
+      "internetarchive/openlibrary",
+      "qutebrowser/qutebrowser"
+    ],
+    "excludePatterns": [],
+    "targetSize": 18,
+    "notes": "Language-stratified 18-task subset (6 TS/JS, 6 Go, 6 Python) drawn verbatim from swebenchpro@1.0 in the official Harbor registry."
+  },
+  "tasks": [
+    {
+      "id": "instance_element-hq__element-web-1077729a19c0ce902e713cf6fab42c91fb7907f1-vnan",
+      "category": "typescript",
+      "repo": "element-hq/element-web"
+    },
+    {
+      "id": "instance_element-hq__element-web-1216285ed2e82e62f8780b6702aa0f9abdda0b34-vnan",
+      "category": "typescript",
+      "repo": "element-hq/element-web"
+    },
+    {
+      "id": "instance_protonmail__webclients-01b519cd49e6a24d9a05d2eb97f54e420740072e",
+      "category": "typescript",
+      "repo": "protonmail/webclients"
+    },
+    {
+      "id": "instance_protonmail__webclients-01ea5214d11e0df8b7170d91bafd34f23cb0f2b1",
+      "category": "typescript",
+      "repo": "protonmail/webclients"
+    },
+    {
+      "id": "instance_tutao__tutanota-09c2776c0fce3db5c6e18da92b5a45dce9f013aa-vbc0d9ba8f0071fbe982809910959a6ff8884dbbf",
+      "category": "typescript",
+      "repo": "tutao/tutanota"
+    },
+    {
+      "id": "instance_nodebb__nodebb-00c70ce7b0541cfc94afe567921d7668cdc8f4ac-vnan",
+      "category": "javascript",
+      "repo": "nodebb/nodebb"
+    },
+    {
+      "id": "instance_gravitational__teleport-005dcb16bacc6a5d5890c4cd302ccfd4298e275d-vee9b09fb20c43af7e520f57e9239bbcf46b7113d",
+      "category": "go",
+      "repo": "gravitational/teleport"
+    },
+    {
+      "id": "instance_gravitational__teleport-007235446f85b1cbaef92664c3b3867517250f21",
+      "category": "go",
+      "repo": "gravitational/teleport"
+    },
+    {
+      "id": "instance_flipt-io__flipt-02e21636c58e86c51119b63e0fb5ca7b813b07b1",
+      "category": "go",
+      "repo": "flipt-io/flipt"
+    },
+    {
+      "id": "instance_flipt-io__flipt-05d7234fa582df632f70a7cd10194d61bd7043b9",
+      "category": "go",
+      "repo": "flipt-io/flipt"
+    },
+    {
+      "id": "instance_future-architect__vuls-01441351c3407abfc21c48a38e28828e1b504e0c",
+      "category": "go",
+      "repo": "future-architect/vuls"
+    },
+    {
+      "id": "instance_navidrome__navidrome-0130c6dc13438b48cf0fdfab08a89e357b5517c9",
+      "category": "go",
+      "repo": "navidrome/navidrome"
+    },
+    {
+      "id": "instance_ansible__ansible-0ea40e09d1b35bcb69ff4d9cecf3d0defa4b36e8-v30a923fb5c164d6cd18280c02422f75e611e8fb2",
+      "category": "python",
+      "repo": "ansible/ansible"
+    },
+    {
+      "id": "instance_ansible__ansible-0fd88717c953b92ed8a50495d55e630eb5d59166-vba6da65a0f3baefda7a058ebbd0a8dcafb8512f5",
+      "category": "python",
+      "repo": "ansible/ansible"
+    },
+    {
+      "id": "instance_internetarchive__openlibrary-00bec1e7c8f3272c469a58e1377df03f955ed478-v13642507b4fc1f8d234172bf8129942da2c2ca26",
+      "category": "python",
+      "repo": "internetarchive/openlibrary"
+    },
+    {
+      "id": "instance_internetarchive__openlibrary-03095f2680f7516fca35a58e665bf2a41f006273-v8717e18970bcdc4e0d2cea3b1527752b21e74866",
+      "category": "python",
+      "repo": "internetarchive/openlibrary"
+    },
+    {
+      "id": "instance_qutebrowser__qutebrowser-01d1d1494411380d97cac14614a829d3a69cecaf-v2ef375ac784985212b1805e1d0431dc8f1b3c171",
+      "category": "python",
+      "repo": "qutebrowser/qutebrowser"
+    },
+    {
+      "id": "instance_qutebrowser__qutebrowser-0833b5f6f140d04200ec91605f88704dd18e2970-v059c6fdc75567943479b23ebca7c07b5e9a7f34c",
+      "category": "python",
+      "repo": "qutebrowser/qutebrowser"
+    }
+  ]
+}

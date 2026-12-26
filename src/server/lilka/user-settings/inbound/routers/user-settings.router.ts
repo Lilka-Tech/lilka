@@ -162,7 +162,7 @@ export class UserSettingsRouter {
 
     const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
     const payload: UserSettingsUpdateData = { id: settings.id };
-    if (data.defaultTemperature != null) payload.defaultTemperature = data.defaultTemperature;
+    if (data.defaultTemperature !== undefined) payload.defaultTemperature = data.defaultTemperature;
     if (data.defaultTopP != null) payload.defaultTopP = data.defaultTopP;
     if (data.defaultPresencePenalty != null) payload.defaultPresencePenalty = data.defaultPresencePenalty;
     if (data.defaultFrequencyPenalty != null) payload.defaultFrequencyPenalty = data.defaultFrequencyPenalty;

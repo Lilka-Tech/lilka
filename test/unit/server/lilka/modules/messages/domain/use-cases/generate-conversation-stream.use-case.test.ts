@@ -125,10 +125,12 @@ describe('GenerateConversationStreamUseCase', () => {
     it(`preserves command origin and fallback policy: ${scenario}`, async () => {
       const conversationId = '00000000-0000-0000-0000-000000000040';
       const agentId = '00000000-0000-0000-0000-000000000041';
-      const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
+      const primaryModel = { id: 'model-primary', name: 'primary-model', contextWindow: 8192, provider: { name: 'primary-provider' } };
+      const fallbackModel = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
       const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }];
       const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
       let prepareCalls = 0;
+      let modelCalls = 0;
       let capturedModelInput: any;
       let capturedAcpInput: any;
       let persistedUserMetadata: any;
@@ -138,7 +140,14 @@ describe('GenerateConversationStreamUseCase', () => {
         { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
         {
           generateStream: async function* (input: any) {
+            modelCalls += 1;
             capturedModelInput = input;
+            if (modelCalls === 1 && input.agent.model?.id === primaryModel.id) {
+              yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
+              if (scenario === 'quota-full') throw new DiagnosticStorageQuotaError();
+              if (scenario === 'stream-capacity') throw new StreamCapacityError('fixture capacity exceeded');
+              throw new Error('503 primary provider overloaded');
+            }
             yield { type: 'text-delta', text: 'model-ok' } as any;
             return { text: 'model-ok', streamParts: [] };
           },
@@ -148,8 +157,6 @@ describe('GenerateConversationStreamUseCase', () => {
             capturedAcpInput = input;
             if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
             yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
-            if (scenario === 'quota-full') throw new DiagnosticStorageQuotaError();
-            if (scenario === 'stream-capacity') throw new StreamCapacityError('fixture capacity exceeded');
             throw new Error('ACP process exited with code 1');
           },
         } as any,
@@ -170,18 +177,20 @@ describe('GenerateConversationStreamUseCase', () => {
         {
           queryAgentById: async () => ({
             id: agentId,
-            name: 'ACP then model',
-            type: AgentType.ACP,
+            name: scenario === 'acp-native' ? 'Standalone ACP' : 'Primary then fallback model',
+            type: scenario === 'acp-native' ? AgentType.ACP : AgentType.INTERNAL,
             contextStrategy: 'compact',
             systemPrompt: 'system',
-            model,
+            model: scenario === 'acp-native' ? null : primaryModel,
             resolvedExecutionSequence:
-              scenario === 'acp-native-on-model'
-                ? [{ type: 'model', entity: model }]
-                : [
-                    { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
-                    { type: 'model', entity: model },
-                  ],
+              scenario === 'acp-native'
+                ? [{ type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } }]
+                : scenario === 'acp-native-on-model'
+                  ? [{ type: 'model', entity: fallbackModel }]
+                  : [
+                      { type: 'model', entity: primaryModel },
+                      { type: 'model', entity: fallbackModel },
+                    ],
           }),
         } as any,
         {
@@ -215,8 +224,7 @@ describe('GenerateConversationStreamUseCase', () => {
             expect(input.history).toEqual(activeHistory);
             expect(input.contextOverhead[0]).toBe('system');
             expect(input.contextOverhead[1]).toContain('remembered context');
-            if (input.backend === 'model') {
-              expect(input.model).toBe(model);
+            if (input.backend === 'model' && input.model === fallbackModel) {
               return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
             }
             return { history: activeHistory, excluded: [] };
@@ -243,8 +251,7 @@ describe('GenerateConversationStreamUseCase', () => {
             }
           })(),
         ).rejects.toThrow(scenario === 'quota-full' ? 'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED' : 'fixture capacity exceeded');
-        expect(capturedAcpInput).toBeDefined();
-        expect(capturedModelInput).toBeUndefined();
+        expect(modelCalls).toBe(1);
         expect(prepareCalls).toBe(1);
         return;
       }
@@ -291,14 +298,13 @@ describe('GenerateConversationStreamUseCase', () => {
       expect(chunks).toContainEqual(
         expect.objectContaining({
           type: 'provider-fallback',
-          from: 'acp-primary',
+          from: 'primary-provider / primary-model',
           to: 'fallback-provider / fallback-model',
           providerType: 'model',
-          reason: 'ACP process exited with code 1',
+          reason: '503 primary provider overloaded',
         }),
       );
       expect(capturedModelInput.history).toEqual(recomposedHistory);
-      expect(capturedAcpInput.userPrompt).toBe('TARGET=api');
       expect(capturedModelInput.parsedPrompt).toEqual([{ type: 'text', text: 'TARGET=api' }]);
       expect(persistedUserMetadata).toEqual({
         conversationMessage,
@@ -309,14 +315,14 @@ describe('GenerateConversationStreamUseCase', () => {
       expect(capturedModelInput.conversationContext).toBe('checkpoint');
       expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
       expect(capturedModelInput.agent.fallbackModels).toEqual([]);
-      expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'ACP then model' });
+      expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'Primary then fallback model' });
       expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
         {
           type: 'provider-fallback',
-          from: 'acp-primary',
+          from: 'primary-provider / primary-model',
           to: 'fallback-provider / fallback-model',
           providerType: 'model',
-          reason: 'ACP process exited with code 1',
+          reason: '503 primary provider overloaded',
           hadToolActivity: false,
           continuationPartsCount: 0,
         },
@@ -324,29 +330,119 @@ describe('GenerateConversationStreamUseCase', () => {
     });
   }
 
-  it('hands off partial tool activity to the model backend after an ACP idle timeout', async () => {
+  it('never falls back from a failing ACP engine and never falls back from a failing model to an ACP entry', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000045';
+    const agentId = '00000000-0000-0000-0000-000000000046';
+    const model = { id: 'model-1', name: 'primary-model', contextWindow: 8192, provider: { name: 'primary-provider' } };
+
+    for (const direction of ['acp-to-model', 'model-to-acp'] as const) {
+      let acpCalls = 0;
+      let modelCalls = 0;
+      const useCase = new GenerateConversationStreamUseCase(
+        { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+        {
+          // biome-ignore lint/correctness/useYield: fixture fails before yielding.
+          generateStream: async function* () {
+            modelCalls += 1;
+            throw new Error('503 model unavailable');
+          },
+        } as any,
+        {
+          // biome-ignore lint/correctness/useYield: fixture fails before yielding.
+          generateStream: async function* () {
+            acpCalls += 1;
+            throw new Error('ACP process exited with code 1');
+          },
+        } as any,
+        { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+        {
+          findHistoryByConversationId: async () => [],
+          findContextHistoryByConversationId: async () => [],
+          createUserConversationMessage: async () => ({ id: 'message-1' }),
+          createAssistantConversationMessage: async () => ({}),
+        } as any,
+        {
+          queryAgentById: async () => ({
+            id: agentId,
+            name: direction,
+            type: direction === 'acp-to-model' ? AgentType.ACP : AgentType.INTERNAL,
+            resolvedExecutionSequence:
+              direction === 'acp-to-model'
+                ? [
+                    { type: 'acp', id: 'acp-1', entity: { id: 'acp-1', name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
+                    { type: 'model', id: model.id, entity: model },
+                  ]
+                : [
+                    { type: 'model', id: model.id, entity: model },
+                    { type: 'acp', id: 'acp-1', entity: { id: 'acp-1', name: 'acp-fallback', command: 'fake-acp', args: [], envData: null } },
+                  ],
+          }),
+        } as any,
+        {
+          queryById: async () => ({ id: conversationId }),
+          touch: async () => ({ id: conversationId, kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId: null, updatedAt: new Date() }),
+        } as any,
+        { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+        { resolve: async () => [] } as any,
+        {
+          forward: async function* (stream: AsyncIterable<any>) {
+            for await (const chunk of stream) yield chunk;
+            return { text: '', streamParts: [] };
+          },
+        } as any,
+        { execute: async () => ({ history: [], excluded: [] }) } as any,
+        { buildContext: async () => ({}) } as any,
+        createModuleRef(),
+        { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+        createAcpWarmSession(),
+        createAcpUserPromptCoordinator(),
+        createStreamIdlePauseTracker(),
+        createFallbackContinuation(),
+        createLogger(),
+      );
+
+      await expect(
+        (async () => {
+          for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'test' })) {
+          }
+        })(),
+      ).rejects.toThrow(direction === 'acp-to-model' ? 'ACP process exited' : '503 model unavailable');
+
+      if (direction === 'acp-to-model') {
+        expect(acpCalls).toBe(1);
+        expect(modelCalls).toBe(0);
+      } else {
+        expect(modelCalls).toBe(1);
+        expect(acpCalls).toBe(0);
+      }
+    }
+  });
+
+  it('hands off partial tool activity to the fallback model after a primary model idle timeout', async () => {
     const conversationId = '00000000-0000-0000-0000-000000000050';
     const agentId = '00000000-0000-0000-0000-000000000051';
+    const primaryModel = { id: 'model-primary', name: 'primary-model', contextWindow: 8192, provider: { name: 'primary-provider' } };
     const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
     const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'transcribe video' }] }];
     const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
     let capturedModelInput: any;
+    let modelCalls = 0;
 
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
         generateStream: async function* (input: any) {
+          modelCalls += 1;
+          if (modelCalls === 1) {
+            yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'run_shell', input: { command: 'ffprobe -i video.mp4' } } as any;
+            throw new StreamIdleTimeoutError('primary-provider / primary-model', 180_000, 'idle', new Date());
+          }
           capturedModelInput = input;
           yield { type: 'text-delta', text: 'model-ok' } as any;
           return { text: 'model-ok', streamParts: [] };
         },
       } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'run_shell', input: { command: 'ffprobe -i video.mp4' } } as any;
-          throw new StreamIdleTimeoutError('acp-primary', 180_000, 'idle', new Date());
-        },
-      } as any,
+      {} as any,
       { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000, defaultTimeout: 180_000 }) } as any,
       {
         findHistoryByConversationId: async () => activeHistory,
@@ -358,13 +454,13 @@ describe('GenerateConversationStreamUseCase', () => {
       {
         queryAgentById: async () => ({
           id: agentId,
-          name: 'ACP then model',
-          type: AgentType.ACP,
+          name: 'Primary then fallback model',
+          type: AgentType.INTERNAL,
           contextStrategy: 'compact',
           systemPrompt: 'system',
-          model,
+          model: primaryModel,
           resolvedExecutionSequence: [
-            { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
+            { type: 'model', entity: primaryModel },
             { type: 'model', entity: model },
           ],
         }),
@@ -389,7 +485,7 @@ describe('GenerateConversationStreamUseCase', () => {
       } as any,
       {
         execute: async (input: any) => {
-          if (input.backend === 'model') {
+          if (input.backend === 'model' && input.model === model) {
             return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
           }
           return { history: activeHistory, excluded: [] };
@@ -413,7 +509,7 @@ describe('GenerateConversationStreamUseCase', () => {
     expect(chunks).toContainEqual(
       expect.objectContaining({
         type: 'provider-fallback',
-        from: 'acp-primary',
+        from: 'primary-provider / primary-model',
         to: 'fallback-provider / fallback-model',
         hadToolActivity: true,
         continuationPartsCount: 1,
@@ -1625,9 +1721,9 @@ describe('GenerateConversationStreamUseCase goal command', () => {
       createModuleRef(),
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       {
-        acquireProvider: async (...args: unknown[]) => {
+        acquire: async (...args: unknown[]) => {
           acquireCalls.push(args);
-          return { warmSessionId, connection: borrowedConnection };
+          return borrowedConnection;
         },
         releaseAcquire: (id: string) => {
           releasedIds.push(id);
@@ -1652,7 +1748,6 @@ describe('GenerateConversationStreamUseCase goal command', () => {
     expect(acquireCalls).toEqual([
       [
         warmSessionId,
-        'acp-home',
         {
           projectId: null,
           conversationId,
@@ -1663,5 +1758,367 @@ describe('GenerateConversationStreamUseCase goal command', () => {
     ]);
     expect(streamConnection).toBe(borrowedConnection);
     expect(releasedIds).toEqual([warmSessionId]);
+  });
+
+  it('runs cleanly with explicit modelOverride even when the agent has an empty executionSequence', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d701';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d702';
+    const overrideModel = {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d703',
+      name: 'claude-sonnet-4-6',
+      provider: { id: 'prov-1', name: 'anthropic' },
+    } as any;
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+
+    let streamModel: any = null;
+    let contextModel: any = null;
+    let attachmentModel: any = null;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* (input: any) {
+          streamModel = input.model;
+          yield { type: 'text-delta', text: 'overridden reply' } as any;
+          return { text: 'overridden reply', streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'message-user-1' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'message-user-1', ...update }),
+        createAssistantConversationMessage: async () => ({ id: 'message-assistant-1' }),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Headless Agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model: null,
+          executionSequence: [],
+          resolvedExecutionSequence: [],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      {
+        resolve: async (_attachments: unknown[], model: unknown) => {
+          attachmentModel = model;
+          return [];
+        },
+      } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>) {
+          let text = '';
+          for await (const chunk of stream) {
+            if (chunk.type === 'text-delta') text += chunk.text;
+            yield chunk;
+          }
+          return { text, streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      {
+        execute: async (input: any) => {
+          contextModel = input.model;
+          return { history: [], conversationContext: null, excluded: [] };
+        },
+      } as any,
+      { buildContext: async () => ({ userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [] } }) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+    );
+
+    const chunks: any[] = [];
+    for await (const chunk of useCase.execute({
+      conversationId: conversationId as any,
+      agentId: agentId as any,
+      userPrompt: 'hello headless',
+      modelOverride: overrideModel,
+    })) {
+      chunks.push(chunk);
+    }
+
+    expect(streamModel).toBe(overrideModel);
+    expect(contextModel).toMatchObject({ id: overrideModel.id, name: overrideModel.name });
+    expect(attachmentModel).toBe(overrideModel);
+    expect(chunks.some((c) => c.type === 'text-delta' && c.text === 'overridden reply')).toBe(true);
+  });
+
+  it('retries the same model on transient mid-stream ECONNRESET with continuation handoff when no fallback entry exists', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d801';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d802';
+    const singleModel = {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d803',
+      name: 'gemini-3-flash-preview',
+      contextWindow: 128_000,
+      provider: { id: 'prov-1', name: 'google' },
+    } as any;
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+
+    let attempts = 0;
+    const observedPreferNonStreaming: Array<boolean | undefined> = [];
+    let secondAttemptContext = '';
+    const traceEvents: Array<{ type: string; payload?: Record<string, unknown> }> = [];
+    const startedModelCallKeys: string[] = [];
+    const recordedStepUsages: Array<{ callId: string; usage: Record<string, unknown> }> = [];
+    let persistedGeneration: any = null;
+
+    const executionTraces = {
+      ensureConversationTrace: async () => ({ id: 'trace-retry-1' }),
+      appendExecutionEvent: async (_traceId: string, event: { type: string; payload?: Record<string, unknown> }) => {
+        traceEvents.push(event);
+      },
+      closeExecution: async () => undefined,
+      captureConversationContext: async () => undefined,
+    };
+    const executionJournal = {
+      startModelCall: async (input: { idempotencyKey: string; backendAttempt: number }) => {
+        startedModelCallKeys.push(input.idempotencyKey);
+        return { id: `call-${input.backendAttempt}` };
+      },
+      markModelCallSent: async () => undefined,
+      getModelCall: async (id: string) => ({ id }),
+      appendPartBatch: async () => null,
+      recordStepUsage: async (callId: string, usage: Record<string, unknown>) => {
+        recordedStepUsages.push({ callId, usage });
+      },
+      correlateMessage: async () => undefined,
+      closeModelCall: async () => undefined,
+    };
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* (input: any) {
+          attempts += 1;
+          observedPreferNonStreaming.push(input.preferNonStreaming);
+          if (attempts === 1) {
+            yield { type: 'text-delta', text: 'partial-before-drop ' } as any;
+            yield { type: 'tool-call', toolCallId: 'tc-1', toolName: 'file_read', input: { path: 'src/a.ts' } } as any;
+            yield { type: 'finish-step', usage: { inputTokens: 1_100, outputTokens: 90, totalTokens: 1_190 } } as any;
+            throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+          }
+          secondAttemptContext = input.conversationContext ?? '';
+          yield { type: 'text-delta', text: 'recovered-after-retry' } as any;
+          yield { type: 'finish-step', usage: { inputTokens: 1_400, outputTokens: 60, totalTokens: 1_460 } } as any;
+          return {
+            text: 'recovered-after-retry',
+            streamParts: [{ type: 'text-delta', text: 'recovered-after-retry' }],
+            finishReason: 'stop',
+            usage: { inputTokens: 1_400, outputTokens: 60, totalTokens: 1_460 },
+          };
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-msg-retry' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'user-msg-retry', ...update }),
+        createAssistantConversationMessage: async (_cid: string, generation: any) => {
+          persistedGeneration = generation;
+          return { id: 'assistant-msg-retry', lifecycleStatus: 'completed' };
+        },
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Single Model Agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model: singleModel,
+          resolvedExecutionSequence: [{ type: 'model', id: singleModel.id, entity: singleModel }],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<any>, onText?: (text: string) => void) {
+          let text = '';
+          for await (const chunk of stream) {
+            const forwarded = (await onChunk?.(chunk)) ?? chunk;
+            if (forwarded.type === 'text-delta') {
+              text += forwarded.text;
+              onText?.(forwarded.text);
+            }
+            yield forwarded;
+          }
+          return { text, streamParts: [{ type: 'text-delta', text }], finishReason: 'stop' };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+      undefined,
+      executionTraces as any,
+      executionJournal as any,
+    );
+
+    const chunks: any[] = [];
+    for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'run' })) {
+      chunks.push(chunk);
+    }
+
+    expect(attempts).toBe(2);
+    expect(observedPreferNonStreaming).toEqual([false, true]);
+    expect(startedModelCallKeys).toHaveLength(2);
+    expect(startedModelCallKeys[0]).not.toBe(startedModelCallKeys[1]);
+    expect(secondAttemptContext).toContain('partial-before-drop');
+    expect(secondAttemptContext).toContain('Execution parts:');
+    expect(recordedStepUsages).toEqual([
+      { callId: 'call-1', usage: { inputTokens: 1_100, outputTokens: 90, totalTokens: 1_190, firstStepInputTokens: 1_100 } },
+      { callId: 'call-2', usage: { inputTokens: 1_400, outputTokens: 60, totalTokens: 1_460, firstStepInputTokens: 1_400 } },
+    ]);
+    expect(traceEvents.some((event) => event.type === 'model.continuation_handoff' && event.payload?.sameModelRetry === 1)).toBe(true);
+    expect(persistedGeneration?.text).toBe('partial-before-drop recovered-after-retry');
+  });
+
+  it('persists incremental finish-step usage and cleanly closes modelCall as cancelled when aborted without throwing from buffer.flush()', async () => {
+    const conversationId = '019b96d2-8488-7c5f-9a91-7e39bb11d811';
+    const agentId = '019b96d2-8488-7c5f-9a91-7e39bb11d812';
+    const singleModel = {
+      id: '019b96d2-8488-7c5f-9a91-7e39bb11d813',
+      name: 'gemini-3-flash-preview',
+      contextWindow: 128_000,
+      provider: { id: 'prov-1', name: 'google' },
+    } as any;
+    const conversation = { id: conversationId, projectId: null, kind: ConversationKind.AGENT };
+
+    const abortController = new AbortController();
+    const recordedStepUsages: Array<{ callId: string; usage: Record<string, unknown> }> = [];
+    const closedCalls: Array<{ id: string; status: string; payload?: Record<string, unknown> }> = [];
+
+    const executionTraces = {
+      ensureConversationTrace: async () => ({ id: 'trace-abort-1' }),
+      appendExecutionEvent: async () => undefined,
+      closeExecution: async () => undefined,
+      captureConversationContext: async () => undefined,
+    };
+    const executionJournal = {
+      startModelCall: async () => ({ id: 'call-abort-1' }),
+      markModelCallSent: async () => undefined,
+      getModelCall: async () => ({ id: 'call-abort-1' }),
+      appendPartBatch: async () => null,
+      recordStepUsage: async (callId: string, usage: Record<string, unknown>) => {
+        recordedStepUsages.push({ callId, usage });
+      },
+      visitCommittedConversationParts: async () => undefined,
+      correlateMessage: async () => undefined,
+      closeModelCall: async (id: string, status: string, payload?: Record<string, unknown>) => {
+        closedCalls.push({ id, status, payload });
+      },
+    };
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'step-1-work' } as any;
+          yield { type: 'finish-step', usage: { inputTokens: 2_000, outputTokens: 150, totalTokens: 2_150 } } as any;
+          abortController.abort(new DOMException('Timeout', 'AbortError'));
+          throw new DOMException('Timeout', 'AbortError');
+        },
+      } as any,
+      { generateStream: async function* () {} } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-msg-abort' }),
+        updateMessage: async (_id: string, update: any) => ({ id: 'user-msg-abort', ...update }),
+        createAssistantConversationMessage: async () => ({ id: 'assistant-msg-abort', lifecycleStatus: 'cancelled' }),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Abort Agent',
+          type: AgentType.INTERNAL,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model: singleModel,
+          resolvedExecutionSequence: [{ type: 'model', id: singleModel.id, entity: singleModel }],
+        }),
+      } as any,
+      {
+        queryById: async () => conversation,
+        touch: async () => conversation,
+      } as any,
+      { resolve: async (prompt: string) => ({ originalPrompt: prompt, prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<any>, onText?: (text: string) => void) {
+          let text = '';
+          for await (const chunk of stream) {
+            const forwarded = (await onChunk?.(chunk)) ?? chunk;
+            if (forwarded.type === 'text-delta') {
+              text += forwarded.text;
+              onText?.(forwarded.text);
+            }
+            yield forwarded;
+          }
+          return { text, streamParts: [], finishReason: 'stop' };
+        },
+      } as any,
+      { execute: async () => ({ history: [], conversationContext: null, excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createLogger(),
+      undefined,
+      executionTraces as any,
+      executionJournal as any,
+    );
+
+    await expect(
+      (async () => {
+        for await (const _chunk of useCase.execute({
+          conversationId: conversationId as any,
+          agentId: agentId as any,
+          userPrompt: 'long task',
+          abortSignal: abortController.signal,
+        })) {
+          /* drain */
+        }
+      })(),
+    ).rejects.toThrow('Timeout');
+
+    expect(recordedStepUsages).toEqual([
+      { callId: 'call-abort-1', usage: { inputTokens: 2_000, outputTokens: 150, totalTokens: 2_150, firstStepInputTokens: 2_000 } },
+    ]);
+    expect(closedCalls[0]?.status).toBe('cancelled');
+    expect(closedCalls[0]?.payload?.usage).toMatchObject({
+      inputTokens: 2_000,
+      outputTokens: 150,
+      firstStepInputTokens: 2_000,
+    });
   });
 });

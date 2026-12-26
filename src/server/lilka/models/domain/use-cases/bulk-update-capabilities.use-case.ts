@@ -21,6 +21,7 @@ export class BulkUpdateCapabilitiesUseCase {
           openRouterId: update.openRouterId,
           inputModalities: update.inputModalities,
           outputModalities: update.outputModalities,
+          ...(update.pipelineTag !== undefined ? { pipelineTag: update.pipelineTag } : {}),
           pricePerMTokensIn: update.pricePerMTokensIn,
           pricePerMTokensOut: update.pricePerMTokensOut,
           pricePerMTokensCachedIn: update.pricePerMTokensCachedIn,

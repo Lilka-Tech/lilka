@@ -148,11 +148,7 @@ describe('AcpsModule integration', () => {
     const repo = app.get(AcpProviderRepository);
     const remove = app.get(DeleteAcpProviderUseCase);
     const provider = await createAcpProvider.execute({ name: 'Guard ACP191', command: 'node', envData: { OWNED: 'preserved' } });
-    for (const references of [
-      { acpProvider: { id: provider.id } },
-      { fallbackAcpProviderIds: [provider.id] },
-      { executionSequence: [{ type: 'acp' as const, id: provider.id }] },
-    ]) {
+    for (const references of [{ acpProvider: { id: provider.id } }, { executionSequence: [{ type: 'acp' as const, id: provider.id }] }]) {
       const agent = await source.getRepository(AgentEntity).save({ name: 'ACP guard reference', description: 'Owned fixture', ...references });
       await expect(remove.execute(provider.id)).rejects.toThrow('ACP ainda utilizado');
       expect((await repo.findById(provider.id)).envData).toEqual({ OWNED: 'preserved' });

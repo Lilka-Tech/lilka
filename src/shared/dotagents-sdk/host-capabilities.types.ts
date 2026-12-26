@@ -117,6 +117,33 @@ export interface DotAgentsGenericCapability {
   [method: string]: (...args: unknown[]) => unknown;
 }
 
+export interface DotAgentsImprovementProposalSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly targetType: string;
+  readonly targetId: string | null;
+  readonly targetName: string | null;
+  readonly rationale: string;
+  readonly status: string;
+  readonly projectId: string | null;
+}
+
+export interface DotAgentsImprovementsCapability {
+  list(input?: { projectId?: string | null; status?: 'pending' | 'applied' | 'rejected'; limit?: number }): Promise<DotAgentsImprovementProposalSummary[]>;
+  propose(input: Record<string, unknown>): Promise<{
+    id: string;
+    title: string;
+    targetType: string;
+    targetId: string | null;
+    status: string;
+  }>;
+  readCompressionPrompt(projectId: string): Promise<{ prompt: string; revision: string }>;
+  updateCompressionPrompt(
+    projectId: string,
+    input: { prompt: string; expectedRevision: string; reason: string },
+  ): Promise<{ revision: string; updated: boolean }>;
+}
+
 /**
  * Typed map of host capability namespaces a DotAgents tool or hook may request.
  * Only declared keys are populated on `ctx.host` at runtime.
@@ -159,7 +186,7 @@ export interface DotAgentsHostCapabilityMap {
   goals: DotAgentsGenericCapability;
   conversation_processing: DotAgentsGenericCapability;
   triggers: DotAgentsGenericCapability;
-  improvements: DotAgentsGenericCapability;
+  improvements: DotAgentsImprovementsCapability;
   skills_admin: DotAgentsGenericCapability;
   mcps: DotAgentsGenericCapability;
   schedule: DotAgentsGenericCapability;

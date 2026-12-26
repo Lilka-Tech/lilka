@@ -8,6 +8,7 @@ import { DatabaseReadinessService } from '@/server/shared/modules/runtime/databa
 import { AppRegistryModule } from './app-registry/app-registry.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
+import { PapersModule } from './papers/papers.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
 import { ApiHealthController } from './shared/api-health.controller';
@@ -56,6 +57,7 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
     ProjectsModule,
     TenancyModule,
     BillingModule,
+    PapersModule,
   ],
   controllers: [ApiHealthController],
   providers: [ApiHttpExceptionMiddleware, DatabaseReadinessService, MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],

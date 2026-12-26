@@ -2,6 +2,7 @@ import { providerDisplayName } from '@/client/lilka/features/console/modelPresen
 import { UI_LOCALE } from '@/client/lilka/i18n';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 import { modelHasCapability } from '@/shared/models/model-capabilities';
+import { resolveModelPipelineTasks } from '@/shared/models/model-pipeline-tasks';
 
 export type ModelPickerItem = {
   id: string;
@@ -9,6 +10,7 @@ export type ModelPickerItem = {
   interactionKind?: 'generative' | 'choice' | 'embedding' | 'transcription' | 'media' | string | null;
   inputModalities?: string[] | null;
   outputModalities?: string[] | null;
+  pipelineTag?: string | null;
   provider?: { name?: string | null } | null;
 };
 
@@ -38,7 +40,8 @@ export function groupModelsForPicker(
     if (isLilkaFreeModel(model) && !options.lilkaFreeConfigured) return false;
     if (options.filter && !options.filter(model)) return false;
     if (!query) return true;
-    const haystack = `${model.name} ${model.provider?.name ?? ''}`.toLowerCase();
+    const tasks = resolveModelPipelineTasks(model);
+    const haystack = `${model.name} ${model.provider?.name ?? ''} ${tasks.join(' ')} ${tasks.map((t) => t.replaceAll('-', ' ')).join(' ')}`.toLowerCase();
     return haystack.includes(query);
   });
 

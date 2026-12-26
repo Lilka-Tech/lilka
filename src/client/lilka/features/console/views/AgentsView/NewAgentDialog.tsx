@@ -5,6 +5,7 @@ import { INPUT_CLASS, TEXTAREA_CLASS } from '@/client/lilka/components/molecules
 import { Dialog } from '@/client/lilka/components/ui/dialog';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
+import { formatModelPipelineSummary } from '@/client/lilka/features/console/modelPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
@@ -39,6 +40,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
     interactionKind?: 'choice' | 'generative' | 'embedding' | 'transcription' | 'media';
     inputModalities?: string[] | null;
     outputModalities?: string[] | null;
+    pipelineTag?: string | null;
     provider?: { name?: string | null } | null;
   }>;
   const modelGroups = useMemo(() => groupModelsForPicker(models, { lilkaFreeConfigured }), [models, lilkaFreeConfigured]);
@@ -214,11 +216,14 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
               {modelGroups.map((group) => (
                 <optgroup key={group.providerName} label={group.displayName}>
-                  {group.models.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
+                  {group.models.map((model) => {
+                    const taskSummary = formatModelPipelineSummary(model);
+                    return (
+                      <option key={model.id} value={model.id}>
+                        {taskSummary ? `${model.name} ${taskSummary}` : model.name}
+                      </option>
+                    );
+                  })}
                 </optgroup>
               ))}
             </select>

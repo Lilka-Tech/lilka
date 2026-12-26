@@ -20,7 +20,7 @@ export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   },
   {
     id: 'usage',
-    label: uiText('components.usage.and.costs.5fc88f'),
+    label: uiText('usage.nav.usage'),
     icon: 'Activity',
     path: projectsHubPath('usage'),
   },
@@ -35,12 +35,6 @@ export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
     label: uiText('chat.settings.cfe85a'),
     icon: 'Settings',
     path: personalSettingsPath(),
-  },
-  {
-    id: 'inbox',
-    label: 'Inbox',
-    icon: 'Bell',
-    path: projectsHubPath('notifications'),
   },
   {
     id: 'marketplace',
@@ -71,7 +65,7 @@ export const ELECTRON_TITLEBAR_ACTION_ITEMS = PROFILE_MENU_SURFACE_ITEMS;
 
 export function appModePath(mode: AppMode): string {
   if (mode === 'settings') return personalSettingsPath();
-  if (mode === 'inbox') return projectsHubPath('notifications');
+  if (mode === 'inbox') return '/projects';
   return ALL_APP_MODE_NAV_ITEMS.find((item) => item.id === mode)?.path ?? '/projects';
 }
 
@@ -91,7 +85,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'settings') return 'settings';
   if (segment === 'usage') return 'usage';
   if (segment === 'marketplace' || segment === 'market' || segment === 'cloud') return 'marketplace';
-  if (segment === 'inbox') return 'inbox';
+  if (segment === 'inbox' || segment === 'notifications') return 'projects';
   if (segment === 'browser') return 'console';
   const item = ALL_APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
   return item?.id ?? null;

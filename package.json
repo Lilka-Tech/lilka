@@ -7,9 +7,15 @@
   "author": "Lilka Team",
   "license": "Elastic-2.0",
   "main": "src/client/lilka/dist-electron/main.js",
+  "bin": {
+    "lilka": "./bin/lilka"
+  },
   "scripts": {
     "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun run build:coding-agents:ui",
+    "build:ambient-native": "bun run src/infrastructure/tooling/build-ambient-native.ts",
     "build:coding-agents:ui": "bun run --cwd src/server/apps/coding-agents/ui build",
+    "build:cli-runtime": "bun run src/infrastructure/tooling/build-cli-runtime.ts",
+    "build:computer-use-helper": "bun run src/infrastructure/tooling/build-computer-use-helper.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",
     "build:electron": "bun run build:desktop-runtime && ELECTRON=true bunx vite build --config src/client/lilka/vite.config.ts && electron-builder --config src/infrastructure/repo/configs/electron-builder.yml",
     "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts",
@@ -22,6 +28,7 @@
     "check:website-assets": "node src/infrastructure/repo/scripts/website/tours/check.mjs && node src/infrastructure/repo/scripts/contributions/build-agreement.mjs --check",
     "ci:impact": "bun src/infrastructure/repo/scripts/ci/impact.mjs",
     "ci:local": "bun src/infrastructure/repo/scripts/ci/local.mjs",
+    "cli": "bun src/cli/main.ts",
     "db:bootstrap": "bun src/infrastructure/tooling/run-development.mjs db:bootstrap",
     "db:migrate": "bun --env-file=src/infrastructure/env/.env run src/server/api/migrate.ts",
     "db:migrate:coding-agents": "bun --env-file=src/infrastructure/env/.env run src/server/apps/coding-agents/migrate.ts",
@@ -48,6 +55,8 @@
     "test": "bun run build:test-runner && bun test/scripts/run-full-suite.mjs",
     "test:all": "bun run test && bun run test:e2e && bun run test:e2e:sharing",
     "test:bounded": "bun test/scripts/run-bounded-command.mjs",
+    "test:benchmarks": "bun --config=src/infrastructure/repo/configs/bunfig.toml test test/unit/benchmarks && python3 -B -m unittest discover -s test/benchmarks/harbor/tests -v",
+    "test:cli": "bun --config=src/infrastructure/repo/configs/bunfig.toml test test/integration/cli/ test/unit/cli/ test/unit/tooling/install-cli-and-bin.test.ts",
     "test:client": "bun --config=src/infrastructure/repo/configs/bunfig.toml test --isolate test/unit/client",
     "test:cognitive-runtime:smoke": "bun run test:bounded -- bun --config=src/infrastructure/repo/configs/bunfig.toml test test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts test/unit/server/lilka/modules/messages/outbound/mappers/ai-stream-cognitive-choice.test.ts test/unit/server/lilka/modules/messages/outbound/adapters/acp-orchestration-bridge.test.ts",
     "test:desktop-runtime": "bun run test:bounded -- bun test/e2e/electron/desktop-runtime-smoke.mjs",
@@ -190,6 +199,7 @@
     "happy-dom": "^20.11.6",
     "knip": "^6.6.1",
     "nestjs-doctor": "0.9.2",
+    "open-computer-use": "1.1.7",
     "playwright": "1.60.0",
     "postcss": "^8.5.9",
     "react-doctor": "0.9.12",
@@ -211,6 +221,7 @@
         "**/dist-electron-out/**",
         "**/dist/**",
         "**/dist-runner/**",
+        "**/dist-lilka-cli/**",
         "dist-coding-agents/**"
       ]
     }

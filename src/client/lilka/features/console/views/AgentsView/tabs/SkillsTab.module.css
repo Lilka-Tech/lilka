@@ -200,6 +200,18 @@
   border: 1px solid var(--lk-border);
 }
 
+.toolModelMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.toolTaskChip {
+  font-size: 10px;
+}
+
 .notInstalledText {
   color: var(--lk-warning-fg, var(--lk-warning));
   display: flex;

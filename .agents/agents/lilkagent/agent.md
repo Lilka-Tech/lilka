@@ -52,7 +52,6 @@ tools:
     - tool:builtin/get_agent
     - tool:builtin/web_fetch
     - tool:builtin/set_harness_repository
-    - tool:builtin/execute
     - tool:builtin/git_branch_list
     - tool:builtin/inspect_hook_executions
     - tool:builtin/delete_trigger
@@ -296,8 +295,6 @@ tools:
       ref: tool:builtin/web_fetch
     - name: set_harness_repository
       ref: tool:builtin/set_harness_repository
-    - name: execute
-      ref: tool:builtin/execute
     - name: git_branch_list
       ref: tool:builtin/git_branch_list
     - name: inspect_hook_executions

@@ -77,6 +77,122 @@ describe('GenerateTaskStepMessageUseCase', () => {
 
       expect(materialized).toBeNull();
     });
+
+    it('extracts optional observations, artifacts, and verification fields from correlated send_task stream parts', async () => {
+      let capturedAgencyContext = '';
+      const runUseCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
+        logger: { info() {}, warn() {}, error() {} },
+        fallbackContinuation: new FallbackContinuationService(),
+        resolveStepContext: async () => ({
+          id: 'step-draft',
+          name: 'Draft',
+          description: 'Draft proposal',
+          agentId: 'agent-1',
+          agencyId: 'line-1',
+          allowedNextStepIds: ['step-review'],
+          finalStepId: 'step-final',
+          failStepId: 'step-fail',
+          agencyWorkflow: {
+            name: 'DocLine',
+            description: 'Author and review docs',
+            members: [
+              { stepId: 'step-research', stepName: 'Research', stepDescription: 'Gather facts', agentName: 'Researcher', allowedNextStepIds: ['step-draft'] },
+              { stepId: 'step-draft', stepName: 'Draft', stepDescription: 'Draft proposal', agentName: 'Writer', allowedNextStepIds: ['step-review'] },
+              { stepId: 'step-review', stepName: 'Review', stepDescription: 'Check quality', agentName: 'Reviewer', allowedNextStepIds: ['step-final'] },
+            ],
+          },
+        }),
+        agentService: {
+          queryAgentById: async () => ({
+            id: 'agent-1',
+            name: 'Writer',
+            systemPrompt: 'Write clearly.',
+            model: { id: 'm-1', name: 'test-model' },
+            resolvedExecutionSequence: [{ type: 'model', entity: { id: 'm-1', name: 'test-model' } }],
+          }),
+        },
+        capabilityResolver: { resolve: async () => ({ skills: [], toolPermissions: [] }) },
+        promptDirectiveResolver: { resolve: async (prompt: string) => ({ prompt, originalPrompt: prompt, parts: [] }) },
+        localAttachmentResolver: { resolve: async () => [] },
+        userSettingsService: { getOrCreateDefault: async () => ({ defaultTimeout: 30_000 }) },
+        userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
+        memoryContext: { buildContext: async () => ({}) },
+        messageStream: { publishTaskChunk() {} },
+        streamIdlePauseTracker: { observeStreamChunk() {}, clear() {} },
+        acpUserPromptCoordinator: { hasPending: () => false },
+        streamCollector: {
+          collect: async (stream: AsyncGenerator<any, any, unknown>, onChunk: (chunk: any) => Promise<void>) => {
+            while (true) {
+              const step = await stream.next();
+              if (step.done) return step.value;
+              await onChunk(step.value);
+            }
+          },
+        },
+        aiContract: {
+          generateStream: async function* (params: any) {
+            capturedAgencyContext = params.agencyContext;
+            const call = {
+              type: 'tool-call',
+              toolCallId: 'tc-1',
+              toolName: 'send_task',
+              input: {
+                instruction: 'Review the draft.',
+                targetStepId: 'Review',
+                observations: 'Drafted all 3 sections.',
+                artifacts: ['docs/spec.md', 'docs/spec.md', '  '],
+                verification: 'Spellcheck passed',
+              },
+            };
+            const result = { type: 'tool-result', toolCallId: 'tc-1', toolName: 'send_task', output: { success: true, targetStepId: 'step-review' } };
+            yield call;
+            yield result;
+            return { text: 'Handed off.', streamParts: [call, result] };
+          },
+        },
+        messagesRepository: {
+          createUserTaskMessage: async () => ({ id: 'u-1', role: 'user' }),
+          createAssistantTaskMessage: async () => ({ id: 'a-1', role: 'assistant' }),
+          updateMessage: async () => {},
+        },
+      }) as GenerateTaskStepMessageUseCase;
+
+      const output = await runUseCase.execute({
+        taskId: 'task-1',
+        stepId: 'step-draft',
+        input: 'Start drafting',
+        completionMode: 'handoff',
+        stepAttempt: 1,
+        stepMaxAttempts: 1,
+        entryStepId: 'step-research',
+        resolveStepExecutions: async () => [
+          {
+            stepId: 'step-research',
+            stepName: 'Research',
+            status: 'completed',
+            attempt: 1,
+            input: 'topic',
+            output: 'raw notes',
+            observations: 'Found 3 key references',
+            artifacts: ['refs.md'],
+          },
+        ],
+      });
+
+      expect(capturedAgencyContext).toContain('<line_context>');
+      expect(capturedAgencyContext).toContain('2. Draft [YOU ARE HERE]');
+      expect(capturedAgencyContext).toContain('- Research: Found 3 key references | artifacts: refs.md');
+      expect(output.sendTasks).toEqual([
+        {
+          instruction: 'Review the draft.',
+          targetStepId: 'Review',
+          label: null,
+          observations: 'Drafted all 3 sections.',
+          artifacts: ['docs/spec.md'],
+          verification: 'Spellcheck passed',
+        },
+      ]);
+    });
   });
 });
 
@@ -148,4 +264,43 @@ it('persists a failed task message when capability validation fails before gener
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);
   expect(knowledgeSignal).toBe(controller.signal);
+});
+
+it('skips interactive prompt directive parsing on previous-step-output station handoffs containing @ts-ignore', async () => {
+  let resolverCalled = false;
+  const parsedTexts: string[] = [];
+  const stopAfterParse = new Error('STOP_AFTER_PARSE');
+  const useCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
+    logger: { info() {}, warn() {}, error() {} },
+    fallbackContinuation: new FallbackContinuationService(),
+    resolveStepContext: async () => ({ id: 'step-2', name: 'Validator', agentId: 'agent-2' }),
+    agentService: { queryAgentById: async () => ({ id: 'agent-2', resolvedExecutionSequence: [] }) },
+    promptDirectiveResolver: {
+      resolve: async () => {
+        resolverCalled = true;
+        throw new Error('Invalid path — ENOENT: ts-ignore');
+      },
+    },
+    localAttachmentResolver: { resolve: async () => [] },
+    userSettingsService: { getOrCreateDefault: async () => ({}) },
+    userPromptParser: {
+      parse: (text: string) => {
+        parsedTexts.push(text);
+        throw stopAfterParse;
+      },
+    },
+  }) as GenerateTaskStepMessageUseCase;
+
+  const handoff = '<workspace_evidence>\n// @ts-ignore\n@Injectable()\n</workspace_evidence>';
+  await expect(
+    useCase.execute({
+      taskId: 'task-1',
+      agentId: 'agent-2',
+      input: handoff,
+      inputSource: 'previous-step-output',
+    }),
+  ).rejects.toBe(stopAfterParse);
+
+  expect(resolverCalled).toBe(false);
+  expect(parsedTexts.some((text) => text.includes('@ts-ignore') && text.includes('@Injectable()'))).toBe(true);
 });

@@ -1,0 +1,253 @@
+.heroBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  margin-bottom: 16px;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.heroBarActive {
+  border-color: color-mix(in oklab, var(--lk-ok, #30d158) 55%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok, #30d158) 8%, var(--lk-bg-2));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lk-ok, #30d158) 18%, transparent);
+}
+
+.heroLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.heroIndicator {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--lk-fg-2);
+}
+
+.heroIndicatorActive {
+  border-color: color-mix(in oklab, var(--lk-ok, #30d158) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok, #30d158) 16%, var(--lk-bg));
+  color: var(--lk-ok, #30d158);
+}
+
+.livePulseDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lk-ok, #30d158);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--lk-ok, #30d158) 70%, transparent);
+  animation: handoffLivePulse 1.2s ease-in-out infinite;
+}
+
+.heroMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heroTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.heroActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.heroActions .stopHeroBtn {
+  background: var(--lk-err, #ef4444);
+  border-color: var(--lk-err, #ef4444);
+  color: #ffffff;
+}
+
+.heroActions .stopHeroBtn:hover {
+  filter: brightness(1.08);
+}
+
+.activityBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--lk-run, #f59e0b) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-run, #f59e0b) 8%, var(--lk-bg-2));
+  margin-bottom: 14px;
+}
+
+.noticeBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--lk-ok, #30d158) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok, #30d158) 8%, var(--lk-bg-2));
+  margin-bottom: 14px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.tabGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.searchWrap {
+  flex: 1 1 240px;
+  max-width: 360px;
+  display: flex;
+}
+
+.searchInput {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  font-size: 12.5px;
+}
+
+.searchInput:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 1px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  border: 1px solid var(--lk-border);
+  border-radius: 12px;
+  background: var(--lk-bg-2);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.thumb {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: #0d0d11;
+}
+
+.excerpt {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--lk-fg-2);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+}
+
+.pathLine {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.analysisBox {
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  padding: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow: auto;
+}
+
+.kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border);
+  color: var(--lk-fg-2);
+}
+
+@keyframes handoffLivePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .livePulseDot {
+    animation: none;
+  }
+}

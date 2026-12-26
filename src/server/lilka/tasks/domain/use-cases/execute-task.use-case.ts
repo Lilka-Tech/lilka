@@ -22,6 +22,7 @@ import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
 import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
+import { captureWorkspaceDirtySnapshot } from '../services/station-handoff-evidence.helper';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
@@ -31,7 +32,7 @@ import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import { TaskTerminalService } from '../services/task-terminal.service';
 import { accumulateStepUsage } from '../services/task-usage.helper';
-import type { AgentIdentitySnapshot, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
+import type { AgentIdentitySnapshot, PendingHumanGateState, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
 type WorktreeExecutionInfo = {
@@ -39,6 +40,7 @@ type WorktreeExecutionInfo = {
   branch: string;
   repoPath: string;
   baseBranch: string;
+  managed: boolean;
   sessionId?: string;
   baseSha?: string;
   repositoryId?: string;
@@ -50,6 +52,7 @@ type WorktreeExecutionInfo = {
     branch: string;
     baseBranch: string;
     baseSha: string;
+    managed: boolean;
     sessionId?: string;
   }>;
 };
@@ -110,9 +113,18 @@ export class ExecuteTaskUseCase {
     this.liveEvents.publishTask(task);
     const stopLeaseHeartbeat = this.startLeaseHeartbeat(task.id, runnerId, abortController);
     const startedAt = Date.now();
+    const priorTokensIn = task.tokensIn ?? 0;
+    const priorTokensOut = task.tokensOut ?? 0;
+    const priorCostUsd = task.costUsd ?? null;
+    const priorDurationMs = task.durationMs ?? 0;
     const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null, costStatus: undefined as 'local' | 'calculated' | 'unavailable' | undefined };
     let worktreeInfo: WorktreeExecutionInfo | null = null;
-    let executionResult: { text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome } | null = null;
+    let executionResult: {
+      text: string;
+      terminalStatus?: TaskStatus;
+      terminalOutcome?: TaskTerminalOutcome;
+      pausedAtHumanGate?: PendingHumanGateState | null;
+    } | null = null;
     let terminalStatus: TaskStatus = TaskStatus.COMPLETED;
     let outputSuffix = '';
     let caughtError: unknown = null;
@@ -124,7 +136,11 @@ export class ExecuteTaskUseCase {
       }
       worktreeInfo = await this.prepareWorktree(task);
       executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo, runnerId);
-      terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
+      if (executionResult.pausedAtHumanGate) {
+        terminalStatus = TaskStatus.WAITING_HUMAN;
+      } else {
+        terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
+      }
     } catch (err) {
       caughtError = err;
       if (isTaskCancelledError(err)) {
@@ -133,7 +149,7 @@ export class ExecuteTaskUseCase {
         terminalStatus = TaskStatus.FAILED;
       }
     } finally {
-      if (worktreeInfo) {
+      if (worktreeInfo && terminalStatus !== TaskStatus.WAITING_HUMAN) {
         try {
           await this.assertExecutionLease(task.id, runnerId);
           const finalized = await this.finalizeWorktreeExecution(task, worktreeInfo, {
@@ -157,6 +173,57 @@ export class ExecuteTaskUseCase {
       }
       this.abortRegistry.unregister(task.id);
       stopLeaseHeartbeat();
+    }
+
+    if (!caughtError && executionResult?.pausedAtHumanGate) {
+      const gate = executionResult.pausedAtHumanGate;
+      try {
+        await this.repo.update({
+          id: task.id,
+          status: TaskStatus.WAITING_HUMAN,
+          stepId: gate.stepId,
+          pendingHumanGate: gate,
+          pendingResumeRoute: null,
+        });
+        await this.repo.updateExecutionMetrics(task.id, {
+          tokensIn: priorTokensIn + usage.tokensIn || null,
+          tokensOut: priorTokensOut + usage.tokensOut || null,
+          costUsd: priorCostUsd !== null || usage.costUsd !== null ? (priorCostUsd ?? 0) + (usage.costUsd ?? 0) : null,
+          costStatus: usage.costStatus ?? task.costStatus ?? null,
+          durationMs: priorDurationMs + (Date.now() - startedAt),
+        });
+        await this.releaseExecutionLease(task.id, runnerId);
+        await this.traceSafely(task.id, () =>
+          this.executionTraces?.appendTaskEvent(task.id, {
+            type: 'task.human_gate.paused',
+            source: 'step',
+            payload: { taskId: task.id, stepId: gate.stepId, stepName: gate.stepName, attempt: gate.attempt },
+          }),
+        );
+        const refreshed = await this.repo.findById(task.id);
+        if (refreshed) {
+          await this.notifyUpdated(refreshed);
+          this.liveEvents.publishTask(refreshed);
+        }
+        this.liveEvents.publish(task.id, {
+          source: 'task',
+          kind: 'task.waiting_human',
+          type: 'human-gate-waiting',
+          taskId: task.id,
+          stepId: gate.stepId,
+          stepName: gate.stepName,
+          status: TaskStatus.WAITING_HUMAN,
+          attempt: gate.attempt,
+          allowedNextStepIds: gate.allowedNextStepIds,
+          task: refreshed ?? undefined,
+        });
+        void this.taskLifecycleNotifier.notifyAwaitingHuman?.(task.id, task.agencyId ?? null, gate);
+      } catch (pauseErr) {
+        this.logger.error(`Failed to persist human gate pause for task ${task.id}: ${pauseErr instanceof Error ? pauseErr.message : String(pauseErr)}`);
+        await this.releaseExecutionLease(task.id, runnerId);
+      }
+      this.logger.debug(`completed (paused at human gate ${gate.stepName})`);
+      return;
     }
 
     if (caughtError) {
@@ -196,11 +263,11 @@ export class ExecuteTaskUseCase {
         ...executionResult?.terminalOutcome,
       });
       await this.repo.updateExecutionMetrics(task.id, {
-        tokensIn: usage.tokensIn || null,
-        tokensOut: usage.tokensOut || null,
-        costUsd: usage.costUsd,
-        costStatus: usage.costStatus,
-        durationMs: Date.now() - startedAt,
+        tokensIn: priorTokensIn + usage.tokensIn || null,
+        tokensOut: priorTokensOut + usage.tokensOut || null,
+        costUsd: priorCostUsd !== null || usage.costUsd !== null ? (priorCostUsd ?? 0) + (usage.costUsd ?? 0) : null,
+        costStatus: usage.costStatus ?? task.costStatus ?? null,
+        durationMs: priorDurationMs + (Date.now() - startedAt),
       });
 
       if (terminalStatus === TaskStatus.FAILED) {
@@ -342,10 +409,13 @@ export class ExecuteTaskUseCase {
     }
     if (status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED) {
       if (this.taskTerminal) {
+        const cleanSummary = terminal?.summary?.trim() ? terminal.summary.trim() : output;
         await this.taskTerminal.finalize({
           taskId: task.id,
           status,
-          summary: output,
+          summary: cleanSummary,
+          output,
+          walkthrough: terminal?.walkthrough,
           executionAttemptId: terminal?.executionAttemptId,
           validation: terminal?.validation,
           revisionId: terminal?.revisionId,
@@ -385,7 +455,7 @@ export class ExecuteTaskUseCase {
     abortSignal: AbortSignal,
     worktreeInfo?: WorktreeExecutionInfo | null,
     executionAttemptId?: string,
-  ): Promise<{ text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome }> {
+  ): Promise<{ text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome; pausedAtHumanGate?: PendingHumanGateState | null }> {
     // When running inside an isolated worktree, every downstream read of
     // `task.context`/`runtime.task.context` (both here and inside
     // TaskStepTraversalService) must see the worktree path instead of the
@@ -467,7 +537,12 @@ export class ExecuteTaskUseCase {
     const checkpoint = resolveExecutionCheckpoint(allRootSteps, checkpointRecords, executionTask.input ?? '', {
       entryStepId,
       resumeStepId: executionTask.stepId,
+      currentAgencyId: agency.id,
+      invocationDepth: 0,
+      pendingResumeRoute: executionTask.pendingResumeRoute ?? null,
     });
+
+    const initialWorkspaceBaseline = await captureWorkspaceDirtySnapshot(executionTask.context?.currentPath, abortSignal);
 
     const runtime: ExecutionRuntime = {
       task: executionTask,
@@ -481,6 +556,8 @@ export class ExecuteTaskUseCase {
       agencyStack: [agency.id],
       invocationPath: [],
       messageService: this.messageService,
+      initialWorkspaceBaseline,
+      pendingResumeRoute: executionTask.pendingResumeRoute ?? null,
       commitTerminalOutcome:
         this.taskTerminal && executionAttemptId
           ? async (outcome) => {
@@ -488,6 +565,7 @@ export class ExecuteTaskUseCase {
                 taskId: executionTask.id,
                 status: outcome.status === 'completed' ? TaskStatus.COMPLETED : outcome.status === 'cancelled' ? TaskStatus.CANCELLED : TaskStatus.FAILED,
                 summary: outcome.summary,
+                walkthrough: outcome.walkthrough,
                 executionAttemptId,
                 validation: outcome.validation,
                 revisionId: outcome.revisionId,
@@ -502,11 +580,24 @@ export class ExecuteTaskUseCase {
           : undefined,
     };
 
-    const { output, bypasses, routedToChildTasks, taskOutcome } = await this.taskStepTraversal.executeStepSequence(runtime, allRootSteps, checkpoint.input, {
-      finalStepId,
-      failStepId,
-      initialStepIndex: checkpoint.stepIndex,
-    });
+    const { output, bypasses, routedToChildTasks, taskOutcome, pausedAtHumanGate } = await this.taskStepTraversal.executeStepSequence(
+      runtime,
+      allRootSteps,
+      checkpoint.input,
+      {
+        finalStepId,
+        failStepId,
+        initialStepIndex: checkpoint.stepIndex,
+        initialPendingFinalLabel: checkpoint.pendingFinalLabel,
+        initialPendingTerminalWalkthrough: checkpoint.pendingTerminalWalkthrough,
+        initialPendingHandoffArtifacts: checkpoint.pendingHandoffArtifacts,
+        consumedResumeRoute: checkpoint.consumedResumeRoute,
+      },
+    );
+
+    if (pausedAtHumanGate) {
+      return { text: '', pausedAtHumanGate };
+    }
 
     const completedExecutions = stepExecutions.filter((record) => record.status === 'completed');
     this.logger.info(
@@ -641,11 +732,13 @@ export class ExecuteTaskUseCase {
         payload: { worktreePath: preparedPath, repositories: selection.members.length },
       }),
     );
+    const managed = selection.members.some((member) => member.managed === true);
     return {
       path: preparedPath,
       branch: primary.branch,
       repoPath: primary.repositoryPath,
       baseBranch: primary.branch,
+      managed,
       baseSha,
       repositoryId: primary.repositoryPath,
       members: selection.members.map((member) => ({
@@ -656,6 +749,7 @@ export class ExecuteTaskUseCase {
         branch: member.branch,
         baseBranch: member.branch,
         baseSha,
+        managed: member.managed === true,
       })),
     };
   }
@@ -712,8 +806,9 @@ export class ExecuteTaskUseCase {
         payload: { worktreePath: worktreeInfo.path, memberCount: worktreeInfo.members?.length ?? 1, persistedAt: worktreePersistedAt },
       }),
     );
+    const hasManagedWorktree = worktreeInfo.managed === true || Boolean(worktreeInfo.members?.some((member) => member.managed === true));
     return {
-      outputSuffix: `\n\n[Lilka] Workspace mantido em ${worktreeInfo.path}; nenhuma integração automática foi executada.`,
+      outputSuffix: hasManagedWorktree ? `\n\n[Lilka] Workspace mantido em ${worktreeInfo.path}; nenhuma integração automática foi executada.` : '',
       worktreeHeadSha: headSha,
       worktreePersistedAt,
       taskRevisionId: null,
@@ -726,7 +821,11 @@ export class ExecuteTaskUseCase {
       ...input,
       completedStepIds: input.completedStepIds ? [...input.completedStepIds] : undefined,
       stepExecutions: input.stepExecutions
-        ? input.stepExecutions.map((record) => ({ ...record, validation: record.validation ? { ...record.validation } : undefined }))
+        ? input.stepExecutions.map((record) => ({
+            ...record,
+            artifacts: record.artifacts ? [...record.artifacts] : record.artifacts,
+            validation: record.validation ? { ...record.validation } : undefined,
+          }))
         : undefined,
       agentVersions: input.agentVersions ? input.agentVersions.map((record) => ({ ...record })) : undefined,
     };

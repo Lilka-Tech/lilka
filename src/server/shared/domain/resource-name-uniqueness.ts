@@ -23,9 +23,13 @@ export function buildProjectScopedResourceName(projectName: string, resourceName
   return `${projectSlug}/${resourceSlug}`;
 }
 
-export function isResourceNameTaken(name: string, resources: Array<{ id: string; name: string }>, excludedId?: string): boolean {
+export function findTakenResource(name: string, resources: Array<{ id: string; name: string }>, excludedId?: string): { id: string; name: string } | undefined {
   const normalizedName = normalizeResourceName(name);
-  return resources.some((resource) => resource.id !== excludedId && normalizeResourceName(resource.name) === normalizedName);
+  return resources.find((resource) => resource.id !== excludedId && normalizeResourceName(resource.name) === normalizedName);
+}
+
+export function isResourceNameTaken(name: string, resources: Array<{ id: string; name: string }>, excludedId?: string): boolean {
+  return findTakenResource(name, resources, excludedId) !== undefined;
 }
 
 export function resolveUniqueResourceName(
@@ -60,8 +64,9 @@ export function resolveUniqueResourceName(
 
 export function assertUniqueResourceName(resourceLabel: string, name: string, resources: Array<{ id: string; name: string }>, excludedId?: string): void {
   if (!name.trim()) throw new BadRequestException(`${resourceLabel} name must not be blank`);
-  if (isResourceNameTaken(name, resources, excludedId)) {
-    throw new ConflictException(`${resourceLabel} with name "${name.trim()}" already exists in this project`);
+  const conflicting = findTakenResource(name, resources, excludedId);
+  if (conflicting) {
+    throw new ConflictException(`${resourceLabel} with name "${name.trim()}" already exists in this project (id: ${conflicting.id})`);
   }
 }
 

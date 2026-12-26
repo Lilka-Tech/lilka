@@ -1,6 +1,17 @@
-import { describe, expect, it } from 'bun:test';
+import 'reflect-metadata';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import { diagnosticStorageUsage, migrateDiagnosticStorageBudget } from '@/server/lilka/messages/journal/application/services/diagnostic-storage-budget';
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointSourceEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint-source.entity';
+import { ContextSnapshotEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot.entity';
+import { ContextSnapshotBodyEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot-body.entity';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { mapResponsePartBatchSummary } from '@/server/lilka/messages/journal/domain/services/response-part-batch-summary.helper';
 import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -426,5 +437,287 @@ describe('ExecutionTraceService', () => {
     expect(JSON.stringify(updated.context.exactProviderRequest)).not.toContain('sk-secret-value-12345');
     expect(JSON.stringify(updated.context.exactProviderRequest)).toContain('Hello exact wire');
     expect(JSON.stringify(updated.context.providerRequestSteps[1].body)).toContain('Tool output wire');
+  });
+});
+
+describe('1.10 — ExecutionTraceService unbounded export & full execution summary', () => {
+  const databases: DataSource[] = [];
+
+  afterEach(async () => {
+    for (const db of databases.splice(0)) {
+      if (db.isInitialized) await db.destroy();
+    }
+  });
+
+  async function createSqliteService() {
+    const db = await new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      entities: [
+        ExecutionTraceEntity,
+        TraceEventEntity,
+        ExecutionModelCallEntity,
+        ResponsePartBatchEntity,
+        ContextSnapshotEntity,
+        ContextSnapshotBodyEntity,
+        ContextCheckpointEntity,
+        ContextCheckpointSourceEntity,
+      ],
+      synchronize: true,
+    }).initialize();
+    databases.push(db);
+
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      db.getRepository(ExecutionTraceEntity),
+      db.getRepository(TraceEventEntity),
+      db.getRepository(ContextSnapshotEntity),
+      db.getRepository(ContextCheckpointEntity),
+      fakeRepository() as any,
+      fakeRepository() as any,
+      new TraceRedactionService(),
+      db.getRepository(ContextSnapshotBodyEntity),
+      db,
+    );
+    return { db, service };
+  }
+
+  function buildSyntheticEventRows(traceId: string, startedAt: Date, call1Id: string, call3Id: string, totalEvents: number): Partial<TraceEventEntity>[] {
+    const specialEvents: Record<number, { type: string; modelCallId: string | null; payload: Record<string, unknown> }> = {
+      // Duplicate usage for call1 on event payload must NOT double-count
+      1: { type: 'model.response.completed', modelCallId: call1Id, payload: { usage: { inputTokens: 1000, outputTokens: 250, totalTokens: 1250 } } },
+      // Fallback usage for call3 whose entity row had usage: null
+      2: { type: 'model.response.completed', modelCallId: call3Id, payload: { usage: { inputTokens: 200, outputTokens: 50 } } },
+      3: { type: 'tool.call.started', modelCallId: call1Id, payload: { toolName: 'tool_3' } },
+      4: { type: 'tool.call.started', modelCallId: call1Id, payload: { toolName: 'tool_4' } },
+      5: { type: 'tool.call.started', modelCallId: call1Id, payload: { toolName: 'tool_5' } },
+      6: { type: 'tool.call.completed', modelCallId: call1Id, payload: { toolName: 'tool_6' } },
+      7: { type: 'tool.call.completed', modelCallId: call1Id, payload: { toolName: 'tool_7' } },
+      8: { type: 'tool.call.failed', modelCallId: call1Id, payload: { toolName: 'tool_5', errorCode: 'EFAIL' } },
+      // Hook with 2 mutations in inspection metadata
+      9: {
+        type: 'hook.action.completed',
+        modelCallId: null,
+        payload: {
+          effectTypes: ['tool.input.patch', 'context.append'],
+          metadata: { inspection: { outcome: 'mutated', mutations: [{ kind: 'a' }, { kind: 'b' }] } },
+        },
+      },
+      // DB hook with effectTypes only
+      10: { type: 'hook.action.completed', modelCallId: null, payload: { effectTypes: ['context.append'] } },
+      // Hook that blocked without explicit mutations list
+      11: {
+        type: 'hook.action.completed',
+        modelCallId: null,
+        payload: { effectTypes: [], metadata: { inspection: { outcome: 'blocked', mutations: [] } } },
+      },
+      // Hook started / passed -> 0 mutations
+      12: { type: 'hook.action.started', modelCallId: null, payload: { effectTypes: ['ignored'] } },
+      13: {
+        type: 'hook.action.completed',
+        modelCallId: null,
+        payload: { effectTypes: [], metadata: { inspection: { outcome: 'passed', mutations: [] } } },
+      },
+    };
+
+    const eventRows: Partial<TraceEventEntity>[] = [];
+    for (let seq = 1; seq <= totalEvents; seq += 1) {
+      const override = specialEvents[seq] ?? { type: 'response.part', modelCallId: call1Id, payload: { seq } };
+      eventRows.push({
+        id: randomUUID(),
+        traceId,
+        sequence: seq,
+        type: override.type,
+        modelCallId: override.modelCallId,
+        payloadVersion: 2,
+        payload: override.payload,
+        occurredAt: new Date(startedAt.getTime() + seq * 10),
+      });
+    }
+    return eventRows;
+  }
+
+  it('paginates beyond the 500-event cap in exportFullExecution & exportEvents(unbounded) and aggregates mixed AI SDK usage and counters', async () => {
+    const { db, service } = await createSqliteService();
+    const projectId = randomUUID();
+    const traceId = randomUUID();
+    const startedAt = new Date('2026-12-21T10:00:00.000Z');
+    const completedAt = new Date('2026-12-21T10:00:12.500Z');
+
+    await db.getRepository(ExecutionTraceEntity).save({
+      id: traceId,
+      projectId,
+      conversationId: randomUUID(),
+      kind: 'conversation',
+      status: 'completed',
+      schemaVersion: 2,
+      lastEventSequence: 620,
+      startedAt,
+      completedAt,
+    });
+
+    const call1Id = randomUUID();
+    const call2Id = randomUUID();
+    const call3Id = randomUUID();
+    await db.getRepository(ExecutionModelCallEntity).save([
+      // AI SDK v6 nested details shape
+      {
+        id: call1Id,
+        executionId: traceId,
+        idempotencyKey: 'call-1',
+        phase: 'initial',
+        backendAttempt: 1,
+        status: 'completed',
+        preparedAt: new Date('2026-12-21T10:00:01.000Z'),
+        nextPartIndex: 0,
+        usage: {
+          inputTokens: 1000,
+          outputTokens: 250,
+          totalTokens: 1250,
+          inputTokenDetails: { cacheReadTokens: 400 },
+          outputTokenDetails: { reasoningTokens: 80 },
+        },
+      },
+      // Legacy / flat usage shape without totalTokens (must sum input + output)
+      {
+        id: call2Id,
+        executionId: traceId,
+        idempotencyKey: 'call-2',
+        phase: 'initial',
+        backendAttempt: 1,
+        status: 'completed',
+        preparedAt: new Date('2026-12-21T10:00:05.000Z'),
+        nextPartIndex: 0,
+        usage: {
+          promptTokens: 500,
+          completionTokens: 100,
+          cachedInputTokens: 120,
+          reasoningTokens: 20,
+        },
+      },
+      // Model call with null usage on entity -> should fall back to model.response.completed event usage without double-counting call1
+      {
+        id: call3Id,
+        executionId: traceId,
+        idempotencyKey: 'call-3',
+        phase: 'retry',
+        backendAttempt: 2,
+        status: 'completed',
+        preparedAt: new Date('2026-12-21T10:00:08.000Z'),
+        nextPartIndex: 0,
+        usage: null,
+      },
+    ]);
+
+    const eventRows = buildSyntheticEventRows(traceId, startedAt, call1Id, call3Id, 620);
+    // Insert in chunks to stay under SQLite parameter limit
+    for (let offset = 0; offset < eventRows.length; offset += 100) {
+      await db.getRepository(TraceEventEntity).insert(eventRows.slice(offset, offset + 100));
+    }
+
+    const full = await service.exportFullExecution(traceId);
+    expect(full).not.toBeNull();
+    expect(full!.execution.id).toBe(traceId);
+    expect(full!.events).toHaveLength(620);
+    expect(full!.events[0]?.sequence).toBe(1);
+    expect(full!.events.at(-1)?.sequence).toBe(620);
+    expect(full!.modelCalls).toHaveLength(3);
+    expect(full!.summary).toEqual({
+      inputTokens: 1700, // 1000 + 500 + 200
+      cachedInputTokens: 520, // 400 + 120
+      outputTokens: 400, // 250 + 100 + 50
+      reasoningTokens: 100, // 80 + 20
+      totalTokens: 2100, // 1250 + 600 + 250
+      modelCallCount: 3,
+      toolCallCount: 3,
+      toolErrorCount: 1,
+      hookMutationCount: 4, // 2 + 1 + 1 (started & passed ignored)
+      durationMs: 12_500,
+    });
+
+    // Verify bounded exportEvents still caps at 500 while unbounded returns all 620
+    const bounded = await service.exportEvents({ projectId, executionId: traceId });
+    const boundedParsed = JSON.parse(bounded!.content);
+    expect(boundedParsed.events).toHaveLength(500);
+    expect(boundedParsed.manifest.limited).toBe(true);
+    expect(boundedParsed.manifest.omittedCount).toBe(120);
+
+    const unbounded = await service.exportEvents({ projectId, executionId: traceId, unbounded: true });
+    const unboundedParsed = JSON.parse(unbounded!.content);
+    expect(unboundedParsed.events).toHaveLength(620);
+    expect(unboundedParsed.manifest.maxEvents).toBeNull();
+    expect(unboundedParsed.manifest.limited).toBe(false);
+    expect(unboundedParsed.manifest.omittedCount).toBe(0);
+
+    expect(await service.exportFullExecution(randomUUID())).toBeNull();
+  });
+
+  it('bounds providerRequestSteps and prunes superseded ContextSnapshotBody rows without exhausting diagnostic storage quota', async () => {
+    const { db, service } = await createSqliteService();
+    await migrateDiagnosticStorageBudget(db, { bytes: 4 * 1024 * 1024, rows: 10_000 });
+
+    const traceId = randomUUID();
+    const modelCallId = randomUUID();
+    const conversationId = randomUUID();
+
+    await db.getRepository(ExecutionTraceEntity).insert({
+      id: traceId,
+      kind: 'conversation',
+      status: 'running',
+      conversationId,
+      startedAt: new Date(),
+    });
+    await db.getRepository(ExecutionModelCallEntity).insert({
+      id: modelCallId,
+      executionId: traceId,
+      idempotencyKey: 'call-budget-test',
+      phase: 'initial',
+      backendAttempt: 1,
+      status: 'streaming',
+      preparedAt: new Date(),
+      nextPartIndex: 0,
+      usage: null,
+    });
+
+    await service.captureConversationContext(traceId, {
+      modelCallId,
+      context: { modelInput: { messages: [{ role: 'user', content: 'initial' }] } },
+    });
+
+    for (let stepIndex = 0; stepIndex < 30; stepIndex++) {
+      const ok = await service.attachProviderTransportRequest(traceId, {
+        modelCallId,
+        stepIndex,
+        requestBody: {
+          model: 'gemini-3-flash-preview',
+          stepIndex,
+          payload: `step-${stepIndex}-${'x'.repeat(220 * 1024)}`,
+        },
+      });
+      expect(ok).toBe(true);
+    }
+
+    const bodyRows = await db.getRepository(ContextSnapshotBodyEntity).find();
+    expect(bodyRows).toHaveLength(1);
+
+    const budget = await diagnosticStorageUsage(db.manager);
+    expect(Number(budget.usedBytes)).toBeLessThan(3 * 1024 * 1024);
+
+    const parsed = JSON.parse(bodyRows[0]!.content) as {
+      exactProviderRequest: { stepIndex: number };
+      providerRequestSteps: Array<{ stepIndex: number }>;
+    };
+    expect(parsed.exactProviderRequest.stepIndex).toBe(0);
+    expect(parsed.providerRequestSteps[0]?.stepIndex).toBe(0);
+    expect(parsed.providerRequestSteps.at(-1)?.stepIndex).toBe(29);
+
+    // When diagnostic storage quota is genuinely full, optional wire capture degrades cleanly instead of throwing
+    await db.manager.query('UPDATE diagnostic_storage_budget SET maxBytes = usedBytes WHERE id = 1');
+    const degraded = await service.attachProviderTransportRequest(traceId, {
+      modelCallId,
+      stepIndex: 30,
+      requestBody: { model: 'gemini-3-flash-preview', payload: 'y'.repeat(250 * 1024) },
+    });
+    expect(degraded).toBe(false);
   });
 });

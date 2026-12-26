@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { StepEntity, type StepStationConfig, StepStationConfigSchema } from '@/server/lilka/steps/domain/entities/step.entity';
 import { STEP_KINDS, type StepKind } from '@/server/shared/constants/step-kind.constants';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -21,8 +21,10 @@ export const CreateStepSchema = z
     parentId: UuidSchema.optional(),
     numberOfReexecutions: z.number().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
+    returnStepId: UuidSchema.nullable().optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
     stepKind: z.enum(STEP_KINDS).optional(),
+    stationConfig: StepStationConfigSchema.nullable().optional(),
   })
   .strict();
 
@@ -37,8 +39,10 @@ export const UpdateStepSchema = z
     parentId: UuidSchema.nullable().optional(),
     numberOfReexecutions: z.number().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
+    returnStepId: UuidSchema.nullable().optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
     stepKind: z.enum(STEP_KINDS).optional(),
+    stationConfig: StepStationConfigSchema.nullable().optional(),
     parallelAgentIds: z.array(UuidSchema).min(2).optional(),
     parallelTasks: z
       .array(
@@ -84,8 +88,10 @@ export const StepResponseSchema: z.ZodType<{
   subAgencyId?: string | null;
   parentId?: string | null;
   allowedNextStepIds: string[];
+  returnStepId?: string | null;
   stepKind?: StepKind;
   maxRetries?: number;
+  stationConfig?: StepStationConfig | null;
   parallelChildren?: StepResponse[];
   executionContext?: {
     systemPrompt?: string;
@@ -108,8 +114,10 @@ export const StepResponseSchema: z.ZodType<{
     subAgencyId: UuidSchema.nullable().optional(),
     parentId: UuidSchema.nullable().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).default([]),
+    returnStepId: UuidSchema.nullable().optional(),
     stepKind: z.enum(STEP_KINDS).optional(),
     maxRetries: z.number().optional(),
+    stationConfig: StepStationConfigSchema.nullable().optional(),
     parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
     executionContext: z
       .object({
@@ -162,8 +170,10 @@ export function toStepResponse(entity: StepEntity): StepResponse {
     subAgencyId: entity.subAgencyId ?? null,
     parentId: entity.parentId ?? null,
     allowedNextStepIds: entity.allowedNextStepIds ?? [],
+    returnStepId: entity.returnStepId ?? null,
     stepKind: entity.stepKind ?? 'normal',
     maxRetries: entity.maxRetries,
+    stationConfig: entity.stationConfig ?? null,
     parallelChildren: entity.parallelChildren?.map((child) => toStepResponse(child)),
     executionContext: entity.executionContext ?? null,
   };

@@ -9,6 +9,7 @@ import {
   type ToolSet,
 } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES, pruneStreamChunk, pruneToolOutput } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
@@ -21,6 +22,7 @@ import type {
   StoredStreamPart,
   SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
+import { subagentVerbOf } from '@/server/shared/types/subagent-control';
 import type { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
@@ -30,9 +32,13 @@ import {
   hasSuccessfulCorrelatedToolResult,
   hasSuccessfulTaskHandoff,
 } from '../../domain/services/task-control-tool-result';
+import { repairWhitespaceToolCall } from '../../domain/services/tool-call-repair.helper';
+import { ToolLoopGuard, type ToolLoopGuardDiagnostics } from '../../domain/services/tool-loop-guard';
+import { buildNonStreamingAiResult } from './non-streaming-fallback.helper';
 
 export type AiStreamState = {
   generationMetrics?: GenerationMetrics;
+  loopGuardDiagnostics?: ToolLoopGuardDiagnostics;
   accumulatedText: string;
   streamParts: StoredStreamPart[];
   usage?: DomainLanguageModelUsage;
@@ -58,8 +64,15 @@ export type BuildStreamResultInput = {
   initialToolChoiceOnly?: boolean;
   maxToolSteps?: number;
   stopAfterAcceptedSubmit?: boolean;
+  /** Uses non-streaming `generateText` while preserving the `AiStreamResult` contract. */
+  preferNonStreaming?: boolean;
+  /** Optional shared doom-loop guard instance across compaction restarts or for test inspection. */
+  loopGuard?: ToolLoopGuard;
+  /** Invoked whenever the loop guard records a warning, circuit-breaker, or stop. */
+  onLoopGuardDiagnostics?: (diagnostics: ToolLoopGuardDiagnostics) => void;
   onProviderRequest?: () => Promise<void> | void;
   onStepRequestCaptured?: (payload: { stepIndex: number; requestBody: unknown; capturedAt: string }) => Promise<void> | void;
+  pruneStepMessages?: (input: { stepNumber: number; messages: ModelMessage[] }) => Promise<ModelMessage[] | undefined>;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
   ) => Promise<
@@ -73,12 +86,60 @@ export const MAX_AGENT_STREAM_STEPS = 1_000;
 export type AiStreamResult = {
   readonly fullStream: AsyncIterable<TextStreamPart<ToolSet> | ContextCompactionActivityEvent>;
   readonly text: PromiseLike<string>;
+  readonly response?: PromiseLike<{ readonly messages?: ReadonlyArray<ModelMessage> }>;
 };
 
 export type ContextCompactionActivityEvent = Extract<ConversationStreamEvent, { type: `context-compaction-${string}` }>;
 
 const CONTEXT_WINDOW_THRESHOLD = 0.7;
+const MAX_MID_GENERATION_COMPACTIONS = 8;
+const MAX_EMPTY_POST_TOOL_STOP_RETRIES = 2;
 const DEFAULT_OUTPUT_RESERVE_TOKENS = 1_024;
+const EMPTY_POST_TOOL_STOP_NUDGE =
+  'Continue executing the user request using the tool results above. Complete any remaining work and provide your final verified summary.';
+
+function hasNonEmptyAssistantContent(content: unknown): boolean {
+  if (typeof content === 'string') return content.trim().length > 0;
+  if (!Array.isArray(content)) return false;
+  return content.some((part) => {
+    if (!part || typeof part !== 'object') return false;
+    const record = part as { type?: unknown; text?: unknown };
+    if (record.type === 'tool-call') return true;
+    return record.type === 'text' && typeof record.text === 'string' && record.text.trim().length > 0;
+  });
+}
+
+async function extractPostToolContinuationMessages(result: AiStreamResult): Promise<ModelMessage[]> {
+  if (!result.response) return [];
+  const resolved = await Promise.resolve(result.response).catch(() => null);
+  const rawMessages = Array.isArray(resolved?.messages) ? [...resolved.messages] : [];
+  while (rawMessages.length > 0) {
+    const tail = rawMessages[rawMessages.length - 1];
+    if (tail.role !== 'assistant' || hasNonEmptyAssistantContent(tail.content)) break;
+    rawMessages.pop();
+  }
+  return rawMessages;
+}
+
+function shouldRetryEmptyPostToolStop(input: {
+  terminalChunk?: Extract<TextStreamPart<ToolSet>, { type: 'finish' }>;
+  lastStepFinishReason?: string;
+  sawToolActivity: boolean;
+  sawTextInLastStep: boolean;
+  handedOff: boolean;
+  loopStopped: boolean;
+  emptyStopRetries: number;
+}): boolean {
+  return (
+    input.terminalChunk?.finishReason === 'stop' &&
+    input.lastStepFinishReason !== 'tool-calls' &&
+    input.sawToolActivity &&
+    !input.sawTextInLastStep &&
+    !input.handedOff &&
+    !input.loopStopped &&
+    input.emptyStopRetries < MAX_EMPTY_POST_TOOL_STOP_RETRIES
+  );
+}
 const FIXED_PROVIDER_OVERHEAD_TOKENS = 256;
 const CONSERVATIVE_CHARACTERS_PER_TOKEN = 2.4;
 
@@ -114,7 +175,7 @@ export class AiStreamMapper {
   }
 
   async buildStreamResult(input: BuildStreamResultInput): Promise<AiStreamResult> {
-    const { stepCountIs, streamText } = await loadAiRuntime();
+    const { generateText, stepCountIs, streamText } = await loadAiRuntime();
     let preparedInput = input;
     try {
       this.assertWithinPreflightBudget(preparedInput);
@@ -137,138 +198,75 @@ export class AiStreamMapper {
     const providerPrompt = this.prepareProviderPrompt(preparedInput);
     await preparedInput.onProviderRequest?.();
     let resourceFailure: Error | undefined;
-    const guardedTools: ToolSet = { ...preparedInput.tools };
-    for (const [name, tool] of Object.entries(preparedInput.tools)) {
-      const execute = tool.execute;
-      if (!execute) continue;
-      const checkResult = (result: unknown) => {
-        const fatal = result && typeof result === 'object' && 'error' in result ? findLocalResourceError(result.error) : undefined;
-        if (fatal) {
-          resourceFailure = fatal;
-          throw fatal;
-        }
-        return result;
-      };
-      const recordFailure = (error: unknown) => {
-        resourceFailure = findLocalResourceError(error) ?? resourceFailure;
-        return error;
-      };
-      guardedTools[name] = {
-        ...tool,
-        execute: ((input: unknown, options: unknown) => {
-          if (resourceFailure) throw resourceFailure;
-          let result: unknown;
-          try {
-            result = execute.call(tool, input as never, options as never);
-          } catch (error) {
-            throw recordFailure(error);
-          }
-          // Streaming tools expose an async iterator; each yielded part is the tool's output
-          // stream. Returning that iterator from a plain async wrapper would stringify it to `{}`.
-          if (result && typeof result === 'object' && Symbol.asyncIterator in result) {
-            const iterable = result as AsyncIterable<unknown>;
-            return (async function* () {
-              try {
-                // The SDK treats the last yielded value as the terminal tool result,
-                // so stream producers yield their final output last.
-                for await (const part of iterable) {
-                  if (resourceFailure) throw resourceFailure;
-                  yield checkResult(part);
-                }
-              } catch (error) {
-                throw recordFailure(error);
-              }
-            })();
-          }
-          return Promise.resolve(result).then(checkResult, (error) => {
-            throw recordFailure(error);
-          });
-        }) as typeof execute,
-      };
-    }
-    let capturedStepCounter = 0;
-    return streamText({
+    const loopGuard = preparedInput.loopGuard ?? new ToolLoopGuard();
+    const reportDiagnostics = () => preparedInput.onLoopGuardDiagnostics?.(loopGuard.getDiagnostics());
+    const guardedTools = wrapToolsWithGuards(preparedInput.tools, {
+      loopGuard,
+      getResourceFailure: () => resourceFailure,
+      setResourceFailure: (fatal) => {
+        resourceFailure = fatal;
+      },
+      reportDiagnostics,
+    });
+    const captureStepRequest = createStepRequestCapturer(preparedInput.onStepRequestCaptured);
+
+    const callOptions = {
       ...preparedInput.settings,
       model: preparedInput.model,
       ...(providerPrompt.providerOptions ?? {}),
       ...(providerPrompt.system ? { system: providerPrompt.system } : {}),
       messages: providerPrompt.messages,
       tools: guardedTools,
-      ...(preparedInput.onStepRequestCaptured
-        ? {
-            onStepFinish: async (stepResult: { request?: { body?: unknown } }) => {
-              const rawBody = stepResult?.request?.body;
-              if (rawBody === undefined || rawBody === null) return;
-              const stepIndex = capturedStepCounter;
-              capturedStepCounter += 1;
-              let parsedBody: unknown = rawBody;
-              if (typeof rawBody === 'string') {
-                try {
-                  parsedBody = JSON.parse(rawBody);
-                } catch {
-                  parsedBody = rawBody;
-                }
-              }
-              try {
-                await preparedInput.onStepRequestCaptured?.({
-                  stepIndex,
-                  requestBody: parsedBody,
-                  capturedAt: new Date().toISOString(),
-                });
-              } catch {
-                // Exact transport telemetry must never interrupt model streaming.
-              }
-            },
-          }
-        : {}),
+      // biome-ignore lint/style/useNamingConvention: Vercel AI SDK v6 option name.
+      experimental_repairToolCall: repairWhitespaceToolCall,
+      ...(captureStepRequest ? { onStepFinish: captureStepRequest } : {}),
       stopWhen: [
         () => {
           if (resourceFailure) throw resourceFailure;
+          if (loopGuard.shouldStop()) {
+            reportDiagnostics();
+            this.logger?.warn(`Tool loop guard stopped runaway generation: ${JSON.stringify(loopGuard.getDiagnostics())}`);
+            return true;
+          }
           return false;
         },
         hasSuccessfulAdvisorTransfer,
         hasAcceptedDiscoverySubmission,
         stepCountIs(Math.min(MAX_AGENT_STREAM_STEPS, Math.max(1, preparedInput.maxToolSteps ?? MAX_AGENT_STREAM_STEPS))),
-        ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
+        ...(hasSendTaskTool(preparedInput.tools) ? [hasSuccessfulSendTaskStepHandoff] : []),
         ...(contextStop ? [contextStop] : []),
-        ...(preparedInput.stopAfterAcceptedSubmit
-          ? [
-              ({
-                steps,
-              }: {
-                steps: Array<{
-                  toolCalls?: Array<{ toolName: string; toolCallId: string }>;
-                  toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
-                }>;
-              }) => {
-                const last = steps.at(-1);
-                return Boolean(
-                  last?.toolCalls?.some(
-                    (call) =>
-                      call.toolName === 'submit_result' &&
-                      last.toolResults?.some(
-                        (result) =>
-                          result.toolName === call.toolName &&
-                          result.toolCallId === call.toolCallId &&
-                          result.output &&
-                          typeof result.output === 'object' &&
-                          (result.output as { accepted?: unknown }).accepted === true,
-                      ),
-                  ),
-                );
-              },
-            ]
-          : []),
+        ...(preparedInput.stopAfterAcceptedSubmit ? [hasAcceptedSubmitResult] : []),
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
       ...(preparedInput.activeTools?.length ? { activeTools: preparedInput.activeTools } : {}),
-      ...(preparedInput.initialToolChoiceOnly
+      ...(preparedInput.initialToolChoiceOnly || preparedInput.pruneStepMessages
         ? {
-            prepareStep: ({ stepNumber }: { stepNumber: number }) =>
-              stepNumber > 0 ? { toolChoice: 'auto' as const, activeTools: Object.keys(preparedInput.tools) } : undefined,
+            prepareStep: async ({ stepNumber, messages: stepMessages }: { stepNumber: number; messages: ModelMessage[] }) => {
+              const overrides: Record<string, unknown> = {};
+              if (preparedInput.initialToolChoiceOnly && stepNumber > 0) {
+                overrides.toolChoice = 'auto' as const;
+                overrides.activeTools = Object.keys(preparedInput.tools);
+              }
+              if (preparedInput.pruneStepMessages && stepNumber > 0 && Array.isArray(stepMessages) && stepMessages.length > 0) {
+                const pruned = await preparedInput.pruneStepMessages({ stepNumber, messages: stepMessages });
+                if (pruned) overrides.messages = pruned;
+              }
+              return Object.keys(overrides).length > 0 ? overrides : undefined;
+            },
           }
         : {}),
-    });
+    };
+
+    if (preparedInput.preferNonStreaming) {
+      return buildNonStreamingAiResult({
+        generateText: (opts) => generateText(opts as Parameters<typeof generateText>[0]),
+        callOptions,
+        tools: guardedTools,
+        onStepCaptured: captureStepRequest,
+      });
+    }
+
+    return streamText(callOptions);
   }
 
   /**
@@ -285,7 +283,7 @@ export class AiStreamMapper {
     const systemContextMessages = (input.instructionBlocks ?? [])
       .filter((block) => block.content.trim())
       .map((block) => ({ role: 'system' as const, content: block.content.trim() }));
-    const messages = [...systemContextMessages, ...input.messages];
+    const messages = [...systemContextMessages, ...boundOutboundModelMessages(input.messages)];
     const mode = input.systemMessageMode ?? 'single';
 
     const systemBlocks = [
@@ -321,7 +319,7 @@ export class AiStreamMapper {
 
   async *streamWithCompaction(input: {
     buildInput: BuildStreamResultInput;
-    compactionService: MidGenerationCompactionService;
+    compactionService: Pick<MidGenerationCompactionService, 'compact'>;
     userPrompt: string;
     taskId?: string;
     projectId?: string | null;
@@ -338,7 +336,8 @@ export class AiStreamMapper {
     }
 
     const compactionThreshold = this.safeInputBudget(buildInput);
-    let currentInput = buildInput;
+    const loopGuard = buildInput.loopGuard ?? new ToolLoopGuard();
+    let currentInput: BuildStreamResultInput = { ...buildInput, loopGuard };
     try {
       this.assertWithinPreflightBudget(currentInput);
     } catch (error) {
@@ -380,8 +379,9 @@ export class AiStreamMapper {
     }
 
     let currentMessages = currentInput.messages;
-    let currentSystemPrompt = buildInput.systemPrompt;
+    let currentSystemPrompt = currentInput.systemPrompt;
     let compactionIteration = 0;
+    let emptyStopRetries = 0;
 
     while (true) {
       const result = await this.buildStreamResult({
@@ -391,34 +391,64 @@ export class AiStreamMapper {
         recoverFromContextBudget: undefined,
       });
 
-      let shouldCompact = false;
+      let crossedThreshold = false;
+      let lastStepFinishReason: string | undefined;
+      let sawTextInLastStep = false;
+      let sawToolActivity = false;
       const accumulatedSteps: StoredStreamPart[] = [];
-      let terminalChunk: TextStreamPart<ToolSet> | undefined;
+      let terminalChunk: Extract<TextStreamPart<ToolSet>, { type: 'finish' }> | undefined;
 
       for await (const chunk of result.fullStream) {
         if (chunk.type === 'finish') terminalChunk = chunk;
         else yield chunk;
 
+        if (chunk.type === 'start-step') sawTextInLastStep = false;
+        if (chunk.type === 'text-delta' && chunk.text.trim().length > 0) sawTextInLastStep = true;
+        if (chunk.type === 'tool-result' || chunk.type === 'tool-error') sawToolActivity = true;
+
         if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') {
           accumulatedSteps.push(this.toStoredStreamPart(chunk));
         }
         if (chunk.type === 'finish-step') {
-          const inputTokens = chunk.usage?.inputTokens ?? this.estimateInputTokens({ ...buildInput, messages: currentMessages });
+          lastStepFinishReason = chunk.finishReason;
+          const inputTokens = chunk.usage?.inputTokens ?? this.estimateInputTokens({ ...currentInput, messages: currentMessages });
           if (inputTokens >= compactionThreshold && accumulatedSteps.length > 0) {
-            shouldCompact = true;
+            crossedThreshold = true;
           }
         }
       }
 
-      const handedOff = accumulatedSteps.some(
-        (part) => part.type === 'tool-call' && part.toolName === 'send_task' && hasSuccessfulCorrelatedToolResult(accumulatedSteps, part, 'send_task'),
-      );
-      if (!shouldCompact || handedOff) {
+      const handedOff = accumulatedSteps.some((part) => isSuccessfulSendTaskHandoff(accumulatedSteps, part));
+      const loopStopped = loopGuard.shouldStop();
+      if (
+        !crossedThreshold &&
+        shouldRetryEmptyPostToolStop({
+          terminalChunk,
+          lastStepFinishReason,
+          sawToolActivity,
+          sawTextInLastStep,
+          handedOff,
+          loopStopped,
+          emptyStopRetries,
+        })
+      ) {
+        emptyStopRetries += 1;
+        this.logger?.warn(`Empty stop after tool result detected; retrying continuation (${emptyStopRetries}/${MAX_EMPTY_POST_TOOL_STOP_RETRIES})`);
+        const priorMessages = await extractPostToolContinuationMessages(result);
+        currentMessages = [...currentMessages, ...priorMessages, { role: 'user', content: EMPTY_POST_TOOL_STOP_NUDGE }];
+        if (currentInput.initialToolChoiceOnly) {
+          currentInput = { ...currentInput, initialToolChoiceOnly: false, toolChoice: 'auto', activeTools: Object.keys(currentInput.tools) };
+        }
+        continue;
+      }
+
+      const finishedNormally = terminalChunk?.finishReason === 'stop' && lastStepFinishReason !== 'tool-calls';
+      if (!crossedThreshold || finishedNormally || handedOff || loopStopped || compactionIteration >= MAX_MID_GENERATION_COMPACTIONS) {
         if (terminalChunk) yield terminalChunk;
         return;
       }
 
-      this.logger.info(
+      this.logger?.info(
         `Context window threshold reached, compacting: ${JSON.stringify({
           threshold: compactionThreshold,
           accumulatedSteps: accumulatedSteps.length,
@@ -462,14 +492,83 @@ export class AiStreamMapper {
         throw error;
       }
 
-      currentMessages = await this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps);
-      currentSystemPrompt = buildInput.systemPrompt;
+      currentSystemPrompt = currentInput.systemPrompt;
       // Compaction starts another SDK stream, but the initial cognitive choice
       // has already been consumed by this generation. Caller constraints persist.
       if (currentInput.initialToolChoiceOnly) {
         currentInput = { ...currentInput, initialToolChoiceOnly: false, toolChoice: 'auto', activeTools: Object.keys(currentInput.tools) };
       }
+      currentMessages = await this.fitCompactedResumeMessages({
+        baseInput: { ...currentInput, systemPrompt: currentSystemPrompt, recoverFromContextBudget: undefined },
+        userPrompt,
+        summary: compactionResult.summary,
+        retainedSteps: compactionResult.retainedSteps,
+      });
     }
+  }
+
+  private isWithinPreflightBudget(input: BuildStreamResultInput): boolean {
+    try {
+      this.assertWithinPreflightBudget(input);
+      return true;
+    } catch (error) {
+      if (error instanceof AiContextBudgetExceededError) return false;
+      throw error;
+    }
+  }
+
+  private async tryCompactedResumeCandidate(
+    baseInput: BuildStreamResultInput,
+    userPrompt: string,
+    summary: string,
+    retainedSteps: StoredStreamPart[],
+  ): Promise<ModelMessage[] | null> {
+    const compacted = await this.buildCompactedMessages(summary, retainedSteps);
+    const resumed = buildResumedCompactedMessages(userPrompt, compacted);
+    return this.isWithinPreflightBudget({ ...baseInput, messages: resumed }) ? resumed : null;
+  }
+
+  private async fitCompactedResumeMessages(params: {
+    baseInput: BuildStreamResultInput;
+    userPrompt: string;
+    summary: string;
+    retainedSteps: StoredStreamPart[];
+  }): Promise<ModelMessage[]> {
+    const { baseInput, userPrompt, summary, retainedSteps } = params;
+    const direct = await this.tryCompactedResumeCandidate(baseInput, userPrompt, summary, retainedSteps);
+    if (direct) return direct;
+
+    let workingSteps = retainedSteps;
+    for (const byteCap of [16 * 1024, 4 * 1024, 1024]) {
+      if (workingSteps.length === 0) break;
+      workingSteps = workingSteps.map((step) => pruneStreamChunk(step, byteCap));
+      const pruned = await this.tryCompactedResumeCandidate(baseInput, userPrompt, summary, workingSteps);
+      if (pruned) return pruned;
+    }
+
+    while (workingSteps.length > 0) {
+      const dropCount = Math.max(1, Math.ceil(workingSteps.length / 2));
+      workingSteps = workingSteps.slice(dropCount);
+      const shrunk = await this.tryCompactedResumeCandidate(baseInput, userPrompt, summary, workingSteps);
+      if (shrunk) return shrunk;
+    }
+
+    return this.fitSummaryOnlyResumeMessages(baseInput, userPrompt, summary);
+  }
+
+  private async fitSummaryOnlyResumeMessages(baseInput: BuildStreamResultInput, userPrompt: string, summary: string): Promise<ModelMessage[]> {
+    let candidateSummary = summary;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      if (candidateSummary.length <= 256) break;
+      const target = Math.max(256, Math.floor(candidateSummary.length * 0.5));
+      const headLength = Math.floor(target * 0.6);
+      const tailLength = target - headLength;
+      candidateSummary = `${candidateSummary.slice(0, headLength)}\n[… compaction summary truncated to fit context window …]\n${candidateSummary.slice(-tailLength)}`;
+      const fitted = await this.tryCompactedResumeCandidate(baseInput, userPrompt, candidateSummary, []);
+      if (fitted) return fitted;
+    }
+    const compacted = await this.buildCompactedMessages(candidateSummary, []);
+    return buildResumedCompactedMessages(userPrompt, compacted);
   }
 
   private fitRecoveredInput(input: BuildStreamResultInput): BuildStreamResultInput {
@@ -521,7 +620,8 @@ export class AiStreamMapper {
         const { toolCallId, toolName } = step as { toolCallId?: string; toolName?: string };
         if (!toolCallId || !toolName) continue;
         const rawOutput = step.type === 'tool-result' ? (step as { output?: unknown }).output : (step as { error?: unknown }).error;
-        const value = typeof rawOutput === 'string' ? rawOutput : JSON.stringify(rawOutput ?? null);
+        const boundedOutput = pruneToolOutput(rawOutput, DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES);
+        const value = typeof boundedOutput === 'string' ? boundedOutput : JSON.stringify(boundedOutput ?? null);
         results.set(toolCallId, { toolName, output: { type: step.type === 'tool-result' ? 'text' : 'error-text', value } });
       }
     }
@@ -585,29 +685,8 @@ export class AiStreamMapper {
   }
 
   normalizeChunk(chunk: TextStreamPart<ToolSet>): MessageStreamChunk {
-    if (chunk.type === 'text-delta') return { type: 'text-delta', text: chunk.text };
-    if (chunk.type === 'reasoning-delta') return { type: 'reasoning-delta', text: chunk.text };
-    if (chunk.type === 'tool-call') return { type: 'tool-call', toolCallId: chunk.toolCallId, toolName: chunk.toolName, input: chunk.input };
-    if (chunk.type === 'tool-result') return { type: 'tool-result', toolCallId: chunk.toolCallId, toolName: chunk.toolName, output: chunk.output };
-    if (chunk.type === 'tool-error') return { type: 'tool-error', toolCallId: chunk.toolCallId, toolName: chunk.toolName, error: chunk.error };
-    if (chunk.type === 'finish') {
-      return {
-        type: 'finish',
-        finishReason: chunk.finishReason,
-        totalUsage: this.toDomainUsage(chunk.totalUsage),
-        providerMetadata: this.toDomainProviderMetadata((chunk as { providerMetadata?: ProviderMetadata }).providerMetadata),
-      };
-    }
-    if (chunk.type === 'finish-step') {
-      return {
-        type: 'finish-step',
-        finishReason: chunk.finishReason,
-        usage: this.toDomainUsage(chunk.usage),
-        providerMetadata: this.toDomainProviderMetadata(chunk.providerMetadata),
-      };
-    }
-    if (chunk.type === 'error') return { type: 'error', error: chunk.error };
-    return { type: 'stream-event', eventType: chunk.type };
+    const normalizer = NORMALIZE_CHUNK_HANDLERS[chunk.type];
+    return normalizer ? normalizer(chunk, this) : { type: 'stream-event', eventType: chunk.type };
   }
 
   captureChunk(chunk: TextStreamPart<ToolSet>, state: AiStreamState): void {
@@ -643,22 +722,33 @@ export class AiStreamMapper {
   }
 
   toGenerationResult(state: AiStreamState): AssistantGenerationResult {
+    const loopTelemetry =
+      state.loopGuardDiagnostics &&
+      (state.loopGuardDiagnostics.level1Warnings > 0 || state.loopGuardDiagnostics.level2ShortCircuits > 0 || state.loopGuardDiagnostics.stopped)
+        ? state.loopGuardDiagnostics
+        : undefined;
     return {
       text: state.accumulatedText,
       streamParts: state.streamParts,
       usage: state.usage,
       finishReason: state.finishReason,
-      providerMetadata: state.generationMetrics
-        ? { ...state.providerMetadata, lilkaGenerationMetrics: state.generationMetrics.result() }
-        : state.providerMetadata,
+      providerMetadata:
+        state.generationMetrics || loopTelemetry
+          ? {
+              ...state.providerMetadata,
+              ...(state.generationMetrics ? { lilkaGenerationMetrics: state.generationMetrics.result() } : {}),
+              ...(loopTelemetry ? { lilkaLoopGuardDiagnostics: loopTelemetry } : {}),
+            }
+          : state.providerMetadata,
     };
   }
 
   toStoredStreamPart(chunk: TextStreamPart<ToolSet>): StoredStreamPart {
-    const value = chunk as unknown;
-    return value && typeof value === 'object' && typeof (value as { type?: unknown }).type === 'string'
-      ? ({ ...(value as Record<string, unknown>), occurredAt: new Date().toISOString() } as unknown as StoredStreamPart)
-      : { type: 'unknown', value, occurredAt: new Date().toISOString() };
+    const occurredAt = new Date().toISOString();
+    const record = asTypedRecord(chunk);
+    if (!record) return { type: 'unknown', value: chunk, occurredAt };
+    const formatter = STORED_STREAM_PART_HANDLERS[record.type];
+    return formatter ? formatter(record, occurredAt, this) : ({ ...record, occurredAt } as unknown as StoredStreamPart);
   }
 
   toDomainUsage(usage?: LanguageModelUsage): DomainLanguageModelUsage | undefined {
@@ -675,4 +765,428 @@ export class AiStreamMapper {
   toDomainProviderMetadata(metadata?: ProviderMetadata): DomainProviderMetadata | undefined {
     return metadata ? ({ ...metadata } as DomainProviderMetadata) : undefined;
   }
+}
+
+type TypedChunkRecord = Record<string, unknown> & { type: string };
+
+function asTypedRecord(value: unknown): TypedChunkRecord | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.type === 'string' ? (candidate as TypedChunkRecord) : null;
+}
+
+const NORMALIZE_CHUNK_HANDLERS: Record<string, (chunk: TextStreamPart<ToolSet>, mapper: AiStreamMapper) => MessageStreamChunk> = {
+  'text-delta': (chunk) => ({ type: 'text-delta', text: (chunk as Extract<TextStreamPart<ToolSet>, { type: 'text-delta' }>).text }),
+  'reasoning-delta': (chunk) => ({ type: 'reasoning-delta', text: (chunk as Extract<TextStreamPart<ToolSet>, { type: 'reasoning-delta' }>).text }),
+  'tool-call': (chunk) => {
+    const part = chunk as Extract<TextStreamPart<ToolSet>, { type: 'tool-call' }>;
+    return pruneStreamChunk({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input });
+  },
+  'tool-result': (chunk) => {
+    const part = chunk as Extract<TextStreamPart<ToolSet>, { type: 'tool-result' }>;
+    return pruneStreamChunk(
+      {
+        type: 'tool-result',
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        output: part.output,
+        ...(part.preliminary ? { preliminary: true } : {}),
+      },
+      DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES,
+    );
+  },
+  'tool-error': (chunk) => {
+    const part = chunk as Extract<TextStreamPart<ToolSet>, { type: 'tool-error' }>;
+    return pruneStreamChunk({ type: 'tool-error', toolCallId: part.toolCallId, toolName: part.toolName, error: part.error });
+  },
+  finish: (chunk, mapper) => {
+    const part = chunk as Extract<TextStreamPart<ToolSet>, { type: 'finish' }>;
+    return {
+      type: 'finish',
+      finishReason: part.finishReason,
+      totalUsage: mapper.toDomainUsage(part.totalUsage),
+      providerMetadata: mapper.toDomainProviderMetadata((part as { providerMetadata?: ProviderMetadata }).providerMetadata),
+    };
+  },
+  'finish-step': (chunk, mapper) => {
+    const part = chunk as Extract<TextStreamPart<ToolSet>, { type: 'finish-step' }>;
+    return {
+      type: 'finish-step',
+      finishReason: part.finishReason,
+      usage: mapper.toDomainUsage(part.usage),
+      providerMetadata: mapper.toDomainProviderMetadata(part.providerMetadata),
+    };
+  },
+  error: (chunk) => ({ type: 'error', error: (chunk as Extract<TextStreamPart<ToolSet>, { type: 'error' }>).error }),
+};
+
+// Never retain provider HTTP request/response envelopes (`start-step.request`,
+// `finish-step.response`, `raw.rawValue`) inside the stream working set;
+// cumulative request bodies grow monotonically per step and can exceed
+// bounded encoding/retention budgets.
+const STORED_STREAM_PART_HANDLERS: Record<string, (record: TypedChunkRecord, occurredAt: string, mapper: AiStreamMapper) => StoredStreamPart> = {
+  'start-step': (_record, occurredAt) => ({ type: 'start-step', occurredAt }),
+  'finish-step': (record, occurredAt, mapper) => ({
+    type: 'finish-step',
+    finishReason: record.finishReason,
+    usage: mapper.toDomainUsage(record.usage as LanguageModelUsage | undefined),
+    ...(record.providerMetadata !== undefined ? { providerMetadata: mapper.toDomainProviderMetadata(record.providerMetadata as ProviderMetadata) } : {}),
+    occurredAt,
+  }),
+  raw: (_record, occurredAt) => ({ type: 'raw', occurredAt }),
+  finish: (record, occurredAt) => {
+    const { response: _response, ...rest } = record;
+    return { ...rest, occurredAt } as unknown as StoredStreamPart;
+  },
+  'tool-call': (record, occurredAt) =>
+    pruneStreamChunk({
+      type: 'tool-call',
+      toolCallId: record.toolCallId,
+      toolName: record.toolName,
+      input: record.input,
+      occurredAt,
+    }) as unknown as StoredStreamPart,
+  'tool-result': (record, occurredAt) =>
+    pruneStreamChunk({
+      type: 'tool-result',
+      toolCallId: record.toolCallId,
+      toolName: record.toolName,
+      output: record.output,
+      ...(record.preliminary ? { preliminary: true } : {}),
+      occurredAt,
+    }) as unknown as StoredStreamPart,
+  'tool-error': (record, occurredAt) =>
+    pruneStreamChunk({
+      type: 'tool-error',
+      toolCallId: record.toolCallId,
+      toolName: record.toolName,
+      error: record.error,
+      occurredAt,
+    }) as unknown as StoredStreamPart,
+};
+
+type ToolGuardRuntimeContext = {
+  loopGuard: ToolLoopGuard;
+  getResourceFailure: () => Error | undefined;
+  setResourceFailure: (fatal: Error) => void;
+  reportDiagnostics: () => void;
+};
+
+function isPreliminaryToolStreamEvent(part: unknown): boolean {
+  if (!part || typeof part !== 'object' || Array.isArray(part)) return false;
+  const record = part as Record<string, unknown>;
+  return 'codeModeEvent' in record || 'subagentEvent' in record || (record.entity === 'line_run' && record.action === 'progress');
+}
+
+const SCALAR_MODEL_OUTPUT_ENVELOPE_TYPES = new Set<unknown>(['text', 'error-text', 'json', 'error-json']);
+
+function asPlainObjectRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function boundToolResultPartForModel(part: unknown): unknown {
+  const record = asPlainObjectRecord(part);
+  if (!record || record.type !== 'tool-result') return part;
+  const outputRecord = asPlainObjectRecord(record.output);
+  if (!outputRecord || !('value' in outputRecord)) return part;
+  const boundedValue = pruneToolOutput(outputRecord.value, DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES);
+  if (boundedValue === outputRecord.value) return part;
+  return { ...record, output: { ...outputRecord, value: boundedValue } };
+}
+
+function boundOutboundModelMessages(messages: ModelMessage[]): ModelMessage[] {
+  let changed = false;
+  const next = messages.map((message) => {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) return message;
+    let partsChanged = false;
+    const boundedParts = message.content.map((part) => {
+      const bounded = boundToolResultPartForModel(part);
+      if (bounded !== part) partsChanged = true;
+      return bounded;
+    });
+    if (!partsChanged) return message;
+    changed = true;
+    return { ...message, content: boundedParts } as ModelMessage;
+  });
+  return changed ? next : messages;
+}
+
+function capModelContentEntry(entry: unknown): unknown {
+  const item = asPlainObjectRecord(entry);
+  if (!item || item.type !== 'text' || typeof item.text !== 'string') return entry;
+  const boundedText = pruneToolOutput(item.text, DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES);
+  return boundedText === item.text ? entry : { ...item, text: boundedText };
+}
+
+function capModelOutputEnvelope(envelope: unknown): unknown {
+  const record = asPlainObjectRecord(envelope);
+  if (!record) return envelope;
+  if (SCALAR_MODEL_OUTPUT_ENVELOPE_TYPES.has(record.type) && 'value' in record) {
+    const bounded = pruneToolOutput(record.value, DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES);
+    return bounded === record.value ? envelope : { ...record, value: bounded };
+  }
+  if (record.type === 'content' && Array.isArray(record.value)) {
+    return { ...record, value: record.value.map(capModelContentEntry) };
+  }
+  return envelope;
+}
+
+function wrapToolModelOutput(tool: ToolSet[string]): ToolSet[string]['toModelOutput'] {
+  const existing = tool.toModelOutput;
+  if (existing) {
+    return ((options: Parameters<NonNullable<ToolSet[string]['toModelOutput']>>[0]) =>
+      capModelOutputEnvelope(existing(options))) as ToolSet[string]['toModelOutput'];
+  }
+  return (({ output }: { output: unknown }) => {
+    const bounded = pruneToolOutput(output, DEFAULT_MODEL_TOOL_OUTPUT_MAX_BYTES);
+    if (typeof bounded === 'string') return { type: 'text' as const, value: bounded };
+    return { type: 'json' as const, value: (bounded ?? null) as never };
+  }) as ToolSet[string]['toModelOutput'];
+}
+
+function checkFatalToolResult(result: unknown, ctx: ToolGuardRuntimeContext): unknown {
+  const fatal = result && typeof result === 'object' && 'error' in result ? findLocalResourceError(result.error) : undefined;
+  if (fatal) {
+    ctx.setResourceFailure(fatal);
+    throw fatal;
+  }
+  return result;
+}
+
+function handleToolExecutionFailure(name: string, toolInput: unknown, error: unknown, ctx: ToolGuardRuntimeContext): unknown {
+  const fatal = findLocalResourceError(error);
+  if (fatal) {
+    ctx.setResourceFailure(fatal);
+    return fatal;
+  }
+  const decision = ctx.loopGuard.afterError(name, toolInput, error);
+  if (decision.warned || decision.shouldStop) ctx.reportDiagnostics();
+  if (!decision.warned || !decision.warning) return error;
+  const baseMessage = error instanceof Error ? error.message : String(error);
+  return new Error(`${baseMessage}\n\n[loopGuardWarning]: ${decision.warning}`, { cause: error });
+}
+
+function finalizeToolOutput(name: string, toolInput: unknown, output: unknown, ctx: ToolGuardRuntimeContext): unknown {
+  checkFatalToolResult(output, ctx);
+  const after = ctx.loopGuard.afterExecute(name, toolInput, output);
+  if (after.warned || after.shouldStop) ctx.reportDiagnostics();
+  return after.output;
+}
+
+function assertNoResourceFailure(ctx: ToolGuardRuntimeContext): void {
+  const resourceFailure = ctx.getResourceFailure();
+  if (resourceFailure) throw resourceFailure;
+}
+
+async function closeAsyncIterator(iterator: AsyncIterator<unknown>, completed: boolean): Promise<void> {
+  if (!completed && typeof iterator.return === 'function') {
+    await iterator.return();
+  }
+}
+
+async function* wrapStreamingToolOutput(
+  name: string,
+  toolInput: unknown,
+  iterable: AsyncIterable<unknown>,
+  ctx: ToolGuardRuntimeContext,
+): AsyncGenerator<unknown> {
+  let hasPending = false;
+  let pending: unknown;
+  const iterator = iterable[Symbol.asyncIterator]();
+  let completed = false;
+  try {
+    for (let step = await iterator.next(); !step.done; step = await iterator.next()) {
+      assertNoResourceFailure(ctx);
+      if (isPreliminaryToolStreamEvent(step.value)) {
+        yield checkFatalToolResult(step.value, ctx);
+        continue;
+      }
+      if (hasPending) yield checkFatalToolResult(pending, ctx);
+      pending = step.value;
+      hasPending = true;
+    }
+    completed = true;
+    if (hasPending) {
+      yield finalizeToolOutput(name, toolInput, pending, ctx);
+    }
+  } catch (error) {
+    throw handleToolExecutionFailure(name, toolInput, error, ctx);
+  } finally {
+    await closeAsyncIterator(iterator, completed);
+  }
+}
+
+function wrapSingleToolWithGuards(name: string, tool: ToolSet[string], ctx: ToolGuardRuntimeContext): ToolSet[string] {
+  const execute = tool.execute;
+  if (!execute) return tool;
+  return {
+    ...tool,
+    toModelOutput: wrapToolModelOutput(tool),
+    execute: ((toolInput: unknown, toolOptions: unknown) => {
+      const resourceFailure = ctx.getResourceFailure();
+      if (resourceFailure) throw resourceFailure;
+      const before = ctx.loopGuard.beforeExecute(name, toolInput);
+      if (before.action === 'short-circuit') {
+        ctx.reportDiagnostics();
+        return before.output;
+      }
+      let result: unknown;
+      try {
+        result = execute.call(tool, toolInput as never, toolOptions as never);
+      } catch (error) {
+        throw handleToolExecutionFailure(name, toolInput, error, ctx);
+      }
+      if (result && typeof result === 'object' && Symbol.asyncIterator in result) {
+        return wrapStreamingToolOutput(name, toolInput, result as AsyncIterable<unknown>, ctx);
+      }
+      return Promise.resolve(result).then(
+        (resolved) => finalizeToolOutput(name, toolInput, resolved, ctx),
+        (error) => {
+          throw handleToolExecutionFailure(name, toolInput, error, ctx);
+        },
+      );
+    }) as typeof execute,
+  };
+}
+
+function wrapToolsWithGuards(tools: ToolSet, ctx: ToolGuardRuntimeContext): ToolSet {
+  const guarded: ToolSet = { ...tools };
+  for (const [name, tool] of Object.entries(tools)) {
+    guarded[name] = wrapSingleToolWithGuards(name, tool, ctx);
+  }
+  return guarded;
+}
+
+function createStepRequestCapturer(onStepRequestCaptured: BuildStreamResultInput['onStepRequestCaptured']) {
+  if (!onStepRequestCaptured) return undefined;
+  let stepCounter = 0;
+  return async (stepResult: { request?: { body?: unknown } }) => {
+    const rawBody = stepResult?.request?.body;
+    if (rawBody === undefined || rawBody === null) return;
+    const stepIndex = stepCounter;
+    stepCounter += 1;
+    let parsedBody: unknown = rawBody;
+    if (typeof rawBody === 'string') {
+      try {
+        parsedBody = JSON.parse(rawBody);
+      } catch {
+        parsedBody = rawBody;
+      }
+    }
+    try {
+      await onStepRequestCaptured({
+        stepIndex,
+        requestBody: parsedBody,
+        capturedAt: new Date().toISOString(),
+      });
+    } catch {
+      // Exact transport telemetry must never interrupt model streaming.
+    }
+  };
+}
+
+function hasSendTaskTool(tools: ToolSet): boolean {
+  return Boolean(tools.send_task || tools.execute_tools);
+}
+
+function isSuccessfulSendTaskHandoff(parts: StoredStreamPart[], part: StoredStreamPart): boolean {
+  if (part.type !== 'tool-call' || typeof part.toolName !== 'string') return false;
+  const verb = subagentVerbOf({ toolName: part.toolName, input: part.input }).trim();
+  if (verb !== 'send_task') return false;
+  return hasSuccessfulCorrelatedToolResult(parts, part, part.toolName);
+}
+
+function isSuccessfulTaskHandoffOutput(output: unknown): boolean {
+  if (typeof output === 'string') {
+    try {
+      return isSuccessfulTaskHandoffOutput(JSON.parse(output));
+    } catch {
+      return false;
+    }
+  }
+  return Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === true);
+}
+
+function hasSuccessfulSendTaskStepHandoff(payload: {
+  steps: Array<{
+    toolCalls?: Array<{ toolName: string; toolCallId: string; input?: unknown }>;
+    toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
+  }>;
+}): boolean {
+  if (hasSuccessfulTaskHandoff(payload)) return true;
+  const last = payload.steps.at(-1);
+  return Boolean(
+    last?.toolCalls?.some(
+      (call) =>
+        subagentVerbOf(call).trim() === 'send_task' &&
+        last.toolResults?.some(
+          (result) => result.toolCallId === call.toolCallId && result.toolName === call.toolName && isSuccessfulTaskHandoffOutput(result.output),
+        ),
+    ),
+  );
+}
+
+function hasAcceptedSubmitResult({
+  steps,
+}: {
+  steps: Array<{
+    toolCalls?: Array<{ toolName: string; toolCallId: string }>;
+    toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
+  }>;
+}): boolean {
+  const last = steps.at(-1);
+  return Boolean(
+    last?.toolCalls?.some(
+      (call) =>
+        call.toolName === 'submit_result' &&
+        last.toolResults?.some(
+          (result) =>
+            result.toolName === call.toolName &&
+            result.toolCallId === call.toolCallId &&
+            result.output &&
+            typeof result.output === 'object' &&
+            (result.output as { accepted?: unknown }).accepted === true,
+        ),
+    ),
+  );
+}
+
+function toAssistantParts(content: ModelMessage['content']): Array<Record<string, unknown>> {
+  if (typeof content === 'string') return content ? [{ type: 'text', text: content }] : [];
+  if (Array.isArray(content)) return content.map((part) => ({ ...(part as Record<string, unknown>) }));
+  return [];
+}
+
+function mergeAdjacentAssistantInCompacted(messages: ModelMessage[]): ModelMessage[] {
+  const merged: ModelMessage[] = [];
+  for (const message of messages) {
+    const previous = merged.at(-1);
+    if (message.role === 'assistant' && previous?.role === 'assistant') {
+      const combined = [...toAssistantParts(previous.content), ...toAssistantParts(message.content)];
+      merged[merged.length - 1] = {
+        ...previous,
+        content: combined.length > 0 ? (combined as ModelMessage['content']) : '',
+      } as ModelMessage;
+      continue;
+    }
+    merged.push(message);
+  }
+  return merged;
+}
+
+function buildResumedCompactedMessages(userPrompt: string, compactedMessages: ModelMessage[]): ModelMessage[] {
+  const nonEmptyCompacted = compactedMessages.filter((message) => {
+    if (typeof message.content === 'string') return message.content.trim().length > 0;
+    return Array.isArray(message.content) && message.content.length > 0;
+  });
+  const merged = mergeAdjacentAssistantInCompacted(nonEmptyCompacted);
+  const messages: ModelMessage[] = [];
+  if (userPrompt.trim()) {
+    messages.push({ role: 'user', content: userPrompt });
+  }
+  messages.push(...merged);
+  if (messages.at(-1)?.role === 'assistant') {
+    messages.push({ role: 'user', content: 'Continue working on the request using the compacted progress above.' });
+  }
+  return messages.length > 0 ? messages : [{ role: 'user', content: userPrompt || 'Continue.' }];
 }

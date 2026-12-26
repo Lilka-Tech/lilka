@@ -13,24 +13,26 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AcpDiscoveryResultResponseSchema, AcpProviderListResponseSchema, AcpProviderResponseSchema, AcpRegistryCatalogResponseSchema, AcpWarmSessionIdSchema, AcpWarmSessionResponseSchema, CreateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, EnsureAcpWarmSessionSchema, HeartbeatAcpWarmSessionResponseSchema, InstallFromRegistrySchema, LoginAcpProviderResponseSchema, LoginAcpProviderSchema, QueryAcpProviderByIdSchema, ReleaseAcpWarmSessionResponseSchema, SetAcpWarmSessionConfigOptionSchema, TestAcpProviderResponseSchema, TestAcpProviderSchema, UpdateAcpProviderSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
+import { AcpAuthStatusResponseSchema, AcpDiscoveryResultResponseSchema, AcpProviderListResponseSchema, AcpProviderResponseSchema, AcpRegistryCatalogResponseSchema, AcpWarmSessionIdSchema, AcpWarmSessionResponseSchema, CheckAcpAuthStatusSchema, CreateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, EnsureAcpWarmSessionSchema, HeartbeatAcpWarmSessionResponseSchema, InstallFromRegistrySchema, LoginAcpProviderResponseSchema, LoginAcpProviderSchema, LogoutAcpProviderResponseSchema, LogoutAcpProviderSchema, QueryAcpProviderByIdSchema, ReleaseAcpWarmSessionResponseSchema, SetAcpWarmSessionConfigOptionSchema, TestAcpProviderResponseSchema, TestAcpProviderSchema, UpdateAcpProviderSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
 import { AgencyListResponseSchema, AgencyResponseSchema, CopyAgencyToProjectSchema, DeleteAgencyResponseSchema, DeleteAgencySchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema, PublishAgencyCloudArtifactResponseSchema, PublishAgencyCloudArtifactSchema, QueryAgenciesByIdsSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, UpdateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { UuidSchema } from "@/server/shared/zod/uuid.schema";
 import { ConversationProcessingRunSchema } from "@/server/shared/types/conversation-processing";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { AgentListResponseSchema, AgentResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, SpecializedAgentPreflightInputSchema, SpecializedAgentPreflightResultSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { RuntimeInspectionSchema } from "../../../server/lilka/agents/inbound/routers/../../application/services/agent-runtime-inspection.service";
+import { AmbientCaptureConfigPatchSchema, AmbientCaptureConfigSchema, MeetingAudioScopeSchema, MeetingPolicySchema } from "@/shared/models/ambient-capture.schema";
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema } from "../../../server/lilka/backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { ConversationCheckpointPageSchema, ConversationCheckpointRangeSchema, ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, ImportConversationMarkdownSchema, QueryConversationByIdSchema, QueryConversationCheckpointPageSchema, QueryConversationCheckpointRangeSchema, QueryConversationsSchema, QuerySideChildrenSchema, SetSideChatHistoryAccessSchema, TakeOverSubagentSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
-import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, CompleteFreeOAuthResponseSchema, FreeOAuthProviderSchema, FreeSetupDescriptionSchema, InitFreeOAuthResponseSchema, InstallFreeAcpResponseSchema, InstallFreeAcpSchema, LoginAllResponseSchema, LoginFreeAcpResponseSchema, LoginFreeAcpSchema } from "../../../server/lilka/free-setup/inbound/routers/../dtos/free-setup.dto";
+import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, FreeSetupDescriptionSchema } from "../../../server/lilka/free-setup/inbound/routers/../dtos/free-setup.dto";
 import { ClearGoalResponseSchema, ClearGoalSchema, GoalListResponseSchema, GoalResponseSchema, ListGoalsSchema, QueryGoalSchema, UpdateGoalStatusSchema } from "../../../server/lilka/goals/inbound/routers/../dtos/goal.dto";
+import { HandoffConfigPatchSchema, HandoffConfigSchema, HandoffOutputModeSchema, HandoffPlaybookInputSchema, HandoffPlaybookStepSchema, HandoffSessionStatusSchema, HandoffTopologySummarySchema } from "@/shared/models/handoff.schema";
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, ProjectDetailResponseSchema, ProjectFolderCandidatesResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, ProjectSystemOneConnectionResultSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, TestProjectSystemOneConnectionSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { OnboardingAnswerSchema } from "@/server/lilka/harness/application/services/onboarding-interview.service";
+import { AgentDotAgentsBindingsInputSchema, AgentDotAgentsBindingsSchema, CloneAllGlobalHooksInputSchema, CloneAllGlobalHooksResultSchema, CreateDotAgentsHookPackInputSchema, DeleteDotAgentsHookPackInputSchema, DeleteDotAgentsPackHookInputSchema, DeleteDotAgentsTsHookInputSchema, HookDefinitionListSchema, HookDefinitionResponseSchema, HookDotAgentsFileListSchema, HookDotAgentsFileSchema, HookDotAgentsImportResultSchema, HookDotAgentsProjectInputSchema, HookDotAgentsWriteInputSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema, InstallOfficialHookPackInputSchema, InstallOfficialHookPackOutputSchema, LinkGlobalHookInputSchema, LinkGlobalHookPackInputSchema, ListDotAgentsTsHooksInputSchema, OfficialHookPackListSchema, SaveAgentDotAgentsBindingsInputSchema, SaveDotAgentsHookPackSourceInputSchema, SaveDotAgentsPackHookInputSchema, SaveDotAgentsTsHookInputSchema, ScopedDotAgentsHookPackSchema, ScopedDotAgentsHookPacksSchema, ScopedDotAgentsHookSchema, ScopedDotAgentsHooksSchema, ScopedMemoryHooksListSchema, SetDotAgentsPackHookEnabledInputSchema, UpdateDotAgentsHookModelsInputSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
 import { DotAgentsMemoryHooksFileSchema } from "@/server/shared/dotagents/dotagents-memory.schema";
-import { AgentDotAgentsBindingsInputSchema, AgentDotAgentsBindingsSchema, CloneAllGlobalHooksInputSchema, CloneAllGlobalHooksResultSchema, CreateDotAgentsHookPackInputSchema, DeleteDotAgentsHookPackInputSchema, DeleteDotAgentsPackHookInputSchema, DeleteDotAgentsTsHookInputSchema, HookDefinitionListSchema, HookDefinitionResponseSchema, HookDotAgentsFileListSchema, HookDotAgentsFileSchema, HookDotAgentsImportResultSchema, HookDotAgentsProjectInputSchema, HookDotAgentsWriteInputSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema, InstallOfficialHookPackInputSchema, InstallOfficialHookPackOutputSchema, LinkGlobalHookInputSchema, LinkGlobalHookPackInputSchema, ListDotAgentsTsHooksInputSchema, OfficialHookPackListSchema, SaveAgentDotAgentsBindingsInputSchema, SaveDotAgentsHookPackSourceInputSchema, SaveDotAgentsPackHookInputSchema, SaveDotAgentsTsHookInputSchema, ScopedDotAgentsHookPackSchema, ScopedDotAgentsHookPacksSchema, ScopedDotAgentsHookSchema, ScopedDotAgentsHooksSchema, SetDotAgentsPackHookEnabledInputSchema, UpdateDotAgentsHookModelsInputSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/icons/inbound/routers/../dtos/appearance-icon.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
@@ -45,14 +47,15 @@ import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema
 import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPageSchema, HistoryDeletionResponseSchema, ReassessHistoryDeletionResponseSchema, ReassessHistoryDeletionSchema, RequestHistoryDeletionSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
 import { EngineCandidateResolveSchema, EngineCandidateSchema, EngineCandidatesInputSchema, EngineCandidatesSchema, EngineConfigurationUpdateSchema, EngineCreateDraftSchema, EngineDomainInputSchema, EngineDomainSchema, EngineDraftIdSchema, EngineDraftSchema, EngineEffectiveSchema, EngineEvaluationSchema, EngineMigrationInputSchema, EngineMigrationPreviewSchema, EngineRevisionSchema, EngineRollbackSchema, EngineTargetSchema, EngineUpdateDraftSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory-engine.dto";
-import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, DotAgentsMemoryPolicyResponseSchema, DotAgentsMemoryPolicyWriteResponseSchema, DotAgentsMemoryPolicyWriteSchema, DotAgentsMemoryScopeTargetSchema, DotAgentsMemoryTreeResponseSchema, MemoryDirectoryCreateResponseSchema, MemoryDirectoryDeleteResponseSchema, MemoryDirectoryFilePathSchema, MemoryDirectoryFileReadResponseSchema, MemoryDirectoryFileWriteResponseSchema, MemoryDirectoryFileWriteSchema, MemoryDirectoryTreeResponseSchema, NativeMemoryConflictSchema, NativeMemoryDeleteSchema, NativeMemoryInjectionResponseSchema, NativeMemoryInjectionSchema, NativeMemoryListResponseSchema, NativeMemoryListSchema, NativeMemoryMigrationPreviewSchema, NativeMemoryMigrationResolveSchema, NativeMemoryMigrationResponseSchema, NativeMemoryMoveSchema, NativeMemoryReadSchema, NativeMemoryRecordSchema, NativeMemorySearchSchema, NativeMemoryStatusSchema, NativeMemoryTargetSchema, NativeMemoryWriteSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, DotAgentsMemoryPolicyResponseSchema, DotAgentsMemoryPolicyWriteResponseSchema, DotAgentsMemoryPolicyWriteSchema, DotAgentsMemoryScopeTargetSchema, DotAgentsMemoryTreeResponseSchema, ExternalMemoryImportInputSchema, ExternalMemoryImportResponseSchema, MemoryDirectoryCreateResponseSchema, MemoryDirectoryDeleteResponseSchema, MemoryDirectoryFilePathSchema, MemoryDirectoryFileReadResponseSchema, MemoryDirectoryFileWriteResponseSchema, MemoryDirectoryFileWriteSchema, MemoryDirectoryTreeResponseSchema, NativeMemoryConflictSchema, NativeMemoryDeleteSchema, NativeMemoryInjectionResponseSchema, NativeMemoryInjectionSchema, NativeMemoryListResponseSchema, NativeMemoryListSchema, NativeMemoryMigrationPreviewSchema, NativeMemoryMigrationResolveSchema, NativeMemoryMigrationResponseSchema, NativeMemoryMoveSchema, NativeMemoryReadSchema, NativeMemoryRecordSchema, NativeMemorySearchSchema, NativeMemoryStatusSchema, NativeMemoryTargetSchema, NativeMemoryWriteSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { ExecutionTargetRefSchema } from "@/server/shared/types/execution-target.type";
 import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, CompactConversationContextInputSchema, ContinueConversationGenerationInputSchema, ConversationClosedExecutionDetailsSchema, ConversationGenerationConversationIdSchema, ConversationGenerationReplayPageSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationMessageContentRangeSchema, ConversationMessageDetailSchema, ConversationMessagesPageSchema, GenerationResourceDiagnosticsSchema, MessageJournalReferencePageSchema, QueryConversationClosedExecutionDetailsSchema, QueryConversationGenerationReplayPageInputSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryConversationMessageContentRangeInputSchema, QueryConversationMessageDetailInputSchema, QueryConversationMessageJournalPageSchema, QueryConversationMessagesPageInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, QueryTaskMessageContentRangeInputSchema, QueryTaskMessageDetailInputSchema, QueryTaskMessageJournalPageSchema, QueryTaskMessagesPageInputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ResumeClosedExecutionInputSchema, StartConversationGenerationResponseSchema, SubmitA2uiActionInputSchema, SubmitA2uiActionResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
 import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionEventsExportSchema, ExecutionEventsPageSchema, ExecutionRunsSchema, ExecutionTraceDetailResponseSchema, ExportExecutionEventsInputSchema, ListExecutionEventsInputSchema, ListExecutionRunsInputSchema, QueryExecutionTraceInputSchema } from "../../../server/lilka/messages/journal/inbound/routers/../dtos/execution-trace.dto";
-import { ExecutionSequenceSchema } from "@/server/shared/types/execution-sequence";
+import { ModelExecutionSequenceSchema } from "@/server/shared/types/execution-sequence";
 import { AiUsageReportSchema, CostResultSchema, CreateModelSchema, DeleteModelSchema, EstimateCostSchema, ModelListResponseSchema, ModelResponseSchema, QueryAiUsageInputSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { CustomModelRouterConfigSchema } from "@/server/shared/types/custom-model-router";
-import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthSupportedProvidersSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
+import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthConnectionResponseSchema, OAuthSupportedProvidersSchema, SetDefaultOAuthConnectionSchema, UpdateOAuthConnectionLabelSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, AgentPluginBindingsInputSchema, BindPluginComponentInputSchema, DeletePluginSecretInputSchema, GitPluginInspectionResponseSchema, ImportPluginFromGitInputSchema, ImportPluginInputSchema, InspectPluginFromGitInputSchema, InspectPluginInputSchema, PluginBindingResponseSchema, PluginIdInputSchema, PluginInspectionResponseSchema, PluginListResponseSchema, PluginResponseSchema, PluginSecretStatusSchema, PluginVersionDiffSchema, PluginVersionResponseSchema, RollbackPluginInputSchema, SetPluginSecretInputSchema, SetPluginTrustInputSchema, UnbindPluginComponentInputSchema } from "../../../server/lilka/plugins/inbound/plugin.dto";
 import { StatusInputSchema, StatusResponseSchema } from "../../../server/lilka/projects/git-status/inbound/routers/../dtos/git-status.dto";
 import { ProjectSubprojectSchema } from "@/server/shared/dotagents/dotagents-project-config.schema";
@@ -61,13 +64,13 @@ import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProje
 import { CreateProviderSchema, DeleteProviderResponseSchema, DeleteProviderSchema, ProviderListResponseSchema, ProviderResponseSchema, QueryProviderByIdSchema, SyncAllModelsResultSchema, TestProviderResponseSchema, TestProviderSchema, UpdateProviderSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
 import { CreateRecordingInput, DeleteRecordingInput, ListRecordingsInput, RecordingListResponseSchema, RecordingResponseSchema, RecordingSettingsInput, RecordingSettingsResponseSchema, RecordingTranscriptInput, RecordingTranscriptResponseSchema, SaveRecordingTranscriptInput, TranscribeRecordingResponseSchema, UpdateRecordingSettingsInput } from "../../../server/lilka/recordings/inbound/routers/../dtos/recording.dto";
 import { CreateLocalUserProjectSecretSchema, LocalSecretListSchema, LocalUserProjectScopeSchema, ProjectEnvInfoSchema, QueryScopedSecretsStatusInputSchema, RevealLocalSecretResponseSchema, RevokeLocalUserProjectSecretSchema, SaveScopedSecretsInputSchema, SaveScopedSecretsResponseSchema, ScopedSecretsStatusResponseSchema, UpsertLocalUserProjectSecretSchema } from "../../../server/lilka/secrets/inbound/routers/../dtos/local-secret.dto";
-import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SaveSkillToolInputSchema, SearchSkillCatalogOutput, SkillEnvDriftResponseSchema, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, SkillToolInputSchema, SkillToolResponseSchema, SkillUsageResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
+import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SaveSkillToolInputSchema, SearchSkillCatalogOutput, SkillEnvDriftResponseSchema, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, SkillToolAdapterListResponseSchema, SkillToolInputSchema, SkillToolResponseSchema, SkillUsageResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
 import { CreateSkillGroupSchema, MutationDeleteSkillGroupInput, UpdateSkillGroupSchema } from "@/server/lilka/skills/domain/types/skill-group.types";
 import { SkillStartupDiagnosticsSchema } from "@/server/shared/types/skill-startup-diagnostics";
 import { CloneSkillToProjectInput, CreateSkillFileSchema, DeleteSkillFileByIdInput, DeleteSkillFileMutationInput, FindOnlineSkillsQueryInput, InstallSkillMutationInput, MutationCreateSkillInput, MutationDeleteSkillInput, MutationUpdateSkillInput, QuerySkillByIdInput, QuerySkillFilesInput, QuerySkillsInput, QuerySkillUsagesInput, SkillCatalogPageInputSchema, UpdateSkillFileSchema } from "@/server/lilka/skills/domain/types/skill.types";
 import { ExecuteSkillCatalogScriptInputSchema, InstallCatalogSkillInputSchema, ReadSkillCatalogInputSchema, SaveRemoteSkillInputSchema, SearchSkillCatalogInputSchema } from "../../../server/lilka/skills/inbound/routers/../../domain/types/skill-catalog.types";
 import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyAgentsSchema, CreateStepSchema, DeleteStepResponseSchema, DeleteStepSchema, QueryStepByIdSchema, QueryStepsByAgencySchema, StepListResponseSchema, StepPagedListResponseSchema, StepResponseSchema, UpdateStepSchema } from "@/server/lilka/steps/inbound/dtos/steps.dto";
-import { DeleteTaskResponseSchema, MutationCancelTaskInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationDeleteTaskInput, MutationPostTaskCommentInput, MutationRetryTaskInput, MutationStartTaskInput, MutationUpdateTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, QueryTaskByIdInput, QueryTaskCommentsInput, QueryTaskExecutionTimelineInput, QueryTaskFieldRangeInputSchema, QueryTasksByAgencyInput, QueryTasksByStatusInput, QueryTasksInput, SubscriptionAgencyTaskExecutionEventsInput, SubscriptionTaskExecutionEventsInput, TaskCommentPageResponseSchema, TaskCommentResponseSchema, TaskExecutionTimelineResponseSchema, TaskFieldRangeSchema, TaskListResponseSchema, TaskMetadataListResponseSchema, TaskMetadataResponseSchema, TaskResponseSchema } from "@/server/lilka/tasks/inbound/dtos/task.dto";
+import { DeleteTaskResponseSchema, MutationCancelTaskInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationDeleteTaskInput, MutationPostTaskCommentInput, MutationResolveHumanGateInput, MutationRetryTaskInput, MutationStartTaskInput, MutationUpdateTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, QueryTaskByIdInput, QueryTaskCommentsInput, QueryTaskExecutionTimelineInput, QueryTaskFieldRangeInputSchema, QueryTasksByAgencyInput, QueryTasksByStatusInput, QueryTasksInput, SubscriptionAgencyTaskExecutionEventsInput, SubscriptionTaskExecutionEventsInput, TaskCommentPageResponseSchema, TaskCommentResponseSchema, TaskExecutionTimelineResponseSchema, TaskFieldRangeSchema, TaskListResponseSchema, TaskMetadataListResponseSchema, TaskMetadataResponseSchema, TaskResponseSchema } from "@/server/lilka/tasks/inbound/dtos/task.dto";
 import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSessionListResponseSchema, TerminalSessionProcessesInput, TerminalSessionProcessesResponseSchema, TerminalSessionResponseSchema, TerminalStopProcessInput, TerminalSubscribeInput, TerminalSuccessResponseSchema, TerminalWriteInput } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/themes/inbound/routers/../dtos/appearance-theme.dto";
 import { ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, CustomToolProjectInputSchema, CustomToolRefInputSchema, CustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolTraceInputSchema, DeleteCustomToolInputSchema, DeleteCustomToolPackInputSchema, RemoveCustomToolSecretInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, SetCustomToolEnabledInputSchema, TestCustomToolInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
@@ -78,6 +81,7 @@ import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from "@/
 import { RemoteAdminRequestSchema } from "../../../server/lilka/tools/outbound/remote/remote-administration.schema";
 import { DeleteTriggerResponseSchema, MutationCreateTriggerInput, MutationDeleteTriggerInput, MutationUpdateTriggerInput, QueryTriggerByIdInput, QueryTriggersInput, QueryValidateCronInput, TriggerListResponseSchema, TriggerResponseSchema, ValidateCronResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/triggers/outbound/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
+import { DeleteUsageAliasInputSchema, DeleteUsageAliasResponseSchema, DeleteUsageSubscriptionInputSchema, QueryUsageDashboardInputSchema, QueryUsageQuotasInputSchema, SetUsageAliasInputSchema, SetUsageAliasResponseSchema, SyncUsageSourcesInputSchema, SyncUsageSourcesResponseSchema, UpdateUsageCollectorSettingsInputSchema, UpsertUsageSubscriptionInputSchema, UsageAliasListResponseSchema, UsageCollectorSettingsResponseSchema, UsageDashboardResponseSchema, UsageQuotasResponseSchema, UsageSubscriptionListResponseSchema, UsageSubscriptionResponseSchema, UsageSuccessResponseSchema } from "../../../server/lilka/usage/inbound/routers/../dtos/usage.dto";
 import { ModelTierMappingSchema, ModelTierSchema } from "@/server/shared/dotagents/dotagents-user-config.schema";
 import { AddModelPreferenceSchema, ModelPreferenceListResponseSchema, ModelPreferenceResponseSchema, QueryModelPreferencesSchema, QueryUserSettingsSchema, RemoveModelPreferenceResponseSchema, RemoveModelPreferenceSchema, SaveRemotePreferencesSchema, SyncActiveAccountSchema, UpdateUserSettingsSchema, UserSettingsResponseSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
 
@@ -133,6 +137,14 @@ const appRouter = t.router({
       .input(LoginAcpProviderSchema)
       .output(LoginAcpProviderResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    logoutAcpProvider: publicProcedure
+      .input(LogoutAcpProviderSchema)
+      .output(LogoutAcpProviderResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    checkAcpAuthStatus: publicProcedure
+      .input(CheckAcpAuthStatusSchema)
+      .output(AcpAuthStatusResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     testAcpProvider: publicProcedure
       .input(TestAcpProviderSchema)
       .output(TestAcpProviderResponseSchema)
@@ -258,6 +270,367 @@ const appRouter = t.router({
       .input(CopyAgentToProjectSchema)
       .output(AgentResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  ambientCaptureRouter: t.router({
+    getConfig: publicProcedure
+      .output(AmbientCaptureConfigSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateConfig: publicProcedure
+      .input(AmbientCaptureConfigPatchSchema)
+      .output(AmbientCaptureConfigSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getPermissions: publicProcedure
+      .output(z.object({
+  platform: z.string(),
+  accessibility: z.boolean(),
+  screenRecording: z.boolean(),
+  microphone: z.string(),
+  systemAudioSupported: z.boolean(),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    openSystemSettingsPane: publicProcedure
+      .input(z.object({
+  kind: z.enum(['accessibility', 'screen_recording', 'microphone', 'system_audio']),
+}))
+      .output(z.object({ opened: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    requestScreenCaptureAccess: publicProcedure
+      .output(z.object({ granted: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getCleanupCapabilities: publicProcedure
+      .output(z.object({
+  appleIntelligence: z.object({
+    available: z.boolean(),
+    code: z.string(),
+    reason: z.string(),
+  }),
+  catalogModelConfigured: z.boolean(),
+  catalogModelId: z.string().nullable(),
+  effectiveDefault: z.enum(['catalog_model', 'apple_intelligence', 'deterministic']),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getGlobalModelSlots: publicProcedure
+      .output(z.object({
+  transcription: z.string().nullable(),
+  audioInput: z.string().nullable(),
+  audioGeneration: z.string().nullable(),
+  transcriptCleanup: z.string().nullable(),
+  imageInput: z.string().nullable(),
+  videoInput: z.string().nullable(),
+  embeddings: z.string().nullable(),
+  decisions: z.string().nullable(),
+  live: z.string().nullable(),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listAudioInputs: publicProcedure
+      .output(z.array(z.object({ id: z.string(), name: z.string(), isDefault: z.boolean() })))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listAudioProcesses: publicProcedure
+      .output(z.array(
+      z.object({
+        pid: z.number(),
+        processObjectId: z.number(),
+        bundleId: z.string(),
+        appName: z.string(),
+        isRunningInput: z.boolean(),
+        isRunningOutput: z.boolean(),
+      }),
+    ))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listDictations: publicProcedure
+      .input(z.object({ limit: z.number().int().min(1).max(200).optional() }).optional())
+      .output(z.array(z.object({
+  id: z.string(),
+  rawText: z.string(),
+  processedText: z.string(),
+  cleanupProfile: z.string().nullable().optional(),
+  cleanupModel: z.string().nullable().optional(),
+  cleanupLatencyMs: z.number().nullable().optional(),
+  cleanupFallbackReason: z.string().nullable().optional(),
+  appBundleId: z.string().nullable().optional(),
+  appName: z.string().nullable().optional(),
+  modelId: z.string().nullable().optional(),
+  providerName: z.string().nullable().optional(),
+  durationMs: z.number(),
+  status: z.string(),
+  createdAt: z.date(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteDictation: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({ deleted: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startDictation: publicProcedure
+      .input(z.object({ raw: z.boolean().optional() }).optional())
+      .output(z.object({ started: z.boolean(), appName: z.string().nullable() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stopDictation: publicProcedure
+      .input(z.object({ autoPaste: z.boolean().optional() }).optional())
+      .output(z
+      .object({
+        entry: z.object({
+  id: z.string(),
+  rawText: z.string(),
+  processedText: z.string(),
+  cleanupProfile: z.string().nullable().optional(),
+  cleanupModel: z.string().nullable().optional(),
+  cleanupLatencyMs: z.number().nullable().optional(),
+  cleanupFallbackReason: z.string().nullable().optional(),
+  appBundleId: z.string().nullable().optional(),
+  appName: z.string().nullable().optional(),
+  modelId: z.string().nullable().optional(),
+  providerName: z.string().nullable().optional(),
+  durationMs: z.number(),
+  status: z.string(),
+  createdAt: z.date(),
+}),
+        pasted: z.boolean(),
+        pasteStrategy: z.string().nullable(),
+      })
+      .nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelDictation: publicProcedure
+      .output(z.object({ cancelled: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    pasteLastDictation: publicProcedure
+      .output(z.object({ pasted: z.boolean(), text: z.string().nullable() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listCaptures: publicProcedure
+      .input(z.object({ limit: z.number().int().min(1).max(200).optional() }).optional())
+      .output(z.array(z.object({
+  id: z.string(),
+  title: z.string(),
+  bundlePath: z.string(),
+  appName: z.string().nullable().optional(),
+  durationMs: z.number(),
+  transcriptText: z.string(),
+  summaryMarkdown: z.string(),
+  imageAnalysis: z.string().nullable().optional(),
+  videoAnalysis: z.string().nullable().optional(),
+  keyframeCount: z.number(),
+  markCount: z.number(),
+  clipboardPrompt: z.string(),
+  hasVideo: z.boolean(),
+  hasAudio: z.boolean(),
+  createdAt: z.date(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getCapture: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({
+  id: z.string(),
+  title: z.string(),
+  bundlePath: z.string(),
+  appName: z.string().nullable().optional(),
+  durationMs: z.number(),
+  transcriptText: z.string(),
+  summaryMarkdown: z.string(),
+  imageAnalysis: z.string().nullable().optional(),
+  videoAnalysis: z.string().nullable().optional(),
+  keyframeCount: z.number(),
+  markCount: z.number(),
+  clipboardPrompt: z.string(),
+  hasVideo: z.boolean(),
+  hasAudio: z.boolean(),
+  createdAt: z.date(),
+}).nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    copyCapturePrompt: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({ copied: z.boolean(), prompt: z.string() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    zoomCaptureFrames: publicProcedure
+      .input(z.object({
+  captureId: UuidSchema,
+  startSec: z.number().min(0),
+  endSec: z.number().min(0),
+  fps: z.number().min(0.2).max(4).optional(),
+  maxFrames: z.number().int().min(1).max(24).optional(),
+}))
+      .output(z.object({ files: z.array(z.string()) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteCapture: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({ deleted: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    assignCaptureProject: publicProcedure
+      .input(z.object({
+  captureId: UuidSchema,
+  projectId: UuidSchema.nullable(),
+}))
+      .output(z.object({
+      projectId: z.string().nullable(),
+      bundlePath: z.string(),
+      clipboardPrompt: z.string(),
+      copiedToClipboard: z.boolean(),
+    }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getMeetingStatus: publicProcedure
+      .output(z.object({
+  active: z.boolean(),
+  sessionId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  title: z.string().nullable(),
+  scope: MeetingAudioScopeSchema.nullable(),
+  paused: z.boolean(),
+  micMuted: z.boolean(),
+  micRms: z.number(),
+  sourceRms: z.number(),
+  elapsedMs: z.number(),
+  sourceSilenceWarning: z.boolean(),
+  micSilenceWarning: z.boolean(),
+  activeOffer: z.object({
+  offerId: z.string(),
+  providerKey: z.string(),
+  sourceLabel: z.string(),
+  bundleId: z.string(),
+  appName: z.string(),
+  pid: z.number(),
+  browserUrl: z.string().nullable().optional(),
+  windowTitle: z.string().nullable().optional(),
+  detectedAtMs: z.number(),
+}).nullable(),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startMeeting: publicProcedure
+      .input(z.object({
+  projectId: UuidSchema.nullable().optional(),
+  scope: MeetingAudioScopeSchema,
+  title: z.string().trim().max(200).nullable().optional(),
+  offerId: z.string().max(120).nullable().optional(),
+  providerKey: z.string().max(160).nullable().optional(),
+  automatic: z.boolean().optional(),
+}))
+      .output(z.object({
+  active: z.boolean(),
+  sessionId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  title: z.string().nullable(),
+  scope: MeetingAudioScopeSchema.nullable(),
+  paused: z.boolean(),
+  micMuted: z.boolean(),
+  micRms: z.number(),
+  sourceRms: z.number(),
+  elapsedMs: z.number(),
+  sourceSilenceWarning: z.boolean(),
+  micSilenceWarning: z.boolean(),
+  activeOffer: z.object({
+  offerId: z.string(),
+  providerKey: z.string(),
+  sourceLabel: z.string(),
+  bundleId: z.string(),
+  appName: z.string(),
+  pid: z.number(),
+  browserUrl: z.string().nullable().optional(),
+  windowTitle: z.string().nullable().optional(),
+  detectedAtMs: z.number(),
+}).nullable(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setMeetingControls: publicProcedure
+      .input(z.object({
+  paused: z.boolean().optional(),
+  micMuted: z.boolean().optional(),
+}))
+      .output(z.object({
+  active: z.boolean(),
+  sessionId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  title: z.string().nullable(),
+  scope: MeetingAudioScopeSchema.nullable(),
+  paused: z.boolean(),
+  micMuted: z.boolean(),
+  micRms: z.number(),
+  sourceRms: z.number(),
+  elapsedMs: z.number(),
+  sourceSilenceWarning: z.boolean(),
+  micSilenceWarning: z.boolean(),
+  activeOffer: z.object({
+  offerId: z.string(),
+  providerKey: z.string(),
+  sourceLabel: z.string(),
+  bundleId: z.string(),
+  appName: z.string(),
+  pid: z.number(),
+  browserUrl: z.string().nullable().optional(),
+  windowTitle: z.string().nullable().optional(),
+  detectedAtMs: z.number(),
+}).nullable(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stopMeeting: publicProcedure
+      .output(z
+      .object({
+        recordingId: z.string(),
+        projectId: z.string().nullable(),
+        name: z.string(),
+        bundleDir: z.string(),
+        clipboardPrompt: z.string(),
+        copiedToClipboard: z.boolean(),
+      })
+      .nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    assignMeetingProject: publicProcedure
+      .input(z.object({
+  meetingId: UuidSchema,
+  projectId: UuidSchema.nullable(),
+}))
+      .output(z.object({
+      meetingId: z.string(),
+      projectId: z.string().nullable(),
+      bundleDir: z.string(),
+      clipboardPrompt: z.string(),
+      copiedToClipboard: z.boolean(),
+      recordingId: z.string().nullable(),
+    }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelMeeting: publicProcedure
+      .output(z.object({ cancelled: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    dismissMeetingOffer: publicProcedure
+      .input(z.object({
+  offerId: z.string().min(1).max(120),
+  providerKey: z.string().min(1).max(160).optional(),
+}))
+      .output(z.object({ dismissed: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    neverOfferForProvider: publicProcedure
+      .input(z.object({
+  offerId: z.string().min(1).max(120),
+  providerKey: z.string().min(1).max(160).optional(),
+}))
+      .output(z.object({ updated: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setMeetingPolicy: publicProcedure
+      .input(z.object({
+  providerKey: z.string().min(1).max(160),
+  policy: MeetingPolicySchema,
+}))
+      .output(AmbientCaptureConfigSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    keepRecordingAfterCallEnd: publicProcedure
+      .output(z.object({ ok: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchAmbient: publicProcedure
+      .input(z.object({
+  query: z.string().trim().min(1).max(400),
+  projectId: UuidSchema.nullable().optional(),
+  scope: z.enum(['all', 'meetings', 'captures', 'handoff']).optional(),
+  limit: z.number().int().min(1).max(50).optional(),
+}))
+      .output(z.array(
+      z.object({
+        kind: z.enum(['meeting', 'capture', 'handoff']),
+        id: z.string(),
+        projectId: z.string().nullable(),
+        title: z.string(),
+        snippet: z.string(),
+        score: z.number(),
+        bundlePath: z.string(),
+        createdAt: z.string(),
+      }),
+    ))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   appearanceBackgroundRouter: t.router({
     queryAppearanceBackgrounds: publicProcedure
@@ -491,25 +864,6 @@ const appRouter = t.router({
     applyFreeApiKey: publicProcedure
       .input(ApplyFreeApiKeySchema)
       .output(ApplyFreeApiKeyResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    initFreeOAuth: publicProcedure
-      .input(FreeOAuthProviderSchema)
-      .output(InitFreeOAuthResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    completeFreeOAuth: publicProcedure
-      .input(FreeOAuthProviderSchema)
-      .output(CompleteFreeOAuthResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    installFreeAcp: publicProcedure
-      .input(InstallFreeAcpSchema)
-      .output(InstallFreeAcpResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    loginFreeAcp: publicProcedure
-      .input(LoginFreeAcpSchema)
-      .output(LoginFreeAcpResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    loginAllFree: publicProcedure
-      .output(LoginAllResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   goalRouter: t.router({
@@ -529,6 +883,124 @@ const appRouter = t.router({
       .input(ListGoalsSchema)
       .output(GoalListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  handoffRouter: t.router({
+    getConfig: publicProcedure
+      .output(HandoffConfigSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateConfig: publicProcedure
+      .input(HandoffConfigPatchSchema)
+      .output(HandoffConfigSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewTopology: publicProcedure
+      .output(HandoffTopologySummarySchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    probeDesktopControl: publicProcedure
+      .output(z.object({
+  ok: z.boolean(),
+  mode: z.enum(['registered_mcp', 'managed_stdio', 'unconfigured']),
+  pid: z.number().nullable(),
+  appCount: z.number().int().nonnegative(),
+  tools: z.array(z.string()),
+  error: z.string().optional(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listSessions: publicProcedure
+      .input(z.object({ limit: z.number().int().min(1).max(200).optional() }).optional())
+      .output(z.array(z.object({
+  id: z.string(),
+  title: z.string(),
+  topologyId: z.string(),
+  activePieces: z.array(z.string()),
+  outputMode: z.string(),
+  status: z.string(),
+  turnCount: z.number().int(),
+  actionCount: z.number().int(),
+  transcriptSummary: z.string(),
+  timelineJson: z.string(),
+  startedAt: z.date(),
+  endedAt: z.date().nullable(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getSession: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({
+  id: z.string(),
+  title: z.string(),
+  topologyId: z.string(),
+  activePieces: z.array(z.string()),
+  outputMode: z.string(),
+  status: z.string(),
+  turnCount: z.number().int(),
+  actionCount: z.number().int(),
+  transcriptSummary: z.string(),
+  timelineJson: z.string(),
+  startedAt: z.date(),
+  endedAt: z.date().nullable(),
+}).nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteSession: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({ deleted: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listPlaybooks: publicProcedure
+      .input(z.object({ bundleId: z.string().trim().max(200).optional() }).optional())
+      .output(z.array(z.object({
+  id: z.string(),
+  bundleId: z.string(),
+  appName: z.string(),
+  intentTitle: z.string(),
+  keywords: z.array(z.string()),
+  steps: z.array(HandoffPlaybookStepSchema),
+  source: z.enum(['builtin', 'learned', 'user']),
+  successCount: z.number().int(),
+  lastUsedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    upsertPlaybook: publicProcedure
+      .input(HandoffPlaybookInputSchema)
+      .output(z.object({
+  id: z.string(),
+  bundleId: z.string(),
+  appName: z.string(),
+  intentTitle: z.string(),
+  keywords: z.array(z.string()),
+  steps: z.array(HandoffPlaybookStepSchema),
+  source: z.enum(['builtin', 'learned', 'user']),
+  successCount: z.number().int(),
+  lastUsedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deletePlaybook: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(z.object({ deleted: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startSession: publicProcedure
+      .input(z
+  .object({
+    outputMode: HandoffOutputModeSchema.optional(),
+    title: z.string().trim().max(200).optional(),
+    activeApp: z.object({ bundleId: z.string(), appName: z.string(), pid: z.number() }).nullable().optional(),
+  })
+  .optional())
+      .output(z.object({
+  sessionId: z.string(),
+  status: HandoffSessionStatusSchema,
+  outputMode: HandoffOutputModeSchema,
+  topology: HandoffTopologySummarySchema,
+  managedMcpPid: z.number().nullable(),
+  turnCount: z.number().int(),
+  actionCount: z.number().int(),
+  activeApp: z.object({ bundleId: z.string(), appName: z.string(), pid: z.number() }).nullable(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stopSession: publicProcedure
+      .output(z.object({ stopped: z.boolean(), sessionId: z.string().nullable() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   harnessRouter: t.router({
     status: publicProcedure
@@ -568,6 +1040,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   hookConfigurationRouter: t.router({
+    listScopedMemoryHooks: publicProcedure
+      .output(ScopedMemoryHooksListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     readMemoryHooks: publicProcedure
       .input(z.object({ projectId: z.uuid() }))
       .output(z.object({
@@ -1349,12 +1824,35 @@ const appRouter = t.router({
       .input(MemoryDirectoryFilePathSchema)
       .output(MemoryDirectoryDeleteResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    importExternalMemories: publicProcedure
+      .input(ExternalMemoryImportInputSchema)
+      .output(ExternalMemoryImportResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     buildMemoryContext: publicProcedure
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
+    queryExecutionTargets: publicProcedure
+      .input(z
+      .object({
+        projectId: UuidSchema.nullable().optional(),
+        query: z.string().max(200).optional(),
+      })
+      .optional())
+      .output(z.array(
+      z.object({
+        ref: ExecutionTargetRefSchema,
+        kind: z.enum(['agent', 'harness-model', 'model']),
+        mentionToken: z.string(),
+        harnessLabel: z.string(),
+        modelLabel: z.string(),
+        displayLabel: z.string(),
+        description: z.string().optional(),
+      }),
+    ))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryConversationMessageJournalPage: publicProcedure
       .input(QueryConversationMessageJournalPageSchema)
       .output(MessageJournalReferencePageSchema)
@@ -1506,13 +2004,13 @@ const appRouter = t.router({
   modelRouter: t.router({
     queryCustomModelSequence: publicProcedure
       .input(z.object({ id: UuidSchema }))
-      .output(ExecutionSequenceSchema)
+      .output(ModelExecutionSequenceSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     saveCustomModel: publicProcedure
       .input(z.object({
       id: UuidSchema.optional(),
       name: z.string().trim().min(1),
-      executionSequence: ExecutionSequenceSchema.refine((entries) => entries.length <= 50).optional(),
+      executionSequence: ModelExecutionSequenceSchema.refine((entries) => entries.length <= 250).optional(),
       routerConfig: CustomModelRouterConfigSchema.nullable().optional(),
     }))
       .output(ModelResponseSchema)
@@ -1571,8 +2069,33 @@ const appRouter = t.router({
     countUnread: publicProcedure
       .output(z.object({ count: z.number() }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProjectActivity: publicProcedure
+      .output(z.object({
+  unreadTotal: z.number(),
+  projects: z.array(
+    z.object({
+      projectId: z.string(),
+      runningConversations: z.number(),
+      runningTasks: z.number(),
+      unreadCount: z.number(),
+    }),
+  ),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     markAsRead: publicProcedure
       .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    markConversationAsRead: publicProcedure
+      .input(z.object({ conversationId: z.string() }))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    reportActiveContext: publicProcedure
+      .input(z.object({
+  projectId: z.string().nullable(),
+  conversationId: z.string().nullable(),
+  focused: z.boolean(),
+}))
       .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     markAllAsRead: publicProcedure
@@ -1585,9 +2108,12 @@ const appRouter = t.router({
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
   agentMessage: z.boolean(),
+  conversationReply: z.boolean(),
+  needsAttention: z.boolean(),
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  agencyFailed: z.boolean(),
 }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updatePreferences: publicProcedure
@@ -1596,9 +2122,12 @@ const appRouter = t.router({
   taskFailed: z.boolean().optional(),
   triggerFailed: z.boolean().optional(),
   agentMessage: z.boolean().optional(),
+  conversationReply: z.boolean().optional(),
+  needsAttention: z.boolean().optional(),
   improvementProposal: z.boolean().optional(),
   autoApplyImprovementProposals: z.boolean().optional(),
   agencyCompleted: z.boolean().optional(),
+  agencyFailed: z.boolean().optional(),
 }))
       .output(z.object({
   id: z.string(),
@@ -1606,9 +2135,12 @@ const appRouter = t.router({
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
   agentMessage: z.boolean(),
+  conversationReply: z.boolean(),
+  needsAttention: z.boolean(),
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  agencyFailed: z.boolean(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
@@ -1629,6 +2161,14 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     cancelOAuthFlow: publicProcedure
       .input(InitOAuthFlowSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateOAuthConnectionLabel: publicProcedure
+      .input(UpdateOAuthConnectionLabelSchema)
+      .output(OAuthConnectionResponseSchema.nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setDefaultOAuthConnection: publicProcedure
+      .input(SetDefaultOAuthConnectionSchema)
+      .output(OAuthConnectionResponseSchema.nullable())
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     disconnectOAuth: publicProcedure
       .input(DisconnectOAuthSchema)
@@ -2073,6 +2613,9 @@ const appRouter = t.router({
     deleteSkillFileById: publicProcedure
       .input(DeleteSkillFileByIdInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listSkillTools: publicProcedure
+      .output(SkillToolAdapterListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getSkillTool: publicProcedure
       .input(SkillToolInputSchema)
       .output(SkillToolResponseSchema)
@@ -2187,6 +2730,10 @@ const appRouter = t.router({
     cancelTask: publicProcedure
       .input(MutationCancelTaskInput)
       .output(TaskResponseSchema.nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveHumanGate: publicProcedure
+      .input(MutationResolveHumanGateInput)
+      .output(TaskResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     startTask: publicProcedure
       .input(MutationStartTaskInput)
@@ -2463,6 +3010,49 @@ const appRouter = t.router({
     subscribeFolderChanges: publicProcedure
       .input(SubscribeFolderChangesSchema)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  usageRouter: t.router({
+    getDashboard: publicProcedure
+      .input(QueryUsageDashboardInputSchema)
+      .output(UsageDashboardResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getQuotas: publicProcedure
+      .input(QueryUsageQuotasInputSchema)
+      .output(UsageQuotasResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listSubscriptions: publicProcedure
+      .output(UsageSubscriptionListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    upsertSubscription: publicProcedure
+      .input(UpsertUsageSubscriptionInputSchema)
+      .output(UsageSubscriptionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteSubscription: publicProcedure
+      .input(DeleteUsageSubscriptionInputSchema)
+      .output(UsageSuccessResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listAliases: publicProcedure
+      .output(UsageAliasListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setAlias: publicProcedure
+      .input(SetUsageAliasInputSchema)
+      .output(SetUsageAliasResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteAlias: publicProcedure
+      .input(DeleteUsageAliasInputSchema)
+      .output(DeleteUsageAliasResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    syncNow: publicProcedure
+      .input(SyncUsageSourcesInputSchema)
+      .output(SyncUsageSourcesResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getCollectorSettings: publicProcedure
+      .output(UsageCollectorSettingsResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateCollectorSettings: publicProcedure
+      .input(UpdateUsageCollectorSettingsInputSchema)
+      .output(UsageCollectorSettingsResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   userSettingsRouter: t.router({
     readDotAgentsConfig: publicProcedure

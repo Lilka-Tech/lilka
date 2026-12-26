@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import { replayStreamBudget, reserveStreamBytes, StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 import { transportOwner } from '@/server/shared/helpers/http/transport-owner';
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
@@ -196,10 +197,10 @@ async function consumeMessageJournalReferencePage<T>(
   const representation = input.representation ?? 'canonical-raw';
   if (!['canonical-raw', 'journal-redacted'].includes(representation)) invalid('Invalid transcript representation');
   const maxPageBytes = input.maxPageBytes ?? 16384;
-  if (!integer(maxPageBytes) || maxPageBytes < 1024 || maxPageBytes > 65536) invalid('Invalid page byte limit');
+  if (!integer(maxPageBytes) || maxPageBytes < 1024 || maxPageBytes > DEFAULT_JOURNAL_PART_MAX_BYTES) invalid('Invalid page byte limit');
   const after = input.afterSequence ?? 0;
   if (!integer(after) || (input.afterPartIndex !== undefined && (!integer(input.afterPartIndex) || after === 0))) invalid('Invalid page cursor');
-  const release = reserveStreamBytes(replayStreamBudget, 65536 * 8 + maxPageBytes * 4 + 4096);
+  const release = reserveStreamBytes(replayStreamBudget, DEFAULT_JOURNAL_PART_MAX_BYTES * 8 + maxPageBytes * 4 + 4096);
   try {
     const { source, callPrefix } = await scope(manager, input, validateLedger);
     const filter = callFilter(callPrefix);
@@ -219,7 +220,7 @@ async function consumeMessageJournalReferencePage<T>(
     const bytesField = representation === 'canonical-raw' ? 'b.canonicalByteLength' : 'b.byteLength';
     const rows = await manager.query(
       `SELECT substr(b.id,1,65) id,substr(b.modelCallId,1,65) modelCallId,b.partIndexStart,b.partIndexEnd,b.partCount,${bytesField} byteLength,substr(${digestField},1,65) digest,b.purged,e.sequence,
-      CASE WHEN length(CAST(${bodyField} AS BLOB))<=65536 THEN ${bodyField} ELSE NULL END body,
+      CASE WHEN length(CAST(${bodyField} AS BLOB))<=${DEFAULT_JOURNAL_PART_MAX_BYTES} THEN ${bodyField} ELSE NULL END body,
       (SELECT prior.partIndexEnd FROM response_part_batch_entity prior CROSS JOIN trace_event_entity pe ON pe.id=prior.eventId AND pe.traceId=prior.executionId AND pe.modelCallId=prior.modelCallId WHERE prior.executionId=b.executionId AND prior.modelCallId=b.modelCallId AND prior.partIndexStart<b.partIndexStart AND prior.rowid<b.rowid AND pe.sequence<e.sequence ORDER BY prior.partIndexStart DESC LIMIT 1) previousEnd,
       EXISTS(SELECT 1 FROM response_part_batch_entity duplicate CROSS JOIN trace_event_entity de ON de.id=duplicate.eventId AND de.traceId=duplicate.executionId AND de.modelCallId=duplicate.modelCallId WHERE duplicate.executionId=b.executionId AND duplicate.modelCallId=b.modelCallId AND duplicate.partIndexStart=b.partIndexStart AND duplicate.rowid<b.rowid AND de.sequence<e.sequence) duplicateStart
       FROM trace_event_entity e CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId

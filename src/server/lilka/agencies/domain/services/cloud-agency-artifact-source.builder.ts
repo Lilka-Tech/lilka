@@ -39,6 +39,9 @@ export class CloudAgencyArtifactSourceBuilder {
     if (input.steps.some((step) => step.parentId)) {
       throw new BadRequestException('Parallel steps are not supported in cloud publishing yet');
     }
+    if (input.steps.some((step) => step.stepKind === 'human_gate')) {
+      throw new BadRequestException('Human gate stations are not supported in cloud publishing yet');
+    }
 
     const agencyRef = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agency', input.agency.id);
     const agentById = new Map(input.agents.map((agent) => [agent.id, agent]));
@@ -89,6 +92,9 @@ export class CloudAgencyArtifactSourceBuilder {
             stepKind: step.stepKind,
             maxAttempts: 1,
           };
+        }
+        if (step.stepKind === 'human_gate') {
+          throw new BadRequestException(`Human gate station "${step.name}" is not supported in cloud execution yet.`);
         }
         const agent = agentById.get(step.agentId as UUID)!;
         const snapshotAgent = snapshotAgents.get(agent.id)!;

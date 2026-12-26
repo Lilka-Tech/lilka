@@ -12,7 +12,6 @@ const roles = new Set([
   'backend',
   'work-browser',
   'permissions',
-  'cursor-overlay',
   'cdp',
   'inspector',
   'workspace',

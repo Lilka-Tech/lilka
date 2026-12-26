@@ -20,9 +20,15 @@ export function modelWithCredential(model: ModelEntity, credentialId?: string): 
     }
     return model;
   }
+  if (model.provider.name === 'openai-account') {
+    return {
+      ...model,
+      credentialId,
+    };
+  }
   if (
     model.interactionKind === 'choice' ||
-    ['openai-account', 'github-copilot-account', 'ollama', 'lilka-free', CUSTOM_MODELS_PROVIDER].includes(model.provider.name)
+    ['github-copilot-account', 'ollama', 'lilka-free', CUSTOM_MODELS_PROVIDER].includes(model.provider.name)
   ) {
     throw new BadRequestException('Este modelo usa uma conexão própria e não aceita seleção de chave de API.');
   }

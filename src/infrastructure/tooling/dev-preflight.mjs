@@ -95,6 +95,7 @@ const generateOutputs = [
 ];
 
 runBunScript('build:harness-fs', 'build:harness-fs');
+runBunScript('build:computer-use-helper', 'build:computer-use-helper');
 
 const generateStale = force || newestMtime(generateOutputs) < newestMtime(generateInputs);
 if (generateStale) {

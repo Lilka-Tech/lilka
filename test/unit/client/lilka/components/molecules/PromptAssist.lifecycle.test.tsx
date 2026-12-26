@@ -12,6 +12,11 @@ mock.module('@/client/lilka/service', () => ({
         useQuery: () => ({ data: harnessCommands, isLoading: false, isError: false }),
       },
     },
+    messageRouter: {
+      queryExecutionTargets: {
+        useQuery: () => ({ data: [], isLoading: false, isError: false }),
+      },
+    },
   },
 }));
 

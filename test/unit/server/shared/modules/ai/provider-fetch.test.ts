@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { Dispatcher, getGlobalDispatcher, Request as UndiciRequest } from 'undici/index.js';
+import { Dispatcher, getGlobalDispatcher, setGlobalDispatcher, Request as UndiciRequest } from 'undici/index.js';
 import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';
 
 test('provider transport bypasses native fetch, preserves native Requests and local responses, streams SSE and handles cancellation', async () => {
@@ -194,5 +194,82 @@ test('a reset without AbortSignal rejects its own body and leaves concurrent res
     clearTimeout(deadline);
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('provider transport uses its dedicated default dispatcher instead of the global undici dispatcher', async () => {
+  const originalGlobal = getGlobalDispatcher();
+  let globalDispatches = 0;
+  setGlobalDispatcher(
+    new (class extends Dispatcher {
+      dispatch(options: Dispatcher.DispatchOptions, handler: Dispatcher.DispatchHandler) {
+        globalDispatches++;
+        return originalGlobal.dispatch(options, handler);
+      }
+    })(),
+  );
+  const sockets = new Set<import('node:net').Socket>();
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/plain' });
+    response.end('dedicated-dispatcher-ok');
+  });
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert(address && typeof address !== 'string');
+  try {
+    const response = await providerFetch(`http://127.0.0.1:${address.port}/health`);
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'dedicated-dispatcher-ok');
+    assert.equal(globalDispatches, 0);
+  } finally {
+    setGlobalDispatcher(originalGlobal);
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('HTTPS requests route through native fetch without injecting HTTP/1.1 connection: close', async () => {
+  const seen: Array<{ url: string; connectionHeader: string | null; customHeader: string | null }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    seen.push({
+      url,
+      connectionHeader: headers.get('connection'),
+      customHeader: headers.get('x-test'),
+    });
+    return new Response('data: ok\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }) as typeof fetch;
+
+  try {
+    const first = await providerFetch('https://generativelanguage.googleapis.com/v1beta/models/gemini:streamGenerateContent?alt=sse', {
+      method: 'POST',
+      headers: { 'x-test': 'preserved' },
+    });
+    assert.equal(await first.text(), 'data: ok\n\n');
+
+    const second = await providerFetch(new Request('https://example.com/sse', { method: 'POST', headers: { 'x-test': 'req' } }));
+    assert.equal(await second.text(), 'data: ok\n\n');
+
+    assert.deepEqual(seen, [
+      {
+        url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini:streamGenerateContent?alt=sse',
+        connectionHeader: null,
+        customHeader: 'preserved',
+      },
+      {
+        url: 'https://example.com/sse',
+        connectionHeader: null,
+        customHeader: 'req',
+      },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

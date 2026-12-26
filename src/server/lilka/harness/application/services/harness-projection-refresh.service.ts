@@ -21,6 +21,7 @@ import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
+import { isLilkaHeadless } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -119,6 +120,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   onApplicationBootstrap(): void {
     this.stopped = false;
+    if (isLilkaHeadless()) return;
     setTimeout(() => {
       if (this.stopped) return;
       void this.refresh().catch((error) => this.logger.warn(`Initial Harness refresh failed: ${this.message(error)}`));

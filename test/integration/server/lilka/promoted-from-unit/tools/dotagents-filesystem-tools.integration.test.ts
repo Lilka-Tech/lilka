@@ -24,19 +24,20 @@ it('runs the DotAgents filesystem tools end to end', async () => {
   try {
     expect(await run('file_write', { path: 'notes.txt', content: 'hello' }, root)).toContain('Successfully wrote');
     expect(await run('file_append', { path: 'notes.txt', content: '\nworld' }, root)).toContain('Appended');
-    expect(await run('file_read', { path: 'notes.txt' }, root)).toBe('hello\nworld');
+    expect(await run('file_read', { path: 'notes.txt' }, root)).toBe('[notes.txt: lines 1-2 of 2]\n1| hello\n2| world');
+    expect(await run('file_read', { path: 'notes.txt', lineNumbers: false }, root)).toBe('[notes.txt: lines 1-2 of 2]\nhello\nworld');
     expect(await run('file_line_count', { path: 'notes.txt' }, root)).toBe('Line count: 2');
-    expect(await run('file_read_range', { path: 'notes.txt', start: 2, end: 2 }, root)).toBe('world');
+    expect(await run('file_read_range', { path: 'notes.txt', start: 2, end: 2 }, root)).toBe('[notes.txt: lines 2-2 of 2]\n2| world');
     expect(await run('file_replace_text', { path: 'notes.txt', search: 'world', replace: 'lilka' }, root)).toContain('Replaced');
     expect(await readFile(join(root, 'notes.txt'), 'utf8')).toBe('hello\nlilka');
     expect(String(await run('dir_list', { path: '.' }, root))).toContain('notes.txt');
     await run('dir_create', { path: 'nested/deep' }, root);
     expect(String(await run('file_list', { path: 'nested' }, root))).toContain('deep');
     await run('file_copy', { from: 'notes.txt', to: 'nested/copy.txt' }, root);
-    expect(await run('file_read', { path: 'nested/copy.txt' }, root)).toBe('hello\nlilka');
+    expect(await run('file_read', { path: 'nested/copy.txt', lineNumbers: false }, root)).toBe('[nested/copy.txt: lines 1-2 of 2]\nhello\nlilka');
     await run('file_rename', { from: 'nested/copy.txt', to: 'nested/renamed.txt' }, root);
     await run('file_move', { from: 'nested/renamed.txt', to: 'moved.txt' }, root);
-    expect(await run('file_read', { path: 'moved.txt' }, root)).toBe('hello\nlilka');
+    expect(await run('file_read', { path: 'moved.txt', lineNumbers: false }, root)).toBe('[moved.txt: lines 1-2 of 2]\nhello\nlilka');
     await run('file_delete', { path: 'moved.txt' }, root);
     expect(String(await run('file_find', { pattern: 'notes', path: '.' }, root))).toContain('notes.txt');
     expect(String(await run('file_search', { query: 'lilka', path: '.' }, root))).toContain('notes.txt');

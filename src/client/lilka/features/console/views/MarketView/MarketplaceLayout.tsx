@@ -4,14 +4,13 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ProjectPickerDialog } from '@/client/lilka/components/molecules/ProjectPickerDialog';
-import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
-import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
+import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { MarketplaceCompactNavigation } from './MarketplaceCompactNavigation';
@@ -20,10 +19,19 @@ import styles from './MarketplaceEditorial.module.css';
 import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 import { dispatchMarketInstall } from './marketInstall.handler';
-import { countMarketplaceTypes, marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel, MARKETPLACE_TYPES } from './marketplaceTypes';
 import {
+  buildMarketplaceNavGroups,
+  countMarketplaceCategories,
+  isAppearanceType,
+  isMarketCategory,
+  marketplaceTypeIcon as kindIcon,
+  marketplaceTypeLabel as kindLabel,
+} from './marketplaceTypes';
+import {
+  filterMarketItemsByCategory,
+  filterMarketItemsByQuickFilter,
   filterMarketItemsBySearch,
-  filterMarketItemsByTab,
+  marketItemOrigin,
   marketplaceArtifactKey,
   sortMarketItems,
   toGitMarketplaceItems,
@@ -36,11 +44,7 @@ import {
   installPaidMarketplaceTool,
   readPendingMarketplaceInstall,
 } from './paidMarketplace.handler';
-import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
-
-// --- Category definitions for Column 1 ---
-
-type MarketCategory = 'discover' | ListingSummary['type'] | 'installed';
+import type { ListingSummary, MarketCategory, MarketItem, MarketProjectOption, MarketQuickFilter, MarketScopeKind, MarketSortId } from './types';
 
 type PaidListingRow = {
   id: string;
@@ -59,53 +63,52 @@ type PaidListingRow = {
 
 type MarketplaceSourceState = 'loading' | 'ready' | 'degraded';
 
-const MARKET_CATEGORIES: ContextNavItem[] = [
-  { id: 'discover', label: uiText('components.discover.61c735'), icon: 'Search' },
-  ...Object.entries(MARKETPLACE_TYPES).map(([id, meta]) => ({ id, label: meta.category, icon: meta.icon })),
-  { id: 'installed', label: uiText('components.installed.242117'), icon: 'Check' },
-];
-
-// --- Sort options ---
-
-const sortOptions: { id: MarketSortId; label: string }[] = [
+const SORT_OPTIONS: ReadonlyArray<{ id: 'recent' | 'name'; label: string }> = [
   { id: 'recent', label: uiText('components.newest.23ea5d') },
-  { id: 'trending', label: uiText('components.trending.5f8727') },
-  { id: 'famous', label: uiText('components.most.popular.40a7e0') },
+  { id: 'name', label: uiText('marketplace.sort.name') },
 ];
 
-// --- Helpers ---
+const QUICK_FILTER_OPTIONS: ReadonlyArray<{ id: MarketQuickFilter; label: string }> = [
+  { id: 'all', label: uiText('marketplace.filter.all') },
+  { id: 'official', label: uiText('marketplace.filter.official') },
+  { id: 'installed', label: uiText('marketplace.filter.installed') },
+];
 
 function collectMarketplaceIds(records: Array<{ marketplaceId?: unknown }> | undefined): Set<string> {
   return new Set((records ?? []).map((record) => record.marketplaceId).filter((value): value is string => typeof value === 'string' && value.length > 0));
 }
 
-function categoryToFilter(category: MarketCategory): MarketFilterId {
-  if (category === 'discover' || category === 'installed') return 'all';
-  return category;
+function supportsUserScope(item: MarketItem): boolean {
+  if (item.paidListingVersionId) return false;
+  return (
+    item.type === 'theme' ||
+    item.type === 'iconTheme' ||
+    item.type === 'skill' ||
+    item.type === 'tool' ||
+    item.type === 'toolPack' ||
+    item.type === 'plugin' ||
+    Boolean(item.officialHookPackSlug)
+  );
 }
 
-function categoryLabel(category: MarketCategory): string {
-  const found = MARKET_CATEGORIES.find((c) => c.id === category);
-  return found?.label ?? 'Marketplace';
-}
-
-function isMarketCategory(value: string | null | undefined): value is MarketCategory {
-  return Boolean(value && MARKET_CATEGORIES.some((item) => item.id === value));
-}
-
-// --- Main layout component ---
+// --- Main Layout ---
 
 export function MarketplaceLayout({ initialCategory }: { initialCategory?: string } = {}) {
   const { getAccessToken, isAuthenticated, isMockAuth } = useAuth();
   const navigate = useNavigate();
   const workspaceRef = useRef<HTMLDivElement>(null);
+
   const [category, setCategory] = useState<MarketCategory>(() => (isMarketCategory(initialCategory) ? initialCategory : 'discover'));
   useEffect(() => {
     if (isMarketCategory(initialCategory)) setCategory(initialCategory);
   }, [initialCategory]);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<MarketQuickFilter>('all');
   const [sort, setSort] = useState<MarketSortId>('recent');
   const [search, setSearch] = useState('');
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<MarketItem | null>(null);
   const [installationNotice, setInstallationNotice] = useState<string | null>(null);
@@ -118,10 +121,12 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
   const [revocationSourceState, setRevocationSourceState] = useState<MarketplaceSourceState>('loading');
   const [paidDetail, setPaidDetail] = useState<{ listingId: string; row: PaidListingRow; versions: PaidListingRow[] } | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<MarketItem | null>(null);
+  const [hookInstallAgent, setHookInstallAgent] = useState('');
 
   const utils = trpc.useUtils();
-  const filter = categoryToFilter(category);
+  const activeScope: MarketScopeKind = activeProjectId ? 'project' : 'user';
   const apiOrigin = useMemo(() => resolveApiRestOrigin(), []);
+
   const marketplaceRequest = useCallback(
     async (path: string, init?: RequestInit) => {
       const token = await getAccessToken();
@@ -182,6 +187,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
               marketplaceCatalogVersion: row.version,
               artifactRef: row.artifactRef,
               paidDigest: row.digest,
+              origin: 'community' as const,
               sourceLabel: uiText('components.lilka.marketplace.paid.72b841'),
               installable: true,
             })),
@@ -210,30 +216,27 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
   const installHookBundle = trpc.hookConfigurationRouter.installHookBundle.useMutation();
   const installOfficialHookPack = trpc.hookConfigurationRouter.installOfficialHookPack.useMutation();
   const deleteOfficialHookPack = trpc.hookConfigurationRouter.deleteDotAgentsHookPack.useMutation();
-  const officialHookPacksQuery = trpc.hookConfigurationRouter.listOfficialHookPacks.useQuery({ projectId: null }, { staleTime: 30_000 });
+  const officialHookPacksQuery = trpc.hookConfigurationRouter.listOfficialHookPacks.useQuery({ projectId: activeProjectId }, { staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const [hookInstallAgent, setHookInstallAgent] = useState('');
   const installationsQuery = trpc.marketplaceCatalogRouter.listMarketplaceInstallations.useQuery(undefined, { staleTime: 30_000 });
   const recordInstallation = trpc.marketplaceCatalogRouter.recordMarketplaceInstallation.useMutation();
   const forgetInstallation = trpc.marketplaceCatalogRouter.forgetMarketplaceInstallation.useMutation();
 
-  const localThemesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery(undefined, {
-    staleTime: 30_000,
-  });
-  const localIconsQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery(undefined, {
-    staleTime: 30_000,
-  });
-  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, {
-    staleTime: 30_000,
-  });
-  const activeIconQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, {
-    staleTime: 30_000,
-  });
+  const localThemesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery(undefined, { staleTime: 30_000 });
+  const localIconsQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery(undefined, { staleTime: 30_000 });
+  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { staleTime: 30_000 });
+  const activeIconQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, { staleTime: 30_000 });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
-  const projectIds = useMemo(() => (projectsQuery.data ?? []).map((project) => project.id), [projectsQuery.data]);
+  const projects: MarketProjectOption[] = useMemo(
+    () => (projectsQuery.data ?? []).map((project) => ({ id: project.id, name: project.name })),
+    [projectsQuery.data],
+  );
+  const projectIds = useMemo(() => projects.map((project) => project.id), [projects]);
+
   const globalCustomToolsQuery = trpc.customToolRouter.list.useQuery({ projectId: null }, { staleTime: 30_000 });
   const customToolQueries = trpc.useQueries((t) => projectIds.map((projectId) => t.customToolRouter.list({ projectId }, { staleTime: 30_000 })));
-  const officialPacksQuery = trpc.toolRouter.listOfficialPacks.useQuery({ projectId: null }, { staleTime: 30_000 });
+  const officialPacksQuery = trpc.toolRouter.listOfficialPacks.useQuery({ projectId: activeProjectId }, { staleTime: 30_000 });
+  const scopedToolsQuery = trpc.toolRouter.listScopedTools.useQuery({ projectId: activeProjectId }, { staleTime: 30_000 });
   const pluginsQuery = trpc.pluginRouter.listPlugins.useQuery(undefined, { staleTime: 30_000 });
 
   const invalidateLocalAppearance = () => {
@@ -341,46 +344,91 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     return () => controller.abort();
   }, [apiOrigin, applyRevocations, utils.customToolRouter.list]);
 
+  // --- Scope-aware local install state ---
+
   const localInstallState = useMemo(() => {
     const installedThemeMarketplaceIds = collectMarketplaceIds(localThemesQuery.data);
     const installedIconMarketplaceIds = collectMarketplaceIds(localIconsQuery.data);
-    const installedToolArtifacts = new Set<string>();
     const removalTargets = new Map<string, MarketItem['removalTarget']>();
+    const removalTargetsByScope: Record<MarketScopeKind, Map<string, MarketItem['removalTarget']>> = {
+      user: new Map(),
+      project: new Map(),
+    };
+
     for (const [kind, records] of [
       ['theme', localThemesQuery.data],
       ['iconTheme', localIconsQuery.data],
     ] as const) {
-      for (const record of records ?? [])
-        if (typeof record.marketplaceId === 'string' && typeof record.id === 'string')
+      for (const record of records ?? []) {
+        if (typeof record.marketplaceId === 'string' && typeof record.id === 'string') {
           removalTargets.set(`${kind}:${record.marketplaceId}`, { kind, id: record.id, marketplaceId: record.marketplaceId });
+        }
+      }
     }
+
     const installedArtifacts = new Set<string>();
+    const installedArtifactsByScope: Record<MarketScopeKind, Set<string>> = {
+      user: new Set(),
+      project: new Set(),
+    };
+
     for (const raw of installationsQuery.data ?? []) {
       const installation = raw as {
         catalog?: 'public' | 'paid';
         catalogId?: string;
         version?: string;
         digest?: string;
+        projectScope?: string;
       };
       if (installation.catalog && installation.catalogId && installation.version) {
-        installedArtifacts.add(marketplaceArtifactKey(installation.catalog, installation.catalogId, installation.version, installation.digest));
+        const key = marketplaceArtifactKey(installation.catalog, installation.catalogId, installation.version, installation.digest);
+        installedArtifacts.add(key);
+        const scopeVal = installation.projectScope ?? 'personal';
+        if (scopeVal === 'personal') {
+          installedArtifactsByScope.user.add(key);
+        } else if (activeProjectId && scopeVal === activeProjectId) {
+          installedArtifactsByScope.project.add(key);
+        }
       }
     }
-    const installedOfficialPackSlugs = new Set<string>();
+
+    const installedOfficialPackSlugsByScope: Record<MarketScopeKind, Set<string>> = {
+      user: new Set(),
+      project: new Set(),
+    };
     const officialPackRemovalTargets = new Map<string, MarketItem['removalTarget']>();
     for (const pack of officialPacksQuery.data ?? []) {
       if (pack.installedInUser) {
-        installedOfficialPackSlugs.add(pack.slug);
-        officialPackRemovalTargets.set(pack.slug, {
+        installedOfficialPackSlugsByScope.user.add(pack.slug);
+        const target: MarketItem['removalTarget'] = {
           kind: 'officialToolPack',
           packSlug: pack.slug,
           scope: 'user',
           projectId: null,
-        });
+        };
+        officialPackRemovalTargets.set(pack.slug, target);
+        removalTargetsByScope.user.set(`officialToolPack:${pack.slug}`, target);
       }
     }
-    const allCustomToolDatasets = [globalCustomToolsQuery.data, ...customToolQueries.map((query) => query.data)];
-    for (const rawResult of allCustomToolDatasets) {
+    if (activeProjectId) {
+      for (const pack of scopedToolsQuery.data?.packs ?? []) {
+        if (pack.scope === 'project') {
+          installedOfficialPackSlugsByScope.project.add(pack.slug);
+          removalTargetsByScope.project.set(`officialToolPack:${pack.slug}`, {
+            kind: 'officialToolPack',
+            packSlug: pack.slug,
+            scope: 'project',
+            projectId: activeProjectId,
+          });
+        }
+      }
+    }
+
+    const installedToolArtifactsByScope: Record<MarketScopeKind, Set<string>> = {
+      user: new Set(),
+      project: new Set(),
+    };
+    const ingestCustomToolDataset = (rawResult: unknown, targetScope: MarketScopeKind) => {
       const result = rawResult as
         | {
             tools?: Array<{ origin?: Record<string, unknown> | null; version?: string | null; ref?: string | null; projectId?: string | null }>;
@@ -392,26 +440,44 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         const catalog = record.origin?.catalog;
         const digest = record.origin?.digest;
         if ((catalog === 'public' || catalog === 'paid') && typeof listingId === 'string' && typeof record.version === 'string') {
-          installedToolArtifacts.add(marketplaceArtifactKey(catalog, listingId, record.version, typeof digest === 'string' ? digest : undefined));
           const key = marketplaceArtifactKey(catalog, listingId, record.version, typeof digest === 'string' ? digest : undefined);
+          installedToolArtifactsByScope[targetScope].add(key);
           if (record.ref) {
-            removalTargets.set(key, {
+            const target: MarketItem['removalTarget'] = {
               kind: (result?.packs ?? []).includes(record as never) ? 'toolPack' : 'tool',
               projectId: record.projectId ?? null,
               ref: record.ref,
-            });
+            };
+            removalTargets.set(key, target);
+            removalTargetsByScope[targetScope].set(key, target);
           }
         }
       }
+    };
+    ingestCustomToolDataset(globalCustomToolsQuery.data, 'user');
+    if (activeProjectId) {
+      const idx = projectIds.indexOf(activeProjectId);
+      if (idx >= 0) ingestCustomToolDataset(customToolQueries[idx]?.data, 'project');
     }
-    const installedPluginCatalogRefs = new Set<string>();
+
+    const installedPluginCatalogRefsByScope: Record<MarketScopeKind, Set<string>> = {
+      user: new Set(),
+      project: new Set(),
+    };
     for (const plugin of pluginsQuery.data ?? []) {
       if (plugin.provenance.startsWith('marketplace:')) {
         const catalogRef = plugin.provenance.slice('marketplace:'.length);
-        installedPluginCatalogRefs.add(catalogRef);
-        removalTargets.set(`plugin:${catalogRef}`, { kind: 'plugin', pluginId: plugin.id });
+        const target: MarketItem['removalTarget'] = { kind: 'plugin', pluginId: plugin.id };
+        if (plugin.scope === 'personal') {
+          installedPluginCatalogRefsByScope.user.add(catalogRef);
+          removalTargetsByScope.user.set(`plugin:${catalogRef}`, target);
+        } else if (activeProjectId && plugin.projectId === activeProjectId) {
+          installedPluginCatalogRefsByScope.project.add(catalogRef);
+          removalTargetsByScope.project.set(`plugin:${catalogRef}`, target);
+        }
       }
     }
+
     return {
       installedSkillRefs: new Set<string>(),
       installedThemeMarketplaceIds,
@@ -425,65 +491,80 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         typeof activeThemeQuery.data?.marketplaceId === 'string' && activeThemeQuery.data.marketplaceId.length > 0 ? activeThemeQuery.data.marketplaceId : null,
       activeIconMarketplaceId:
         typeof activeIconQuery.data?.marketplaceId === 'string' && activeIconQuery.data.marketplaceId.length > 0 ? activeIconQuery.data.marketplaceId : null,
-      installedToolArtifacts,
-      installedOfficialPackSlugs,
+      installedToolArtifacts: installedToolArtifactsByScope[activeScope],
+      installedOfficialPackSlugs: installedOfficialPackSlugsByScope[activeScope],
       officialPackRemovalTargets,
-      installedPluginCatalogRefs,
+      installedPluginCatalogRefs: installedPluginCatalogRefsByScope[activeScope],
       removalTargets,
       installedArtifacts,
+      activeScope,
+      installedArtifactsByScope,
+      installedToolArtifactsByScope,
+      installedOfficialPackSlugsByScope,
+      installedPluginCatalogRefsByScope,
+      removalTargetsByScope,
     };
   }, [
     activeIconQuery.data?.marketplaceId,
+    activeProjectId,
+    activeScope,
     activeThemeQuery.data?.marketplaceId,
     customToolQueries,
     globalCustomToolsQuery.data,
-    officialPacksQuery.data,
+    installationsQuery.data,
     localIconsQuery.data,
     localThemesQuery.data,
+    officialPacksQuery.data,
     pluginsQuery.data,
-    installationsQuery.data,
+    projectIds,
+    scopedToolsQuery.data,
   ]);
 
-  const officialHookPackItems = useMemo(() => toOfficialHookPackItems(officialHookPacksQuery.data ?? []), [officialHookPacksQuery.data]);
+  const officialHookPackItems = useMemo(
+    () => toOfficialHookPackItems(officialHookPacksQuery.data ?? [], activeProjectId ? { kind: 'project', projectId: activeProjectId } : { kind: 'user' }),
+    [activeProjectId, officialHookPacksQuery.data],
+  );
+
+  const allCatalogItems: MarketItem[] = useMemo(() => {
+    const scopeKey = activeScope;
+    const paidMapped = paidItems.map((item) => {
+      const listingKey = marketplaceArtifactKey('paid', item.paidListingVersionId ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest);
+      const refKey = marketplaceArtifactKey('paid', item.artifactRef ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest);
+      const userInstalled =
+        localInstallState.installedToolArtifactsByScope.user.has(listingKey) || localInstallState.installedArtifactsByScope.user.has(refKey);
+      const projectInstalled =
+        localInstallState.installedToolArtifactsByScope.project.has(listingKey) || localInstallState.installedArtifactsByScope.project.has(refKey);
+      const installedScopes: MarketScopeKind[] = [];
+      if (userInstalled) installedScopes.push('user');
+      if (projectInstalled) installedScopes.push('project');
+      const activeArtifacts = localInstallState.installedArtifactsByScope[scopeKey];
+      return {
+        ...item,
+        installed: scopeKey === 'project' ? projectInstalled : userInstalled,
+        installedScopes,
+        versionChangeAvailable: [...activeArtifacts].some((key) => key.startsWith(`paid:${item.artifactRef ?? ''}@`) && key !== refKey),
+        removalTarget: localInstallState.removalTargetsByScope[scopeKey].get(listingKey),
+      };
+    });
+
+    return [...officialHookPackItems, ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState), ...paidMapped];
+  }, [activeScope, catalogQuery.data, localInstallState, officialHookPackItems, paidItems]);
 
   const items: MarketItem[] = useMemo(() => {
-    const allItems = sortMarketItems(
-      filterMarketItemsByTab(
-        [
-          ...officialHookPackItems,
-          ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
-          ...paidItems.map((item) => ({
-            ...item,
-            installed:
-              localInstallState.installedToolArtifacts.has(
-                marketplaceArtifactKey('paid', item.paidListingVersionId ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-              ) ||
-              localInstallState.installedArtifacts.has(
-                marketplaceArtifactKey('paid', item.artifactRef ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-              ),
-            versionChangeAvailable: [...localInstallState.installedArtifacts].some(
-              (key) =>
-                key.startsWith(`paid:${item.artifactRef ?? ''}@`) &&
-                key !== marketplaceArtifactKey('paid', item.artifactRef ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-            ),
-            removalTarget: localInstallState.removalTargets.get(
-              marketplaceArtifactKey('paid', item.paidListingVersionId ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-            ),
-          })),
-        ],
-        filter,
-      ),
-      sort,
-    );
+    const byCategory = filterMarketItemsByCategory(allCatalogItems, category, activeScope);
+    const byQuickFilter = filterMarketItemsByQuickFilter(byCategory, quickFilter, activeScope);
+    const bySearch = filterMarketItemsBySearch(byQuickFilter, search);
+    return sortMarketItems(bySearch, sort);
+  }, [activeScope, allCatalogItems, category, quickFilter, search, sort]);
 
-    // Apply category-specific secondary filtering
-    const searched = filterMarketItemsBySearch(allItems, search);
-    if (category === 'installed') return searched.filter((i) => i.installed || i.active);
-    return searched;
-  }, [catalogQuery.data, category, filter, localInstallState, officialHookPackItems, paidItems, search, sort]);
+  // Auto-select first curated/visible item so Inspector is never a dead empty screen
+  const effectiveSelectedId = useMemo(() => {
+    if (selectedId && items.some((candidate) => candidate.id === selectedId)) return selectedId;
+    return items[0]?.id ?? null;
+  }, [items, selectedId]);
 
   const selectedItem = useMemo(() => {
-    const item = items.find((candidate) => candidate.id === selectedId) ?? null;
+    const item = items.find((candidate) => candidate.id === effectiveSelectedId) ?? null;
     if (!item?.paidListingVersionId || paidDetail?.listingId !== item.paidListingVersionId) return item;
     return {
       ...item,
@@ -497,10 +578,10 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         availableVersions: paidDetail.versions.map((version) => version.version),
       },
     };
-  }, [items, paidDetail, selectedId]);
+  }, [effectiveSelectedId, items, paidDetail]);
 
   useEffect(() => {
-    const item = items.find((candidate) => candidate.id === selectedId);
+    const item = items.find((candidate) => candidate.id === effectiveSelectedId);
     if (!item?.paidListingVersionId || !item.artifactRef) {
       setPaidDetail(null);
       return;
@@ -523,9 +604,9 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         if (!(error instanceof DOMException && error.name === 'AbortError')) console.warn('Paid Marketplace detail is unavailable', error);
       });
     return () => controller.abort();
-  }, [apiOrigin, items, selectedId]);
+  }, [apiOrigin, effectiveSelectedId, items]);
 
-  // --- Catalog query status ---
+  // --- Catalog status ---
 
   const isLoading = catalogQuery.isLoading;
   const hasBlockingLoadError = catalogQuery.isError && !catalogQuery.data?.length && !paidItems.length;
@@ -546,71 +627,16 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     void catalogQuery.refetch();
   };
 
-  // --- Counts for categories ---
+  // --- Sidebar grouped navigation (zero counts omitted) ---
 
-  const categoryCounts = useMemo(() => {
-    const allItems = [
-      ...officialHookPackItems,
-      ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
+  const categoryCounts = useMemo(() => countMarketplaceCategories(allCatalogItems, activeScope), [activeScope, allCatalogItems]);
+  const navGroups = useMemo(() => buildMarketplaceNavGroups(categoryCounts), [categoryCounts]);
 
-      ...paidItems.map((item) => ({
-        ...item,
-        installed:
-          localInstallState.installedToolArtifacts.has(
-            marketplaceArtifactKey('paid', item.paidListingVersionId ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-          ) ||
-          localInstallState.installedArtifacts.has(
-            marketplaceArtifactKey('paid', item.artifactRef ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-          ),
-        versionChangeAvailable: [...localInstallState.installedArtifacts].some(
-          (key) =>
-            key.startsWith(`paid:${item.artifactRef ?? ''}@`) &&
-            key !== marketplaceArtifactKey('paid', item.artifactRef ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-        ),
-        removalTarget: localInstallState.removalTargets.get(
-          marketplaceArtifactKey('paid', item.paidListingVersionId ?? '', item.marketplaceCatalogVersion ?? '', item.paidDigest),
-        ),
-      })),
-    ];
-
-    return countMarketplaceTypes(allItems);
-  }, [catalogQuery.data, localInstallState, officialHookPackItems, paidItems]);
-
-  const categoriesWithCounts = useMemo(
-    () =>
-      MARKET_CATEGORIES.map((c) => ({
-        ...c,
-        count: categoryCounts[c.id as MarketCategory],
-      })),
-    [categoryCounts],
-  );
-
-  // --- Install handlers ---
+  // --- Install & Removal handlers ---
 
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
     setPreviewItem(item);
-  };
-
-  const handleInstall = (item: ListingSummary) => {
-    setInstallError(null);
-    const marketItem = item as MarketItem;
-    if (installingItemId && installingItemId !== marketItem.id) return;
-
-    if (
-      (marketItem.type === 'agent' ||
-        marketItem.type === 'line' ||
-        marketItem.type === 'tool' ||
-        marketItem.type === 'toolPack' ||
-        marketItem.type === 'plugin' ||
-        marketItem.type === 'hook') &&
-      (marketItem.marketplaceCatalogId || marketItem.paidListingVersionId || marketItem.officialPackSlug || marketItem.officialHookPackSlug)
-    ) {
-      setPendingInstallItem(marketItem);
-      return;
-    }
-
-    executeInstall(marketItem);
   };
 
   const executeInstall = (marketItem: MarketItem, projectId?: string | null) => {
@@ -622,9 +648,6 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         setInstallingItemId(null);
         return;
       }
-      // Paid items stay visible while signed out; the login check is deferred to
-      // the moment of purchase. Persist the intent, then redirect to /login and
-      // resume automatically once authenticated (see the resume effect below).
       if (!isAuthenticated && !isMockAuth) {
         beginLoginGatedPurchase({ listingId: marketItem.paidListingVersionId, projectId });
         setInstallingItemId(null);
@@ -745,13 +768,40 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       });
   };
 
+  const handleInstall = (item: ListingSummary) => {
+    setInstallError(null);
+    const marketItem = item as MarketItem;
+    if (installingItemId && installingItemId !== marketItem.id) return;
+
+    if (isAppearanceType(marketItem.type)) {
+      executeInstall(marketItem);
+      return;
+    }
+
+    // If a project scope is explicitly active, install straight into that project
+    if (activeProjectId) {
+      executeInstall(marketItem, activeProjectId);
+      return;
+    }
+
+    // User scope (~/.agents/) is active: install directly when supported, or ask for a project when project-scoped
+    if (supportsUserScope(marketItem)) {
+      executeInstall(marketItem, null);
+      return;
+    }
+
+    setPendingInstallItem(marketItem);
+  };
+
   const handleProjectPickerSelect = (projectId: string) => {
     if (!pendingInstallItem) return;
+    setActiveProjectId(projectId);
     executeInstall(pendingInstallItem, projectId);
   };
 
   const handleProjectPickerSelectGlobal = () => {
     if (!pendingInstallItem) return;
+    setActiveProjectId(null);
     executeInstall(pendingInstallItem, null);
   };
 
@@ -798,7 +848,6 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         utils.toolGroupRouter.queryToolGroups.invalidate(),
         utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate(),
       ]);
-      setSelectedId(null);
       setPendingRemoval(null);
     } catch (error) {
       setInstallError(error instanceof Error ? error.message : uiText('console.could.not.remove.the.item.387ff6'));
@@ -815,9 +864,6 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     if (!pending || installingItemId) return;
 
     const isCheckoutSuccess = new URL(window.location.href).searchParams.get('marketplaceCheckout') === 'success';
-    // Two resume triggers share the same pending intent:
-    //  - returning from Stripe checkout (marketplaceCheckout=success), and
-    //  - returning authenticated after a login-gated purchase.
     if (!isCheckoutSuccess && !isAuthenticated && !isMockAuth) return;
 
     const item = paidItems.find((candidate) => candidate.paidListingVersionId === pending.listingId);
@@ -828,9 +874,6 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       cleanUrl.searchParams.delete('marketplaceCheckout');
       window.history.replaceState({}, '', cleanUrl);
     } else {
-      // Login-gated resume: the pending intent is re-persisted by the paid flow
-      // if another purchase step (checkout) is still needed, so clear it now to
-      // avoid a loop and let executeInstall re-drive the flow.
       clearPendingMarketplaceInstall();
     }
     executeInstall(item, pending.projectId);
@@ -846,67 +889,107 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     installOfficialHookPack.isPending ||
     importPackage.isPending;
 
+  const isAppearanceCategory = category === 'theme' || category === 'iconTheme';
+  const selectCategory = (id: string) => {
+    if (!isMarketCategory(id)) return;
+    setCategory(id);
+    setSelectedId(null);
+    setMobileDetailOpen(false);
+    setInstallError(null);
+  };
+
   return (
-    <div ref={workspaceRef} className={styles.workspace} data-marketplace-selection={selectedItem ? 'true' : 'false'}>
+    <div
+      ref={workspaceRef}
+      className={styles.workspace}
+      data-marketplace-selection={selectedItem ? 'true' : 'false'}
+      data-marketplace-mobile-detail={mobileDetailOpen ? 'true' : 'false'}
+    >
       <WorkspaceShell responsiveCss="" surface="marketplace">
         <MarketplaceCompactNavigation
-          categories={categoriesWithCounts}
+          groups={navGroups}
           category={category}
-          selected={Boolean(selectedItem)}
-          onCategoryChange={(id) => {
-            setCategory(id as MarketCategory);
-            setSelectedId(null);
-          }}
+          selected={mobileDetailOpen && Boolean(selectedItem)}
+          onCategoryChange={selectCategory}
           onBack={() => {
-            setSelectedId(null);
-            requestAnimationFrame(() => workspaceRef.current?.querySelector<HTMLInputElement>('[data-resource-explorer] input')?.focus());
+            setMobileDetailOpen(false);
+            requestAnimationFrame(() => workspaceRef.current?.querySelector<HTMLInputElement>('[data-marketplace-search]')?.focus());
           }}
           notice={installationNotice}
           error={installError}
           busy={isInstalling}
         />
+
         <ContextNav
-          items={categoriesWithCounts}
+          groups={navGroups}
           activeId={category}
-          onSelect={(id) => {
-            setCategory(id as MarketCategory);
-            setSelectedId(null);
-          }}
+          onSelect={selectCategory}
           ariaLabel={uiText('components.marketplace.categories.d34a5b')}
           variant="explorer"
         />
-        <MarketplaceExplorer
-          items={items}
-          selectedId={selectedId}
-          isLoading={isLoading}
-          isPaidLoading={paidSourceState === 'loading'}
-          hasError={hasBlockingLoadError}
-          sort={sort}
-          onSortChange={setSort}
-          search={search}
-          onSearchChange={setSearch}
-          onSelect={(id) => {
-            setSelectedId(id);
-            setInstallError(null);
-          }}
-          onPublish={() => setPublishOpen(true)}
-          onReload={reloadCatalog}
-          sourceWarnings={sourceWarnings}
-        />
-        <div className={styles.contentPane}>
-          <MarketplaceContentArea
-            installationNotice={installationNotice}
-            selectedItem={selectedItem}
-            category={category}
-            isInstalling={isInstalling}
-            installError={installError}
-            onInstall={handleInstall}
-            onRemove={setPendingRemoval}
-            onPreview={handlePreview}
+
+        <div className={styles.mainStage}>
+          <MarketplaceTopBar
+            search={search}
+            onSearchChange={setSearch}
+            quickFilter={quickFilter}
+            onQuickFilterChange={setQuickFilter}
+            sort={sort}
+            onSortChange={setSort}
+            activeProjectId={activeProjectId}
+            onScopeChange={setActiveProjectId}
+            projects={projects}
+            showScopeSelector={!isAppearanceCategory}
             onPublish={() => setPublishOpen(true)}
           />
+
+          {/* 2-Zone Body: Compact Catalog List (left) + Inspector (right) */}
+          <div className={styles.twoZoneBody}>
+            <MarketplaceExplorer
+              items={items}
+              selectedId={effectiveSelectedId}
+              category={category}
+              quickFilter={quickFilter}
+              isLoading={isLoading}
+              isPaidLoading={paidSourceState === 'loading'}
+              hasError={hasBlockingLoadError}
+              search={search}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setMobileDetailOpen(true);
+                setInstallError(null);
+              }}
+              onClearFilters={() => {
+                setSearch('');
+                setQuickFilter('all');
+              }}
+              onBrowseDiscover={() => selectCategory('discover')}
+              onOpenConsoleMcp={() => navigate(projectsHubPath('console', 'mcp'))}
+              onReload={reloadCatalog}
+              sourceWarnings={sourceWarnings}
+            />
+
+            <MarketplaceContentArea
+              installationNotice={installationNotice}
+              selectedItem={selectedItem}
+              category={category}
+              isInstalling={isInstalling}
+              installError={installError}
+              activeScope={activeScope}
+              activeProjectId={activeProjectId}
+              projects={projects}
+              onScopeChange={setActiveProjectId}
+              hookInstallAgent={hookInstallAgent}
+              onHookInstallAgentChange={setHookInstallAgent}
+              agents={agentsQuery.data ?? []}
+              onInstall={handleInstall}
+              onRemove={setPendingRemoval}
+              onPreview={handlePreview}
+            />
+          </div>
         </div>
-        {/* Dialogs — preserved from original */}
+
+        {/* Dialogs */}
         {publishOpen && <MarketplacePublishDialog onClose={() => setPublishOpen(false)} onPublished={() => undefined} />}
         {previewItem && (
           <MarketplacePreviewDialog
@@ -926,13 +1009,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
           <ProjectPickerDialog
             title={uiText('console.install.in.project.8c8001')}
             description={uiText('console.select.the.project.where.you.want.to.install.df7aa7', { value0: pendingInstallItem.title })}
-            allowGlobal={
-              !pendingInstallItem.paidListingVersionId &&
-              (pendingInstallItem.type === 'tool' ||
-                pendingInstallItem.type === 'toolPack' ||
-                pendingInstallItem.type === 'plugin' ||
-                Boolean(pendingInstallItem.officialHookPackSlug))
-            }
+            allowGlobal={supportsUserScope(pendingInstallItem)}
             globalLabel={
               pendingInstallItem.type === 'plugin'
                 ? 'Global (~/.agents/plugins)'
@@ -940,30 +1017,11 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
                   ? 'Global (~/.agents/hooks)'
                   : 'Global (~/.agents/tools)'
             }
-            globalDescription="Disponível em todos os projetos, editável diretamente em ~/.agents/"
+            globalDescription={uiText('marketplace.scope.precedence')}
             onSelectGlobal={handleProjectPickerSelectGlobal}
             onSelect={handleProjectPickerSelect}
             onClose={() => setPendingInstallItem(null)}
             isPending={Boolean(installingItemId)}
-            extra={
-              pendingInstallItem.type === 'hook' ? (
-                <label style={{ display: 'grid', gap: 6, marginTop: 12 }}>
-                  <span style={{ fontSize: 12, opacity: 0.7 }}>{uiText('marketplace.hooks.bindAgentOptional')}</span>
-                  <select
-                    value={hookInstallAgent}
-                    onChange={(event) => setHookInstallAgent(event.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)', color: 'inherit' }}
-                  >
-                    <option value="">{uiText('marketplace.hooks.projectScope')}</option>
-                    {(agentsQuery.data ?? []).map((agent) => (
-                      <option key={agent.id} value={agent.name}>
-                        {agent.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : undefined
-            }
           />
         )}
         <ConfirmDialog
@@ -994,20 +1052,122 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
   );
 }
 
-// --- Column 2: Explorer ---
+// --- Top Bar ---
 
-interface MarketplaceExplorerProps {
+export interface MarketplaceTopBarProps {
+  search: string;
+  onSearchChange: (value: string) => void;
+  quickFilter: MarketQuickFilter;
+  onQuickFilterChange: (filter: MarketQuickFilter) => void;
+  sort: MarketSortId;
+  onSortChange: (sort: MarketSortId) => void;
+  activeProjectId: string | null;
+  onScopeChange: (projectId: string | null) => void;
+  projects: readonly MarketProjectOption[];
+  showScopeSelector?: boolean;
+  onPublish: () => void;
+}
+
+export function MarketplaceTopBar({
+  search,
+  onSearchChange,
+  quickFilter,
+  onQuickFilterChange,
+  sort,
+  onSortChange,
+  activeProjectId,
+  onScopeChange,
+  projects,
+  showScopeSelector = true,
+  onPublish,
+}: MarketplaceTopBarProps) {
+  return (
+    <header className={styles.topBar}>
+      <div className={styles.searchField}>
+        <span className={styles.searchIcon} aria-hidden="true">
+          <Icon name="Search" size="sm" />
+        </span>
+        <input
+          type="search"
+          data-marketplace-search
+          className={styles.searchInput}
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder={uiText('marketplace.searchPlaceholder')}
+          aria-label={uiText('marketplace.searchPlaceholder')}
+        />
+      </div>
+
+      <fieldset className={styles.quickFilters} aria-label={uiText('marketplace.filter.label')}>
+        {QUICK_FILTER_OPTIONS.map((opt) => {
+          const isActive = quickFilter === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => onQuickFilterChange(opt.id)}
+              className={`${styles.quickFilterButton}${isActive ? ` ${styles.quickFilterButtonActive}` : ''}`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </fieldset>
+
+      <div className={styles.topBarRight}>
+        {showScopeSelector && (
+          <select
+            className={`lk-select lk-control-compact ${styles.compactSelect} ${styles.scopeSelect}`}
+            value={activeProjectId ?? '__user__'}
+            onChange={(event) => onScopeChange(event.target.value === '__user__' ? null : event.target.value)}
+            aria-label={uiText('marketplace.scope.label')}
+          >
+            <option value="__user__">{uiText('marketplace.scope.user')}</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {uiText('marketplace.scope.project', { name: project.name })}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <select
+          className={`lk-select lk-control-compact ${styles.compactSelect}`}
+          value={sort === 'name' ? 'name' : 'recent'}
+          onChange={(event) => onSortChange(event.target.value as MarketSortId)}
+          aria-label={uiText('components.sort.marketplace.98ec4f')}
+        >
+          {SORT_OPTIONS.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+
+        <Button variant="ghost" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onPublish} className={styles.publishButton}>
+          {uiText('components.publish.9df643')}
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+// --- Zone 1 (Left): Compact Catalog List ---
+
+export interface MarketplaceExplorerProps {
   items: MarketItem[];
   selectedId: string | null;
+  category?: MarketCategory;
+  quickFilter?: MarketQuickFilter;
   isLoading: boolean;
   isPaidLoading?: boolean;
   hasError: boolean;
-  sort: MarketSortId;
-  onSortChange: (sort: MarketSortId) => void;
   search: string;
-  onSearchChange: (value: string) => void;
   onSelect: (id: string) => void;
-  onPublish: () => void;
+  onClearFilters?: () => void;
+  onBrowseDiscover?: () => void;
+  onOpenConsoleMcp?: () => void;
   onReload: () => void;
   sourceWarnings: string[];
 }
@@ -1015,49 +1175,23 @@ interface MarketplaceExplorerProps {
 export function MarketplaceExplorer({
   items,
   selectedId,
+  category = 'discover',
+  quickFilter = 'all',
   isLoading,
   isPaidLoading = false,
   hasError,
-  sort,
-  onSortChange,
   search,
-  onSearchChange,
   onSelect,
-  onPublish,
+  onClearFilters,
+  onBrowseDiscover,
+  onOpenConsoleMcp,
   onReload,
   sourceWarnings,
 }: MarketplaceExplorerProps) {
-  const explorerControls = (
-    <div className={styles.explorerControls}>
-      <select
-        className={`lk-select lk-control-compact ${styles.sortSelect}`}
-        value={sort}
-        onChange={(e) => onSortChange(e.target.value as MarketSortId)}
-        aria-label={uiText('components.sort.marketplace.98ec4f')}
-      >
-        {sortOptions.map((opt) => (
-          <option key={opt.id} value={opt.id}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-      <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onPublish} className={styles.publishButton}>
-        {uiText('components.publish.9df643')}
-      </Button>
-    </div>
-  );
+  const hasFilters = Boolean(search.trim()) || quickFilter !== 'all';
 
   return (
-    <ResourceExplorer
-      title={uiText('console.catalog.d92b81')}
-      icon="Market"
-      count={items.length}
-      search={search}
-      onSearchChange={onSearchChange}
-      searchPlaceholder={uiText('console.search.packages.bc7ebe')}
-      controls={explorerControls}
-      variant="editorial"
-    >
+    <section className={styles.catalogZone} data-resource-explorer aria-label={uiText('marketplace.list.ariaLabel')}>
       {isPaidLoading && (
         <div className={styles.catalogNoticeRow}>
           <InlineStatus icon="Refresh" compact role="status">
@@ -1065,6 +1199,7 @@ export function MarketplaceExplorer({
           </InlineStatus>
         </div>
       )}
+
       {sourceWarnings.length > 0 && (
         <details className={styles.catalogNoticeRow}>
           <summary>
@@ -1082,6 +1217,7 @@ export function MarketplaceExplorer({
           )}
         </details>
       )}
+
       {isLoading && (
         <div className={styles.catalogLoading}>
           <InlineStatus icon="Refresh" compact role="status">
@@ -1089,6 +1225,7 @@ export function MarketplaceExplorer({
           </InlineStatus>
         </div>
       )}
+
       {hasError && (
         <EmptyState
           icon="Market"
@@ -1099,57 +1236,106 @@ export function MarketplaceExplorer({
           actions={[{ label: uiText('components.reload.3a7708'), variant: 'primary', onClick: onReload }]}
         />
       )}
-      {!hasError &&
-        items.map((item) => (
-          <ResourceListItem
-            key={item.id}
-            id={item.id}
-            name={item.title}
-            description={`${kindLabel(item.type)} · ${item.sellerName?.trim() || 'Marketplace'} · ${item.downloadCount} inst.`}
-            isActive={item.id === selectedId}
-            onSelect={onSelect}
-            icon={kindIcon(item.type)}
-            badges={[
-              ...(item.active ? [uiText('components.active.8263fd')] : item.installed ? [uiText('components.installed.256806')] : []),
-              ...item.tags.slice(0, 1),
-            ]}
-            badge={
-              item.active ? uiText('components.active.8263fd') : item.installed ? uiText('components.installed.256806') : (item.sourceLabel ?? item.tags[0])
-            }
-            variant="editorial"
-          />
-        ))}
-      {!isLoading && !hasError && items.length === 0 && (
-        <EmptyState
-          icon="Market"
-          title={search ? uiText('code.no.results.44deb7') : uiText('console.no.published.items.39f5ac')}
-          description={search ? uiText('components.adjust.the.search.or.clear.the.filter.165b85') : uiText('console.publish.a.package.to.get.started.bc9beb')}
-          density="panel"
-          actions={[
-            {
-              label: uiText('components.publish.package.34b3e1'),
-              variant: 'primary',
-              onClick: onPublish,
-            },
-          ]}
-        />
+
+      {!hasError && items.length > 0 && (
+        <div className={styles.catalogList}>
+          {items.map((item) => {
+            const isSelected = item.id === selectedId;
+            const origin = marketItemOrigin(item);
+            const originLabel = origin === 'official' ? uiText('marketplace.origin.official') : uiText('marketplace.origin.community');
+            const statusText = item.active ? uiText('components.active.8263fd') : item.installed ? uiText('components.installed.256806') : null;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(item.id)}
+                className={`${styles.catalogItem}${isSelected ? ` ${styles.catalogItemActive}` : ''}`}
+              >
+                <span className={styles.catalogItemIcon} aria-hidden="true">
+                  <Icon name={kindIcon(item.type)} size="sm" />
+                </span>
+                <span className={styles.catalogItemBody}>
+                  <span className={styles.catalogItemHead}>
+                    <span className={styles.catalogItemTitle} title={item.title}>
+                      {item.title}
+                    </span>
+                    {statusText && <span className={styles.catalogItemStatus}>{statusText}</span>}
+                  </span>
+                  <span className={styles.catalogItemMeta}>
+                    <span>{kindLabel(item.type)}</span>
+                    <span className={styles.catalogItemMetaSep} aria-hidden="true">
+                      ·
+                    </span>
+                    <span>{originLabel}</span>
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       )}
-    </ResourceExplorer>
+
+      {!isLoading && !hasError && items.length === 0 && (
+        <div className={styles.catalogEmpty}>
+          <h3 className={styles.catalogEmptyTitle}>
+            {hasFilters
+              ? uiText('marketplace.empty.filteredTitle')
+              : category === 'installed'
+                ? uiText('marketplace.empty.installedTitle')
+                : category === 'mcp'
+                  ? uiText('marketplace.empty.mcpTitle')
+                  : uiText('marketplace.empty.categoryTitle')}
+          </h3>
+          <p className={styles.catalogEmptyDescription}>
+            {hasFilters
+              ? uiText('marketplace.empty.filteredDescription')
+              : category === 'installed'
+                ? uiText('marketplace.empty.installedDescription')
+                : category === 'mcp'
+                  ? uiText('marketplace.empty.mcpDescription')
+                  : uiText('marketplace.empty.categoryDescription')}
+          </p>
+          {hasFilters && onClearFilters && (
+            <Button size="sm" variant="ghost" onClick={onClearFilters}>
+              {uiText('marketplace.empty.clearFilters')}
+            </Button>
+          )}
+          {!hasFilters && category === 'installed' && onBrowseDiscover && (
+            <Button size="sm" variant="ghost" onClick={onBrowseDiscover}>
+              {uiText('marketplace.empty.browseDiscover')}
+            </Button>
+          )}
+          {!hasFilters && category === 'mcp' && onOpenConsoleMcp && (
+            <Button size="sm" variant="ghost" onClick={onOpenConsoleMcp}>
+              {uiText('marketplace.empty.openConsoleMcp')}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
-// --- Column 3: Content Area ---
+// --- Zone 2 (Right): Inspector Area ---
 
-interface MarketplaceContentAreaProps {
+export interface MarketplaceContentAreaProps {
   selectedItem: MarketItem | null;
   category: MarketCategory;
   isInstalling: boolean;
   installationNotice?: string | null;
   installError: string | null;
+  activeScope?: MarketScopeKind;
+  activeProjectId?: string | null;
+  projects?: readonly MarketProjectOption[];
+  onScopeChange?: (projectId: string | null) => void;
+  hookInstallAgent?: string;
+  onHookInstallAgentChange?: (agentName: string) => void;
+  agents?: ReadonlyArray<{ id: string; name: string }>;
   onInstall: (item: MarketItem) => void;
   onRemove: (item: MarketItem) => void;
   onPreview: (item: MarketItem) => void;
-  onPublish: () => void;
 }
 
 export function MarketplaceContentArea({
@@ -1158,81 +1344,61 @@ export function MarketplaceContentArea({
   isInstalling,
   installError,
   installationNotice,
+  activeScope = 'user',
+  activeProjectId = null,
+  projects = [],
+  onScopeChange,
+  hookInstallAgent = '',
+  onHookInstallAgentChange,
+  agents = [],
   onInstall,
   onRemove,
   onPreview,
-  onPublish,
 }: MarketplaceContentAreaProps) {
-  if (!selectedItem) {
-    return (
-      <ContentShell
-        breadcrumbs={['Marketplace', categoryLabel(category)]}
-        title="Marketplace"
-        description={uiText('console.find.review.and.install.catalog.packages.4d183a')}
-        icon="Market"
-        variant="editorial"
-      >
-        {installationNotice && <p role="status">{installationNotice}</p>}
-        <EmptyState
-          icon="Market"
-          title={uiText('console.no.package.selected.793fb2')}
-          description={uiText('console.select.an.item.to.see.details.a.preview.and.8ceb99')}
-          density="fill"
-          actions={[
-            {
-              label: uiText('components.publish.package.34b3e1'),
-              variant: 'primary',
-              onClick: onPublish,
-            },
-          ]}
-        />
-      </ContentShell>
-    );
-  }
-
   return (
-    <ContentShell
-      breadcrumbs={['Marketplace', categoryLabel(category), selectedItem.title]}
-      title={selectedItem.title}
-      description={`${kindLabel(selectedItem.type)} · ${selectedItem.sellerName?.trim() || 'Marketplace'}`}
-      icon={kindIcon(selectedItem.type)}
-      variant="editorial"
-      headerActions={
-        selectedItem.installed && selectedItem.removalTarget && !selectedItem.versionChangeAvailable ? (
-          <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => onRemove(selectedItem)} className={styles.dangerText}>
-            {uiText('chat.remove.4bd4ea')}
-          </Button>
+    <section className={styles.inspectorZone} aria-label={uiText('marketplace.inspector.ariaLabel')}>
+      <div className={styles.inspectorInner}>
+        {installationNotice && (
+          <p role="status" className={styles.noticeBanner}>
+            {installationNotice}
+          </p>
+        )}
+
+        {selectedItem ? (
+          <MarketplaceDetailPanel
+            item={selectedItem}
+            isInstalling={isInstalling}
+            installError={installError}
+            onPreview={onPreview}
+            onInstall={onInstall}
+            onRemove={onRemove}
+            activeScope={activeScope}
+            activeProjectId={activeProjectId}
+            projects={projects}
+            onScopeChange={onScopeChange}
+            hookInstallAgent={hookInstallAgent}
+            onHookInstallAgentChange={onHookInstallAgentChange}
+            agents={agents}
+          />
         ) : (
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Icon name="Download" size="sm" />}
-            onClick={() => onInstall(selectedItem)}
-            disabled={
-              isInstalling ||
-              selectedItem.active === true ||
-              (selectedItem.installed === true &&
-                selectedItem.versionChangeAvailable !== true &&
-                selectedItem.type !== 'theme' &&
-                selectedItem.type !== 'iconTheme') ||
-              selectedItem.installable === false
-            }
-          >
-            {selectedItem.active
-              ? uiText('components.active.8263fd')
-              : selectedItem.versionChangeAvailable
-                ? uiText('console.change.version.57374e')
-                : selectedItem.installed
-                  ? selectedItem.type === 'theme' || selectedItem.type === 'iconTheme'
-                    ? uiText('components.apply.4ac3b3')
-                    : uiText('components.installed.256806')
-                  : uiText('components.install.ccb19c')}
-          </Button>
-        )
-      }
-    >
-      {installationNotice && <p role="status">{installationNotice}</p>}
-      <MarketplaceDetailPanel item={selectedItem} isInstalling={isInstalling} installError={installError} onPreview={onPreview} />
-    </ContentShell>
+          <div className={styles.inspectorEmpty}>
+            <h3 className={styles.catalogEmptyTitle}>
+              {category === 'installed'
+                ? uiText('marketplace.empty.installedTitle')
+                : category === 'mcp'
+                  ? uiText('marketplace.empty.mcpTitle')
+                  : uiText('marketplace.empty.filteredTitle')}
+            </h3>
+            <p className={styles.catalogEmptyDescription}>
+              {category === 'installed'
+                ? uiText('marketplace.empty.installedDescription')
+                : category === 'mcp'
+                  ? uiText('marketplace.empty.mcpDescription')
+                  : uiText('marketplace.empty.filteredDescription')}
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

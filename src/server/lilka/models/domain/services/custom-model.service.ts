@@ -1,15 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { type DataSource, In } from 'typeorm';
-import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { buildFreeResourcePool } from '@/server/lilka/providers/domain/services/free-resource-pool';
-import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { isLilkaFreeModel, LILKA_FREE_MODEL_NAME } from '@/server/shared/helpers/lilka-free-model';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { type CustomModelRouterConfig, CustomModelRouterConfigSchema, routerModelEntries } from '@/server/shared/types/custom-model-router';
-import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
+import { ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR, type ExecutionBackendEntry, type ModelExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ModelEntity } from '../entities/model.entity';
 
@@ -21,20 +19,46 @@ export { assertCustomModelTarget, CUSTOM_MODELS_PROVIDER, modelWithCredential } 
 export class CustomModelService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async sequence(id: UUID): Promise<ExecutionBackendEntry[]> {
+  async sequence(id: UUID): Promise<ModelExecutionEntry[]> {
     const models = this.dataSource.getRepository(ModelEntity);
     const model = await models.findOne({
       where: { id },
       relations: ['provider'],
     });
     if (!model) throw new NotFoundException('Modelo não encontrado.');
-    if (model.executionSequence?.length) return model.executionSequence;
+    if (model.executionSequence?.length) {
+      return model.executionSequence.filter((entry): entry is ModelExecutionEntry => entry.type === 'model');
+    }
     if (!isLilkaFreeModel(model)) return [];
-    const [catalog, acps] = await Promise.all([models.find({ relations: ['provider'] }), this.dataSource.getRepository(AcpProviderEntity).find()]);
-    return buildFreeResourcePool(
-      catalog,
-      acps.map((acp) => ({ ...acp, lastTestStatus: 'ok' as const })),
-    ).map(({ type, id }) => ({ type, id }));
+    const catalog = await models.find({ relations: ['provider'] });
+    return buildFreeResourcePool(catalog).map(({ id: modelId }) => ({ type: 'model' as const, id: modelId }));
+  }
+
+  private parseRouterConfig(routerConfig: CustomModelRouterConfig | null | undefined): CustomModelRouterConfig | null {
+    if (routerConfig == null) return null;
+    const parsed = CustomModelRouterConfigSchema.safeParse(routerConfig);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((issue) => issue.message).join('; '));
+    }
+    return parsed.data;
+  }
+
+  private validateSaveInput(input: { name: string; executionSequence?: ExecutionBackendEntry[]; routerConfig?: CustomModelRouterConfig | null }): {
+    name: string;
+    sequence: ExecutionBackendEntry[];
+    router: CustomModelRouterConfig | null;
+  } {
+    const name = input.name.trim();
+    const sequence = input.executionSequence ?? [];
+    const router = this.parseRouterConfig(input.routerConfig);
+    if (router && sequence.length) throw new BadRequestException('Escolha sequência ou router para este modelo personalizado.');
+    if (!name || (!router && !sequence.length) || sequence.length > 250) {
+      throw new BadRequestException('Informe um nome e pelo menos uma etapa.');
+    }
+    if (sequence.some((entry) => entry.type !== 'model')) {
+      throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
+    }
+    return { name, sequence, router };
   }
 
   async save(input: {
@@ -43,13 +67,7 @@ export class CustomModelService {
     executionSequence?: ExecutionBackendEntry[];
     routerConfig?: CustomModelRouterConfig | null;
   }): Promise<ModelEntity> {
-    const name = input.name.trim();
-    const sequence = input.executionSequence ?? [];
-    const parsedRouter = input.routerConfig == null ? null : CustomModelRouterConfigSchema.safeParse(input.routerConfig);
-    if (parsedRouter && !parsedRouter.success) throw new BadRequestException(parsedRouter.error.issues.map((issue) => issue.message).join('; '));
-    const router = parsedRouter?.success ? parsedRouter.data : null;
-    if (router && sequence.length) throw new BadRequestException('Escolha sequência ou router para este modelo personalizado.');
-    if (!name || (!router && !sequence.length) || sequence.length > 50) throw new BadRequestException('Informe um nome e pelo menos uma etapa.');
+    const { name, sequence, router } = this.validateSaveInput(input);
     return runSerializedManagerTransaction(this.dataSource.manager, async (manager) => {
       const models = manager.getRepository(ModelEntity);
       let current: ModelEntity | null = null;
@@ -65,30 +83,27 @@ export class CustomModelService {
         throw new BadRequestException('O nome Lilka Free é reservado ao modelo personalizado integrado.');
       if (router && isLilkaFreeModel(current)) throw new BadRequestException('Crie um modelo personalizado para configurar um router.');
       const entries = router ? routerModelEntries(router) : sequence;
-      const modelIds = entries.filter((entry) => entry.type === 'model').map((entry) => entry.id);
-      const acpIds = entries.filter((entry) => entry.type === 'acp').map((entry) => entry.id);
+      if (entries.some((entry) => entry.type !== 'model')) {
+        throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
+      }
+      const modelIds = entries.map((entry) => entry.id);
       const concrete = modelIds.length
         ? await models.find({
             where: { id: In(modelIds) },
             relations: ['provider'],
           })
         : [];
-      const acps = acpIds.length ? await manager.getRepository(AcpProviderEntity).find({ where: { id: In(acpIds) } }) : [];
       for (const entry of entries) {
-        if (entry.type === 'model') {
-          const model = concrete.find((item) => item.id === entry.id);
-          if (!model) throw new BadRequestException('Uma etapa referencia um modelo inexistente.');
-          if (router && model.provider.name === 'github-copilot-account')
-            throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router. Selecione outro modelo.');
-          const isDecisor = router && entry === router.decisionModel;
-          if (isDecisor && model.interactionKind === 'choice') {
-            if (model.routerConfig || model.executionSequence != null || [CUSTOM_MODELS_PROVIDER, 'lilka-free'].includes(model.provider.name))
-              throw new BadRequestException('O decisor deve ser um modelo concreto.');
-          } else assertCustomModelTarget(model);
-          modelWithCredential(model, entry.credentialId);
-        } else if (!acps.some((item) => item.id === entry.id) || entry.credentialId) {
-          throw new BadRequestException('Uma etapa referencia um ACP inválido. Selecione a conexão ACP desejada.');
-        }
+        const model = concrete.find((item) => item.id === entry.id);
+        if (!model) throw new BadRequestException('Uma etapa referencia um modelo inexistente.');
+        if (router && model.provider.name === 'github-copilot-account')
+          throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router. Selecione outro modelo.');
+        const isDecisor = router && entry === router.decisionModel;
+        if (isDecisor && model.interactionKind === 'choice') {
+          if (model.routerConfig || model.executionSequence != null || [CUSTOM_MODELS_PROVIDER, 'lilka-free'].includes(model.provider.name))
+            throw new BadRequestException('O decisor deve ser um modelo concreto.');
+        } else assertCustomModelTarget(model);
+        modelWithCredential(model, entry.credentialId);
       }
       if (router && router.mode !== 'select' && !router.synthesisModel) {
         const decision = concrete.find((model) => model.id === router.decisionModel.id);

@@ -13,6 +13,7 @@ export const ModelSchemas = createEntitySchemas(ModelEntity, {
 export const ModelInteractionKindSchema = z.enum(MODEL_INTERACTION_KINDS);
 
 const ModalityListSchema = z.array(z.string().trim().min(1).max(64)).max(32);
+const PipelineTagSchema = z.string().trim().min(1).max(64).nullable().optional();
 
 export const CreateModelSchema = z.object({
   providerId: UuidSchema,
@@ -20,6 +21,7 @@ export const CreateModelSchema = z.object({
   interactionKind: ModelInteractionKindSchema.optional(),
   inputModalities: ModalityListSchema.optional(),
   outputModalities: ModalityListSchema.optional(),
+  pipelineTag: PipelineTagSchema,
   capabilitiesManualOverride: z.boolean().optional(),
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
@@ -35,6 +37,7 @@ export const UpdateModelSchema = z.object({
   interactionKind: ModelInteractionKindSchema.optional(),
   inputModalities: ModalityListSchema.optional(),
   outputModalities: ModalityListSchema.optional(),
+  pipelineTag: PipelineTagSchema,
   capabilitiesManualOverride: z.boolean().optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),

@@ -56,7 +56,21 @@ const mockApp = {
 const mockIpcMain = {
   on: mock((_channel: string, _handler: IpcHandler) => {}),
   handle: mock((_channel: string, _handler: IpcHandler) => {}),
+  removeHandler: mock((_channel: string) => {}),
+  removeAllListeners: mock((_channel: string) => {}),
 };
+
+const mockMenu = {
+  buildFromTemplate: mock((_template: unknown[]) => ({})),
+};
+
+function MockTray(_icon: unknown) {
+  return {
+    setToolTip: mock((_tip: string) => {}),
+    setContextMenu: mock((_menu: unknown) => {}),
+    destroy: mock(() => {}),
+  };
+}
 
 function MockBrowserWindow(options: Record<string, unknown>) {
   const instance = {
@@ -158,7 +172,13 @@ mock.module('electron', () => ({
     webContents: mockWebContents,
     screen: mockScreen,
     powerMonitor: mockPowerMonitor,
-    nativeImage: { createFromBuffer: () => ({}), createFromPath: () => ({}) },
+    Menu: mockMenu,
+    Tray: MockTray,
+    nativeImage: {
+      createFromBuffer: () => ({}),
+      createFromPath: () => ({}),
+      createFromDataURL: () => ({ setTemplateImage: () => {} }),
+    },
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -173,7 +193,13 @@ mock.module('electron', () => ({
   webContents: mockWebContents,
   screen: mockScreen,
   powerMonitor: mockPowerMonitor,
-  nativeImage: { createFromBuffer: () => ({}), createFromPath: () => ({}) },
+  Menu: mockMenu,
+  Tray: MockTray,
+  nativeImage: {
+    createFromBuffer: () => ({}),
+    createFromPath: () => ({}),
+    createFromDataURL: () => ({ setTemplateImage: () => {} }),
+  },
 }));
 
 // --- Helpers ---

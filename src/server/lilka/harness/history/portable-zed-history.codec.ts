@@ -17,6 +17,7 @@ export interface PortableConversationFrontmatter {
   title: string;
   surface: string;
   archived: boolean;
+  settled?: boolean;
   parentConversationId?: string | null;
   parentHistoryAccess?: boolean;
   isSubagent?: boolean;
@@ -117,6 +118,7 @@ export function serializePortableConversationMarkdown(doc: PortableConversationD
     title: doc.metadata.title,
     ...(doc.metadata.surface && doc.metadata.surface !== 'chat' ? { surface: doc.metadata.surface } : {}),
     ...(doc.metadata.archived ? { archived: true } : {}),
+    ...(doc.metadata.settled ? { settled: true } : {}),
     ...(doc.metadata.parentConversationId ? { parent_conversation: doc.metadata.parentConversationId } : {}),
     ...(doc.metadata.isSubagent ? { subagent: true } : {}),
     ...(doc.metadata.userControlled ? { user_controlled: true } : {}),
@@ -162,6 +164,7 @@ export function parsePortableConversationMarkdown(
   const updatedAt = normalizeIsoTimestamp(frontmatter.updated_at ?? frontmatter.updatedAt, createdAt);
   const surface = (typeof frontmatter.surface === 'string' && frontmatter.surface.trim()) || 'chat';
   const archived = Boolean(frontmatter.archived);
+  const settled = Boolean(frontmatter.settled);
   const parentRaw = frontmatter.parent_conversation ?? frontmatter.parentConversationRef;
   const parentConversationId = typeof parentRaw === 'string' && parentRaw.trim() ? parentRaw.trim() : null;
   const isSubagent = Boolean(frontmatter.subagent ?? frontmatter.is_subagent ?? frontmatter.isSubagent);
@@ -175,6 +178,7 @@ export function parsePortableConversationMarkdown(
       title,
       surface,
       archived,
+      settled,
       parentConversationId,
       parentHistoryAccess,
       isSubagent,

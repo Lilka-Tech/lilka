@@ -170,4 +170,63 @@ describe('WorkBrowserPanel DOM & guest lifecycle', () => {
     await view.unmount();
     expect(listenerCount).toBe(0);
   });
+
+  it('ignores subframe did-navigate-in-page events (e.g. silent OAuth iframes) so they do not hijack the main webview URL', async () => {
+    installElectronApi();
+    const [{ WorkBrowserPanel }, { readWorkBrowserTabs, writeWorkBrowserTabs }] = await Promise.all([
+      import('@/client/lilka/features/projects/views/browser/WorkBrowserPanel'),
+      import('@/client/lilka/features/projects/views/browser/workBrowserTabsStorage'),
+    ]);
+
+    const projectId = 'project-subframe-guard';
+    writeWorkBrowserTabs(projectId, {
+      activeTabId: 'tab-teams',
+      tabs: [{ id: 'tab-teams', title: 'Microsoft Teams', url: 'https://teams.microsoft.com/v2/' }],
+    });
+
+    const view = await renderWithProviders(<WorkBrowserPanel projectId={projectId} visible />);
+    await act(pause);
+    const webview = view.container.querySelector('webview') as HTMLElement & {
+      getWebContentsId?: () => number;
+      getTitle?: () => string;
+      getURL?: () => string;
+    };
+    expect(webview).toBeTruthy();
+    webview.getWebContentsId = () => 77;
+    webview.getTitle = () => 'Microsoft Teams';
+    webview.getURL = () => 'https://teams.microsoft.com/v2/';
+
+    const WinEvent = dom.getHandle().window.Event;
+    await act(async () => {
+      webview.dispatchEvent(new WinEvent('dom-ready') as unknown as Event);
+      await pause();
+    });
+
+    // Simulate MSAL silent auth iframe navigating to /v2/authv2#code=... (isMainFrame: false).
+    await act(async () => {
+      const iframeNav = new WinEvent('did-navigate-in-page') as unknown as Event & { url?: string; isMainFrame?: boolean };
+      iframeNav.url = 'https://teams.microsoft.com/v2/authv2#code=abc';
+      iframeNav.isMainFrame = false;
+      webview.dispatchEvent(iframeNav);
+      await pause();
+    });
+
+    // Main frame URL, tab storage, and webview src must remain untouched on https://teams.microsoft.com/v2/.
+    expect(webview.getAttribute('src')).toBe('https://teams.microsoft.com/v2/');
+    expect(readWorkBrowserTabs(projectId).tabs[0]?.url).toBe('https://teams.microsoft.com/v2/');
+
+    // A genuine main-frame in-page navigation (isMainFrame: true) updates tab URL without forcing a guest reload.
+    await act(async () => {
+      webview.getURL = () => 'https://teams.microsoft.com/v2/#/chat';
+      const mainNav = new WinEvent('did-navigate-in-page') as unknown as Event & { url?: string; isMainFrame?: boolean };
+      mainNav.url = 'https://teams.microsoft.com/v2/#/chat';
+      mainNav.isMainFrame = true;
+      webview.dispatchEvent(mainNav);
+      await pause();
+    });
+    expect(readWorkBrowserTabs(projectId).tabs[0]?.url).toBe('https://teams.microsoft.com/v2/#/chat');
+    expect(webview.getAttribute('src')).toBe('https://teams.microsoft.com/v2/');
+
+    await view.unmount();
+  });
 });

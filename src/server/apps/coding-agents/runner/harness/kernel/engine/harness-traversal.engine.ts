@@ -8,7 +8,7 @@ import {
   type AgencyOutcomeLabel,
   isAgencyOutcomeLabel,
 } from '@/server/shared/constants/agency-final-step.constants';
-import { isFailStepKind, isFinalStepKind, isQualityGateStepKind, isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
+import { isFailStepKind, isFinalStepKind, isHumanGateStepKind, isQualityGateStepKind, isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { appendQualityGateBypassSummary, buildQualityGateBypassInput, buildQualityGateRetryInput, evaluateQualityGate } from './quality-gate';
 import { parseSendTasksFromModelOutput } from './send-task-parser';
 import { resolveFailStepId, resolveFinalStepId } from './terminal-steps';
@@ -44,6 +44,9 @@ export async function executeHarnessAgencySequence(input: HarnessTraversalEngine
     if (runtime.abortSignal.aborted) throw new Error('Harness runtime execution aborted');
     const step = steps[stepIndex];
 
+    if (isHumanGateStepKind(step.stepKind)) {
+      throw new Error(`Human gate station "${step.name}" is not supported in cloud harness traversal yet.`);
+    }
     if (step.parallelChildren?.length && !input.supportsParallel) {
       throw new Error(`Parallel step "${step.name}" is not supported in cloud harness traversal yet.`);
     }

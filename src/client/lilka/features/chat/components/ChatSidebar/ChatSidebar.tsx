@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
@@ -18,11 +18,15 @@ import styles from './ChatSidebar.module.css';
 
 export const LOCAL_DRAFT_CONVERSATION_ID = '__local_draft__';
 
-export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'>;
+export type ConversationRowAction = Extract<
+  ChatAction,
+  'share' | 'rename' | 'settle' | 'unsettle' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'
+>;
 
 export interface ActiveConversationMenuOptions {
   canManageAgent?: boolean;
   canInspect?: boolean;
+  canSettle?: boolean;
 }
 
 export interface ChatSidebarProps {
@@ -39,10 +43,14 @@ export interface ChatSidebarProps {
   groupByAgent?: boolean;
   header?: ReactNode;
   renderThreadChildren?: (conversationId: string) => ReactNode;
+  onOpenRelatedTask?: (conversation: ConversationListItemResponse) => void;
+  onOpenRelatedDiff?: (conversation: ConversationListItemResponse) => void;
   /** First fetch with no cached rows — show skeleton instead of an empty list or staggered pop-in. */
   isLoadingInitial?: boolean;
   /** Hide the empty-conversations placeholder when there is no active search query (used on Home). */
   hideEmptyState?: boolean;
+  /** Enables marking/unmarking conversations as settled and hides settled rows behind a discreet toggle. */
+  settleEnabled?: boolean;
 }
 
 type TargetIdentityMap = Map<string, { name: string }>;
@@ -184,6 +192,21 @@ export function rowActionItems(
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
     { action: 'share', label: uiText('chat.share.conversation.ae8bd1') },
     { action: 'rename', label: uiText('chat.rename.conversation.4fd6e2') },
+    ...(activeConversationMenu?.canSettle
+      ? [
+          conversation.settled
+            ? {
+                action: 'unsettle' as const,
+                label: uiText('chat.unsettle.action'),
+                description: uiText('chat.unsettle.description'),
+              }
+            : {
+                action: 'settle' as const,
+                label: uiText('chat.settle.action'),
+                description: uiText('chat.settle.description'),
+              },
+        ]
+      : []),
     {
       action: 'delete',
       label: uiText('chat.delete.conversation.594d4d'),
@@ -266,7 +289,10 @@ function ConversationRow({
   generating,
   unread,
   rail = false,
+  settleEnabled = false,
   renderThreadChildren,
+  onOpenRelatedTask,
+  onOpenRelatedDiff,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
@@ -276,18 +302,30 @@ function ConversationRow({
   generating?: boolean;
   unread?: boolean;
   rail?: boolean;
+  settleEnabled?: boolean;
   renderThreadChildren?: (conversationId: string) => ReactNode;
+  onOpenRelatedTask?: (conversation: ConversationListItemResponse) => void;
+  onOpenRelatedDiff?: (conversation: ConversationListItemResponse) => void;
 }) {
   const isDraft = conversation.id === LOCAL_DRAFT_CONVERSATION_ID;
   const muted = !isDraft && isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
+  const isSettled = !isDraft && Boolean(conversation.settled);
   const worktreeBranch = conversationWorktreeBranch(conversation);
+  const hasLinkedTask = Boolean(!isDraft && conversation.linkedTaskId && conversation.targetId && onOpenRelatedTask);
+  const hasRelatedDiff = Boolean(!isDraft && !hasLinkedTask && worktreeBranch && onOpenRelatedDiff);
+  const canSettleRow = Boolean(settleEnabled && !isDraft && onConversationAction);
+  const rowMenuOptions = useMemo(
+    () => (settleEnabled ? { ...activeConversationMenu, canSettle: true } : activeConversationMenu),
+    [activeConversationMenu, settleEnabled],
+  );
 
   return (
     <li
       className={`lk-conversation-row ${styles.conversationRow}`}
       data-selected={isActive}
       data-draft={isDraft ? 'true' : undefined}
+      data-settled={isSettled ? 'true' : undefined}
       data-running={Boolean(generating)}
       data-rail={rail ? 'true' : undefined}
       style={{ paddingLeft: renderThreadChildren && !rail ? 20 : undefined }}
@@ -310,13 +348,63 @@ function ConversationRow({
           {uiText('chat.execution.in.progress.8b4289')}
         </span>
       )}
-      {onConversationAction && !rail && (
-        <div className="lk-conversation-row__menu-anchor">
-          <ConversationRowMenu
-            conversation={conversation}
-            activeConversationMenu={activeConversationMenu}
-            onAction={(action) => onConversationAction(conversation.id, action)}
-          />
+      {(onConversationAction || hasLinkedTask || hasRelatedDiff) && !rail && (
+        <div className="lk-conversation-row__menu-anchor" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+          {hasLinkedTask ? (
+            <div className="lk-conversation-row__menu">
+              <button
+                type="button"
+                className={styles.rowQuickLink}
+                aria-label={uiText('work.threads.openTask')}
+                title={uiText('work.threads.openTask')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenRelatedTask?.(conversation);
+                }}
+              >
+                <Icon name="Agency" size="sm" />
+              </button>
+            </div>
+          ) : hasRelatedDiff ? (
+            <div className="lk-conversation-row__menu">
+              <button
+                type="button"
+                className={styles.rowQuickLink}
+                aria-label={uiText('work.threads.openDiff')}
+                title={`${uiText('work.threads.openDiff')} (${worktreeBranch})`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenRelatedDiff?.(conversation);
+                }}
+              >
+                <Icon name="Git" size="sm" />
+              </button>
+            </div>
+          ) : null}
+          {canSettleRow ? (
+            <div className="lk-conversation-row__menu">
+              <button
+                type="button"
+                className={styles.rowQuickLink}
+                aria-label={isSettled ? uiText('chat.unsettle.action') : uiText('chat.settle.action')}
+                title={isSettled ? uiText('chat.unsettle.action') : uiText('chat.settle.action')}
+                data-settle-action={isSettled ? 'unsettle' : 'settle'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onConversationAction?.(conversation.id, isSettled ? 'unsettle' : 'settle');
+                }}
+              >
+                <Icon name={isSettled ? 'Refresh' : 'CircleCheck'} size="sm" />
+              </button>
+            </div>
+          ) : null}
+          {onConversationAction ? (
+            <ConversationRowMenu
+              conversation={conversation}
+              activeConversationMenu={rowMenuOptions}
+              onAction={(action) => onConversationAction(conversation.id, action)}
+            />
+          ) : null}
         </div>
       )}
     </li>
@@ -361,16 +449,43 @@ export function ChatConversationList({
   groupByAgent = false,
   header,
   renderThreadChildren,
+  onOpenRelatedTask,
+  onOpenRelatedDiff,
   isLoadingInitial = false,
   hideEmptyState = false,
+  settleEnabled = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
+  const [showSettled, setShowSettled] = useState(false);
   const rail = useSidebarRail();
+
+  const { activeConversations, settledConversations } = useMemo(() => {
+    if (!settleEnabled) {
+      return { activeConversations: conversations, settledConversations: [] as ConversationListItemResponse[] };
+    }
+    const active: ConversationListItemResponse[] = [];
+    const settled: ConversationListItemResponse[] = [];
+    for (const conversation of conversations) {
+      if (conversation.id !== LOCAL_DRAFT_CONVERSATION_ID && conversation.settled) {
+        settled.push(conversation);
+      } else {
+        active.push(conversation);
+      }
+    }
+    return { activeConversations: active, settledConversations: settled };
+  }, [conversations, settleEnabled]);
+
+  const settledCount = settledConversations.length;
+  useEffect(() => {
+    if (settledCount === 0 && showSettled) setShowSettled(false);
+  }, [settledCount, showSettled]);
+  const viewingSettled = Boolean(settleEnabled && showSettled && settledCount > 0 && !rail);
+  const visiblePool = viewingSettled ? settledConversations : activeConversations;
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return conversations.filter((conversation) => matchesConversationQuery(conversation, targetIdentity, normalizedQuery));
-  }, [conversations, query, targetIdentity]);
+    return visiblePool.filter((conversation) => matchesConversationQuery(conversation, targetIdentity, normalizedQuery));
+  }, [visiblePool, query, targetIdentity]);
 
   const sections = useMemo(
     () => (groupByAgent ? bucketConversationsByAgent(filtered, targetIdentity) : bucketConversations(filtered)),
@@ -380,6 +495,17 @@ export function ChatConversationList({
   return (
     <>
       {header ? <div className={styles.header}>{header}</div> : null}
+      {viewingSettled ? (
+        <div className={styles.settledBanner} data-settled-banner="true">
+          <span className={styles.settledBannerLabel}>
+            <Icon name="CircleCheck" size="sm" aria-hidden="true" />
+            <span>{uiText('chat.settle.header', { count: settledCount })}</span>
+          </span>
+          <button type="button" className={styles.settledBackButton} onClick={() => setShowSettled(false)}>
+            {uiText('chat.settle.toggleHide')}
+          </button>
+        </div>
+      ) : null}
       <div className={`lk-chat-sidebar-list ${rail ? styles.railList : styles.list}`} aria-live="polite">
         {isLoadingInitial && !rail ? <ConversationListSkeleton /> : null}
         {!isLoadingInitial &&
@@ -402,13 +528,30 @@ export function ChatConversationList({
                     onSelect={onSelect}
                     onConversationAction={onConversationAction}
                     rail={rail}
+                    settleEnabled={settleEnabled}
                     renderThreadChildren={renderThreadChildren}
+                    onOpenRelatedTask={onOpenRelatedTask}
+                    onOpenRelatedDiff={onOpenRelatedDiff}
                   />
                 ))}
               </ul>
             </section>
           ))}
-        {!isLoadingInitial && sections.length === 0 && !rail && (!hideEmptyState || Boolean(query)) && (
+        {!isLoadingInitial && sections.length === 0 && !rail && !query && settleEnabled && settledCount > 0 && !viewingSettled && !hideEmptyState ? (
+          <EmptyState
+            icon="CircleCheck"
+            density="inline"
+            role="status"
+            title={uiText('chat.settle.allSettled')}
+            actions={[
+              {
+                label: uiText('chat.settle.toggleShow', { count: settledCount }),
+                variant: 'secondary',
+                onClick: () => setShowSettled(true),
+              },
+            ]}
+          />
+        ) : !isLoadingInitial && sections.length === 0 && !rail && (!hideEmptyState || Boolean(query)) ? (
           <EmptyState
             icon="Chat"
             density="inline"
@@ -417,7 +560,7 @@ export function ChatConversationList({
               query ? uiText('chat.no.conversations.match.your.search.ca4fd5') : uiText('chat.no.conversations.yet.start.a.conversation.with.an.agent.3bb60d')
             }
           />
-        )}
+        ) : null}
       </div>
 
       {rail ? (
@@ -443,6 +586,22 @@ export function ChatConversationList({
               aria-label={uiText('work.searchThreads')}
             />
           </div>
+
+          {settleEnabled && settledCount > 0 ? (
+            <button
+              type="button"
+              className={styles.settledToggle}
+              data-settled-toggle="true"
+              data-active={viewingSettled ? 'true' : undefined}
+              aria-pressed={viewingSettled}
+              aria-label={viewingSettled ? uiText('chat.settle.toggleHide') : uiText('chat.settle.toggleShow', { count: settledCount })}
+              title={viewingSettled ? uiText('chat.settle.toggleHide') : uiText('chat.settle.toggleShow', { count: settledCount })}
+              onClick={() => setShowSettled((current) => !current)}
+            >
+              <Icon name="CircleCheck" size="sm" aria-hidden="true" />
+              <span className={styles.settledToggleCount}>{settledCount}</span>
+            </button>
+          ) : null}
 
           {onImportConversation && (
             <Button

@@ -22,20 +22,43 @@ export function hasSuccessfulAdvisorTransfer({
   );
 }
 
+const PROXY_EXECUTE_TOOL_NAMES = new Set(['execute_tools', 'execute_tool']);
+
+function asInputRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function isSendTaskInvocation(toolName: string, input: unknown): boolean {
+  if (toolName === 'send_task') return true;
+  if (!PROXY_EXECUTE_TOOL_NAMES.has(toolName)) return false;
+  const record = asInputRecord(input);
+  return Boolean(record && record.code_mode !== true && record.name === 'send_task');
+}
+
+/** Matches both direct `send_task` calls and single-tool `execute_tools({ name: "send_task" })` calls. */
+export function isDirectOrWrappedSendTaskCall(part: StoredStreamPart): boolean {
+  return part.type === 'tool-call' && typeof part.toolName === 'string' && isSendTaskInvocation(part.toolName, part.input);
+}
+
+/** True when any direct or `execute_tools`-wrapped `send_task` call received a correlated successful result. */
+export function hasSuccessfulSendTaskHandoff(parts: StoredStreamPart[]): boolean {
+  return parts.some((part) => isDirectOrWrappedSendTaskCall(part) && hasSuccessfulCorrelatedToolResult(parts, part, String(part.toolName)));
+}
+
 /** Stop only after the runtime acknowledges routing, never on a model request alone. */
 export function hasSuccessfulTaskHandoff({
   steps,
 }: {
   steps: Array<{
-    toolCalls?: Array<{ toolName: string; toolCallId: string }>;
+    toolCalls?: Array<{ toolName: string; toolCallId: string; input?: unknown }>;
     toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
   }>;
 }): boolean {
   const last = steps.at(-1);
   return !!last?.toolCalls?.some(
     (call) =>
-      call.toolName === 'send_task' &&
-      last.toolResults?.some((result) => result.toolName === 'send_task' && result.toolCallId === call.toolCallId && isSuccessfulToolOutput(result.output)),
+      isSendTaskInvocation(call.toolName, call.input) &&
+      last.toolResults?.some((result) => result.toolName === call.toolName && result.toolCallId === call.toolCallId && isSuccessfulToolOutput(result.output)),
   );
 }
 

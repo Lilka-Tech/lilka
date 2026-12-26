@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { CAPABILITY_MODEL_SLOTS } from '@/shared/models/capability-defaults.schema';
+import { MODEL_PIPELINE_TASKS } from '@/shared/models/model-pipeline-tasks';
 
 export const QueryCapabilityCatalogInput = z.object({
   agentId: z.uuid(),
@@ -45,6 +47,14 @@ export const CapabilityCatalogItemSchema = z.object({
   protocolEffect: z.enum(['native-tool', 'fs', 'terminal', 'mcp', 'ignored']).optional(),
   dynamicState: z.enum(['not-requested', 'cached', 'connected', 'disconnected', 'failed']).optional(),
   revision: z.object({ version: z.string().nullable(), digest: z.string().nullable(), status: z.string() }).optional(),
+  modelRequirement: z
+    .object({
+      slot: z.enum(CAPABILITY_MODEL_SLOTS),
+      pipelineTasks: z.array(z.enum(MODEL_PIPELINE_TASKS)),
+      status: z.enum(['ready', 'fallback_active_model', 'unconfigured']),
+      resolvedModelLabel: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const CapabilityCatalogResponseSchema = CapabilityCatalogItemSchema.array();

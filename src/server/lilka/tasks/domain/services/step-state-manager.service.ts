@@ -13,7 +13,7 @@ export class StepStateManager {
 
   async completeStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, output: string, attempt: number, visitId?: string): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
-    if (existing && existing.status !== 'running' && existing.status !== 'completed') return;
+    if (existing && existing.status !== 'running' && existing.status !== 'waiting_human' && existing.status !== 'completed') return;
     const alreadyCompleted = existing?.status === 'completed';
     runtime.completedStepIds.add(step.id);
     this.upsertStepExecution(runtime.stepExecutions, {
@@ -45,7 +45,14 @@ export class StepStateManager {
     await this.progressPublisher.publishStepFailed(runtime.task.id, step, attempt, error);
   }
 
-  async markQualityGateValidation(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number, passed: boolean, feedback: string): Promise<void> {
+  async markQualityGateValidation(
+    runtime: ExecutionRuntime,
+    step: ExecutableAgencyStep,
+    attempt: number,
+    passed: boolean,
+    feedback: string,
+    walkthrough?: string | null,
+  ): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
     if (!existing) return;
     existing.validation = {
@@ -53,6 +60,10 @@ export class StepStateManager {
       feedback,
       updatedAt: new Date().toISOString(),
     };
+    const cleanWalkthrough = typeof walkthrough === 'string' ? walkthrough.trim() : '';
+    if (passed && cleanWalkthrough) {
+      existing.walkthrough = cleanWalkthrough;
+    }
     await runtime.persist({ stepExecutions: runtime.stepExecutions });
   }
 
@@ -67,6 +78,23 @@ export class StepStateManager {
   async markStepRunning(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): Promise<void> {
     this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt, visitId, runtime.invocationPath));
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+  }
+
+  async markStepWaitingHuman(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    this.upsertStepExecution(runtime.stepExecutions, {
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt, visitId, runtime.invocationPath)),
+      status: 'waiting_human',
+    });
+    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+    await this.progressPublisher.publishStepWaitingHuman(runtime.task.id, step, attempt);
+  }
+
+  async markWrapperWaitingHuman(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    if (!existing) return;
+    this.upsertStepExecution(runtime.stepExecutions, { ...existing, status: 'waiting_human' });
+    await runtime.persist({ stepExecutions: runtime.stepExecutions });
   }
 
   toRunningStepExecution(

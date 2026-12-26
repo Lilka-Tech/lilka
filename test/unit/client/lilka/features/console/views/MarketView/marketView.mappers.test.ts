@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildMarketItems,
+  filterMarketItemsByCategory,
+  filterMarketItemsByQuickFilter,
   filterMarketItemsBySearch,
   filterMarketItemsByTab,
   marketplaceArtifactKey,
+  sortMarketItems,
   toGitMarketplaceItems,
+  toOfficialHookPackItems,
 } from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
 
 describe('marketView mappers', () => {
@@ -419,4 +423,76 @@ it.each(['theme', 'iconTheme'] as const)('uses persisted %s marketplace identity
     },
   );
   expect(items[0]?.removalTarget).toEqual(target);
+});
+
+describe('scope-aware installed filtering, quick filters, and name sort', () => {
+  it('reflects active scope for official hook packs and hides appearance items from project Installed view', () => {
+    const hookEntry = {
+      slug: 'claude-code',
+      name: 'Claude Code',
+      description: 'Hooks',
+      version: '1.0.0',
+      publisher: 'Lilka Official',
+      tags: ['official'],
+      publishedAt: '2026-12-15T00:00:00.000Z',
+      hooks: [],
+      installedInUser: true,
+      installedInProject: false,
+    };
+
+    const [userHook] = toOfficialHookPackItems([hookEntry], { kind: 'user' });
+    const [projectHook] = toOfficialHookPackItems([hookEntry], { kind: 'project', projectId: 'proj-1' });
+    expect(userHook?.installed).toBe(true);
+    expect(userHook?.installedScopes).toEqual(['user']);
+    expect(projectHook?.installed).toBe(false);
+    expect(projectHook?.installedScopes).toEqual(['user']);
+
+    const installedTheme = {
+      id: 'theme-1',
+      type: 'theme' as const,
+      title: 'Dracula',
+      description: '',
+      tags: [],
+      installed: true,
+      active: true,
+      origin: 'official' as const,
+    } as any;
+
+    expect(filterMarketItemsByCategory([userHook!, installedTheme], 'installed', 'user')).toHaveLength(2);
+    expect(filterMarketItemsByCategory([projectHook!, installedTheme], 'installed', 'project')).toEqual([]);
+  });
+
+  it('filters by quick filter (All | Official | Installed) and sorts alphabetically by Name', () => {
+    const items = [
+      {
+        id: '2',
+        type: 'skill',
+        title: 'Zeta',
+        description: '',
+        tags: [],
+        origin: 'community',
+        installed: false,
+        createdAt: '2026-01-02T00:00:00Z',
+        publishedAt: '2026-01-02T00:00:00Z',
+        downloadCount: 0,
+      },
+      {
+        id: '1',
+        type: 'agent',
+        title: 'Alpha',
+        description: '',
+        tags: [],
+        origin: 'official',
+        installed: true,
+        createdAt: '2026-01-01T00:00:00Z',
+        publishedAt: '2026-01-01T00:00:00Z',
+        downloadCount: 0,
+      },
+    ] as any;
+
+    expect(filterMarketItemsByQuickFilter(items, 'official').map((i) => i.id)).toEqual(['1']);
+    expect(filterMarketItemsByQuickFilter(items, 'installed').map((i) => i.id)).toEqual(['1']);
+    expect(sortMarketItems(items, 'name').map((i) => i.title)).toEqual(['Alpha', 'Zeta']);
+    expect(sortMarketItems(items, 'recent').map((i) => i.title)).toEqual(['Zeta', 'Alpha']);
+  });
 });

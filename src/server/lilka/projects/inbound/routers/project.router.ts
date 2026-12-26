@@ -1,10 +1,14 @@
 import { access, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { DataSource } from 'typeorm';
 import { z } from 'zod';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
   type AddConversationInput,
@@ -44,7 +48,8 @@ import {
   UpdateProjectGitOriginsInputSchema,
   type UpdateProjectInput,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
-import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
+import { type ProjectListMetrics, toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import type { DesktopContextData } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { type ProjectSubproject, ProjectSubprojectSchema } from '@/server/shared/dotagents/dotagents-project-config.schema';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
@@ -107,6 +112,7 @@ export class ProjectRouter {
     private readonly cloneLocalProject: CloneLocalProjectUseCase,
     private readonly projectConfig: ProjectConfigFileService,
     private readonly projectsCatalog: ProjectsCatalogFileService,
+    @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -132,11 +138,134 @@ export class ProjectRouter {
     }
   }
 
+  private parseTimestampIso(value: unknown): string | null {
+    if (!value) return null;
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    if (typeof value === 'string') {
+      const normalized = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
+      const parsed = Date.parse(normalized);
+      return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+    }
+    return null;
+  }
+
+  private maxTimestampIso(...candidates: Array<string | null | undefined>): string | null {
+    let bestMs = -1;
+    let bestIso: string | null = null;
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const ms = Date.parse(candidate);
+      if (Number.isFinite(ms) && ms > bestMs) {
+        bestMs = ms;
+        bestIso = new Date(ms).toISOString();
+      }
+    }
+    return bestIso;
+  }
+
+  private async loadProjectMetrics(projects: ProjectEntity[]): Promise<Map<string, ProjectListMetrics>> {
+    const metrics = new Map<string, ProjectListMetrics>();
+    if (!this.dataSource || projects.length === 0) return metrics;
+
+    const lineIdsByProject = new Map<string, Set<string>>();
+    for (const project of projects) {
+      const linked = project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : []);
+      lineIdsByProject.set(project.id, new Set(linked));
+    }
+
+    const tasksCountByProject = new Map<string, number>();
+    const lastTaskByProject = new Map<string, string>();
+    const lastConversationByProject = new Map<string, string>();
+
+    const queries: Promise<void>[] = [];
+
+    if (this.dataSource.hasMetadata(AgencyEntity)) {
+      queries.push(
+        this.dataSource
+          .getRepository(AgencyEntity)
+          .createQueryBuilder('agency')
+          .select('agency.id', 'id')
+          .addSelect('agency.projectId', 'projectId')
+          .where('agency.projectId IS NOT NULL')
+          .getRawMany<{ id: string; projectId: string }>()
+          .then((rows) => {
+            for (const row of rows) {
+              if (!row.projectId || !row.id) continue;
+              const set = lineIdsByProject.get(row.projectId);
+              if (set) set.add(row.id);
+            }
+          })
+          .catch(() => undefined),
+      );
+    }
+
+    if (this.dataSource.hasMetadata(TaskEntity)) {
+      queries.push(
+        this.dataSource
+          .getRepository(TaskEntity)
+          .createQueryBuilder('task')
+          .leftJoin('task.agency', 'agency')
+          .select('COALESCE(task.projectId, agency.projectId)', 'projectId')
+          .addSelect('COUNT(*)', 'count')
+          .addSelect('MAX(task.updatedAt)', 'lastAt')
+          .where('task.archivedAt IS NULL')
+          .andWhere('COALESCE(task.projectId, agency.projectId) IS NOT NULL')
+          .groupBy('COALESCE(task.projectId, agency.projectId)')
+          .getRawMany<{ projectId: string; count: string | number; lastAt: string | Date | null }>()
+          .then((rows) => {
+            for (const row of rows) {
+              if (typeof row.projectId !== 'string' || !row.projectId.trim()) continue;
+              tasksCountByProject.set(row.projectId, Number(row.count) || 0);
+              const iso = this.parseTimestampIso(row.lastAt);
+              if (iso) lastTaskByProject.set(row.projectId, iso);
+            }
+          })
+          .catch(() => undefined),
+      );
+    }
+
+    if (this.dataSource.hasMetadata(ConversationEntity)) {
+      queries.push(
+        this.dataSource
+          .getRepository(ConversationEntity)
+          .createQueryBuilder('conversation')
+          .select('conversation.projectId', 'projectId')
+          .addSelect('MAX(conversation.updatedAt)', 'lastAt')
+          .where('conversation.projectId IS NOT NULL')
+          .andWhere('(conversation.archived = :archived OR conversation.archived IS NULL)', { archived: false })
+          .andWhere('(conversation.parentConversationId IS NULL OR conversation.isSubagent = :isSubagent)', { isSubagent: false })
+          .groupBy('conversation.projectId')
+          .getRawMany<{ projectId: string; lastAt: string | Date | null }>()
+          .then((rows) => {
+            for (const row of rows) {
+              if (typeof row.projectId !== 'string' || !row.projectId.trim()) continue;
+              const iso = this.parseTimestampIso(row.lastAt);
+              if (iso) lastConversationByProject.set(row.projectId, iso);
+            }
+          })
+          .catch(() => undefined),
+      );
+    }
+
+    await Promise.all(queries);
+
+    for (const project of projects) {
+      metrics.set(project.id, {
+        linesCount: lineIdsByProject.get(project.id)?.size ?? 0,
+        tasksCount: tasksCountByProject.get(project.id) ?? 0,
+        lastActivityAt: this.maxTimestampIso(project.updatedAt.toISOString(), lastConversationByProject.get(project.id), lastTaskByProject.get(project.id)),
+      });
+    }
+
+    return metrics;
+  }
+
   private async toProjectList(projects: ProjectEntity[]) {
     // The project index is metadata-only. Recursively inspecting every local
     // workspace here made one large repository container block the complete
     // Projects, Cowork and Harness navigation surfaces.
-    return toProjectListResponse(projects);
+    const metrics = await this.loadProjectMetrics(projects);
+    return toProjectListResponse(projects, undefined, metrics);
   }
 
   @Query({ output: ProjectListResponseSchema })

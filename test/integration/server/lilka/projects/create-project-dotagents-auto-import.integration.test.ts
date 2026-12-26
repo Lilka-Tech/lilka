@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { Test } from '@nestjs/testing';
@@ -8,10 +8,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { ProjectLilkagentSeedService } from '@/server/lilka/agents/application/services/project-lilkagent.seed.service';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
@@ -21,7 +23,6 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { isProjectDotAgentsSourceTrusted } from '@/server/shared/dotagents/dotagents-trust';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { lilkaSqliteTypeOrmRoot } from '../../../../shared/lilka-sqlite-test-db';
 
@@ -226,6 +227,8 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
   let dataSource: DataSource;
   let createProjectUseCase: CreateProjectUseCase;
   let projectHarnessService: ProjectHarnessService;
+  let projectLilkagentSeedService: ProjectLilkagentSeedService;
+  let hookLoader: DotAgentsHookLoaderService;
   let testHomeDir: string;
   let previousAgentsHome: string | undefined;
   let previousDataDir: string | undefined;
@@ -243,6 +246,8 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     dataSource = moduleRef.get(DataSource);
     createProjectUseCase = moduleRef.get(CreateProjectUseCase);
     projectHarnessService = moduleRef.get(ProjectHarnessService);
+    projectLilkagentSeedService = moduleRef.get(ProjectLilkagentSeedService);
+    hookLoader = moduleRef.get(DotAgentsHookLoaderService);
 
     const skillRepo = dataSource.getRepository(SkillEntity);
     for (const def of CORE_SKILL_DEFINITIONS) {
@@ -320,7 +325,7 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     expect(tasks[0]!.agencyId).toBe(lines[0]!.id);
   });
 
-  it('imports .agents/ cleanly when disk has NO lilkagent/agent.md and never crashes trying to delete seeded lilkagent on reconcile', async () => {
+  it('imports .agents/ cleanly when disk has NO lilkagent/agent.md without auto-seeding a per-project lilkagent', async () => {
     const projectRoot = await createTempWorkspace('lilka-auto-import-no-lilkagent-');
     await populatePortableDotAgents(projectRoot, { includeLilkagent: false });
 
@@ -335,30 +340,26 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     expect(created!.harnessSharingEnabled).toBe(true);
 
     const agentsAfterCreate = await dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: created!.id as never } });
-    expect(agentsAfterCreate.map((agent) => agent.name).sort()).toEqual(['Architect', 'lilkagent']);
-    const seededLilkagent = agentsAfterCreate.find((agent) => agent.name === 'lilkagent')!;
-    expect(created!.linkedAgentIds).toContain(seededLilkagent.id);
+    expect(agentsAfterCreate.map((agent) => agent.name).sort()).toEqual(['Architect']);
 
-    // Re-running reconcile while disk STILL omits lilkagent/agent.md must never throw
-    // "Built-in or system agent cannot be deleted: lilkagent".
     const reconciled = await projectHarnessService.reconcile(created!.id);
     expect(reconciled.conflicts).toEqual([]);
 
     const agentsAfterReconcile = await dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: created!.id as never } });
-    expect(agentsAfterReconcile.map((agent) => agent.name).sort()).toEqual(['Architect', 'lilkagent']);
-    const refreshedProject = await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: created!.id });
-    expect(refreshedProject.linkedAgentIds).toContain(seededLilkagent.id);
+    expect(agentsAfterReconcile.map((agent) => agent.name).sort()).toEqual(['Architect']);
   });
 
   it('adopts a pre-seeded lilkagent in place when a legacy un-adopted project runs ensureSharingFromDisk against .agents/ with a different lilkagent UUID', async () => {
     const projectRoot = await createTempWorkspace('lilka-legacy-adopt-');
 
-    // First create project with NO .agents/ so systemSeed creates a random-UUID lilkagent.
+    // First create project with NO .agents/ and explicitly seed a legacy per-project lilkagent.
     const [created, error] = await createProjectUseCase.execute({
       name: 'Legacy Seeded Project',
       localFolderPath: projectRoot,
     });
     expect(error).toBeNull();
+    await projectLilkagentSeedService.ensureForProject(created!.id);
+    await rm(path.join(projectRoot, '.agents'), { recursive: true, force: true });
     const initialAgents = await dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: created!.id as never } });
     expect(initialAgents).toHaveLength(1);
     const preSeededLilkagentId = initialAgents[0]!.id;
@@ -389,7 +390,35 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
 
   it('imports a temp copy of the repository .agents/ directory with every agent, line, command, trigger, improvement, conversation and task', async () => {
     const projectRoot = await createTempWorkspace('lilka-repo-copy-');
-    await cp(path.join(process.cwd(), '.agents'), path.join(projectRoot, '.agents'), { recursive: true });
+    const copiedDotAgents = path.join(projectRoot, '.agents');
+    await cp(path.join(process.cwd(), '.agents'), copiedDotAgents, { recursive: true });
+
+    const countDirectories = async (dir: string): Promise<string[]> => {
+      const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+      return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map((entry) => entry.name);
+    };
+    const countMarkdownFiles = async (dir: string): Promise<number> => {
+      const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+      return entries.filter((entry) => entry.isFile() && entry.name.endsWith('.md')).length;
+    };
+
+    const expectedAgentDirs = await countDirectories(path.join(copiedDotAgents, 'agents'));
+    const expectedLineDirs = await countDirectories(path.join(copiedDotAgents, 'lines'));
+    const expectedCommandsCount = await countMarkdownFiles(path.join(copiedDotAgents, 'commands'));
+    const expectedTriggersCount = await countMarkdownFiles(path.join(copiedDotAgents, 'triggers'));
+    const expectedImprovementsCount = await countMarkdownFiles(path.join(copiedDotAgents, 'improvements'));
+    let expectedConversationsCount = 0;
+    for (const agentDir of expectedAgentDirs) {
+      expectedConversationsCount += await countMarkdownFiles(path.join(copiedDotAgents, 'agents', agentDir, 'conversations'));
+    }
+    let expectedTasksCount = 0;
+    for (const lineDir of expectedLineDirs) {
+      expectedConversationsCount += await countMarkdownFiles(path.join(copiedDotAgents, 'lines', lineDir, 'conversations'));
+      expectedTasksCount += await countMarkdownFiles(path.join(copiedDotAgents, 'lines', lineDir, 'tasks'));
+    }
+
+    expect(expectedAgentDirs.length).toBeGreaterThan(0);
+    expect(expectedLineDirs.length).toBeGreaterThan(0);
 
     const [created, error] = await createProjectUseCase.execute({
       name: 'lilka-copy',
@@ -402,29 +431,29 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     expect(created!.harnessSharingEnabled).toBe(true);
 
     const agents = await dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: created!.id as never } });
-    expect(agents).toHaveLength(6);
+    expect(agents).toHaveLength(expectedAgentDirs.length);
     expect(agents.filter((agent) => agent.name.toLowerCase().startsWith('lilkagent')).map((agent) => agent.name)).toEqual(['lilkagent']);
 
     const lines = await dataSource.getRepository(AgencyEntity).find({ where: { projectId: created!.id as never } });
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(expectedLineDirs.length);
 
     const commands = await dataSource.getRepository(CommandEntity).find({ where: { projectId: created!.id as never } });
-    expect(commands).toHaveLength(3);
+    expect(commands).toHaveLength(expectedCommandsCount);
 
     const triggers = await dataSource.getRepository(TriggerEntity).find({ where: { projectId: created!.id } });
-    expect(triggers.length).toBeGreaterThanOrEqual(2);
+    expect(triggers).toHaveLength(expectedTriggersCount);
 
     const improvements = await dataSource.getRepository(ImprovementProposalEntity).find({ where: { projectId: created!.id } });
-    expect(improvements).toHaveLength(3);
+    expect(improvements).toHaveLength(expectedImprovementsCount);
 
     const conversations = await dataSource.getRepository(ConversationEntity).find({ where: { projectId: created!.id } });
-    expect(conversations).toHaveLength(11);
+    expect(conversations).toHaveLength(expectedConversationsCount);
 
     const tasks = await dataSource.getRepository(TaskEntity).find({ where: { projectId: created!.id } });
-    expect(tasks).toHaveLength(3);
+    expect(tasks).toHaveLength(expectedTasksCount);
   });
 
-  it('falls back safely to seeding lilkagent and surfaces diagnostics if .agents/ auto-import fails on malformed files', async () => {
+  it('falls back safely without auto-seeding project lilkagent and surfaces diagnostics if .agents/ auto-import fails on malformed files', async () => {
     const projectRoot = await createTempWorkspace('lilka-auto-import-malformed-');
     const brokenAgentDir = path.join(projectRoot, '.agents', 'agents', 'broken');
     await mkdir(brokenAgentDir, { recursive: true });
@@ -443,17 +472,68 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     expect(created!.harnessDiscovery?.diagnostics.length).toBeGreaterThan(0);
 
     const agents = await dataSource.getRepository(AgentEntity).find({ where: { scopeProjectId: created!.id as never } });
-    expect(agents.map((agent) => agent.name)).toEqual(['lilkagent']);
+    expect(agents).toEqual([]);
   });
 
-  it('rejects untrusted .agents/ sources when project harnessAdoptionStatus is pending_review', async () => {
-    const trust = await isProjectDotAgentsSourceTrusted({
-      projectId: 'proj-pending-review',
-      project: { harnessAdoptionStatus: 'pending_review' },
-      relativePath: 'tools/custom.ts',
-      source: 'export default defineTool({ name: "custom" });',
-      linkKind: 'local',
+  it('loads project .agents/hooks/ directly even when project harnessAdoptionStatus is pending_review', async () => {
+    const projectRoot = await createTempWorkspace('lilka-hooks-pending-review-');
+    const [created, error] = await createProjectUseCase.execute({
+      name: 'Pending Review Hook Project',
+      localFolderPath: projectRoot,
     });
-    expect(trust.trusted).toBe(false);
+    expect(error).toBeNull();
+    expect(created).not.toBeNull();
+
+    await dataSource.getRepository(ProjectEntity).update(created!.id, {
+      harnessAdoptionStatus: 'pending_review',
+      harnessSharingEnabled: false,
+    });
+
+    const hooksDir = path.join(projectRoot, '.agents', 'hooks', 'tool_calling_before');
+    await mkdir(hooksDir, { recursive: true });
+    await writeFile(
+      path.join(hooksDir, 'custom.ts'),
+      `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'custom',
+  description: 'Direct project hook in pending_review project',
+  event: 'tool_calling_before',
+  async run() {
+    return { block: { reason: 'Blocked by direct project hook' } };
+  },
+});
+`,
+      'utf8',
+    );
+
+    const agentDir = path.join(projectRoot, '.agents', 'agents', 'lilkagent');
+    await mkdir(agentDir, { recursive: true });
+    await writeFile(
+      path.join(agentDir, 'AGENT.md'),
+      `---
+schema: 1
+name: lilkagent
+hooks:
+  tool_calling_before: custom
+---
+You are Lilka.
+`,
+      'utf8',
+    );
+
+    const listed = await hookLoader.listProjectHooks(created!.id);
+    const customHook = listed.hooks.find((hook) => hook.slug === 'custom');
+    expect(customHook).toBeDefined();
+    expect(customHook?.definition.description).toBe('Direct project hook in pending_review project');
+    expect(customHook?.definition.trusted).toBeUndefined();
+
+    const resolved = await hookLoader.resolveHooksForAgentEvent({
+      projectId: created!.id,
+      agentName: 'lilkagent',
+      event: 'tool_calling_before',
+    });
+    expect(resolved.diagnostics).toEqual([]);
+    expect(resolved.hooks).toHaveLength(1);
+    expect(resolved.hooks[0]?.ref).toBe('tool_calling_before/custom');
   });
 });

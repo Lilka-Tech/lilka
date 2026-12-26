@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { OPENROUTER_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { normalizeModalityList } from '@/shared/models/model-capabilities';
+import { hfPipelineTagToProfile } from '@/shared/models/model-pipeline-tasks';
 import { isJevFamily, JEV_OUTPUT_MODALITIES } from '../../domain/services/jev-family';
 import { classifyModelProfile, isDedicatedMediaOutput } from '../../domain/services/model-kind-classifier';
 import { BulkUpdateCapabilitiesUseCase, type ModelCapabilityUpdate } from '../../domain/use-cases/bulk-update-capabilities.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
+import { fetchHuggingFaceModelPipelineTag } from './huggingface-catalog.helper';
 import { OpenRouterProviderMap } from './openrouter-provider-map.config';
 
 const OPENROUTER_MODELS_URL = `${OPENROUTER_CONFIG.baseUrl}/models`;
@@ -116,6 +119,27 @@ export class ModelCapabilitySeed {
                   supportsStreaming: false,
                 }
               : {}),
+        });
+      }
+
+      const updatedIds = new Set(updates.map((entry) => entry.id));
+      const hfCandidates = localModels
+        .filter(
+          (local) => local.provider?.name === ProviderName.HUGGINGFACE && !local.capabilitiesManualOverride && !local.pipelineTag && !updatedIds.has(local.id),
+        )
+        .slice(0, 20);
+      for (const local of hfCandidates) {
+        const tag = await fetchHuggingFaceModelPipelineTag(this.httpPort, local.name);
+        const tagProfile = tag ? hfPipelineTagToProfile(tag) : null;
+        if (!tagProfile) continue;
+        updates.push({
+          id: local.id,
+          pipelineTag: tagProfile.pipelineTag,
+          inputModalities: tagProfile.inputModalities,
+          outputModalities: tagProfile.outputModalities,
+          interactionKind: tagProfile.interactionKind,
+          supportsTools: tagProfile.supportsTools,
+          supportsStreaming: tagProfile.supportsStreaming,
         });
       }
 

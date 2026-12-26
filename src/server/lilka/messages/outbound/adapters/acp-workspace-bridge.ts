@@ -297,11 +297,10 @@ export class AcpWorkspaceBridge {
   ): Promise<unknown> {
     const toolCallId = randomUUID();
     const runId = executionContext.generationRunId ?? this.generationRunId;
-    const effectiveToolName = toolName === 'execute_tool' && typeof rawArgs.name === 'string' ? rawArgs.name : toolName;
-    const rawInnerArgs =
-      toolName === 'execute_tool' && rawArgs.arguments && typeof rawArgs.arguments === 'object' && !Array.isArray(rawArgs.arguments)
-        ? (rawArgs.arguments as Record<string, unknown>)
-        : rawArgs;
+    const isSingleToolProxy = isSingleToolProxyCall(toolName, rawArgs);
+    const effectiveToolName = isSingleToolProxy ? (rawArgs.name as string) : toolName;
+    const proxyArgKey = isSingleToolProxy ? findProxyArgKey(rawArgs) : undefined;
+    const rawInnerArgs = isSingleToolProxy ? extractBridgeInnerArgs(rawArgs, proxyArgKey) : rawArgs;
     const event = {
       boundary: 'tool' as const,
       phase: 'before' as const,
@@ -323,7 +322,7 @@ export class AcpWorkspaceBridge {
       const blocked = buildBridgeBlockedResult(before);
       if (blocked) return blocked;
       const patchedInner = (before?.toolInput as Record<string, unknown> | undefined) ?? rawInnerArgs;
-      const effectiveArgs = toolName === 'execute_tool' ? { ...rawArgs, arguments: patchedInner } : patchedInner;
+      const effectiveArgs = isSingleToolProxy ? rewrapBridgeProxyArgs(toolName, rawArgs, proxyArgKey, before?.toolInput ? patchedInner : null) : patchedInner;
       this.onToolExecute?.(toolName, effectiveArgs);
       const result = await execute(effectiveArgs, { toolCallId, messages: [] });
       const failureCode = toolExecutionFailureCode(result);
@@ -341,7 +340,7 @@ export class AcpWorkspaceBridge {
           ...(failureCode ? { toolError: { code: failureCode, message: String((result as { error?: unknown })?.error ?? 'Tool execution failed') } } : {}),
         },
       );
-      return unwrapBridgeHookOutput(after, result);
+      return attachBridgeInjectedContext(before, unwrapBridgeHookOutput(after, result));
     } catch (error) {
       if (!errorPhaseEmitted) {
         this.hookState.toolErrorCount += 1;
@@ -405,7 +404,7 @@ export class AcpWorkspaceBridge {
       { ...event, phase: failureCode ? 'error' : 'after', toolStatus: failureCode ? 'error' : 'success', toolErrorCount: this.hookState.toolErrorCount },
       { ...this.hookState, toolInput: publicArgs, toolOutput: { output: result } },
     );
-    return unwrapBridgeHookOutput(after, result);
+    return attachBridgeInjectedContext(before, unwrapBridgeHookOutput(after, result));
   }
 
   private resolveFilteredTools(): WorkspaceToolSchema[] {
@@ -479,6 +478,38 @@ export class AcpWorkspaceBridge {
   }
 }
 
+const BRIDGE_PROXY_ARG_KEYS = ['args', 'arguments', 'parameters'] as const;
+
+function isSingleToolProxyCall(toolName: string, rawArgs: Record<string, unknown>): boolean {
+  if (toolName === 'execute_tool') return typeof rawArgs.name === 'string' && rawArgs.name.trim().length > 0;
+  if (toolName === 'execute_tools') {
+    const isCodeMode = rawArgs.code_mode === true || (typeof rawArgs.code === 'string' && typeof rawArgs.name !== 'string');
+    return !isCodeMode && typeof rawArgs.name === 'string' && rawArgs.name.trim().length > 0;
+  }
+  return false;
+}
+
+function findProxyArgKey(rawArgs: Record<string, unknown>): (typeof BRIDGE_PROXY_ARG_KEYS)[number] | undefined {
+  return BRIDGE_PROXY_ARG_KEYS.find((key) => Boolean(rawArgs[key]) && typeof rawArgs[key] === 'object' && !Array.isArray(rawArgs[key]));
+}
+
+function extractBridgeInnerArgs(rawArgs: Record<string, unknown>, proxyArgKey: (typeof BRIDGE_PROXY_ARG_KEYS)[number] | undefined): Record<string, unknown> {
+  if (proxyArgKey) return rawArgs[proxyArgKey] as Record<string, unknown>;
+  const { name: _name, args: _args, arguments: _arguments, parameters: _parameters, blocking: _blocking, code_mode: _codeMode, ...rest } = rawArgs;
+  return rest;
+}
+
+function rewrapBridgeProxyArgs(
+  toolName: string,
+  rawArgs: Record<string, unknown>,
+  proxyArgKey: (typeof BRIDGE_PROXY_ARG_KEYS)[number] | undefined,
+  patchedInner: Record<string, unknown> | null,
+): Record<string, unknown> {
+  if (!patchedInner) return rawArgs;
+  const targetKey = proxyArgKey ?? (toolName === 'execute_tools' ? 'args' : 'arguments');
+  return { ...rawArgs, [targetKey]: patchedInner };
+}
+
 function hasForbiddenActiveKey(value: unknown, depth = 0): boolean {
   if (depth > 4 || !value || typeof value !== 'object') return false;
   if (Array.isArray(value)) return value.some((item) => hasForbiddenActiveKey(item, depth + 1));
@@ -498,6 +529,21 @@ function buildBridgeBlockedResult(beforeState: Record<string, unknown> | undefin
     error: blocked.reason ?? 'Tool execution blocked by lifecycle hook',
     ...(blocked.hookRef ? { hookRef: blocked.hookRef } : {}),
   };
+}
+
+function attachBridgeInjectedContext(beforeState: Record<string, unknown> | undefined, toolResult: unknown): unknown {
+  const entries = Array.isArray(beforeState?.dotAgentsAppendedContext)
+    ? (beforeState.dotAgentsAppendedContext as Array<{ section?: string; content?: string }>).filter(
+        (entry): entry is { section?: string; content: string } => typeof entry?.content === 'string' && entry.content.trim().length > 0,
+      )
+    : [];
+  if (entries.length === 0) return toolResult;
+  const injected = entries.map((entry) => entry.content.trim()).join('\n\n');
+  if (typeof toolResult === 'string') return `${injected}\n\n${toolResult}`;
+  if (toolResult && typeof toolResult === 'object' && !Array.isArray(toolResult)) {
+    return { ...(toolResult as Record<string, unknown>), injectedMemoryContext: injected };
+  }
+  return { output: toolResult, injectedMemoryContext: injected };
 }
 
 function unwrapBridgeHookOutput(afterState: Record<string, unknown> | undefined, fallback: unknown): unknown {

@@ -1,0 +1,107 @@
+.menuItem {
+  position: relative;
+}
+
+.menuItem:hover {
+  background: var(--lk-bg-2);
+}
+
+.menuItemDragging {
+  opacity: 0.45;
+}
+
+.menuItemDropBefore {
+  box-shadow: inset 0 2px 0 0 var(--lk-accent);
+}
+
+.menuItemDropAfter {
+  box-shadow: inset 0 -2px 0 0 var(--lk-accent);
+}
+
+.dragHandle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lk-fg-3);
+  opacity: 0.25;
+  flex-shrink: 0;
+  cursor: grab;
+  margin-left: -4px;
+  transition: opacity 120ms ease;
+}
+
+.menuItem:hover .dragHandle,
+.menuItem:focus-visible .dragHandle {
+  opacity: 0.8;
+}
+
+.triggerIndicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lk-fg-2);
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+
+.triggerIndicatorRunning {
+  background: var(--lk-fg);
+  animation: lkProjectActivityPulse 1.8s ease-in-out infinite;
+}
+
+.itemIndicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.runningSpinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in oklab, var(--lk-fg-3) 35%, transparent);
+  border-top-color: var(--lk-fg-2);
+  animation: lkProjectActivitySpin 0.9s linear infinite;
+  flex-shrink: 0;
+}
+
+.unreadCount {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--lk-bg-3);
+  border: 1px solid var(--lk-border-strong);
+  color: var(--lk-fg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+@keyframes lkProjectActivitySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lkProjectActivityPulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .triggerIndicatorRunning,
+  .runningSpinner {
+    animation: none;
+  }
+}

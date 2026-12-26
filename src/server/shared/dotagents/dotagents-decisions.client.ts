@@ -163,13 +163,18 @@ function encodeSystemOneBatchQuestion(question: DotAgentsBatchQuestion): Record<
     };
   }
   if (question.kind === 'predicate') {
+    const hasCustomCriteria = Boolean(question.trueDescription || question.falseDescription);
     return {
       type: 'noul',
       instructions: question.prompt,
-      criteria: {
-        true: question.trueDescription || 'Yes',
-        false: question.falseDescription || 'No',
-      },
+      ...(hasCustomCriteria
+        ? {
+            criteria: {
+              true: question.trueDescription || 'yes, the statement holds',
+              false: question.falseDescription || 'no, the statement does not hold',
+            },
+          }
+        : {}),
     };
   }
   return {
@@ -191,12 +196,14 @@ export function createDotAgentsDecisionsClient(input: CreateDotAgentsDecisionsCl
   async function requestJson(body: Record<string, unknown>, callSignal?: AbortSignal): Promise<unknown> {
     const { signal, cleanup } = combineSignal(input.settings.timeoutMs, callSignal, input.defaultSignal);
     try {
+      const trimmedKey = input.apiKey.trim();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (trimmedKey && trimmedKey !== 'local') {
+        headers.Authorization = `Bearer ${trimmedKey}`;
+      }
       const response = await fetchFn(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${input.apiKey.trim()}`,
-        },
+        headers,
         body: JSON.stringify(body),
         signal,
       });
@@ -234,10 +241,14 @@ export function createDotAgentsDecisionsClient(input: CreateDotAgentsDecisionsCl
                 [questionId]: {
                   type: 'noul',
                   instructions: req.prompt,
-                  criteria: {
-                    true: req.trueDescription || 'Yes',
-                    false: req.falseDescription || 'No',
-                  },
+                  ...(req.trueDescription || req.falseDescription
+                    ? {
+                        criteria: {
+                          true: req.trueDescription || 'yes, the statement holds',
+                          false: req.falseDescription || 'no, the statement does not hold',
+                        },
+                      }
+                    : {}),
                 },
               },
             };

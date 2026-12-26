@@ -7,6 +7,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { HookConditionSchema, HookEventNameSchema } from '@/server/shared/hooks/hook-contracts';
+import { AgentCapabilityModelsSchema, normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import { omitDefaults, parseFrontmatterMarkdown, parseYamlObject, serializeFrontmatterMarkdown, serializeYamlObject } from './dotagents-yaml.codec';
 
 // biome-ignore-start lint/style/useNamingConvention: Portable DotAgents YAML schemas use snake_case field names.
@@ -155,6 +156,7 @@ export const DotAgentsAgentFrontmatterSchema = z
     model: DotAgentsBackendEntrySchema.optional(),
     models: z.array(DotAgentsBackendEntrySchema).optional(),
     support_model: DotAgentsBackendEntrySchema.optional(),
+    capability_models: AgentCapabilityModelsSchema.optional(),
     hook_pack: z.string().min(1).nullable().optional(),
     hooks: DotAgentsAgentHooksByEventSchema,
     acp_command: z.string().nullable().optional(),
@@ -265,6 +267,7 @@ const AGENT_MANAGED_KEYS = [
   'model',
   'models',
   'support_model',
+  'capability_models',
   'hook_pack',
   'hooks',
   'acp_command',
@@ -277,19 +280,54 @@ const AGENT_MANAGED_KEYS = [
   'io_profile',
 ] as const;
 
+function backendEntryToModelRef(entry: unknown): string | undefined {
+  if (typeof entry === 'string') {
+    const trimmed = entry.trim();
+    return trimmed || undefined;
+  }
+  if (entry && typeof entry === 'object' && 'provider' in entry && 'model' in entry) {
+    const record = entry as { provider?: unknown; model?: unknown };
+    if (typeof record.provider === 'string' && typeof record.model === 'string') {
+      return `${record.provider}/${record.model}`;
+    }
+  }
+  return undefined;
+}
+
 export function parseAgentMarkdown(source: string): DotAgentsAgentDocument {
   const { frontmatter, body } = parseFrontmatterMarkdown(source);
   const parsed = DotAgentsAgentFrontmatterSchema.parse(frontmatter);
-  return { frontmatter: parsed, systemPrompt: body };
+  const supportRef = backendEntryToModelRef(parsed.support_model);
+  const mergedCapabilityModels = normalizeAgentCapabilityModels({
+    ...(parsed.capability_models ?? {}),
+    ...(supportRef && !parsed.capability_models?.support ? { support: supportRef } : {}),
+  });
+  const syncedSupportModel = parsed.support_model ?? mergedCapabilityModels?.support;
+  return {
+    frontmatter: {
+      ...parsed,
+      ...(syncedSupportModel ? { support_model: syncedSupportModel } : {}),
+      ...(mergedCapabilityModels ? { capability_models: mergedCapabilityModels } : {}),
+    },
+    systemPrompt: body,
+  };
 }
 
 export function serializeAgentMarkdown(doc: DotAgentsAgentDocument, existingSource?: string | null): string {
-  const { model, models, ...rest } = doc.frontmatter;
+  const { model, models, capability_models: rawCapabilityModels, support_model: rawSupportModel, ...rest } = doc.frontmatter;
   const normalizedBackends = models && models.length > 0 ? models : model ? [model] : [];
+  const supportRef = backendEntryToModelRef(rawSupportModel);
+  const normalizedCapabilityModels = normalizeAgentCapabilityModels({
+    ...(rawCapabilityModels ?? {}),
+    ...(supportRef && !rawCapabilityModels?.support ? { support: supportRef } : {}),
+  });
+  const supportModel = rawSupportModel ?? normalizedCapabilityModels?.support;
   const payload: Record<string, unknown> = {
     ...rest,
     schema: doc.frontmatter.schema ?? DOTAGENTS_SCHEMA_VERSION,
     ...(normalizedBackends.length === 1 ? { model: normalizedBackends[0] } : normalizedBackends.length > 1 ? { models: normalizedBackends } : {}),
+    ...(supportModel ? { support_model: supportModel } : {}),
+    ...(normalizedCapabilityModels ? { capability_models: normalizedCapabilityModels } : {}),
   };
   const compact = omitDefaults(payload, AGENT_DEFAULTS);
   compact.schema = payload.schema;

@@ -11,6 +11,7 @@ import {
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
+import { NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
 
 export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:_[0-9]+)?$/, 'Expected a lowercase kebab-case slug');
@@ -85,6 +86,9 @@ export const PortableAgentConfigSchema = z
     contextStrategy: z.enum(AgentContextStrategy).optional(),
     agentType: z.enum(AgentType).optional(),
     executionSequence: z.array(JsonValueSchema).default([]),
+    hookPack: z.string().trim().min(1).nullable().optional(),
+    supportModel: z.string().trim().min(1).nullable().optional(),
+    capabilityModels: NullableAgentCapabilityModelsSchema,
     decisionGraph: DecisionGraphV1Schema.nullable().optional(),
     actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
     generation: z

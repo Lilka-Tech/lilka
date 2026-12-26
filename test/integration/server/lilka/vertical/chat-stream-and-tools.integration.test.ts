@@ -71,8 +71,10 @@ describe('Vertical backend integration — chat streaming, workspace tools, canc
             stream: true,
             validate: (req) => {
               const toolNames = (req.tools ?? []).map((t) => t.function?.name).filter(Boolean);
-              if (!toolNames.includes('execute_tool')) {
-                throw new Error(`Expected execute_tool in model tool set, got: ${toolNames.join(', ')}`);
+              for (const expectedTool of ['list_tools', 'search_tools', 'execute_tools']) {
+                if (!toolNames.includes(expectedTool)) {
+                  throw new Error(`Expected ${expectedTool} in model tool set, got: ${toolNames.join(', ')}`);
+                }
               }
               const hasPrompt = req.messages.some((m) => m.role === 'user' && JSON.stringify(m.content).includes('Create and verify'));
               if (!hasPrompt) {
@@ -85,7 +87,7 @@ describe('Vertical backend integration — chat streaming, workspace tools, canc
               toolCall: {
                 index: 0,
                 id: 'call-file-write-1',
-                name: 'execute_tool',
+                name: 'execute_tools',
                 arguments: JSON.stringify({
                   name: 'file_write',
                   arguments: { path: targetRelPath, content: expectedFileBody },
@@ -112,7 +114,7 @@ describe('Vertical backend integration — chat streaming, workspace tools, canc
               toolCall: {
                 index: 0,
                 id: 'call-file-read-2',
-                name: 'execute_tool',
+                name: 'execute_tools',
                 arguments: JSON.stringify({
                   name: 'file_read',
                   arguments: { path: targetRelPath },

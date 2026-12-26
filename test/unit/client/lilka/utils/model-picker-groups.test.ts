@@ -19,4 +19,16 @@ describe('groupModelsForPicker', () => {
     const groups = groupModelsForPicker(models, { lilkaFreeConfigured: true });
     expect(groups[0]?.providerName).toBe('custom-models');
   });
+
+  it('matches models by Hugging Face pipeline task query (hyphenated or spaced)', () => {
+    const multimodal = [
+      { id: '1', name: 'gpt-4o', interactionKind: 'generative', inputModalities: ['text', 'image'], outputModalities: ['text'], provider: { name: 'openai' } },
+      { id: '2', name: 'llama3', interactionKind: 'generative', inputModalities: ['text'], outputModalities: ['text'], provider: { name: 'ollama' } },
+    ];
+    const bySlug = groupModelsForPicker(multimodal, { query: 'image-text-to-text' });
+    expect(bySlug.flatMap((g) => g.models.map((m) => m.name))).toEqual(['gpt-4o']);
+
+    const bySpaced = groupModelsForPicker(multimodal, { query: 'image to text' });
+    expect(bySpaced.flatMap((g) => g.models.map((m) => m.name))).toEqual(['gpt-4o']);
+  });
 });

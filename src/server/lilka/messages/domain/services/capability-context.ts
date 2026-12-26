@@ -88,7 +88,7 @@ export function buildDirectSkillInstructionBlocks(
           ? `Selected and read before execution: domain=${conditions.domain}; priority=${conditions.priority}. Follow this procedure and its validation for this task.`
           : content?.trim()
             ? 'The SKILL.md below is already supplied. Follow it when applicable; read supporting files only when needed.'
-            : 'Before domain work, select the applicable skill and read its SKILL.md using read_skill. Do not claim to have followed an unread procedure.',
+            : `Before domain work, select the applicable skill and read its SKILL.md using read_skill: execute_tools({ name: "read_skill", args: { ref: ${JSON.stringify(skill.name)} } }) (or tools.read_skill({ ref: ${JSON.stringify(skill.name)} }) inside execute_tools({ code_mode: true })). Do not claim to have followed an unread procedure.`,
         instructionBlock,
       ]
         .filter(Boolean)
@@ -104,7 +104,7 @@ export function formatDirectSkillInstructions(skills: SkillInstructionSource[], 
 
   const blocks = buildDirectSkillInstructionBlocks(skills, options).map((block) => block.content);
 
-  return ['Skills disponíveis neste agente:', `As seguintes skills foram dadas diretamente a este agente: ${names}.`, ...blocks].join('\n\n');
+  return ['Available skills on this agent:', `The following skills are attached directly to this agent: ${names}.`, ...blocks].join('\n\n');
 }
 
 /** Only actual skill bodies delivered in the user prompt replace system skill blocks. */

@@ -72,11 +72,28 @@ mock.module('@/client/lilka/features/console/views/AiView/LilkaFreeWizard', () =
   LilkaFreeWizard: () => null,
 }));
 
+let lastAgentUpdatePayload: Record<string, unknown> | null = null;
+
+const agentsFixture = [
+  {
+    id: 'agent-global',
+    name: 'lilkagent',
+    scopeProjectId: null,
+    toolCallPermissions: [],
+  },
+];
+
+const toolsFixture = [
+  { id: 'tool-gen-img', name: 'generate_image', group: { id: 'g-img', name: 'Media · Image', slug: 'media-image', icon: 'image' } },
+  { id: 'tool-edit-img', name: 'edit_image', group: { id: 'g-img', name: 'Media · Image', slug: 'media-image', icon: 'image' } },
+];
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
       modelRouter: { queryModels: { invalidate: async () => undefined } },
       agentRouter: { queryAgents: { invalidate: async () => undefined } },
+      toolRouter: { queryCapabilityCatalog: { invalidate: async () => undefined } },
       userSettingsRouter: { queryUserSettings: { invalidate: async () => undefined } },
       knowledgeLabsRouter: { getEmbeddingSettings: { invalidate: async () => undefined } },
     }),
@@ -90,6 +107,26 @@ mock.module('@/client/lilka/service', () => ({
     providerRouter: {
       queryProviders: { useQuery: () => ({ data: providers, isLoading: false, isError: false }) },
       syncAllModels: inertMutation,
+    },
+    agentRouter: {
+      queryAgents: { useQuery: () => ({ data: agentsFixture, isLoading: false, isError: false }) },
+      updateAgent: {
+        useMutation: () => ({
+          mutate: (payload: Record<string, unknown>) => {
+            lastAgentUpdatePayload = payload;
+          },
+          mutateAsync: async (payload: Record<string, unknown>) => {
+            lastAgentUpdatePayload = payload;
+          },
+          isPending: false,
+          isError: false,
+          isSuccess: false,
+          error: null,
+        }),
+      },
+    },
+    toolRouter: {
+      queryTools: { useQuery: () => ({ data: toolsFixture, isLoading: false, isError: false }) },
     },
     userSettingsRouter: {
       queryUserSettings: {
@@ -158,6 +195,23 @@ describe('ModelsTab multi-capability catalog & direction filters', () => {
       expect(container.querySelector('[aria-label="flux-1.1-pro"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="tts-1"]')).toBeNull();
 
+      // Pipeline task chips and task filter pills appear in HF format
+      expect(container.textContent).toContain('text-to-image');
+      expect(container.textContent).toContain('image-text-to-text');
+      const t2iPill = [...container.querySelectorAll('[role="group"] button')].find((btn) => btn.textContent?.includes('text-to-image')) as
+        | HTMLButtonElement
+        | undefined;
+      expect(t2iPill).toBeDefined();
+      await act(async () => t2iPill?.click());
+      expect(container.querySelector('[aria-label="flux-1.1-pro"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).toBeNull();
+
+      // Reset task filter to All tasks
+      const allTasksPill = [...container.querySelectorAll('[role="group"] button')].find((btn) =>
+        btn.textContent?.includes(uiText('models.tasks.filterAll')),
+      ) as HTMLButtonElement | undefined;
+      await act(async () => allTasksPill?.click());
+
       // Filter Image tab to "Input" only: hides flux-1.1-pro (output-only), keeps gemini-2.5-pro and gemini-2.5-flash-image
       const inputPill = findDirectionPillByText(uiText('models.catalog.direction.input'));
       expect(inputPill).toBeDefined();
@@ -193,6 +247,23 @@ describe('ModelsTab multi-capability catalog & direction filters', () => {
       expect(container.textContent).toContain(uiText('models.defaults.groupCognitionTitle'));
       expect(container.textContent).toContain(uiText('models.defaults.groupMediaTitle'));
       expect(container.textContent).toContain(uiText('models.defaults.slot.imageGeneration'));
+      expect(container.textContent).toContain('describe_image');
+      expect(container.textContent).toContain('generate_audio');
+
+      // 1-click pack activation button grants the slot's tools to the selected agent
+      const enableBtn = [...container.querySelectorAll('button')].find((btn) =>
+        btn.textContent?.includes(uiText('models.defaults.enablePackAction', { value0: 'media-image', value1: 'lilkagent' })),
+      ) as HTMLButtonElement | undefined;
+      expect(enableBtn).toBeDefined();
+      lastAgentUpdatePayload = null;
+      await act(async () => enableBtn?.click());
+      expect(lastAgentUpdatePayload).toMatchObject({
+        id: 'agent-global',
+        toolCallPermissions: [
+          { kind: 'tool', toolId: 'tool-gen-img' },
+          { kind: 'tool', toolId: 'tool-edit-img' },
+        ],
+      });
     } finally {
       await act(async () => root.unmount());
       container.remove();

@@ -586,7 +586,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const granted = new Set([
       ...permissions.map((permission) => permission.tool?.name).filter((name): name is string => Boolean(name)),
       ...Object.keys(advisorBindings),
-      ...(permissions.some((permission) => permission.mcp) ? ['search_tools', 'execute_tool'] : []),
+      ...(permissions.some((permission) => permission.mcp) ? ['list_tools', 'search_tools', 'execute_tools'] : []),
       ...(resolvedCapabilities.skills.length ? ['search_skills', 'read_skill', 'execute_skill_script'] : []),
     ]);
     return Object.fromEntries(Object.entries(tools).filter(([name]) => granted.has(name)));

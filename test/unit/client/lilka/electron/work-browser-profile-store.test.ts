@@ -7,6 +7,7 @@ import {
   checkWorkBrowserAgentPolicy,
   clearWorkBrowserAuditEntries,
   clearWorkBrowserHistory,
+  consumePendingBookmarkImports,
   consumePendingLocalStorageSeed,
   deleteWorkBrowserProfileFiles,
   listStoredWorkBrowserProfileIds,
@@ -16,6 +17,7 @@ import {
   readWorkBrowserProfileConfig,
   recordWorkBrowserHistory,
   sanitizeWorkBrowserProjectKey,
+  savePendingBookmarkImport,
   savePendingLocalStorageSeeds,
   updateWorkBrowserProfileConfig,
 } from '@/client/lilka/electron/work-browser-profile-store';
@@ -117,6 +119,19 @@ describe('work-browser-profile-store', () => {
     expect(saved).toBe(1);
     expect(consumePendingLocalStorageSeed('proj-audit', 'https://app.example.com', baseDir)).toEqual({ token: 'abc' });
     expect(consumePendingLocalStorageSeed('proj-audit', 'https://app.example.com', baseDir)).toBeNull();
+
+    const savedBookmarks = savePendingBookmarkImport(
+      'proj-audit',
+      [{ kind: 'bookmark', id: 'bm-1', title: 'Okta', url: 'https://okta.example.com/' }],
+      'Dia (TW)',
+      baseDir,
+    );
+    expect(savedBookmarks).toBe(1);
+    const consumed = consumePendingBookmarkImports('proj-audit', baseDir);
+    expect(consumed).toHaveLength(1);
+    expect(consumed[0]?.folderTitle).toBe('Dia (TW)');
+    expect(consumed[0]?.nodes).toHaveLength(1);
+    expect(consumePendingBookmarkImports('proj-audit', baseDir)).toHaveLength(0);
   });
 
   it('deletes all persisted profile files for a project', () => {
