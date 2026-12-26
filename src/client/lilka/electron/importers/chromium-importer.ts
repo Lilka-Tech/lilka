@@ -279,11 +279,7 @@ export function extractChromiumDiskPinnedTabs(profilePath: string): ExtractedPin
   return out;
 }
 
-export function mergePinnedTabsIntoBookmarks(
-  bookmarks: WorkBrowserTreeNode[],
-  pinnedTabs: ExtractedPinnedTab[],
-  folderTitle = 'Pinned',
-): WorkBrowserTreeNode[] {
+export function mergePinnedTabsIntoBookmarks(bookmarks: WorkBrowserTreeNode[], pinnedTabs: ExtractedPinnedTab[]): WorkBrowserTreeNode[] {
   if (pinnedTabs.length === 0) return bookmarks;
   const ordered = [...pinnedTabs.filter((tab) => tab.isFavorite), ...pinnedTabs.filter((tab) => !tab.isFavorite)];
   const seen = new Set<string>();
@@ -300,15 +296,21 @@ export function mergePinnedTabsIntoBookmarks(
     });
   }
   if (pinnedNodes.length === 0) return bookmarks;
-  return [
-    {
-      kind: 'folder',
-      id: randomUUID(),
-      title: folderTitle,
-      children: pinnedNodes,
-    },
-    ...bookmarks,
-  ];
+  const dedupeExisting = (nodes: WorkBrowserTreeNode[]): WorkBrowserTreeNode[] => {
+    const out: WorkBrowserTreeNode[] = [];
+    for (const node of nodes) {
+      if (node.kind === 'bookmark') {
+        if (seen.has(node.url)) continue;
+        seen.add(node.url);
+        out.push(node);
+      } else {
+        const children = dedupeExisting(node.children);
+        if (children.length > 0) out.push({ ...node, children });
+      }
+    }
+    return out;
+  };
+  return [...pinnedNodes, ...dedupeExisting(bookmarks)];
 }
 
 async function defaultMacKeychainSecret(serviceName: string): Promise<string | null> {
@@ -425,8 +427,15 @@ export function parseChromiumBookmarksJson(rawJson: string): WorkBrowserTreeNode
     for (const rootKey of ['bookmark_bar', 'other', 'synced']) {
       const rootNode = roots[rootKey];
       if (!rootNode) continue;
-      const converted = convertChromiumBookmarkNode(rootNode);
-      if (converted) out.push(converted);
+      if (Array.isArray(rootNode.children)) {
+        for (const child of rootNode.children) {
+          const converted = convertChromiumBookmarkNode(child);
+          if (converted) out.push(converted);
+        }
+      } else {
+        const converted = convertChromiumBookmarkNode(rootNode);
+        if (converted) out.push(converted);
+      }
     }
     return out;
   } catch {
@@ -583,7 +592,7 @@ export async function extractChromiumProfileData(
     if (diskPinned.length > 0) pinnedTabs.push(...diskPinned);
 
     if (pinnedTabs.length > 0) {
-      result.bookmarks = mergePinnedTabsIntoBookmarks(result.bookmarks, pinnedTabs, 'Pinned');
+      result.bookmarks = mergePinnedTabsIntoBookmarks(result.bookmarks, pinnedTabs);
     }
   }
 

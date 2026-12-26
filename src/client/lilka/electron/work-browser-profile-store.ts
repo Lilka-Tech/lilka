@@ -26,6 +26,7 @@ export type PendingLocalStorageOriginSeed = {
 export type PendingBookmarkImportSeed = {
   folderTitle?: string;
   nodes: WorkBrowserTreeNode[];
+  replace?: boolean;
   importedAt: string;
 };
 
@@ -412,13 +413,20 @@ export function readPendingBookmarkImports(projectId: string, baseDir?: string):
   return Array.isArray(raw) ? raw.filter((item) => item && Array.isArray(item.nodes) && item.nodes.length > 0) : [];
 }
 
-export function savePendingBookmarkImport(projectId: string, nodes: WorkBrowserTreeNode[], folderTitle?: string, baseDir?: string): number {
+export function savePendingBookmarkImport(
+  projectId: string,
+  nodes: WorkBrowserTreeNode[],
+  folderTitle?: string,
+  baseDir?: string,
+  options?: { replace?: boolean },
+): number {
   if (!Array.isArray(nodes) || nodes.length === 0) return 0;
-  const existing = readPendingBookmarkImports(projectId, baseDir);
+  const existing = options?.replace ? [] : readPendingBookmarkImports(projectId, baseDir);
   const next: PendingBookmarkImportSeed[] = [
     ...existing,
     {
       ...(folderTitle?.trim() ? { folderTitle: folderTitle.trim() } : {}),
+      ...(options?.replace ? { replace: true } : {}),
       nodes,
       importedAt: new Date().toISOString(),
     },

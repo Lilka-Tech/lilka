@@ -162,6 +162,7 @@ export interface ElectronAPI {
       Array<{
         folderTitle?: string;
         nodes: import('../features/projects/views/browser/workBrowserFavoritesStorage').WorkBrowserTreeNode[];
+        replace?: boolean;
         importedAt: string;
       }>
     >;

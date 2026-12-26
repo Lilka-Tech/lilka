@@ -17,7 +17,11 @@ export async function hydratePendingWorkBrowserBookmarks(projectId: string): Pro
     let totalAdded = 0;
     for (const batch of batches) {
       if (!batch || !Array.isArray(batch.nodes) || batch.nodes.length === 0) continue;
-      totalAdded += importWorkBrowserBookmarkTree(projectId, batch.nodes, batch.folderTitle);
+      if (batch.replace) {
+        totalAdded += replaceWorkBrowserBookmarkTree(projectId, batch.nodes);
+      } else {
+        totalAdded += importWorkBrowserBookmarkTree(projectId, batch.nodes, batch.folderTitle);
+      }
     }
     return totalAdded;
   } catch {
@@ -397,6 +401,41 @@ export function moveWorkBrowserNode(projectId: string, nodeId: string, newParent
 
 export function listWorkBrowserFolderChildren(projectId: string, parentId?: string | null): WorkBrowserTreeNode[] {
   return [...folderChildren(readWorkBrowserFavorites(projectId), parentId)];
+}
+
+export function replaceWorkBrowserBookmarkTree(projectId: string, importedNodes: WorkBrowserTreeNode[]): number {
+  const sanitized = importedNodes.map((node) => sanitizeTreeNode(node)).filter((node): node is WorkBrowserTreeNode => node !== null);
+  let addedCount = 0;
+  mutateWorkBrowserFavorites(projectId, (snapshot) => {
+    const existingUrls = new Set<string>();
+    const dedupe = (nodes: WorkBrowserTreeNode[]): WorkBrowserTreeNode[] => {
+      const out: WorkBrowserTreeNode[] = [];
+      for (const node of nodes) {
+        if (isWorkBrowserBookmarkNode(node)) {
+          if (existingUrls.has(node.url)) continue;
+          existingUrls.add(node.url);
+          addedCount += 1;
+          out.push({ ...node, id: newWorkBrowserNodeId() });
+        } else {
+          const children = dedupe(node.children);
+          if (children.length > 0) {
+            out.push({
+              kind: 'folder',
+              id: newWorkBrowserNodeId(),
+              title: node.title,
+              children,
+            });
+          }
+        }
+      }
+      return out;
+    };
+    return {
+      ...snapshot,
+      roots: dedupe(sanitized),
+    };
+  });
+  return addedCount;
 }
 
 export function importWorkBrowserBookmarkTree(projectId: string, importedNodes: WorkBrowserTreeNode[], folderTitle?: string): number {

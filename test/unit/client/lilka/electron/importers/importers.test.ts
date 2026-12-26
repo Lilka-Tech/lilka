@@ -361,18 +361,13 @@ describe('browser importers', () => {
       { url: 'https://mail.google.com/mail/u/0/#inbox', title: 'Duplicate Mail', isFavorite: false },
     ]);
 
-    const merged = mergePinnedTabsIntoBookmarks(
-      [{ kind: 'folder', id: 'bm-bar', title: 'Bookmarks Bar', children: [{ kind: 'bookmark', id: 'b1', title: 'GitHub', url: 'https://github.com/' }] }],
-      parsedOutput,
-    );
-    expect(merged).toHaveLength(2);
-    expect(merged[0]?.kind).toBe('folder');
-    if (merged[0]?.kind === 'folder') {
-      expect(merged[0].title).toBe('Pinned');
-      expect(merged[0].children).toHaveLength(2);
-      expect(merged[0].children[0]).toMatchObject({ title: 'Work Mail', url: 'https://mail.google.com/mail/u/0/#inbox' });
-      expect(merged[0].children[1]).toMatchObject({ title: 'Team Slack', url: 'https://app.slack.com/client/T123' });
-    }
+    const merged = mergePinnedTabsIntoBookmarks([{ kind: 'bookmark', id: 'b1', title: 'GitHub', url: 'https://github.com/' }], parsedOutput);
+    expect(merged).toHaveLength(3);
+    expect(merged.map((node) => (node.kind === 'bookmark' ? { title: node.title, url: node.url } : node.title))).toEqual([
+      { title: 'Work Mail', url: 'https://mail.google.com/mail/u/0/#inbox' },
+      { title: 'Team Slack', url: 'https://app.slack.com/client/T123' },
+      { title: 'GitHub', url: 'https://github.com/' },
+    ]);
 
     // Build synthetic Chromium SNSS session with one pinned open tab and one closed pinned tab
     const makeCmd = (cmdId: number, payload: Buffer) => {
@@ -449,14 +444,11 @@ describe('browser importers', () => {
       },
     );
 
-    expect(extracted.bookmarks).toHaveLength(2);
-    expect(extracted.bookmarks[0]?.kind).toBe('folder');
-    if (extracted.bookmarks[0]?.kind === 'folder') {
-      expect(extracted.bookmarks[0].title).toBe('Pinned');
-      expect(extracted.bookmarks[0].children.map((c) => (c.kind === 'bookmark' ? c.url : ''))).toEqual([
-        'https://okta.example.com/',
-        'https://linear.app/team',
-      ]);
-    }
+    expect(extracted.bookmarks).toHaveLength(3);
+    expect(extracted.bookmarks.map((node) => (node.kind === 'bookmark' ? node.url : node.title))).toEqual([
+      'https://okta.example.com/',
+      'https://linear.app/team',
+      'https://docs.example.com/',
+    ]);
   });
 });

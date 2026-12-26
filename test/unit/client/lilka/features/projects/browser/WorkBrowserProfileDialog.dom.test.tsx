@@ -178,12 +178,13 @@ describe('WorkBrowserProfileDialog (DOM)', () => {
     const favs = readWorkBrowserFavorites('proj-ui');
     expect(favs.roots).toHaveLength(1);
 
-    // Switch to Bookmarks tab and verify imported folder appears
+    // Switch to Bookmarks tab and verify imported bookmark appears directly at root
     await act(async () => {
       tabs[1].click();
       await new Promise((r) => setTimeout(r, 10));
     });
-    expect(container.textContent).toContain('Dia (Trabalho)');
+    expect(container.textContent).toContain('Lilka App');
+    expect(container.textContent).not.toContain('Dia (Trabalho)');
 
     // Switch to Cookies tab
     await act(async () => {
