@@ -1,30 +1,3 @@
-.grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.item {
-  background: var(--lk-panel-solid);
-  width: 100%;
-  min-height: 136px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px;
-  border-radius: 10px;
-  color: var(--lk-fg);
-  cursor: pointer;
-  font-family: var(--lk-ff);
-  text-align: left;
-  box-shadow: var(--lk-sh-1, 0 1px 2px rgba(0, 0, 0, 0.12));
-}
-
 .layout {
   display: flex;
   flex-direction: row;
@@ -116,64 +89,31 @@
   background: transparent;
 }
 
-.cardItem {
-  position: relative;
-}
-
-.cardItemDragging {
-  opacity: 0.45;
-}
-
-.cardItemDropTarget .item {
-  outline: 2px solid var(--lk-accent);
-  outline-offset: -2px;
-}
-
-.cardButtonInner {
-  min-width: 0;
-  width: 100%;
-}
-
-.cardName {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cardDefaultLabel {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.navFill {
-  height: 100%;
-  min-height: 0;
-}
-
 .projectsArea {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   padding: 20px 24px;
   width: 100%;
   box-sizing: border-box;
 }
 
-.searchInline {
-  width: min(360px, 100%);
+/* =========================================================================
+   Top toolbar: Search + Grid|List segmented toggle + clear Add folder/.agents
+   ========================================================================= */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .searchLabel {
   position: relative;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 180px;
 }
 
 .searchIcon {
@@ -181,6 +121,7 @@
   top: 8px;
   left: 9px;
   color: var(--lk-fg-3);
+  pointer-events: none;
 }
 
 .searchInput {
@@ -196,16 +137,465 @@
   color: var(--lk-fg);
   font-family: var(--lk-ff);
   font-size: 12px;
+  transition: border-color 120ms ease;
 }
 
-.newProjectButton {
+.searchInput:focus-visible {
+  border-color: var(--lk-border-strong);
+}
+
+.toolbarControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.viewToggle {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  margin: 0;
+  padding: 2px;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
   background: var(--lk-bg-2);
   -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  width: 32px;
+  gap: 2px;
+}
+
+.viewToggleButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.viewToggleButton:hover {
+  color: var(--lk-fg);
+}
+
+.viewToggleButtonActive {
+  background: var(--lk-panel-solid);
+  color: var(--lk-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.addProjectButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border: 1px solid var(--lk-border);
   border-radius: 6px;
-  box-shadow: none;
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    transform 100ms ease;
+}
+
+.addProjectButton:hover {
+  background: var(--lk-panel-solid);
+  border-color: var(--lk-border-strong);
+}
+
+.addProjectButton:active {
+  transform: scale(0.98);
+}
+
+/* =========================================================================
+   Grouped sections: Pinned / Active / All projects
+   ========================================================================= */
+.sectionsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lk-fg-3);
+}
+
+.sectionCount {
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--lk-fg-4);
+}
+
+/* =========================================================================
+   Grid & List containers
+   ========================================================================= */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cardItem {
+  position: relative;
+  min-width: 0;
+}
+
+/* =========================================================================
+   Card & Row surface — monochrome dark minimalist, stretched primary hit area
+   ========================================================================= */
+.card {
+  position: relative;
+  background: var(--lk-panel-solid);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  border-radius: 10px;
+  box-shadow: var(--lk-sh-1, 0 1px 2px rgba(0, 0, 0, 0.12));
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.card:has(.cardPrimaryAction:focus-visible) {
+  border-color: var(--lk-accent);
+  box-shadow: 0 0 0 2px var(--lk-accent-ring);
+}
+
+.cardGrid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 108px;
+  padding: 13px 14px;
+}
+
+.cardList {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.15fr) minmax(140px, 1.35fr) auto minmax(86px, auto);
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.cardList:hover {
+  transform: none;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cardPrimaryAction {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cardPrimaryAction::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cardPrimaryAction:focus-visible {
+  outline: none;
+}
+
+.cardName {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardScope {
+  margin: 0;
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--lk-fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.cardActivity {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--lk-fg-3);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.cardGrid .cardScope {
+  margin-top: auto;
+}
+
+/* =========================================================================
+   Micro-indicators — monochrome parity with ProjectSwitcherDropdown
+   ========================================================================= */
+.itemIndicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.runningSpinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in oklab, var(--lk-fg-3) 35%, transparent);
+  border-top-color: var(--lk-fg-2);
+  animation: lkProjectsActivitySpin 0.9s linear infinite;
+  flex-shrink: 0;
+}
+
+.unreadCount {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--lk-bg-3);
+  border: 1px solid var(--lk-border-strong);
+  color: var(--lk-fg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+@keyframes lkProjectsActivitySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================================
+   Hover / focus-within direct actions (Open workspace, Harness, Pin)
+   ========================================================================= */
+.cardHeaderEnd,
+.cardListEnd {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  min-height: 26px;
+}
+
+.pinnedMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--lk-fg-3);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.cardActions {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 0 1px 6px;
+  border-radius: 6px;
+  background: var(--lk-bg-2-solid);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.cardList .cardActions {
+  background: transparent;
+  padding-left: 0;
+}
+
+.card:hover .cardActions,
+.card:focus-within .cardActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.card:hover .pinnedMark,
+.card:focus-within .pinnedMark {
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .cardActions {
+    position: static;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .pinnedMark {
+    display: none;
+  }
+}
+
+.actionButton {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  transition:
+    background 100ms ease,
+    border-color 100ms ease,
+    color 100ms ease,
+    transform 100ms ease;
+}
+
+.actionButton:hover {
+  background: var(--lk-bg-3);
+  border-color: var(--lk-border);
+  color: var(--lk-fg);
+}
+
+.actionButton:active {
+  transform: scale(0.95);
+}
+
+.actionButtonPinned {
+  color: var(--lk-fg);
+  background: var(--lk-bg-2);
+  border-color: var(--lk-border);
+}
+
+@container (max-width: 720px) {
+  .cardList {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    gap: 4px 12px;
+    padding: 10px 12px;
+  }
+
+  .cardList .cardHeader {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cardList .cardScope {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .cardList .cardActivity {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .cardListEnd {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runningSpinner {
+    animation: none;
+  }
 }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
@@ -8,7 +7,6 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Inline } from '@/client/lilka/components/ui/layout';
 import { resolveLilkaWebsiteUrl } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { GlobalCapturesView } from '@/client/lilka/features/ambient-capture/GlobalCapturesView';
@@ -16,6 +14,7 @@ import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { HomePage } from '@/client/lilka/features/home/HomePage';
+import { useProjectActivity } from '@/client/lilka/features/inbox/useProjectActivity';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
   type HandoffSettingsTab,
@@ -35,12 +34,22 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { HomeUpdateButton } from '@/client/lilka/layouts/AutoUpdateNotice/HomeUpdateButton';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { OPEN_NOTIFICATIONS_POPOVER_EVENT } from '@/client/lilka/lib/events';
-import { useOrderedProjects } from '@/client/lilka/lib/projectOrderStorage';
-import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
+import {
+  type ProjectsViewMode,
+  projectHarnessPath,
+  projectWorkspacePath,
+  readPinnedProjectIds,
+  readProjectsViewMode,
+  resolveProjectWorkspaceResumePath,
+  writeLastActiveProjectId,
+  writePinnedProjectIds,
+  writeProjectsViewMode,
+} from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import styles from './ProjectsListLayout.module.css';
+import { buildGroupedProjects, type ProjectCardViewModel } from './projectsListHelpers';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
 type ProjectsView = ProjectsHubView;
@@ -76,36 +85,173 @@ function SidebarItem({
 }
 
 function ProjectCard({
-  name,
-  draggable,
-  isDragging,
-  isDropTarget,
+  item,
+  viewMode,
+  hasSavedLocation,
   onOpen,
+  onOpenHarness,
+  onTogglePin,
   onPrefetch,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  onPrefetchHarness,
 }: {
-  name: string;
-  draggable?: boolean;
-  isDragging?: boolean;
-  isDropTarget?: boolean;
+  item: ProjectCardViewModel;
+  viewMode: ProjectsViewMode;
+  hasSavedLocation: boolean;
   onOpen: () => void;
+  onOpenHarness: () => void;
+  onTogglePin: () => void;
   onPrefetch: () => void;
-  onDragStart?: (event: React.DragEvent<HTMLLIElement>) => void;
-  onDragOver?: (event: React.DragEvent<HTMLLIElement>) => void;
-  onDrop?: (event: React.DragEvent<HTMLLIElement>) => void;
-  onDragEnd?: () => void;
+  onPrefetchHarness: () => void;
 }) {
-  const cardItemClass = [styles.cardItem, isDragging ? styles.cardItemDragging : '', isDropTarget ? styles.cardItemDropTarget : ''].filter(Boolean).join(' ');
+  const { project, name, scope, activityLine, isRunning, unreadCount, isPinned } = item;
+  const openLabel = hasSavedLocation ? uiText('projects.hub.action.resumeWorkspace') : uiText('projects.hub.action.openWorkspace');
+  const pinLabel = isPinned ? uiText('projects.hub.action.unpin') : uiText('projects.hub.action.pin');
+  const harnessLabel = uiText('projects.hub.action.openHarness');
+
+  const cardClassName = viewMode === 'list' ? `lk-project-card ${styles.card} ${styles.cardList}` : `lk-project-card ${styles.card} ${styles.cardGrid}`;
+
   return (
-    <li className={cardItemClass} draggable={draggable} onDragStart={onDragStart} onDragOver={onDragOver} onDrop={onDrop} onDragEnd={onDragEnd}>
-      <button type="button" className={`lk-project-card ${styles.item}`} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
-        <span className={styles.cardButtonInner}>
-          <span className={styles.cardName}>{name}</span>
-        </span>
-      </button>
+    <li className={styles.cardItem}>
+      <article className={cardClassName} data-testid={`project-card-${project.id}`} data-view-mode={viewMode} data-pinned={isPinned ? 'true' : 'false'}>
+        <div className={styles.cardHeader}>
+          <div className={styles.cardTitleGroup}>
+            <button
+              type="button"
+              className={styles.cardPrimaryAction}
+              onClick={onOpen}
+              onMouseEnter={onPrefetch}
+              onFocus={onPrefetch}
+              aria-label={`${name}${isRunning ? `, ${uiText('projects.switcher.running')}` : ''}${unreadCount > 0 ? `, ${uiText('projects.switcher.unread', { count: unreadCount })}` : ''}`}
+            >
+              <span className={styles.cardName}>{name}</span>
+            </button>
+            {isRunning || unreadCount > 0 ? (
+              <span className={styles.itemIndicators}>
+                {isRunning ? (
+                  <span
+                    className={styles.runningSpinner}
+                    data-testid={`project-card-running-${project.id}`}
+                    title={uiText('projects.switcher.running')}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {unreadCount > 0 ? (
+                  <span
+                    className={styles.unreadCount}
+                    data-testid={`project-card-unread-${project.id}`}
+                    title={uiText('projects.switcher.unread', { count: unreadCount })}
+                    aria-hidden="true"
+                  >
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
+
+          {viewMode === 'grid' ? (
+            <div className={styles.cardHeaderEnd}>
+              {isPinned ? (
+                <span className={styles.pinnedMark} aria-hidden="true" title={uiText('projects.hub.section.pinned')}>
+                  <Icon name="Pin" size="sm" />
+                </span>
+              ) : null}
+              <div className={styles.cardActions}>
+                <button
+                  type="button"
+                  className={styles.actionButton}
+                  onClick={onOpen}
+                  onMouseEnter={onPrefetch}
+                  onFocus={onPrefetch}
+                  aria-label={`${openLabel}: ${name}`}
+                  title={openLabel}
+                  data-testid={`project-action-open-${project.id}`}
+                >
+                  <Icon name="Arrow" size="sm" />
+                </button>
+                <button
+                  type="button"
+                  className={styles.actionButton}
+                  onClick={onOpenHarness}
+                  onMouseEnter={onPrefetchHarness}
+                  onFocus={onPrefetchHarness}
+                  aria-label={`${harnessLabel}: ${name}`}
+                  title={harnessLabel}
+                  data-testid={`project-action-harness-${project.id}`}
+                >
+                  <Icon name="Settings" size="sm" />
+                </button>
+                <button
+                  type="button"
+                  className={isPinned ? `${styles.actionButton} ${styles.actionButtonPinned}` : styles.actionButton}
+                  onClick={onTogglePin}
+                  aria-pressed={isPinned}
+                  aria-label={`${pinLabel}: ${name}`}
+                  title={pinLabel}
+                  data-testid={`project-action-pin-${project.id}`}
+                >
+                  <Icon name="Pin" size="sm" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <p className={styles.cardScope} title={scope.title} data-testid={`project-card-scope-${project.id}`}>
+          {scope.label}
+        </p>
+
+        <p className={styles.cardActivity} data-testid={`project-card-activity-${project.id}`}>
+          {activityLine}
+        </p>
+
+        {viewMode === 'list' ? (
+          <div className={styles.cardListEnd}>
+            {isPinned ? (
+              <span className={styles.pinnedMark} aria-hidden="true" title={uiText('projects.hub.section.pinned')}>
+                <Icon name="Pin" size="sm" />
+              </span>
+            ) : null}
+            <div className={styles.cardActions}>
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={onOpen}
+                onMouseEnter={onPrefetch}
+                onFocus={onPrefetch}
+                aria-label={`${openLabel}: ${name}`}
+                title={openLabel}
+                data-testid={`project-action-open-${project.id}`}
+              >
+                <Icon name="Arrow" size="sm" />
+              </button>
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={onOpenHarness}
+                onMouseEnter={onPrefetchHarness}
+                onFocus={onPrefetchHarness}
+                aria-label={`${harnessLabel}: ${name}`}
+                title={harnessLabel}
+                data-testid={`project-action-harness-${project.id}`}
+              >
+                <Icon name="Settings" size="sm" />
+              </button>
+              <button
+                type="button"
+                className={isPinned ? `${styles.actionButton} ${styles.actionButtonPinned}` : styles.actionButton}
+                onClick={onTogglePin}
+                aria-pressed={isPinned}
+                aria-label={`${pinLabel}: ${name}`}
+                title={pinLabel}
+                data-testid={`project-action-pin-${project.id}`}
+              >
+                <Icon name="Pin" size="sm" />
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </article>
     </li>
   );
 }
@@ -141,6 +287,8 @@ export function ProjectsListLayout() {
   const { projects, isLoading, isError, error, refetch, create } = useProjects();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ProjectsViewMode>(() => readProjectsViewMode());
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => readPinnedProjectIds());
   const searchInputRef = useRef<HTMLInputElement>(null);
   const rawViewParam = searchParams.get('view');
   const legacyNotificationsRedirect = rawViewParam === 'notifications';
@@ -154,6 +302,14 @@ export function ProjectsListLayout() {
   const consoleSection: ConsoleSectionId | undefined = resolveConsoleSectionId(consoleSectionParam) ?? undefined;
   const usageProjectParam = searchParams.get('project') ?? undefined;
   const marketplaceCategory = searchParams.get('category') ?? searchParams.get('section') ?? undefined;
+
+  const isProjectsView = view === 'projects';
+  const { byProjectId: activityByProjectId } = useProjectActivity(isProjectsView);
+  const projectsCatalogQuery = trpc.projectRouter.readProjectsCatalog?.useQuery?.(undefined, {
+    enabled: isProjectsView,
+    staleTime: 30_000,
+  });
+  const initializeHarnessMutation = trpc.harnessRouter?.initialize?.useMutation?.();
 
   useEffect(() => {
     if (legacyNotificationsRedirect) {
@@ -174,26 +330,62 @@ export function ProjectsListLayout() {
       });
   }, [authLoading, isAuthenticated, isAuthEnabled, utils.projectRouter]);
 
-  const { orderedProjects: sortedProjects, reorderProjects } = useOrderedProjects(projects);
-  const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
-  const [dropTargetProjectId, setDropTargetProjectId] = useState<string | null>(null);
-  const canDragReorder = !query.trim() && sortedProjects.length > 1;
+  const catalogSubprojectsByProjectId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const entry of projectsCatalogQuery?.data?.projects ?? []) {
+      if (entry.id && entry.subprojects.length > 0) {
+        map.set(entry.id, entry.subprojects);
+      }
+    }
+    return map;
+  }, [projectsCatalogQuery?.data?.projects]);
 
-  const filteredProjects = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return sortedProjects.filter((project) => {
-      if (!normalized) return true;
-      return [project.name, project.description, project.localFolderPath].filter(Boolean).join(' ').toLowerCase().includes(normalized);
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
+
+  const groupedProjects = useMemo(
+    () =>
+      buildGroupedProjects({
+        projects,
+        activityByProjectId,
+        pinnedIds: pinnedSet,
+        query,
+        catalogSubprojectsByProjectId,
+      }),
+    [activityByProjectId, catalogSubprojectsByProjectId, pinnedSet, projects, query],
+  );
+
+  const handleSetViewMode = useCallback((next: ProjectsViewMode) => {
+    setViewMode(next);
+    writeProjectsViewMode(next);
+  }, []);
+
+  const togglePinProject = useCallback((projectId: string) => {
+    setPinnedIds((current) => {
+      const exists = current.includes(projectId);
+      const next = exists ? current.filter((id) => id !== projectId) : [projectId, ...current];
+      writePinnedProjectIds(next);
+      return next;
     });
-  }, [query, sortedProjects]);
+  }, []);
 
   // Warm the workspace chunk + the project's own data on hover/focus so that by
   // the time the user clicks, the JS is parsed and the server request is already
   // in flight (instead of only firing after the chunk finishes loading).
   const prefetchProject = useCallback(
     (projectId: string) => {
+      const target = resolveProjectWorkspaceResumePath(projectId);
       prefetchRouteChunk('projectWorkspace');
-      prefetchRouteChunk('projectWork');
+      prefetchRouteChunk(target.path.includes('/harness') ? 'harness' : 'projectWork');
+      void utils.projectRouter.queryProjectById.prefetch({ id: projectId });
+      void utils.projectRouter.getProjectSyncState.prefetch({ projectId });
+    },
+    [utils],
+  );
+
+  const prefetchProjectHarness = useCallback(
+    (projectId: string) => {
+      prefetchRouteChunk('projectWorkspace');
+      prefetchRouteChunk('harness');
       void utils.projectRouter.queryProjectById.prefetch({ id: projectId });
       void utils.projectRouter.getProjectSyncState.prefetch({ projectId });
     },
@@ -201,15 +393,34 @@ export function ProjectsListLayout() {
   );
 
   const openProject = useCallback(
-    (projectId: string) => {
+    (projectId: string, options?: { fresh?: boolean }) => {
       writeLastActiveProjectId(projectId);
-      // Cover keyboard/touch clicks that never fire hover/focus prefetch.
       prefetchProject(projectId);
-      navigate(projectWorkspacePath(projectId, 'work'), {
-        state: { newProjectConversation: crypto.randomUUID() },
-      });
+      if (options?.fresh) {
+        navigate(projectWorkspacePath(projectId, 'work'), {
+          state: { newProjectConversation: crypto.randomUUID() },
+        });
+        return;
+      }
+      const target = resolveProjectWorkspaceResumePath(projectId);
+      if (target.hasSavedThreadOrTab) {
+        navigate(target.path);
+      } else {
+        navigate(target.path, {
+          state: { newProjectConversation: crypto.randomUUID() },
+        });
+      }
     },
     [navigate, prefetchProject],
+  );
+
+  const openProjectHarness = useCallback(
+    (projectId: string) => {
+      writeLastActiveProjectId(projectId);
+      prefetchProjectHarness(projectId);
+      navigate(projectHarnessPath(projectId));
+    },
+    [navigate, prefetchProjectHarness],
   );
 
   const selectView = useCallback(
@@ -249,9 +460,10 @@ export function ProjectsListLayout() {
 
   const handleNewProject = useCallback(
     (values: ProjectFormValues) => {
+      const { initializeHarness, ...createPayload } = values;
       return new Promise<void>((resolve, reject) =>
-        create.mutate(values, {
-          onSuccess: (created) => {
+        create.mutate(createPayload, {
+          onSuccess: async (created) => {
             const discovery = created.harnessDiscovery;
             const autoAdopted = created.harnessAdoptionStatus === 'adopted';
             if (autoAdopted) {
@@ -266,20 +478,44 @@ export function ProjectsListLayout() {
                 utils.harnessRouter.status.invalidate({ id: created.id }),
               ]);
             }
-            const needsHarnessReview = !autoAdopted && (discovery?.status === 'pending_review' || discovery?.status === 'invalid');
-            toast.success(
-              needsHarnessReview && discovery?.status === 'pending_review'
-                ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
-                : discovery?.status === 'invalid'
-                  ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
-                  : uiText('projects.project.created.16ba6c'),
-            );
+
+            let harnessInitialized = false;
+            if (initializeHarness && created.localFolderPath && !autoAdopted && initializeHarnessMutation) {
+              try {
+                await initializeHarnessMutation.mutateAsync({ projectId: created.id });
+                harnessInitialized = true;
+                void Promise.all([
+                  utils.projectRouter.queryProjects.invalidate(),
+                  utils.projectRouter.queryProjectById.invalidate({ id: created.id }),
+                  utils.harnessRouter.status.invalidate({ id: created.id }),
+                ]);
+              } catch (initError) {
+                toast.error(
+                  uiText('projects.hub.toast.harnessInitFailed', {
+                    reason: initError instanceof Error ? initError.message : String(initError),
+                  }),
+                );
+              }
+            }
+
+            const needsHarnessReview = !autoAdopted && !harnessInitialized && (discovery?.status === 'pending_review' || discovery?.status === 'invalid');
+            if (harnessInitialized) {
+              toast.success(uiText('projects.hub.toast.harnessInitialized'));
+            } else {
+              toast.success(
+                needsHarnessReview && discovery?.status === 'pending_review'
+                  ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
+                  : discovery?.status === 'invalid'
+                    ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
+                    : uiText('projects.project.created.16ba6c'),
+              );
+            }
             resolve();
             setCreateOpen(false);
             if (needsHarnessReview) {
               writeLastActiveProjectId(created.id);
               navigate(`${projectWorkspacePath(created.id, 'harness')}/resources/general`);
-            } else openProject(created.id);
+            } else openProject(created.id, { fresh: true });
           },
           onError: (err) => {
             toast.error(err.message ?? uiText('projects.failed.to.create.project.4674e3'));
@@ -288,8 +524,43 @@ export function ProjectsListLayout() {
         }),
       );
     },
-    [create, openProject, toast, navigate, utils],
+    [create, initializeHarnessMutation, navigate, openProject, toast, utils],
   );
+
+  const hasPrioritySections = groupedProjects.pinned.length > 0 || groupedProjects.active.length > 0;
+  const listClassName = viewMode === 'list' ? styles.list : styles.grid;
+
+  const renderSection = (id: 'pinned' | 'active' | 'all', title: string, items: ProjectCardViewModel[], showHeading: boolean) => {
+    if (items.length === 0) return null;
+    return (
+      <section className={styles.section} data-testid={`projects-section-${id}`} aria-label={title}>
+        {showHeading ? (
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>{title}</h2>
+            <span className={styles.sectionCount}>{items.length}</span>
+          </div>
+        ) : null}
+        <ul className={listClassName} aria-label={showHeading ? title : uiText('projects.project.list.4c9664')}>
+          {items.map((item) => {
+            const resumeTarget = resolveProjectWorkspaceResumePath(item.project.id);
+            return (
+              <ProjectCard
+                key={item.project.id}
+                item={item}
+                viewMode={viewMode}
+                hasSavedLocation={resumeTarget.hasSavedThreadOrTab}
+                onOpen={() => openProject(item.project.id)}
+                onOpenHarness={() => openProjectHarness(item.project.id)}
+                onTogglePin={() => togglePinProject(item.project.id)}
+                onPrefetch={() => prefetchProject(item.project.id)}
+                onPrefetchHarness={() => prefetchProjectHarness(item.project.id)}
+              />
+            );
+          })}
+        </ul>
+      </section>
+    );
+  };
 
   return (
     <WorkspaceShell surface={view}>
@@ -334,7 +605,7 @@ export function ProjectsListLayout() {
               <MarketView initialCategory={marketplaceCategory} />
             ) : (
               <div className={styles.projectsArea}>
-                <Inline gap={8} align="center" className={styles.searchInline}>
+                <div className={styles.toolbar}>
                   <label className={styles.searchLabel}>
                     <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
                     <Icon name="Search" size="sm" className={styles.searchIcon} />
@@ -346,18 +617,44 @@ export function ProjectsListLayout() {
                       className={styles.searchInput}
                     />
                   </label>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    iconOnly
-                    aria-label={uiText('chat.new.project.77aee6')}
-                    title={uiText('chat.new.project.77aee6')}
-                    onClick={() => setCreateOpen(true)}
-                    className={styles.newProjectButton}
-                  >
-                    <Icon name="Plus" size="sm" />
-                  </Button>
-                </Inline>
+
+                  <div className={styles.toolbarControls}>
+                    <fieldset className={styles.viewToggle} aria-label={uiText('projects.hub.view.aria')}>
+                      <button
+                        type="button"
+                        className={viewMode === 'grid' ? `${styles.viewToggleButton} ${styles.viewToggleButtonActive}` : styles.viewToggleButton}
+                        aria-pressed={viewMode === 'grid'}
+                        onClick={() => handleSetViewMode('grid')}
+                        data-testid="projects-view-grid"
+                      >
+                        <Icon name="Grid" size="sm" aria-hidden="true" />
+                        <span>{uiText('projects.hub.view.grid')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={viewMode === 'list' ? `${styles.viewToggleButton} ${styles.viewToggleButtonActive}` : styles.viewToggleButton}
+                        aria-pressed={viewMode === 'list'}
+                        onClick={() => handleSetViewMode('list')}
+                        data-testid="projects-view-list"
+                      >
+                        <Icon name="List" size="sm" aria-hidden="true" />
+                        <span>{uiText('projects.hub.view.list')}</span>
+                      </button>
+                    </fieldset>
+
+                    <button
+                      type="button"
+                      className={styles.addProjectButton}
+                      aria-label={uiText('projects.hub.addAction.aria')}
+                      title={uiText('projects.hub.addAction.aria')}
+                      onClick={() => setCreateOpen(true)}
+                      data-testid="projects-add-button"
+                    >
+                      <Icon name="Plus" size="sm" aria-hidden="true" />
+                      <span>{uiText('projects.hub.addAction')}</span>
+                    </button>
+                  </div>
+                </div>
 
                 {isLoading ? (
                   <InlineStatus icon="Refresh">{uiText('projects.loading.projects.3a7212')}</InlineStatus>
@@ -377,50 +674,43 @@ export function ProjectsListLayout() {
                       },
                     ]}
                   />
+                ) : projects.length === 0 ? (
+                  <EmptyState
+                    icon="FolderPlus"
+                    title={uiText('projects.hub.empty.title')}
+                    description={uiText('projects.hub.empty.description')}
+                    density="inline"
+                    actions={[
+                      {
+                        label: uiText('projects.hub.addAction'),
+                        variant: 'primary',
+                        onClick: () => setCreateOpen(true),
+                      },
+                    ]}
+                  />
+                ) : groupedProjects.total === 0 ? (
+                  <EmptyState
+                    icon="Search"
+                    title={uiText('projects.hub.emptySearch.title')}
+                    description={uiText('projects.hub.emptySearch.description', { query: query.trim() })}
+                    density="inline"
+                    actions={[
+                      {
+                        label: uiText('projects.hub.emptySearch.clear'),
+                        variant: 'secondary',
+                        onClick: () => {
+                          setQuery('');
+                          searchInputRef.current?.focus();
+                        },
+                      },
+                    ]}
+                  />
                 ) : (
-                  <ul className={styles.grid} aria-label={uiText('projects.project.list.4c9664')}>
-                    {filteredProjects.map((project) => {
-                      return (
-                        <ProjectCard
-                          key={project.id}
-                          name={project.name || uiText('components.unnamed.54e5aa')}
-                          draggable={canDragReorder}
-                          isDragging={draggingProjectId === project.id}
-                          isDropTarget={dropTargetProjectId === project.id}
-                          onOpen={() => openProject(project.id)}
-                          onPrefetch={() => prefetchProject(project.id)}
-                          onDragStart={(event) => {
-                            if (!canDragReorder) return;
-                            setDraggingProjectId(project.id);
-                            event.dataTransfer?.setData('text/plain', project.id);
-                            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-                          }}
-                          onDragOver={(event) => {
-                            if (!canDragReorder || !draggingProjectId || draggingProjectId === project.id) return;
-                            event.preventDefault();
-                            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-                            setDropTargetProjectId(project.id);
-                          }}
-                          onDrop={(event) => {
-                            if (!canDragReorder) return;
-                            event.preventDefault();
-                            const sourceId = draggingProjectId || event.dataTransfer?.getData('text/plain') || '';
-                            if (sourceId && sourceId !== project.id) {
-                              const sourceIdx = sortedProjects.findIndex((p) => p.id === sourceId);
-                              const targetIdx = sortedProjects.findIndex((p) => p.id === project.id);
-                              reorderProjects(sourceId, project.id, sourceIdx < targetIdx ? 'after' : 'before');
-                            }
-                            setDraggingProjectId(null);
-                            setDropTargetProjectId(null);
-                          }}
-                          onDragEnd={() => {
-                            setDraggingProjectId(null);
-                            setDropTargetProjectId(null);
-                          }}
-                        />
-                      );
-                    })}
-                  </ul>
+                  <div className={styles.sectionsStack}>
+                    {renderSection('pinned', uiText('projects.hub.section.pinned'), groupedProjects.pinned, true)}
+                    {renderSection('active', uiText('projects.hub.section.active'), groupedProjects.active, true)}
+                    {renderSection('all', uiText('projects.hub.section.all'), groupedProjects.other, hasPrioritySections)}
+                  </div>
                 )}
               </div>
             )}
