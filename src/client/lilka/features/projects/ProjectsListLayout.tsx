@@ -35,6 +35,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { HomeUpdateButton } from '@/client/lilka/layouts/AutoUpdateNotice/HomeUpdateButton';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { OPEN_NOTIFICATIONS_POPOVER_EVENT } from '@/client/lilka/lib/events';
+import { useOrderedProjects } from '@/client/lilka/lib/projectOrderStorage';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
@@ -74,9 +75,32 @@ function SidebarItem({
   );
 }
 
-function ProjectCard({ name, onOpen, onPrefetch }: { name: string; onOpen: () => void; onPrefetch: () => void }) {
+function ProjectCard({
+  name,
+  draggable,
+  isDragging,
+  isDropTarget,
+  onOpen,
+  onPrefetch,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+}: {
+  name: string;
+  draggable?: boolean;
+  isDragging?: boolean;
+  isDropTarget?: boolean;
+  onOpen: () => void;
+  onPrefetch: () => void;
+  onDragStart?: (event: React.DragEvent<HTMLLIElement>) => void;
+  onDragOver?: (event: React.DragEvent<HTMLLIElement>) => void;
+  onDrop?: (event: React.DragEvent<HTMLLIElement>) => void;
+  onDragEnd?: () => void;
+}) {
+  const cardItemClass = [styles.cardItem, isDragging ? styles.cardItemDragging : '', isDropTarget ? styles.cardItemDropTarget : ''].filter(Boolean).join(' ');
   return (
-    <li className={styles.cardItem}>
+    <li className={cardItemClass} draggable={draggable} onDragStart={onDragStart} onDragOver={onDragOver} onDrop={onDrop} onDragEnd={onDragEnd}>
       <button type="button" className={`lk-project-card ${styles.item}`} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
         <span className={styles.cardButtonInner}>
           <span className={styles.cardName}>{name}</span>
@@ -150,7 +174,10 @@ export function ProjectsListLayout() {
       });
   }, [authLoading, isAuthenticated, isAuthEnabled, utils.projectRouter]);
 
-  const sortedProjects = useMemo(() => [...projects].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()), [projects]);
+  const { orderedProjects: sortedProjects, reorderProjects } = useOrderedProjects(projects);
+  const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
+  const [dropTargetProjectId, setDropTargetProjectId] = useState<string | null>(null);
+  const canDragReorder = !query.trim() && sortedProjects.length > 1;
 
   const filteredProjects = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -357,8 +384,39 @@ export function ProjectsListLayout() {
                         <ProjectCard
                           key={project.id}
                           name={project.name || uiText('components.unnamed.54e5aa')}
+                          draggable={canDragReorder}
+                          isDragging={draggingProjectId === project.id}
+                          isDropTarget={dropTargetProjectId === project.id}
                           onOpen={() => openProject(project.id)}
                           onPrefetch={() => prefetchProject(project.id)}
+                          onDragStart={(event) => {
+                            if (!canDragReorder) return;
+                            setDraggingProjectId(project.id);
+                            event.dataTransfer?.setData('text/plain', project.id);
+                            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragOver={(event) => {
+                            if (!canDragReorder || !draggingProjectId || draggingProjectId === project.id) return;
+                            event.preventDefault();
+                            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+                            setDropTargetProjectId(project.id);
+                          }}
+                          onDrop={(event) => {
+                            if (!canDragReorder) return;
+                            event.preventDefault();
+                            const sourceId = draggingProjectId || event.dataTransfer?.getData('text/plain') || '';
+                            if (sourceId && sourceId !== project.id) {
+                              const sourceIdx = sortedProjects.findIndex((p) => p.id === sourceId);
+                              const targetIdx = sortedProjects.findIndex((p) => p.id === project.id);
+                              reorderProjects(sourceId, project.id, sourceIdx < targetIdx ? 'after' : 'before');
+                            }
+                            setDraggingProjectId(null);
+                            setDropTargetProjectId(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggingProjectId(null);
+                            setDropTargetProjectId(null);
+                          }}
                         />
                       );
                     })}

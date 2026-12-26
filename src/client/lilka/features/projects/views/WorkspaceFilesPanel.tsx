@@ -240,15 +240,20 @@ function WorkspaceFilesPanelContent({
         : undefined,
     [diffChoice.baseBranch, diffChoice.headBranch, diffChoice.mode],
   );
+  const activeChangesSelection = useMemo(() => {
+    if (!activeChangesMember) return null;
+    return { version: 1 as const, members: [toWorkspaceSelectionInput(activeChangesMember)] };
+  }, [activeChangesMember]);
   const changesQuery = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
     {
       projectId: projectId ?? '',
-      selection: changesSelection ?? { version: 1, members: [] },
+      selection: activeChangesSelection ?? undefined,
       repositoryPath: activeChangesRepository?.repositoryPath,
       comparison: branchComparison,
     },
     {
-      enabled: showChangesOption && auxiliaryView === 'changes' && Boolean(projectId) && Boolean(changesSelection?.members.length && activeChangesRepository),
+      enabled:
+        showChangesOption && auxiliaryView === 'changes' && Boolean(projectId) && Boolean(activeChangesSelection?.members.length && activeChangesRepository),
     },
   );
   const visibleChanges = useMemo(
