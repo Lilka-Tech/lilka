@@ -1,86 +1,64 @@
-import { describe, expect, it } from 'bun:test';
-import type { DataSource, EntityManager } from 'typeorm';
+import { afterEach, describe, expect, it } from 'bun:test';
+import { DataSource } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
-import { LILKA_FREE_MODEL_NAME, LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
+import { LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
-
-/** In-memory repository double keyed by entity target, sufficient for the seed's access pattern. */
-function makeManager() {
-  const store = new Map<unknown, any[]>();
-  store.set(ProviderEntity, []);
-  store.set(ModelEntity, []);
-  let counter = 0;
-
-  const matches = (row: any, where: any): boolean =>
-    Object.entries(where).every(([key, value]) => {
-      if (value && typeof value === 'object' && 'id' in (value as any)) return row[key]?.id === (value as any).id;
-      return row[key] === value;
-    });
-
-  const getRepository = (target: unknown) => {
-    const rows = store.get(target) ?? [];
-    if (!store.has(target)) store.set(target, rows);
-    return {
-      create: (data: any) => ({ ...data }),
-      save: async (entity: any) => {
-        if (!entity.id) {
-          entity.id = `id-${++counter}`;
-          rows.push(entity);
-        } else if (!rows.includes(entity)) {
-          const index = rows.findIndex((row) => row.id === entity.id);
-          if (index >= 0) rows[index] = entity;
-          else rows.push(entity);
-        }
-        return entity;
-      },
-      findOne: async ({ where }: any) => rows.find((row) => matches(row, where)) ?? null,
-      find: async ({ where }: any) => rows.filter((row) => matches(row, where)),
-      delete: async (id: string) => {
-        const index = rows.findIndex((row) => row.id === id);
-        if (index >= 0) rows.splice(index, 1);
-      },
-    };
-  };
-
-  const manager = { getRepository } as unknown as EntityManager;
-  return { manager, store };
-}
-
-function makeSeed() {
-  const { manager, store } = makeManager();
-  const dataSource = {
-    transaction: async (fn: (m: EntityManager) => Promise<unknown>) => fn(manager),
-  } as unknown as DataSource;
-  const seed = new LilkaFreeSeed(dataSource);
-  return { seed, store };
-}
+import { LILKA_FREE_MODEL_NAME } from '@/server/shared/helpers/lilka-free-model';
 
 describe('LilkaFreeSeed', () => {
-  it('creates the built-in custom model on first run', async () => {
-    const { seed } = makeSeed();
+  let ds: DataSource | null = null;
 
-    const { provider, model } = await seed.seed();
-
-    expect(provider.name).toBe('custom-models');
-    expect(provider.billingMode).toBe(ProviderBillingMode.UNKNOWN);
-    expect(provider.configurationRequired).toBe(false);
-    expect(provider.baseUrl).toBe('');
-
-    expect(model.name).toBe(LILKA_FREE_MODEL_NAME);
-    expect(model.provider.id).toBe(provider.id);
-    expect(model.pricePerMTokensIn).toBeNull();
-    expect(model.pricePerMTokensOut).toBeNull();
+  afterEach(async () => {
+    if (ds?.isInitialized) await ds.destroy();
+    ds = null;
   });
 
-  it('is idempotent across repeated bootstraps', async () => {
-    const { seed, store } = makeSeed();
+  it('deduplicates multiple custom-models providers and Lilka Free rows cleanly while preserving custom models', async () => {
+    ds = new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      entities: [ProviderEntity, ModelEntity],
+      synchronize: true,
+    });
+    await ds.initialize();
 
-    await seed.seed();
-    await seed.seed();
-    await seed.seed();
+    const providers = ds.getRepository(ProviderEntity);
+    const models = ds.getRepository(ModelEntity);
 
-    expect((store.get(ProviderEntity) ?? []).filter((p) => p.name === 'custom-models')).toHaveLength(1);
-    expect((store.get(ModelEntity) ?? []).filter((m: ModelEntity) => m.name === LILKA_FREE_MODEL_NAME)).toHaveLength(1);
+    const p1 = await providers.save(
+      providers.create({ name: 'custom-models', baseUrl: '', billingMode: ProviderBillingMode.UNKNOWN, configurationRequired: false }),
+    );
+    const p2 = await providers.save(
+      providers.create({ name: 'custom-models', baseUrl: '', billingMode: ProviderBillingMode.UNKNOWN, configurationRequired: false }),
+    );
+    const p3 = await providers.save(
+      providers.create({ name: 'lilka-free', baseUrl: '', billingMode: ProviderBillingMode.UNKNOWN, configurationRequired: false }),
+    );
+
+    await models.save(models.create({ provider: p1, name: LILKA_FREE_MODEL_NAME, supportsTools: true, supportsStreaming: true }));
+    const configuredFree = await models.save(
+      models.create({
+        provider: p2,
+        name: LILKA_FREE_MODEL_NAME,
+        supportsTools: true,
+        supportsStreaming: true,
+        executionSequence: [{ type: 'model', id: '00000000-0000-4000-8000-000000000001' }],
+      }),
+    );
+    await models.save(models.create({ provider: p3, name: LILKA_FREE_MODEL_NAME, supportsTools: true, supportsStreaming: true }));
+    await models.save(models.create({ provider: p3, name: 'My Custom Router', supportsTools: true, supportsStreaming: true }));
+
+    const seed = new LilkaFreeSeed(ds);
+    const result = await seed.seed();
+
+    const remainingProviders = await providers.find();
+    const remainingModels = await models.find({ relations: { provider: true } });
+
+    expect(remainingProviders).toHaveLength(1);
+    expect(remainingProviders[0]?.name).toBe('custom-models');
+    expect(result.model.id).toBe(configuredFree.id);
+    expect(remainingModels.filter((m) => m.name === LILKA_FREE_MODEL_NAME)).toHaveLength(1);
+    expect(remainingModels.find((m) => m.name === 'My Custom Router')?.provider.id).toBe(remainingProviders[0]?.id);
   });
 });

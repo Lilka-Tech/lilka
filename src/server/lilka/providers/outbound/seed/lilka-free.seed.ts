@@ -31,7 +31,7 @@ export class LilkaFreeSeed implements OnApplicationBootstrap {
     const providers = manager.getRepository(ProviderEntity);
     const existing = await providers.find({
       where: { name: In(['custom-models', 'lilka-free']) },
-      order: { createdAt: 'ASC', id: 'ASC' },
+      order: { id: 'ASC' },
     });
     if (existing.length === 0) {
       return providers.save(
@@ -49,7 +49,7 @@ export class LilkaFreeSeed implements OnApplicationBootstrap {
     const allCustomModels = await models.find({
       where: { provider: { id: In(providerIds) } },
       relations: { provider: true },
-      order: { createdAt: 'ASC', id: 'ASC' },
+      order: { id: 'ASC' },
     });
 
     const freeModels = allCustomModels.filter((model) => model.name.toLowerCase() === LILKA_FREE_MODEL_NAME.toLowerCase());
