@@ -329,7 +329,7 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
 
   async upsertExternalEventsBatch(rows: Array<Partial<UsageExternalEventEntity>>, batchSize = DEFAULT_BATCH_SIZE): Promise<void> {
     if (rows.length === 0) return;
-    const safeBatchSize = Math.min(batchSize, 50);
+    const safeBatchSize = Math.min(batchSize, 30);
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageExternalEventEntity);
       for (let offset = 0; offset < rows.length; offset += safeBatchSize) {
@@ -344,9 +344,20 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
 
   async saveWatermarks(items: Array<Partial<UsageSourceWatermarkEntity>>): Promise<void> {
     if (items.length === 0) return;
-    await serializeDataSourceWrite(this.dataSource, async () => {
-      const repo = this.dataSource.getRepository(UsageSourceWatermarkEntity);
-      await repo.save(items.map((item) => repo.create(item)));
+    // Deduplicate by composite primary key (source, scope) keeping the latest entry,
+    // and upsert in bounded chunks so large sources (e.g. >1,000 Kiro session files)
+    // never exceed SQLite's expression tree depth limit (1000) or parameter limit.
+    const deduped = new Map<string, Partial<UsageSourceWatermarkEntity>>();
+    for (const item of items) {
+      deduped.set(`${item.source ?? ''}\0${item.scope ?? ''}`, item);
+    }
+    const rows = [...deduped.values()];
+    const safeBatchSize = 100;
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const txRepo = manager.getRepository(UsageSourceWatermarkEntity);
+      for (let offset = 0; offset < rows.length; offset += safeBatchSize) {
+        await txRepo.upsert(rows.slice(offset, offset + safeBatchSize), ['source', 'scope']);
+      }
     });
   }
 
