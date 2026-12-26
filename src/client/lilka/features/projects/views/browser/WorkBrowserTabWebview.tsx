@@ -16,7 +16,7 @@ function workBrowserGuestPreloadPath(): string | undefined {
   return typeof window !== 'undefined' ? window.electronAPI?.workBrowserWebviewPreloadPath : undefined;
 }
 
-type WebviewNavigationEvent = Event & { url?: string };
+type WebviewNavigationEvent = Event & { url?: string; isMainFrame?: boolean };
 type WebviewTitleEvent = Event & { title?: string };
 type WebviewFaviconEvent = Event & { favicons?: string[] };
 type WebviewIpcMessageEvent = Event & { channel?: string; args?: unknown[] };
@@ -118,8 +118,11 @@ export function WorkBrowserTabWebview({
 
     const selectionId = `webview:${tabId}`;
     const syncFromEvent = (event: Event) => {
-      clearExternalSelection(selectionId);
       const detail = event as WebviewNavigationEvent;
+      // Electron fires `did-navigate-in-page` for iframes too (e.g. silent OAuth / MSAL authv2 frames).
+      // Updating tab state from a subframe URL would force-navigate the main frame into the auth iframe.
+      if (detail.isMainFrame === false) return;
+      clearExternalSelection(selectionId);
       const nextUrl = readWorkBrowserWebviewUrl(webview, detail.url, domReadyRef.current);
       if (nextUrl && nextUrl !== 'about:blank') callbacksRef.current.onUrlChange(tabId, nextUrl);
     };

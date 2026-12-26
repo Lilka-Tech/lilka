@@ -14,8 +14,8 @@ import { resolveDesktopDataDirectory } from './desktop-data-directory';
 
 const MAX_HISTORY_ENTRIES = 2000;
 const MAX_AUDIT_ENTRIES = 500;
-const MAX_PENDING_LOCAL_STORAGE_ORIGINS = 100;
-const MAX_LOCAL_STORAGE_BYTES_PER_ORIGIN = 512 * 1024;
+const MAX_PENDING_LOCAL_STORAGE_ORIGINS = 250;
+const MAX_LOCAL_STORAGE_BYTES_PER_ORIGIN = 1024 * 1024;
 
 export type PendingLocalStorageOriginSeed = {
   origin: string;

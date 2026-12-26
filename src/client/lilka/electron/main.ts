@@ -109,10 +109,29 @@ function configureWebviewContents(contents: WebContents): void {
   const workBrowserGuest = isWorkBrowserPartition(workBrowserContentsPartition(contents));
   if (workBrowserGuest) applyWorkBrowserWebMcpToGuest(contents);
 
-  contents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url, disposition, features }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
       if (workBrowserGuest) {
-        const projectId = extractWorkBrowserProjectId(workBrowserContentsPartition(contents));
+        const partition = workBrowserContentsPartition(contents);
+        // Explicit `window.open(..., 'width=...')` popups (e.g. Microsoft/Google/Okta OAuth flows)
+        // require a real window with `window.opener` sharing the same project session partition.
+        const isAuthOrExplicitPopup = disposition === 'new-window' || Boolean(features?.trim());
+        if (isAuthOrExplicitPopup) {
+          return {
+            action: 'allow',
+            overrideBrowserWindowOptions: {
+              width: 540,
+              height: 700,
+              autoHideMenuBar: true,
+              webPreferences: {
+                partition,
+                contextIsolation: true,
+                nodeIntegration: false,
+              },
+            },
+          };
+        }
+        const projectId = extractWorkBrowserProjectId(partition);
         const host = contents.hostWebContents;
         if (projectId && host && !host.isDestroyed()) {
           host.send('work-browser-open-url', { projectId, url, openInNewTab: true });
@@ -125,6 +144,21 @@ function configureWebviewContents(contents: WebContents): void {
       return { action: 'deny' };
     }
     if (url === 'about:blank' || url.startsWith('data:')) {
+      if (workBrowserGuest) {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            width: 540,
+            height: 700,
+            autoHideMenuBar: true,
+            webPreferences: {
+              partition: workBrowserContentsPartition(contents),
+              contextIsolation: true,
+              nodeIntegration: false,
+            },
+          },
+        };
+      }
       return { action: 'allow' };
     }
     return { action: 'deny' };

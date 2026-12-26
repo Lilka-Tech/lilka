@@ -271,6 +271,51 @@ describe('browser importers', () => {
     );
     const read = readChromiumLocalStorageDirectory(levelDir);
     expect(read.origins).toEqual([{ origin: 'https://a.test', entries: { k2: 'v2' } }]);
+
+    // Build a minimal uncompressed LevelDB .ldb SSTable using the real little-endian magic 0x8b80fb57 / 0xdb477524.
+    const sstDir = join(tempRoot, 'leveldb-sst');
+    mkdirSync(sstDir, { recursive: true });
+    const sstUserKey = Buffer.concat([Buffer.from('_https://teams.cloud.microsoft\0', 'utf8'), Buffer.from([0x01]), Buffer.from('msal.token', 'utf8')]);
+    const internalTrailer = Buffer.alloc(8);
+    internalTrailer.writeUInt32LE((1 << 8) | 1, 0); // seq=1, kind=1 (Value)
+    const sstInternalKey = Buffer.concat([sstUserKey, internalTrailer]);
+    const sstVal = Buffer.concat([Buffer.from([0x01]), Buffer.from('jwt-msal-abc', 'utf8')]);
+    const dataBlockBody = Buffer.concat([
+      encodeVarint(0),
+      encodeVarint(sstInternalKey.length),
+      encodeVarint(sstVal.length),
+      sstInternalKey,
+      sstVal,
+      Buffer.alloc(4), // restart offset 0
+      Buffer.from([1, 0, 0, 0]), // num_restarts = 1
+    ]);
+    const dataBlockTrailer = Buffer.from([0, 0, 0, 0, 0]); // compression=0 (none) + 4-byte crc
+    const dataBlockOffset = 0;
+    const dataBlockSize = dataBlockBody.length;
+    const indexHandle = Buffer.concat([encodeVarint(dataBlockOffset), encodeVarint(dataBlockSize)]);
+    const indexKey = Buffer.from('~', 'utf8');
+    const indexBlockBody = Buffer.concat([
+      encodeVarint(0),
+      encodeVarint(indexKey.length),
+      encodeVarint(indexHandle.length),
+      indexKey,
+      indexHandle,
+      Buffer.alloc(4),
+      Buffer.from([1, 0, 0, 0]),
+    ]);
+    const indexBlockTrailer = Buffer.from([0, 0, 0, 0, 0]);
+    const indexOffset = dataBlockBody.length + dataBlockTrailer.length;
+    const indexSize = indexBlockBody.length;
+    const footerHandles = Buffer.concat([encodeVarint(0), encodeVarint(0), encodeVarint(indexOffset), encodeVarint(indexSize)]);
+    const footerPad = Buffer.alloc(40 - footerHandles.length);
+    const footerMagic = Buffer.alloc(8);
+    footerMagic.writeUInt32LE(0x8b80fb57, 0);
+    footerMagic.writeUInt32LE(0xdb477524, 4);
+    const sstBuf = Buffer.concat([dataBlockBody, dataBlockTrailer, indexBlockBody, indexBlockTrailer, footerHandles, footerPad, footerMagic]);
+    writeFileSync(join(sstDir, '000005.ldb'), sstBuf);
+
+    const sstRead = readChromiumLocalStorageDirectory(sstDir);
+    expect(sstRead.origins).toEqual([{ origin: 'https://teams.cloud.microsoft', entries: { 'msal.token': 'jwt-msal-abc' } }]);
   });
 
   it('extracts Firefox cookies, bookmarks, and history from SQLite', () => {

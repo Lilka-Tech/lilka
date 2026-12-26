@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ExtractedLocalStorageOrigin } from './browser-import.types';
 
-const MAX_ORIGINS = 100;
-const MAX_BYTES_PER_ORIGIN = 512 * 1024;
+const MAX_ORIGINS = 250;
+const MAX_BYTES_PER_ORIGIN = 1024 * 1024;
 const LEVELDB_BLOCK_SIZE = 32768;
 const LEVELDB_FOOTER_SIZE = 48;
-const LEVELDB_MAGIC_LO = 0xdb477524;
-const LEVELDB_MAGIC_HI = 0x8b80fb57;
+// LevelDB kTableMagicNumber = 0xdb4775248b80fb57ull (stored little-endian: lo=0x8b80fb57, hi=0xdb477524).
+const LEVELDB_MAGIC_LO = 0x8b80fb57;
+const LEVELDB_MAGIC_HI = 0xdb477524;
 
 function readVarint(buf: Buffer, offset: number): { value: number; next: number } | null {
   let result = 0;
