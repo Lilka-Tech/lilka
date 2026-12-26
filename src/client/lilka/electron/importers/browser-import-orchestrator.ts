@@ -144,7 +144,9 @@ async function extractBySource(
 
   if (browserId === 'chrome' || browserId === 'dia') {
     const data = await extractChromiumProfileData(profile.path, browserId, selection, {
+      profileName: profile.name,
       skipCookieDecryption: options.skipCookieDecryption,
+      skipPinnedTabsAutomation: options.skipCookieDecryption,
     });
     return { profileName: profile.name, displayName: source.displayName, data };
   }

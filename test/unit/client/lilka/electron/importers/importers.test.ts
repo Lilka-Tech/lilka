@@ -9,7 +9,10 @@ import {
   decryptChromiumCookieValue,
   deriveChromiumCookieKey,
   extractChromiumProfileData,
+  mergePinnedTabsIntoBookmarks,
   parseChromiumBookmarksJson,
+  parseChromiumSessionPinnedTabs,
+  parseDiaPinnedTabsOutput,
 } from '@/client/lilka/electron/importers/chromium-importer';
 import { readChromiumLocalStorageDirectory, uncompressSnappy } from '@/client/lilka/electron/importers/chromium-leveldb-reader';
 import {
@@ -341,5 +344,119 @@ describe('browser importers', () => {
     expect(detectFileImportKind('export.txt', '#HttpOnly_.a.com\tTRUE\t/\tTRUE\t0\tk\tv')).toBe('cookies_netscape');
     expect(detectFileImportKind('bookmarks.html', '<!DOCTYPE NETSCAPE-Bookmark-file-1>')).toBe('bookmarks_html');
     expect(extractBrowserDataFromFile('cookies.json', JSON.stringify(jsonCookies)).cookies).toHaveLength(1);
+  });
+
+  it('imports Dia pinned and favorite tabs as bookmarks via AppleScript resolver and Chromium SNSS fallback', async () => {
+    const parsedOutput = parseDiaPinnedTabsOutput(
+      [
+        'fav\thttps://mail.google.com/mail/u/0/#inbox\tWork Mail',
+        'pin\thttps://app.slack.com/client/T123\tTeam Slack',
+        'pin\thttps://mail.google.com/mail/u/0/#inbox\tDuplicate Mail',
+        'pin\tchrome://settings\tIgnored Internal URL',
+      ].join('\n'),
+    );
+    expect(parsedOutput).toEqual([
+      { url: 'https://mail.google.com/mail/u/0/#inbox', title: 'Work Mail', isFavorite: true },
+      { url: 'https://app.slack.com/client/T123', title: 'Team Slack', isFavorite: false },
+      { url: 'https://mail.google.com/mail/u/0/#inbox', title: 'Duplicate Mail', isFavorite: false },
+    ]);
+
+    const merged = mergePinnedTabsIntoBookmarks(
+      [{ kind: 'folder', id: 'bm-bar', title: 'Bookmarks Bar', children: [{ kind: 'bookmark', id: 'b1', title: 'GitHub', url: 'https://github.com/' }] }],
+      parsedOutput,
+    );
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.kind).toBe('folder');
+    if (merged[0]?.kind === 'folder') {
+      expect(merged[0].title).toBe('Pinned');
+      expect(merged[0].children).toHaveLength(2);
+      expect(merged[0].children[0]).toMatchObject({ title: 'Work Mail', url: 'https://mail.google.com/mail/u/0/#inbox' });
+      expect(merged[0].children[1]).toMatchObject({ title: 'Team Slack', url: 'https://app.slack.com/client/T123' });
+    }
+
+    // Build synthetic Chromium SNSS session with one pinned open tab and one closed pinned tab
+    const makeCmd = (cmdId: number, payload: Buffer) => {
+      const hdr = Buffer.alloc(3);
+      hdr.writeUInt16LE(payload.length + 1, 0);
+      hdr[2] = cmdId;
+      return Buffer.concat([hdr, payload]);
+    };
+    const makeNavPayload = (tabId: number, navIdx: number, url: string, title: string) => {
+      const urlBytes = Buffer.from(url, 'utf8');
+      const urlPad = Buffer.alloc(((urlBytes.length + 3) & ~3) - urlBytes.length);
+      const titleBytes = Buffer.from(title, 'utf16le');
+      const titlePad = Buffer.alloc(((titleBytes.length + 3) & ~3) - titleBytes.length);
+      const body = Buffer.alloc(16);
+      body.writeInt32LE(tabId, 0);
+      body.writeInt32LE(navIdx, 4);
+      body.writeUInt32LE(urlBytes.length, 8);
+      const titleLen = Buffer.alloc(4);
+      titleLen.writeUInt32LE(title.length, 0);
+      const inner = Buffer.concat([body.subarray(0, 12), urlBytes, urlPad, titleLen, titleBytes, titlePad]);
+      const pickleLen = Buffer.alloc(4);
+      pickleLen.writeUInt32LE(inner.length, 0);
+      return Buffer.concat([pickleLen, inner]);
+    };
+    const pinPayload = (tabId: number, pinned: boolean) => {
+      const buf = Buffer.alloc(8);
+      buf.writeInt32LE(tabId, 0);
+      buf[4] = pinned ? 1 : 0;
+      return buf;
+    };
+    const closePayload = (tabId: number) => {
+      const buf = Buffer.alloc(4);
+      buf.writeInt32LE(tabId, 0);
+      return buf;
+    };
+    const snssHeader = Buffer.concat([Buffer.from('SNSS', 'ascii'), Buffer.from([1, 0, 0, 0])]);
+    const snssBuf = Buffer.concat([
+      snssHeader,
+      makeCmd(6, makeNavPayload(10, 0, 'https://linear.app/team', 'Linear Board')),
+      makeCmd(12, pinPayload(10, true)),
+      makeCmd(6, makeNavPayload(11, 0, 'https://closed.example.com', 'Closed Pin')),
+      makeCmd(12, pinPayload(11, true)),
+      makeCmd(16, closePayload(11)),
+    ]);
+    expect(parseChromiumSessionPinnedTabs(snssBuf)).toEqual([{ url: 'https://linear.app/team', title: 'Linear Board' }]);
+
+    const diaDir = join(tempRoot, 'dia-pins');
+    mkdirSync(join(diaDir, 'Sessions'), { recursive: true });
+    writeFileSync(join(diaDir, 'Sessions', 'Session_13440000000000000'), snssBuf);
+    writeFileSync(
+      join(diaDir, 'Bookmarks'),
+      JSON.stringify({
+        roots: {
+          bookmark_bar: {
+            type: 'folder',
+            name: 'Bookmarks Bar',
+            children: [{ type: 'url', name: 'Docs', url: 'https://docs.example.com' }],
+          },
+        },
+      }),
+    );
+
+    const extracted = await extractChromiumProfileData(
+      diaDir,
+      'dia',
+      { cookies: false, bookmarks: true, history: false, localStorage: false },
+      {
+        platform: 'darwin',
+        profileName: 'Thoughtworks',
+        diaPinnedTabsResolver: async (profileName) => {
+          expect(profileName).toBe('Thoughtworks');
+          return { tabs: [{ url: 'https://okta.example.com', title: 'Okta Dashboard', isFavorite: true }] };
+        },
+      },
+    );
+
+    expect(extracted.bookmarks).toHaveLength(2);
+    expect(extracted.bookmarks[0]?.kind).toBe('folder');
+    if (extracted.bookmarks[0]?.kind === 'folder') {
+      expect(extracted.bookmarks[0].title).toBe('Pinned');
+      expect(extracted.bookmarks[0].children.map((c) => (c.kind === 'bookmark' ? c.url : ''))).toEqual([
+        'https://okta.example.com/',
+        'https://linear.app/team',
+      ]);
+    }
   });
 });

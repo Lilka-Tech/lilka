@@ -3,6 +3,29 @@ import { normalizeWorkBrowserUrl } from './normalizeWorkBrowserUrl';
 const STORAGE_PREFIX = 'lilka:work-browser:project:';
 
 const favoritesListeners = new Map<string, Set<(snapshot: WorkBrowserFavoritesSnapshot) => void>>();
+const pendingBookmarksSyncInFlight = new Set<string>();
+
+export async function hydratePendingWorkBrowserBookmarks(projectId: string): Promise<number> {
+  if (!projectId || typeof window === 'undefined') return 0;
+  const consume = window.electronAPI?.workBrowserProfile?.consumePendingBookmarks;
+  if (typeof consume !== 'function') return 0;
+  if (pendingBookmarksSyncInFlight.has(projectId)) return 0;
+  pendingBookmarksSyncInFlight.add(projectId);
+  try {
+    const batches = await consume(projectId);
+    if (!Array.isArray(batches) || batches.length === 0) return 0;
+    let totalAdded = 0;
+    for (const batch of batches) {
+      if (!batch || !Array.isArray(batch.nodes) || batch.nodes.length === 0) continue;
+      totalAdded += importWorkBrowserBookmarkTree(projectId, batch.nodes, batch.folderTitle);
+    }
+    return totalAdded;
+  } catch {
+    return 0;
+  } finally {
+    pendingBookmarksSyncInFlight.delete(projectId);
+  }
+}
 
 export function subscribeWorkBrowserFavorites(projectId: string, listener: (snapshot: WorkBrowserFavoritesSnapshot) => void): () => void {
   let set = favoritesListeners.get(projectId);
@@ -11,6 +34,7 @@ export function subscribeWorkBrowserFavorites(projectId: string, listener: (snap
     favoritesListeners.set(projectId, set);
   }
   set.add(listener);
+  void hydratePendingWorkBrowserBookmarks(projectId);
 
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
     return () => {

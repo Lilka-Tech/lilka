@@ -14,9 +14,11 @@ import { executeExternalBrowserImport, executeFileBrowserImport, previewExternal
 import { getActiveWorkBrowserCollab, resolveWorkBrowserCollabFromUi } from './work-browser-collab';
 import { closeHeadlessWorkBrowser } from './work-browser-headless';
 import {
+  clearPendingBookmarkImports,
   clearPendingLocalStorageSeeds,
   clearWorkBrowserAuditEntries,
   clearWorkBrowserHistory,
+  consumePendingBookmarkImports,
   listWorkBrowserAuditEntries,
   listWorkBrowserHistory,
   measureDirectoryBytes,
@@ -44,6 +46,7 @@ const WORK_BROWSER_IPC_CHANNELS = [
   'work-browser-import-execute',
   'work-browser-import-pick-file',
   'work-browser-import-file',
+  'work-browser-bookmarks-consume-pending',
   'work-browser-open-fda-settings',
   'work-browser-open-devtools',
   'work-browser-collab-status',
@@ -138,6 +141,7 @@ export function registerWorkBrowserIpcHandlers(): void {
       clearWorkBrowserHistory(id);
       clearWorkBrowserAuditEntries(id);
       clearPendingLocalStorageSeeds(id);
+      clearPendingBookmarkImports(id);
       clearWorkBrowserTelemetry(id);
       return { ok: true };
     }
@@ -319,6 +323,11 @@ export function registerWorkBrowserIpcHandlers(): void {
       return executeFileBrowserImport(assertProjectId(payload?.projectId), payload.filePath, payload.kind ?? 'auto', payload.domainFilter);
     },
   );
+
+  ipcMain.handle('work-browser-bookmarks-consume-pending', (event, projectId: unknown) => {
+    assertTrustedWindowSender(event);
+    return consumePendingBookmarkImports(assertProjectId(projectId));
+  });
 
   ipcMain.handle('work-browser-open-fda-settings', async (event) => {
     assertTrustedWindowSender(event);

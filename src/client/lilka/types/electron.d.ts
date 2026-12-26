@@ -158,6 +158,13 @@ export interface ElectronAPI {
       kind?: import('../features/projects/views/browser/workBrowserProfile.types').BrowserFileImportKind;
       domainFilter?: string[];
     }) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportResult>;
+    consumePendingBookmarks?: (projectId: string) => Promise<
+      Array<{
+        folderTitle?: string;
+        nodes: import('../features/projects/views/browser/workBrowserFavoritesStorage').WorkBrowserTreeNode[];
+        importedAt: string;
+      }>
+    >;
     openFullDiskAccessSettings: () => Promise<{ ok: boolean }>;
   };
   captureWebview?: (webContentsId: number) => Promise<string>;

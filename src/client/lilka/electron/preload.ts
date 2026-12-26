@@ -107,6 +107,7 @@ function initPreload() {
       executeImport: (payload) => ipcRenderer.invoke('work-browser-import-execute', payload),
       pickImportFile: () => ipcRenderer.invoke('work-browser-import-pick-file'),
       importFile: (payload) => ipcRenderer.invoke('work-browser-import-file', payload),
+      consumePendingBookmarks: (projectId: string) => ipcRenderer.invoke('work-browser-bookmarks-consume-pending', projectId),
       openFullDiskAccessSettings: () => ipcRenderer.invoke('work-browser-open-fda-settings'),
     },
     captureWebview: (webContentsId: number) => ipcRenderer.invoke('capture-webview', webContentsId),

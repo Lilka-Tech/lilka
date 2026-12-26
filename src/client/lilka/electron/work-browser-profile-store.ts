@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { WorkBrowserTreeNode } from '../features/projects/views/browser/workBrowserFavoritesStorage';
 import type {
   WorkBrowserAuditCategory,
   WorkBrowserAuditEntry,
@@ -19,6 +20,12 @@ const MAX_LOCAL_STORAGE_BYTES_PER_ORIGIN = 512 * 1024;
 export type PendingLocalStorageOriginSeed = {
   origin: string;
   entries: Record<string, string>;
+  importedAt: string;
+};
+
+export type PendingBookmarkImportSeed = {
+  folderTitle?: string;
+  nodes: WorkBrowserTreeNode[];
   importedAt: string;
 };
 
@@ -48,6 +55,10 @@ function auditFilePath(projectId: string, baseDir?: string): string {
 
 function pendingStorageFilePath(projectId: string, baseDir?: string): string {
   return join(defaultProfilesRoot(baseDir), `${sanitizeWorkBrowserProjectKey(projectId)}.pending-ls.json`);
+}
+
+function pendingBookmarksFilePath(projectId: string, baseDir?: string): string {
+  return join(defaultProfilesRoot(baseDir), `${sanitizeWorkBrowserProjectKey(projectId)}.pending-bookmarks.json`);
 }
 
 function writeAtomicJson(filePath: string, data: unknown): void {
@@ -396,6 +407,39 @@ export function clearPendingLocalStorageSeeds(projectId: string, baseDir?: strin
   if (existsSync(path)) rmSync(path, { force: true });
 }
 
+export function readPendingBookmarkImports(projectId: string, baseDir?: string): PendingBookmarkImportSeed[] {
+  const raw = readJsonSafe<PendingBookmarkImportSeed[]>(pendingBookmarksFilePath(projectId, baseDir), []);
+  return Array.isArray(raw) ? raw.filter((item) => item && Array.isArray(item.nodes) && item.nodes.length > 0) : [];
+}
+
+export function savePendingBookmarkImport(projectId: string, nodes: WorkBrowserTreeNode[], folderTitle?: string, baseDir?: string): number {
+  if (!Array.isArray(nodes) || nodes.length === 0) return 0;
+  const existing = readPendingBookmarkImports(projectId, baseDir);
+  const next: PendingBookmarkImportSeed[] = [
+    ...existing,
+    {
+      ...(folderTitle?.trim() ? { folderTitle: folderTitle.trim() } : {}),
+      nodes,
+      importedAt: new Date().toISOString(),
+    },
+  ];
+  writeAtomicJson(pendingBookmarksFilePath(projectId, baseDir), next);
+  return nodes.length;
+}
+
+export function consumePendingBookmarkImports(projectId: string, baseDir?: string): PendingBookmarkImportSeed[] {
+  const pending = readPendingBookmarkImports(projectId, baseDir);
+  if (pending.length === 0) return [];
+  const path = pendingBookmarksFilePath(projectId, baseDir);
+  if (existsSync(path)) rmSync(path, { force: true });
+  return pending;
+}
+
+export function clearPendingBookmarkImports(projectId: string, baseDir?: string): void {
+  const path = pendingBookmarksFilePath(projectId, baseDir);
+  if (existsSync(path)) rmSync(path, { force: true });
+}
+
 export function listStoredWorkBrowserProfileIds(baseDir?: string): Array<{ projectId: string; label: string; updatedAt: string }> {
   const root = defaultProfilesRoot(baseDir);
   if (!existsSync(root)) return [];
@@ -420,6 +464,7 @@ export function deleteWorkBrowserProfileFiles(projectId: string, baseDir?: strin
     historyFilePath(projectId, baseDir),
     auditFilePath(projectId, baseDir),
     pendingStorageFilePath(projectId, baseDir),
+    pendingBookmarksFilePath(projectId, baseDir),
   ]) {
     if (existsSync(path)) rmSync(path, { force: true });
   }
