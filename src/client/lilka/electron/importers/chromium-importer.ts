@@ -33,8 +33,9 @@ export type DiaPinnedTabsResolver = (profileName: string) => Promise<DiaPinnedTa
 const DIA_PINNED_TABS_APPLESCRIPT = `
 on run argv
   set targetName to item 1 of argv
+  set sep to character id 9
   tell application "Dia"
-    if (count of windows) is 0 then return ""
+    if (count of windows) is 0 then return "__NO_WINDOWS__"
     set outLines to {}
     repeat with w in windows
       repeat with p in profiles of w
@@ -60,7 +61,7 @@ on run argv
               if tabUrl is not "" then
                 set kindTag to "pin"
                 if isFav then set kindTag to "fav"
-                set end of outLines to kindTag & tab & tabUrl & tab & tabTitle
+                set end of outLines to kindTag & sep & tabUrl & sep & tabTitle
               end if
             end if
           end repeat
@@ -120,6 +121,12 @@ async function defaultMacDiaPinnedTabsResolver(profileName: string): Promise<Dia
       timeout: 12_000,
       maxBuffer: 1024 * 1024,
     });
+    if (stdout.trim() === '__NO_WINDOWS__') {
+      return {
+        tabs: [],
+        warning: 'Dia has no open windows; open a Dia window to include pinned and favorite tabs as bookmarks.',
+      };
+    }
     return { tabs: parseDiaPinnedTabsOutput(stdout) };
   } catch {
     return {
