@@ -47,7 +47,7 @@ export class ConversationAdapter implements ConversationContract {
 
   async touch(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`id=${id}`);
-    const conversation = await this.updateConversationUseCase.execute({ id, updatedAt: new Date() });
+    const conversation = await this.updateConversationUseCase.execute({ id, settled: false, updatedAt: new Date() });
     this.logger.debug(`completed`);
     return conversation;
   }

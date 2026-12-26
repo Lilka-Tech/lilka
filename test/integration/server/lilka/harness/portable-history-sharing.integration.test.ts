@@ -77,7 +77,7 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
           'CREATE TABLE agent_entity (id TEXT PRIMARY KEY, name TEXT, scopeProjectId TEXT)',
           'CREATE TABLE agency_entity (id TEXT PRIMARY KEY, name TEXT, entryStepId TEXT, projectId TEXT)',
           'CREATE TABLE step_entity (id TEXT PRIMARY KEY, agencyId TEXT, name TEXT, agentId TEXT, allowedNextStepIds TEXT, parentId TEXT, stepKind TEXT, subAgencyId TEXT)',
-          'CREATE TABLE conversation_entity (id TEXT PRIMARY KEY, title TEXT, kind TEXT, surface TEXT, targetId TEXT, parentConversationId TEXT, parentHistoryAccess INTEGER, isSubagent INTEGER, userControlled INTEGER, archived INTEGER, projectId TEXT, createdAt TEXT, updatedAt TEXT)',
+          'CREATE TABLE conversation_entity (id TEXT PRIMARY KEY, title TEXT, kind TEXT, surface TEXT, targetId TEXT, parentConversationId TEXT, parentHistoryAccess INTEGER, isSubagent INTEGER, userControlled INTEGER, archived INTEGER, settled INTEGER DEFAULT 0, projectId TEXT, createdAt TEXT, updatedAt TEXT)',
           'CREATE TABLE message_entity (id TEXT PRIMARY KEY, actorUserId TEXT, authorName TEXT, role TEXT, content TEXT, streamParts TEXT, input TEXT, output TEXT, conversationId TEXT, taskId TEXT, stepId TEXT, revisionOfMessageId TEXT, lifecycleStatus TEXT, createdAt TEXT)',
           'CREATE TABLE task_entity (id TEXT PRIMARY KEY, type TEXT, agencyId TEXT, input TEXT, output TEXT, status TEXT, stepExecutions TEXT, completedStepIds TEXT, createdAt TEXT, updatedAt TEXT, spawnedByTaskId TEXT, projectId TEXT)',
           'CREATE TABLE task_comment_entity (id TEXT PRIMARY KEY, taskId TEXT, stepId TEXT, attempt INTEGER, authorType TEXT, authorId TEXT, authorName TEXT, body TEXT, evidence TEXT, createdAt TEXT)',
@@ -95,8 +95,8 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
       await db.query('INSERT INTO project_sync_mapping_entity VALUES (?, ?, ?, ?)', ['agent', agent, `agent:${portableAgentId}`, project]);
     }
     await a.query(
-      'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [conversationId, 'Shared conversation', 'agent', 'chat', agentA, null, 0, projectA, '2026-09-19 12:00:00.000', '2026-09-19 12:00:00.000'],
+      'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, settled, projectId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [conversationId, 'Shared conversation', 'agent', 'chat', agentA, null, 0, 1, projectA, '2026-09-19 12:00:00.000', '2026-09-19 12:00:00.000'],
     );
     projection = new PortableHistoryProjectionService(filesystem, new PortableHistorySanitizer());
   });
@@ -149,11 +149,12 @@ describe('file-first portable history in pure Zed Markdown (.agents as source of
     expect(markdown).toContain('Auth module looks solid.');
 
     await load(b, projectB);
-    expect((await b.query('SELECT id, title, targetId, projectId FROM conversation_entity'))[0]).toEqual({
+    expect((await b.query('SELECT id, title, targetId, projectId, settled FROM conversation_entity'))[0]).toEqual({
       id: conversationId,
       title: 'Shared conversation',
       targetId: agentB,
       projectId: projectB,
+      settled: 1,
     });
     const messagesB = (await b.query('SELECT role, content FROM message_entity ORDER BY createdAt, id')) as Array<{ role: string; content: string }>;
     expect(messagesB).toHaveLength(2);

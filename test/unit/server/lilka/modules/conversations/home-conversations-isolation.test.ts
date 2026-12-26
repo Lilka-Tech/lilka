@@ -118,4 +118,57 @@ describe('Home conversations isolation (~/.agents only)', () => {
     }
     expect(leakedExists).toBe(false);
   });
+
+  it('persists and rehydrates settled state in Home ~/.agents markdown files', async () => {
+    const userRoot = await mkdtemp(join(tmpdir(), 'lilka-home-settled-'));
+    tempDirs.push(userRoot);
+
+    const settledId = '55555555-5555-4555-8555-555555555501' as UUID;
+    const storedConversations = new Map<string, Record<string, unknown>>([
+      [
+        settledId,
+        {
+          id: settledId,
+          title: 'Finished Home Chat',
+          projectId: null,
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          targetName: 'Lilkagent',
+          settled: true,
+          createdAt: new Date('2026-12-15T10:00:00.000Z'),
+          updatedAt: new Date('2026-12-15T10:05:00.000Z'),
+        },
+      ],
+    ]);
+
+    const service = new HomeDotAgentsConversationService(
+      { info: () => {}, warn: () => {} } as never,
+      {
+        findOne: async ({ where }: { where: { id: string } }) => storedConversations.get(where.id) ?? null,
+        create: (data: Record<string, unknown>) => data,
+        save: async (row: Record<string, unknown>) => {
+          storedConversations.set(String(row.id), row);
+          return row;
+        },
+      } as never,
+      {
+        find: async () => [{ id: 'agent-global-1', name: 'Lilkagent', scopeProjectId: null }],
+        findOne: async () => ({ id: 'agent-global-1', name: 'Lilkagent', scopeProjectId: null }),
+      } as never,
+      {
+        count: async () => 0,
+        find: async () => [],
+        create: (data: Record<string, unknown>) => data,
+        save: async (rows: Array<Record<string, unknown>>) => rows,
+      } as never,
+    );
+
+    await service.projectHomeConversation(settledId, userRoot);
+    const written = await readFile(join(userRoot, 'agents', 'lilkagent', 'conversations', 'finished-home-chat.md'), 'utf8');
+    expect(written).toContain('settled: true');
+
+    storedConversations.clear();
+    await service.syncFromUserAgentsDir({ force: true, rootOverride: userRoot });
+    expect(storedConversations.get(settledId)?.settled).toBe(true);
+  });
 });

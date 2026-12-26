@@ -32,6 +32,9 @@ export class ConversationEntity {
   @Column({ type: 'boolean', default: false })
   archived?: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  settled!: boolean;
+
   @OneToMany(
     () => MessageEntity,
     (message) => message.conversation,

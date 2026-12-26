@@ -570,9 +570,14 @@ export function ChatPage({
   }, [agencies, agents]);
 
   // Legacy archived rows remain visible in the normal index; no data migration is needed.
+  const canSettleConversations = Boolean(projectScope || homeMode);
   const categoryCounts = useMemo(() => ({ all: typedAllConversations.length, 'by-agent': typedAllConversations.length }), [typedAllConversations]);
   const filteredConversations = typedAllConversations;
   const conversations = typedAllConversations;
+  const activeConversations = useMemo(
+    () => (canSettleConversations ? conversations.filter((conversation) => !conversation.settled) : conversations),
+    [canSettleConversations, conversations],
+  );
   const conversationIds = useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
   const generatingConversationIds = useSharedGenerationActivity(conversationIds, isWorkspaceSurfaceActive);
 
@@ -650,15 +655,15 @@ export function ChatPage({
   // Auto-select the most recent conversation that already has content; otherwise open a draft.
   useEffect(() => {
     if (openInLocalDraft || homeMode || searchParams.has('conversation')) return;
-    if (!activeConversationId && !isDraftOpen && conversations.length > 0) {
-      const preferred = pickPreferredConversation(conversations);
+    if (!activeConversationId && !isDraftOpen && activeConversations.length > 0) {
+      const preferred = pickPreferredConversation(activeConversations);
       if (preferred) {
         setActiveConversationId(preferred.id);
         return;
       }
       setIsDraftOpen(true);
     }
-  }, [conversations, activeConversationId, isDraftOpen, openInLocalDraft, homeMode, searchParams, setActiveConversationId, setIsDraftOpen]);
+  }, [activeConversations, activeConversationId, isDraftOpen, openInLocalDraft, homeMode, searchParams, setActiveConversationId, setIsDraftOpen]);
 
   // If the selected conversation disappears (deleted, filtered, or project changed), fall back.
   useEffect(() => {
@@ -680,7 +685,7 @@ export function ChatPage({
       return;
     }
 
-    const preferred = pickPreferredConversation(conversations);
+    const preferred = pickPreferredConversation(activeConversations);
     if (preferred) {
       setActiveConversationId(preferred.id);
       return;
@@ -689,7 +694,7 @@ export function ChatPage({
     setIsDraftOpen(true);
   }, [
     activeConversationId,
-    conversations,
+    activeConversations,
     createdConversation,
     globalConversations,
     conversationsError,
@@ -888,6 +893,61 @@ export function ChatPage({
     return () => window.removeEventListener(WORK_NEW_CHAT_EVENT, onNewChat);
   }, [handleStartDraft, projectScope, setSearchParams]);
 
+  const handleSettleConversation = useCallback(
+    (conversationId: string, nextSettled: boolean, options?: { reselectIfDraft?: boolean }) => {
+      const wasActive = activeConversationId === conversationId;
+      const queryInput = projectScope ? { projectId: projectScope.projectId } : homeMode ? { scope: 'home' as const } : {};
+      utils.conversationRouter.queryConversations.setData(queryInput, (previous) =>
+        previous?.map((conversation) => (conversation.id === conversationId ? { ...conversation, settled: nextSettled } : conversation)),
+      );
+      utils.conversationRouter.queryConversationById.setData({ id: conversationId }, (previous) =>
+        previous ? { ...previous, settled: nextSettled } : previous,
+      );
+
+      if (nextSettled && wasActive) {
+        setActiveConversationId(null, { replace: true });
+        setIsDraftOpen(true);
+      } else if (!nextSettled && options?.reselectIfDraft) {
+        handleSelectConversation(conversationId);
+      }
+
+      update.mutate(
+        { id: conversationId, settled: nextSettled },
+        {
+          onSuccess: () => {
+            if (nextSettled) {
+              toast.info(uiText('chat.settle.toast'), {
+                action: {
+                  label: uiText('chat.settle.undo'),
+                  onClick: () => handleSettleConversation(conversationId, false, { reselectIfDraft: wasActive }),
+                },
+              });
+            } else {
+              toast.info(uiText('chat.unsettle.toast'));
+            }
+          },
+          onError: (err) => {
+            void utils.conversationRouter.queryConversations.invalidate();
+            void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+            toast.error(err.message ?? uiText('chat.settle.error'));
+          },
+        },
+      );
+    },
+    [
+      activeConversationId,
+      handleSelectConversation,
+      homeMode,
+      projectScope,
+      setActiveConversationId,
+      setIsDraftOpen,
+      toast,
+      update,
+      utils.conversationRouter.queryConversationById,
+      utils.conversationRouter.queryConversations,
+    ],
+  );
+
   // Row actions always target the selected row. Inactive exports wait for its pane to load.
   const handleSidebarConversationAction = useCallback(
     (conversationId: string, action: 'share' | 'rename' | 'delete' | ChatAction) => {
@@ -896,9 +956,13 @@ export function ChatPage({
           setDraftStartedAt(null);
           clearDraft('new');
           setIsDraftOpen(false);
-          const fallback = pickPreferredConversation(conversations);
+          const fallback = pickPreferredConversation(activeConversations);
           if (fallback) setActiveConversationId(fallback.id, { replace: true });
         }
+        return;
+      }
+      if (action === 'settle' || action === 'unsettle') {
+        handleSettleConversation(conversationId, action === 'settle');
         return;
       }
       if (action === 'manage-agent') {
@@ -935,10 +999,11 @@ export function ChatPage({
     },
     [
       activeConversationId,
+      activeConversations,
       clearDraft,
-      conversations,
       handleManageAgent,
       handleSelectConversation,
+      handleSettleConversation,
       setActiveConversationId,
       setIsDraftOpen,
       typedAllConversations,
@@ -1060,6 +1125,7 @@ export function ChatPage({
     const listProps = {
       isLoadingInitial: isLoadingSidebarConversations && sidebarConversations.length === 0,
       hideEmptyState: homeMode && !showDraftInList,
+      settleEnabled: canSettleConversations,
       conversations: sidebarConversations,
       generatingConversationIds,
       unreadConversationIds,

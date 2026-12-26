@@ -12,6 +12,7 @@ export type UpdateConversationInput = {
   baselineSha?: string | null;
   workspaceSelection?: WorkspaceSelection | null;
   archived?: never;
+  settled?: boolean;
   acpOptions?: Record<string, unknown> | null;
   appendTransition?: AppendConversationTransitionInput;
   updatedAt?: Date;

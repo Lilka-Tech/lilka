@@ -76,6 +76,23 @@ export function HarnessConversationsContent() {
               {surfaceLabel(conversation.surface)} · {formatDate(String(conversation.updatedAt))}
             </div>
           </div>
+          {conversation.settled ? (
+            <span
+              data-settled-badge="true"
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                padding: '2px 6px',
+                borderRadius: 999,
+                border: '1px solid var(--lk-border)',
+                color: 'var(--lk-fg-3)',
+                background: 'var(--lk-bg-2)',
+                flexShrink: 0,
+              }}
+            >
+              {uiText('chat.settle.badge')}
+            </span>
+          ) : null}
         </button>
       ))}
     </div>

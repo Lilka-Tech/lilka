@@ -15,3 +15,9 @@ it('keeps menu structure for archived threads and unavailable capabilities', () 
   expect(items[0].disabled).toBe(true);
   expect(items[1].disabled).toBe(true);
 });
+it('exposes settle or unsettle action only when canSettle is enabled', () => {
+  const active = rowActionItems({ ...row('active'), settled: false }, { canInspect: true, canSettle: true });
+  expect(active.map((item) => item.action)).toEqual(['manage-agent', 'inspect', 'export-json', 'export-md', 'share', 'rename', 'settle', 'delete']);
+  const settled = rowActionItems({ ...row('settled'), settled: true }, { canInspect: true, canSettle: true });
+  expect(settled.map((item) => item.action)).toEqual(['manage-agent', 'inspect', 'export-json', 'export-md', 'share', 'rename', 'unsettle', 'delete']);
+});

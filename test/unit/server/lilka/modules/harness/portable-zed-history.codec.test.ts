@@ -49,12 +49,34 @@ describe('portable Zed Markdown history codec (conversations & agency tasks)', (
     const parsed = parsePortableConversationMarkdown(markdown);
     expect(parsed.metadata.id).toBe('11111111-1111-4111-8111-111111111101');
     expect(parsed.metadata.title).toBe('Refactor Auth Flow');
+    expect(parsed.metadata.settled).toBe(false);
+    expect(markdown).not.toContain('settled:');
     expect(parsed.messages).toHaveLength(2);
     expect(parsed.messages[0]?.role).toBe(MessageRole.USER);
     expect(parsed.messages[0]?.content).toBe('Inspect src/auth.ts and fix the TTL bug.');
     expect(parsed.messages[1]?.role).toBe(MessageRole.ASSISTANT);
     expect(parsed.messages[1]?.content).toContain('Updated TTL to 3600s.');
     expect(parsed.messages[1]?.streamParts?.some((part) => part.type === 'tool-call' && part.toolName === 'read_file')).toBe(true);
+  });
+
+  it('round-trips settled: true in portable conversation frontmatter', () => {
+    const markdown = serializePortableConversationMarkdown({
+      metadata: {
+        id: '11111111-1111-4111-8111-111111111109',
+        title: 'Settled Chat',
+        surface: 'chat',
+        archived: false,
+        settled: true,
+        parentConversationId: null,
+        createdAt: '2026-12-12T19:48:16.000Z',
+        updatedAt: '2026-12-12T21:38:16.000Z',
+      },
+      messages: [],
+    });
+
+    expect(markdown).toContain('settled: true');
+    const parsed = parsePortableConversationMarkdown(markdown);
+    expect(parsed.metadata.settled).toBe(true);
   });
 
   it('serializes and parses an agency task as pure Zed Markdown with turns, output, and comments', () => {
