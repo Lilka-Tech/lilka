@@ -1,5 +1,5 @@
 import { normalizeWorkBrowserUrl } from './normalizeWorkBrowserUrl';
-import { readWorkBrowserHomeUrl, readWorkBrowserLastUrl, writeWorkBrowserLastUrl } from './workBrowserFavoritesStorage';
+import { writeWorkBrowserLastUrl } from './workBrowserFavoritesStorage';
 
 const TABS_STORAGE_PREFIX = 'lilka:work-browser-tabs:project:';
 
@@ -69,16 +69,6 @@ export function writeWorkBrowserTabs(projectId: string, snapshot: WorkBrowserTab
   } catch {
     /* ignore */
   }
-}
-
-export function createDefaultWorkBrowserTabs(projectId: string, fallbackUrl: string): WorkBrowserTabsSnapshot {
-  const normalized =
-    normalizeWorkBrowserUrl(readWorkBrowserHomeUrl(projectId) ?? '') ??
-    normalizeWorkBrowserUrl(readWorkBrowserLastUrl(projectId) ?? '') ??
-    normalizeWorkBrowserUrl(fallbackUrl);
-  if (!normalized) return emptySnapshot();
-  const tab: WorkBrowserTab = { id: newTabId(), url: normalized, title: normalized };
-  return { tabs: [tab], activeTabId: tab.id };
 }
 
 export function createWorkBrowserTab(url: string, title?: string, explicitId?: string): WorkBrowserTab | null {

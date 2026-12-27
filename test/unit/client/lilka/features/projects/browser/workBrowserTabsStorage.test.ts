@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import {
-  createDefaultWorkBrowserTabs,
   createWorkBrowserTab,
   getWorkBrowserTabsStorageKey,
   readWorkBrowserTabs,
@@ -33,10 +32,7 @@ describe('workBrowserTabsStorage', () => {
     expect(readWorkBrowserTabs('p2').tabs[0]?.url).toBe('https://b.example/');
   });
 
-  it('seeds a default tab from fallback url', () => {
-    const seeded = createDefaultWorkBrowserTabs('p1', 'https://start.example/');
-    expect(seeded.tabs).toHaveLength(1);
-    expect(seeded.tabs[0]?.url).toBe('https://start.example/');
-    expect(seeded.activeTabId).toBe(seeded.tabs[0]?.id);
+  it('returns an empty snapshot when no tabs are persisted for a project', () => {
+    expect(readWorkBrowserTabs('empty-project')).toEqual({ tabs: [], activeTabId: null });
   });
 });

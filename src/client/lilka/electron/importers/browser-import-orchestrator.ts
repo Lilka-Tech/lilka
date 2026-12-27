@@ -14,10 +14,8 @@ import {
   mergeWorkBrowserHistory,
   normalizeDomainRule,
   readPendingLocalStorageSeeds,
-  readWorkBrowserProfileConfig,
   recordWorkBrowserProfileLastImport,
   savePendingLocalStorageSeeds,
-  updateWorkBrowserProfileConfig,
 } from '../work-browser-profile-store';
 import { getConfiguredWorkBrowserSession } from '../work-browser-session';
 import { detectExternalBrowsers } from './browser-detector';
@@ -211,7 +209,6 @@ async function applyExtractedDataToProject(
   projectId: string,
   source: WorkBrowserImportSourceId,
   sourceLabel: string,
-  profileId: string,
   profileName: string,
   data: ExtractedBrowserData,
   selection: BrowserImportSelection,
@@ -235,13 +232,6 @@ async function applyExtractedDataToProject(
         )
       : 0;
   const importedBookmarks = selection.bookmarks ? countBookmarkLeaves(data.bookmarks) : 0;
-
-  if (source === 'lilka_project') {
-    const sourceConfig = readWorkBrowserProfileConfig(profileId);
-    if (sourceConfig.homeUrl && !readWorkBrowserProfileConfig(projectId).homeUrl) {
-      updateWorkBrowserProfileConfig(projectId, { homeUrl: sourceConfig.homeUrl });
-    }
-  }
 
   recordWorkBrowserProfileLastImport(projectId, {
     source,
@@ -276,7 +266,7 @@ export async function executeExternalBrowserImport(
   selection: BrowserImportSelection,
 ): Promise<BrowserImportResult> {
   const { profileName, displayName, data } = await extractBySource(browserId, profileId, selection, { skipCookieDecryption: false });
-  return applyExtractedDataToProject(projectId, browserId, displayName, profileId, profileName, data, selection);
+  return applyExtractedDataToProject(projectId, browserId, displayName, profileName, data, selection);
 }
 
 export async function executeFileBrowserImport(
@@ -288,7 +278,7 @@ export async function executeFileBrowserImport(
   const content = readFileSync(filePath, 'utf8');
   const fileName = basename(filePath);
   const data = extractBrowserDataFromFile(fileName, content, kind);
-  return applyExtractedDataToProject(projectId, 'file', 'File', fileName, fileName, data, {
+  return applyExtractedDataToProject(projectId, 'file', 'File', fileName, data, {
     cookies: true,
     bookmarks: true,
     history: false,

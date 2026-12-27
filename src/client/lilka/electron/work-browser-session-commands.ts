@@ -57,7 +57,6 @@ export async function handleSessionBridgeCommand(message: WorkBrowserBridgeComma
           projectId: message.projectId,
           partition: getWorkBrowserPartition(message.projectId),
           label: config.label,
-          homeUrl: config.homeUrl,
           userAgentMode: config.userAgentMode,
           effectiveUserAgent: typeof targetSession.getUserAgent === 'function' ? targetSession.getUserAgent() : undefined,
           agentAccessPaused: config.agentAccessPaused,

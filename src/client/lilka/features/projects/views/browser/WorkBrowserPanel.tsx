@@ -21,9 +21,7 @@ import { type ElectronWebviewElement, WorkBrowserTabWebview } from './WorkBrowse
 import { WorkBrowserToolbar } from './WorkBrowserToolbar';
 import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
 import { type GuestProtection, guestProtectionReason, residentGuestIds } from './workBrowserGuestBudget';
-import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
-
-const DEFAULT_START_URL = 'https://www.google.com';
+import { createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 
 /** Width persistence key for the inverted-laterality Browser surface right panel (Fase 4). */
 const BROWSER_SURFACE_PANEL_WIDTH_KEY = 'lilka:work:browserSurfacePanelWidth';
@@ -147,6 +145,7 @@ export function WorkBrowserPanel({
   }, []);
 
   const activeTab = useMemo(() => tabsSnapshot.find((tab) => tab.id === activeTabId) ?? tabsSnapshot[0] ?? null, [activeTabId, tabsSnapshot]);
+  const showingBookmarksView = showHomeView || tabsSnapshot.length === 0;
 
   const persistTabs = useCallback(
     (tabs: WorkBrowserTab[], nextActiveTabId: string | null) => {
@@ -164,7 +163,7 @@ export function WorkBrowserPanel({
       setActiveTabId(nextActiveTabId);
       persistTabs(tabs, nextActiveTabId);
       const active = tabs.find((tab) => tab.id === nextActiveTabId) ?? tabs[0];
-      if (active) setUrlValue(active.url);
+      setUrlValue(active ? active.url : '');
     },
     [persistTabs],
   );
@@ -219,12 +218,8 @@ export function WorkBrowserPanel({
     if (!scopedProjectId || bootedProjectRef.current === scopedProjectId) return;
     bootedProjectRef.current = scopedProjectId;
     const stored = readWorkBrowserTabs(scopedProjectId);
-    if (stored.tabs.length > 0) {
-      applySnapshot(stored.tabs, stored.activeTabId);
-      return;
-    }
-    const seeded = createDefaultWorkBrowserTabs(scopedProjectId, DEFAULT_START_URL);
-    applySnapshot(seeded.tabs, seeded.activeTabId);
+    applySnapshot(stored.tabs, stored.activeTabId);
+    setShowHomeView(stored.tabs.length === 0);
   }, [applySnapshot, scopedProjectId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset the boot guard when the project scope changes; the effect only mutates a ref
@@ -255,9 +250,9 @@ export function WorkBrowserPanel({
         persistTabs(next, activeTabId);
         return next;
       });
-      if (tabId === activeTabId && patch.url) setUrlValue(patch.url);
+      if (tabId === activeTabId && !showingBookmarksView && patch.url) setUrlValue(patch.url);
     },
-    [activeTabId, persistTabs],
+    [activeTabId, persistTabs, showingBookmarksView],
   );
 
   const navigateActiveTab = useCallback(
@@ -265,7 +260,7 @@ export function WorkBrowserPanel({
       const result = resolveWorkBrowserNavigationResult(rawUrl);
       if (!result) return 'empty';
       if (result.kind === 'invalid') return 'invalid';
-      if (!activeTab) {
+      if (!activeTab || showingBookmarksView) {
         openTab(result.url, undefined, true);
         return 'ok';
       }
@@ -274,30 +269,42 @@ export function WorkBrowserPanel({
       updateTab(activeTab.id, { url: result.url });
       return 'ok';
     },
-    [activeTab, openTab, updateTab],
+    [activeTab, openTab, showingBookmarksView, updateTab],
   );
 
   const handleNewTab = useCallback(() => {
-    openTab(DEFAULT_START_URL);
-  }, [openTab]);
+    setShowHomeView(true);
+    setUrlValue('');
+  }, []);
+
+  const handleOpenBookmark = useCallback(
+    (url: string, title?: string) => {
+      openTab(url, title, true);
+    },
+    [openTab],
+  );
 
   const closeTab = useCallback(
     (tabId: string) => {
       setTabsSnapshot((current) => {
-        if (current.length <= 1) return current;
         const index = current.findIndex((tab) => tab.id === tabId);
         if (index === -1) return current;
         const next = current.filter((tab) => tab.id !== tabId);
-        const nextActive = activeTabId === tabId ? (next[Math.max(0, index - 1)]?.id ?? next[0]?.id ?? null) : activeTabId;
+        const nextActive = next.length === 0 ? null : activeTabId === tabId ? (next[Math.max(0, index - 1)]?.id ?? next[0]?.id ?? null) : activeTabId;
         setActiveTabId(nextActive);
         persistTabs(next, nextActive);
         const active = next.find((tab) => tab.id === nextActive);
-        if (active) setUrlValue(active.url);
+        if (active) {
+          if (!showHomeView) setUrlValue(active.url);
+        } else {
+          setUrlValue('');
+          setShowHomeView(true);
+        }
         webviewsRef.current.delete(tabId);
         return next;
       });
     },
-    [activeTabId, persistTabs],
+    [activeTabId, persistTabs, showHomeView],
   );
 
   const handleCloseTab = useCallback(
@@ -355,6 +362,7 @@ export function WorkBrowserPanel({
 
   const handleOpenHomeView = useCallback(() => {
     setShowHomeView(true);
+    setUrlValue('');
   }, []);
 
   const handleHomeTabKeyDown = useCallback(
@@ -415,7 +423,7 @@ export function WorkBrowserPanel({
         persistTabs(next, activeTabId);
         return next;
       });
-      if (tabId === activeTabId) setUrlValue(url);
+      if (tabId === activeTabId && !showingBookmarksView) setUrlValue(url);
       if (scopedProjectId) {
         void window.electronAPI?.updateWorkBrowserTab?.({
           projectId: scopedProjectId,
@@ -424,7 +432,7 @@ export function WorkBrowserPanel({
         });
       }
     },
-    [activeTabId, persistTabs, scopedProjectId],
+    [activeTabId, persistTabs, scopedProjectId, showingBookmarksView],
   );
 
   const handleTitleChange = useCallback(
@@ -448,11 +456,11 @@ export function WorkBrowserPanel({
     [updateTab],
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the tab's id and url only so an object identity change cannot clobber in-progress URL edits
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the tab's id, url, and view mode only so an object identity change cannot clobber in-progress URL edits
   useEffect(() => {
-    if (!activeTab) return;
+    if (showingBookmarksView || !activeTab) return;
     setUrlValue(activeTab.url);
-  }, [activeTab?.id, activeTab?.url]);
+  }, [activeTab?.id, activeTab?.url, showingBookmarksView]);
 
   useEffect(() => {
     if (!visible || !scopedProjectId) return;
@@ -465,31 +473,34 @@ export function WorkBrowserPanel({
   }, [navigateActiveTab, openTab, scopedProjectId, visible]);
 
   const handleGoBack = useCallback(() => {
+    if (showingBookmarksView) return;
     const webview = activeTab ? webviewsRef.current.get(activeTab.id) : null;
     try {
       if (webview?.canGoBack?.()) webview.goBack?.();
     } catch {
       /* guest may not be ready */
     }
-  }, [activeTab]);
+  }, [activeTab, showingBookmarksView]);
 
   const handleGoForward = useCallback(() => {
+    if (showingBookmarksView) return;
     const webview = activeTab ? webviewsRef.current.get(activeTab.id) : null;
     try {
       if (webview?.canGoForward?.()) webview.goForward?.();
     } catch {
       /* guest may not be ready */
     }
-  }, [activeTab]);
+  }, [activeTab, showingBookmarksView]);
 
   const handleReloadActiveTab = useCallback(() => {
+    if (showingBookmarksView) return;
     const webview = activeTab ? webviewsRef.current.get(activeTab.id) : null;
     try {
       webview?.reload?.();
     } catch {
       /* guest may not be ready */
     }
-  }, [activeTab]);
+  }, [activeTab, showingBookmarksView]);
 
   const handleReloadAllTabs = useCallback(() => {
     for (const webview of webviewsRef.current.values()) {
@@ -610,7 +621,7 @@ export function WorkBrowserPanel({
   const pinnedHomeTab = (
     <div
       role="tab"
-      aria-selected={showHomeView}
+      aria-selected={showingBookmarksView}
       tabIndex={visible ? 0 : -1}
       title={uiText('components.browser.d4fd11')}
       aria-label={uiText('components.browser.d4fd11')}
@@ -618,16 +629,16 @@ export function WorkBrowserPanel({
       className="lk-browser-tab lk-browser-tab--pinned"
       onClick={handleOpenHomeView}
       onKeyDown={handleHomeTabKeyDown}
-      style={editorPinnedTabStyle(showHomeView, tabsDocked)}
+      style={editorPinnedTabStyle(showingBookmarksView, tabsDocked)}
     >
-      <Icon name="Web" size="sm" style={{ color: showHomeView ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+      <Icon name="Web" size="sm" style={{ color: showingBookmarksView ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
     </div>
   );
 
   const tabBar = (
     <WorkPanelTabBarPortal dockView="browser" dockActive={visible} ariaLabel={uiText('projects.work.browser.tabs.a8c311')} pinnedTab={pinnedHomeTab}>
       {tabsSnapshot.map((tab) => {
-        const selected = !showHomeView && activeTab?.id === tab.id;
+        const selected = !showingBookmarksView && activeTab?.id === tab.id;
         const agentActive = agentHighlightTabId === tab.id;
         const label = tabLabel(tab);
         return (
@@ -654,29 +665,27 @@ export function WorkBrowserPanel({
             >
               {label}
             </span>
-            {tabsSnapshot.length > 1 ? (
-              <button
-                type="button"
-                className="lk-browser-tab__close"
-                aria-label={uiText('projects.close.030ba4', { value0: label })}
-                onClick={(event) => handleCloseTab(event, tab.id)}
-                style={{
-                  marginLeft: 2,
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: 16,
-                  height: 16,
-                  border: 0,
-                  background: 'transparent',
-                  color: 'var(--lk-fg-4)',
-                  cursor: 'pointer',
-                  borderRadius: 4,
-                  flexShrink: 0,
-                }}
-              >
-                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="lk-browser-tab__close"
+              aria-label={uiText('projects.close.030ba4', { value0: label })}
+              onClick={(event) => handleCloseTab(event, tab.id)}
+              style={{
+                marginLeft: 2,
+                display: 'grid',
+                placeItems: 'center',
+                width: 16,
+                height: 16,
+                border: 0,
+                background: 'transparent',
+                color: 'var(--lk-fg-4)',
+                cursor: 'pointer',
+                borderRadius: 4,
+                flexShrink: 0,
+              }}
+            >
+              <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+            </button>
           </div>
         );
       })}
@@ -694,7 +703,7 @@ export function WorkBrowserPanel({
   );
 
   const webviewHost = (
-    <div style={{ ...webviewHostStyle, display: showHomeView ? 'none' : 'flex' }}>
+    <div style={{ ...webviewHostStyle, display: showingBookmarksView ? 'none' : 'flex' }}>
       {tabsSnapshot
         .filter((tab) => residentIds.includes(tab.id))
         .map((tab) => (
@@ -703,7 +712,7 @@ export function WorkBrowserPanel({
             projectId={scopedProjectId}
             protectionReason={guestProtectionReason(guestProtection.get(tab.id))}
             tabId={tab.id}
-            active={!showHomeView && activeTab?.id === tab.id}
+            active={!showingBookmarksView && activeTab?.id === tab.id}
             url={tab.url}
             onUrlChange={handleUrlChange}
             onTitleChange={handleTitleChange}
@@ -727,17 +736,11 @@ export function WorkBrowserPanel({
     />
   ) : null;
 
-  const homeView = showHomeView ? (
+  const homeView = showingBookmarksView ? (
     <WorkBrowserHomeView
       projectId={scopedProjectId}
-      tabs={tabsSnapshot}
-      activeTabId={activeTab?.id ?? null}
-      onSelectTab={handleSelectTab}
-      onCloseTab={handleCloseTab}
-      onNewTab={handleNewTab}
-      onOpenUrl={(url) => {
-        navigateActiveTab(url);
-      }}
+      activeTab={activeTab}
+      onOpenBookmark={handleOpenBookmark}
       onProfileMutated={() => setHistoryRevision((rev) => rev + 1)}
       onReloadTabs={handleReloadAllTabs}
     />

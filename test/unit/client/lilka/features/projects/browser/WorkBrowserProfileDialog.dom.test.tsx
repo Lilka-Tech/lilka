@@ -49,7 +49,6 @@ describe('WorkBrowserProfileDialog (DOM)', () => {
         get: async () => ({
           projectId: 'proj-ui',
           label: 'Staging',
-          homeUrl: 'https://staging.example.com',
           userAgentMode: 'chrome_compatible',
           customUserAgent: '',
           defaultHeaders: {},
@@ -61,7 +60,6 @@ describe('WorkBrowserProfileDialog (DOM)', () => {
         update: async (_id: string, patch: Record<string, unknown>) => ({
           projectId: 'proj-ui',
           label: String(patch.label ?? 'Staging'),
-          homeUrl: (patch.homeUrl as string | null) ?? null,
           userAgentMode: 'chrome_compatible',
           customUserAgent: '',
           defaultHeaders: {},

@@ -82,7 +82,6 @@ export function defaultWorkBrowserProfileConfig(projectId: string): WorkBrowserP
   return {
     projectId: projectId.trim(),
     label: '',
-    homeUrl: null,
     userAgentMode: 'chrome_compatible',
     customUserAgent: '',
     defaultHeaders: {},
@@ -157,7 +156,6 @@ export function readWorkBrowserProfileConfig(projectId: string, baseDir?: string
   return {
     projectId: projectId.trim(),
     label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 80) : '',
-    homeUrl: sanitizeHttpUrl(raw.homeUrl),
     userAgentMode,
     customUserAgent: typeof raw.customUserAgent === 'string' ? raw.customUserAgent.trim().slice(0, 512) : '',
     defaultHeaders: sanitizeHeaders(raw.defaultHeaders),
@@ -173,7 +171,6 @@ export function updateWorkBrowserProfileConfig(projectId: string, patch: WorkBro
   const next: WorkBrowserProfileConfig = {
     ...current,
     ...(patch.label !== undefined ? { label: patch.label.trim().slice(0, 80) } : {}),
-    ...(patch.homeUrl !== undefined ? { homeUrl: patch.homeUrl === null ? null : sanitizeHttpUrl(patch.homeUrl) } : {}),
     ...(patch.userAgentMode !== undefined ? { userAgentMode: patch.userAgentMode } : {}),
     ...(patch.customUserAgent !== undefined ? { customUserAgent: patch.customUserAgent.trim().slice(0, 512) } : {}),
     ...(patch.defaultHeaders !== undefined ? { defaultHeaders: sanitizeHeaders(patch.defaultHeaders) } : {}),

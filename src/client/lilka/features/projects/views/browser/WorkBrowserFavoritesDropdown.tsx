@@ -9,7 +9,6 @@ import {
   readWorkBrowserFavorites,
   type WorkBrowserFavoritesSnapshot,
   type WorkBrowserTreeNode,
-  writeWorkBrowserHomeUrl,
 } from './workBrowserFavoritesStorage';
 
 const dropdownBaseStyle: CSSProperties = {
@@ -157,12 +156,6 @@ export function WorkBrowserFavoritesDropdown({
     refreshAndClose();
   }, [currentTitle, currentUrl, projectId, refreshAndClose]);
 
-  const handleSetHome = useCallback(() => {
-    if (!currentUrl) return;
-    writeWorkBrowserHomeUrl(projectId, currentUrl);
-    refreshAndClose();
-  }, [currentUrl, projectId, refreshAndClose]);
-
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -207,10 +200,6 @@ export function WorkBrowserFavoritesDropdown({
           paddingTop: 4,
         }}
       >
-        <button type="button" style={rowStyle} disabled={!currentUrl} onClick={handleSetHome}>
-          <Icon name="Home" size="sm" />
-          {uiText('projects.work.browser.set.home.a8c316')}
-        </button>
         <button type="button" style={rowStyle} disabled={!currentUrl} onClick={handleAddBookmark}>
           <Icon name="Star" size="sm" />
           {uiText('projects.work.browser.add.bookmark.a8c30a')}

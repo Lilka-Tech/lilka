@@ -28,7 +28,14 @@ describe('WorkBrowserPanel DOM & guest lifecycle', () => {
     const register = mock(async (_payload: unknown) => ({ ok: true }));
     installElectronApi({ registerWorkBrowserTab: register });
 
-    const { WorkBrowserPanel } = await import('@/client/lilka/features/projects/views/browser/WorkBrowserPanel');
+    const [{ WorkBrowserPanel }, { writeWorkBrowserTabs }] = await Promise.all([
+      import('@/client/lilka/features/projects/views/browser/WorkBrowserPanel'),
+      import('@/client/lilka/features/projects/views/browser/workBrowserTabsStorage'),
+    ]);
+    writeWorkBrowserTabs('project-ready', {
+      activeTabId: 'tab-example',
+      tabs: [{ id: 'tab-example', title: 'Example', url: 'https://example.com/' }],
+    });
     const view = await renderWithProviders(<WorkBrowserPanel projectId="project-ready" visible />);
     await act(pause);
 
@@ -46,7 +53,9 @@ describe('WorkBrowserPanel DOM & guest lifecycle', () => {
     guest.getWebContentsId = () => {
       throw new Error('The WebView must be attached to the DOM and the dom-ready event emitted');
     };
-    await view.click('[role="tab"]');
+    const exampleTab = [...view.container.querySelectorAll('[role="tab"]')].find((node) => node.getAttribute('title') === 'Example') as HTMLElement;
+    expect(exampleTab).toBeTruthy();
+    await view.click(exampleTab);
     await act(pause);
     expect(register).not.toHaveBeenCalled();
 

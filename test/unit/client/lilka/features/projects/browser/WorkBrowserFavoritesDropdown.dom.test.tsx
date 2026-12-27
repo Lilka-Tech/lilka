@@ -92,14 +92,10 @@ describe('compact browser favorites', () => {
     expect(container.textContent).not.toContain('Current page');
   });
 
-  it('sets the project home and disables mutations without a current page', async () => {
-    await render();
-    await click(uiText('projects.work.browser.set.home.a8c316'));
-    expect(readWorkBrowserFavorites('project-a').homeUrl).toBe('https://current.example/page');
-    expect(readWorkBrowserFavorites('project-b').homeUrl).toBeNull();
+  it('disables bookmark creation without a current page', async () => {
     await render('project-a', null);
     const buttons = [...container.querySelectorAll('button')];
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(1);
     expect(buttons.every((button) => button.disabled)).toBe(true);
   });
 });

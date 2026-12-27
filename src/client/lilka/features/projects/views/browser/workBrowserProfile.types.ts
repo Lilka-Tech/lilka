@@ -20,7 +20,6 @@ export type WorkBrowserLastImportSummary = {
 export type WorkBrowserProfileConfig = {
   projectId: string;
   label: string;
-  homeUrl: string | null;
   userAgentMode: WorkBrowserUserAgentMode;
   customUserAgent: string;
   defaultHeaders: Record<string, string>;
@@ -31,7 +30,7 @@ export type WorkBrowserProfileConfig = {
 };
 
 export type WorkBrowserProfilePatch = Partial<
-  Pick<WorkBrowserProfileConfig, 'label' | 'homeUrl' | 'userAgentMode' | 'customUserAgent' | 'defaultHeaders' | 'agentAccessPaused' | 'blockedAgentDomains'>
+  Pick<WorkBrowserProfileConfig, 'label' | 'userAgentMode' | 'customUserAgent' | 'defaultHeaders' | 'agentAccessPaused' | 'blockedAgentDomains'>
 >;
 
 export type WorkBrowserHistoryEntry = {

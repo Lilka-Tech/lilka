@@ -49,7 +49,6 @@ describe('work-browser-profile-store', () => {
       projectId,
       {
         label: 'Client A',
-        homeUrl: 'https://staging.client.com/dashboard',
         userAgentMode: 'custom',
         customUserAgent: 'CustomUA/1.0',
         blockedAgentDomains: ['https://vault.bank.com/login', '*.secret.corp'],
@@ -57,7 +56,6 @@ describe('work-browser-profile-store', () => {
       baseDir,
     );
     expect(updated.label).toBe('Client A');
-    expect(updated.homeUrl).toBe('https://staging.client.com/dashboard');
     expect(updated.blockedAgentDomains).toEqual(['vault.bank.com', 'secret.corp']);
 
     const subBlocked = checkWorkBrowserAgentPolicy(projectId, 'https://api.secret.corp/v1', baseDir);

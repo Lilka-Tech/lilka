@@ -80,8 +80,6 @@ export type WorkBrowserTreeNode = WorkBrowserBookmarkNode | WorkBrowserFolderNod
 export type WorkBrowserFavoritesSnapshot = {
   roots: WorkBrowserTreeNode[];
   lastUrl: string | null;
-  /** Default URL for new browser tabs in this project. */
-  homeUrl: string | null;
 };
 
 export function getWorkBrowserFavoritesStorageKey(projectId: string): string {
@@ -104,7 +102,7 @@ function newWorkBrowserNodeId(): string {
 }
 
 function emptySnapshot(): WorkBrowserFavoritesSnapshot {
-  return { roots: [], lastUrl: null, homeUrl: null };
+  return { roots: [], lastUrl: null };
 }
 
 function sanitizeTitle(title: string): string {
@@ -152,8 +150,7 @@ export function parseWorkBrowserFavorites(raw: string | null): WorkBrowserFavori
       ? parsed.roots.map((node) => sanitizeTreeNode(node)).filter((node): node is WorkBrowserTreeNode => node !== null)
       : [];
     const lastUrl = typeof parsed.lastUrl === 'string' ? normalizeWorkBrowserUrl(parsed.lastUrl) : parsed.lastUrl === null ? null : null;
-    const homeUrl = typeof parsed.homeUrl === 'string' ? normalizeWorkBrowserUrl(parsed.homeUrl) : parsed.homeUrl === null ? null : null;
-    return { roots, lastUrl, homeUrl };
+    return { roots, lastUrl };
   } catch {
     return emptySnapshot();
   }
@@ -208,19 +205,6 @@ export function writeWorkBrowserLastUrl(projectId: string, url: string | null): 
   mutateWorkBrowserFavorites(projectId, (snapshot) => ({
     ...snapshot,
     lastUrl: normalized,
-  }));
-}
-
-export function readWorkBrowserHomeUrl(projectId: string): string | null {
-  return readWorkBrowserFavorites(projectId).homeUrl;
-}
-
-export function writeWorkBrowserHomeUrl(projectId: string, url: string | null): void {
-  const normalized = url === null ? null : normalizeWorkBrowserUrl(url);
-  if (url !== null && normalized === null) return;
-  mutateWorkBrowserFavorites(projectId, (snapshot) => ({
-    ...snapshot,
-    homeUrl: normalized,
   }));
 }
 
