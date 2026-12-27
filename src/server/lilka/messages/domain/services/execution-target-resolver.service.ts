@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -89,12 +89,13 @@ export class ExecutionTargetResolverService {
       if (!acp) {
         throw new BadRequestException(`Harness ACP "${target.acpProviderId}" não encontrado.`);
       }
-      const matchedModel = target.modelSlug
+      const requestedModelSlug = target.modelSlug;
+      const matchedModel = requestedModelSlug
         ? acp.discoveredModels?.find(
             (item) =>
-              item.slug.toLowerCase() === target.modelSlug!.toLowerCase() ||
-              item.name.toLowerCase() === target.modelSlug!.toLowerCase() ||
-              toModelMentionSlug(item.slug) === toModelMentionSlug(target.modelSlug!),
+              item.slug.toLowerCase() === requestedModelSlug.toLowerCase() ||
+              item.name.toLowerCase() === requestedModelSlug.toLowerCase() ||
+              toModelMentionSlug(item.slug) === toModelMentionSlug(requestedModelSlug),
           )
         : undefined;
       const modelOptionId = matchedModel?.optionId ?? 'model';
@@ -215,7 +216,9 @@ export class ExecutionTargetResolverService {
 
     const [agents, acps, allModels, oauths] = await Promise.all([
       this.dataSource.hasMetadata(AgentEntity)
-        ? this.dataSource.getRepository(AgentEntity).find({ relations: { model: { provider: true }, acpProvider: true } })
+        ? this.dataSource.getRepository(AgentEntity).find({
+            relations: { model: { provider: true }, acpProvider: true },
+          })
         : Promise.resolve([]),
       this.dataSource.hasMetadata(AcpProviderEntity) ? this.dataSource.getRepository(AcpProviderEntity).find() : Promise.resolve([]),
       this.dataSource.hasMetadata(ModelEntity) ? this.dataSource.getRepository(ModelEntity).find({ relations: { provider: true } }) : Promise.resolve([]),
@@ -237,10 +240,27 @@ export class ExecutionTargetResolverService {
       results.push(item);
     };
 
+    // Prioritize project-scoped agents over identically named global agents (e.g., avoid duplicate @lilkagent),
+    // while always including all global ACP_DIRECT harnesses.
+    const projectAgents = projectId ? agents.filter((agent) => agent.type !== AgentType.SYSTEM && agent.scopeProjectId === projectId) : [];
+    const projectSlugs = new Set(projectAgents.map((agent) => toMentionSlug(agent.name)));
+    const orderedAgents: AgentEntity[] = [...projectAgents];
     for (const agent of agents) {
       if (agent.type === AgentType.SYSTEM) continue;
-      if (agent.scopeProjectId && projectId && agent.scopeProjectId !== projectId) continue;
+      if (agent.scopeProjectId) {
+        if (!projectId) orderedAgents.push(agent);
+        continue;
+      }
+      if (agent.type === AgentType.ACP_DIRECT) {
+        orderedAgents.push(agent);
+        continue;
+      }
+      if (!projectId || !projectSlugs.has(toMentionSlug(agent.name))) {
+        orderedAgents.push(agent);
+      }
+    }
 
+    for (const agent of orderedAgents) {
       const agentSlug = toMentionSlug(agent.name);
       const firstSeq = agent.executionSequence?.[0];
       const acpId = firstSeq?.type === 'acp' ? firstSeq.id : (agent.acpProvider?.id ?? agent.managedAcpProviderId ?? null);
@@ -248,14 +268,15 @@ export class ExecutionTargetResolverService {
 
       if (linkedAcp) {
         representedAcpIds.add(linkedAcp.id);
-        const primaryModelLabel = linkedAcp.discoveredModels?.[0]?.name ?? 'ACP';
+        const configuredAcpModel = typeof agent.acpOptions?.model === 'string' && agent.acpOptions.model.trim() ? agent.acpOptions.model.trim() : null;
+        const primaryModelLabel = configuredAcpModel ?? linkedAcp.discoveredModels?.[0]?.name ?? `${linkedAcp.name} · ACP`;
         pushUnique({
           ref: { kind: 'agent', agentId: agent.id },
           kind: 'agent',
-          mentionToken: `@${agentSlug}`,
+          mentionToken: `@agent:${agentSlug}`,
           harnessLabel: agent.name,
           modelLabel: primaryModelLabel,
-          displayLabel: agent.name,
+          displayLabel: `${agent.name} · ${primaryModelLabel}`,
           description: agent.description || (agent.type === AgentType.ACP_DIRECT ? 'Harness ACP' : 'Agente ACP'),
         });
 
@@ -264,7 +285,7 @@ export class ExecutionTargetResolverService {
           pushUnique({
             ref: { kind: 'agent', agentId: agent.id, modelSlug: model.slug },
             kind: 'harness-model',
-            mentionToken: `@${agentSlug}:${modelSlug}`,
+            mentionToken: `@agent:${agentSlug}:${modelSlug}`,
             harnessLabel: agent.name,
             modelLabel: model.name,
             displayLabel: `${agent.name}:${model.name}`,
@@ -275,14 +296,24 @@ export class ExecutionTargetResolverService {
       }
 
       const nativeModels = this.collectNativeAgentModels(agent, modelsById);
-      const primaryModelLabel = nativeModels[0]?.model.name ?? agent.model?.name ?? 'default';
+      const directModelId = firstSeq?.type === 'model' ? firstSeq.id : agent.model?.id;
+      const directModel = directModelId ? (modelsById.get(directModelId) ?? agent.model ?? null) : null;
+      const primaryModelLabel = nativeModels[0]?.model.name ?? directModel?.name ?? agent.model?.name ?? 'Sem modelo';
+      const modelSummary =
+        directModel && (directModel.executionSequence?.length || directModel.routerConfig) && nativeModels.length > 0
+          ? `${directModel.name} (${nativeModels
+              .map((item) => item.model.name)
+              .slice(0, 3)
+              .join(' → ')})`
+          : primaryModelLabel;
+
       pushUnique({
         ref: { kind: 'agent', agentId: agent.id },
         kind: 'agent',
-        mentionToken: `@${agentSlug}`,
+        mentionToken: `@agent:${agentSlug}`,
         harnessLabel: agent.name,
-        modelLabel: primaryModelLabel,
-        displayLabel: agent.name,
+        modelLabel: modelSummary,
+        displayLabel: `${agent.name} · ${modelSummary}`,
         description: agent.description || 'Agente',
       });
 
@@ -297,7 +328,7 @@ export class ExecutionTargetResolverService {
             ...(choice.credentialId ? { credentialId: choice.credentialId } : {}),
           },
           kind: 'harness-model',
-          mentionToken: `@${agentSlug}:${choice.slug}`,
+          mentionToken: `@agent:${agentSlug}:${choice.slug}`,
           harnessLabel: agent.name,
           modelLabel: displayModelName,
           displayLabel: `${agent.name}:${displayModelName}`,
@@ -315,7 +346,7 @@ export class ExecutionTargetResolverService {
         pushUnique({
           ref: { kind: 'acp', acpProviderId: acp.id, modelSlug: model.slug },
           kind: 'harness-model',
-          mentionToken: `@${harnessSlug}:${modelSlug}`,
+          mentionToken: `@agent:${harnessSlug}:${modelSlug}`,
           harnessLabel: acp.name,
           modelLabel: model.name,
           displayLabel: `${acp.name}:${model.name}`,

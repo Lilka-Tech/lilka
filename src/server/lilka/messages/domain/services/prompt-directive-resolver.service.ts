@@ -2,16 +2,16 @@ import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { CommandContract } from '../contracts/command.contract';
-import { FileContentContract } from '../contracts/file-content.contract';
-import { SkillContract } from '../contracts/skill.contract';
-import { type AvailableExecutionTargetSummary, ExecutionTargetResolverService } from './execution-target-resolver.service';
+import type { CommandContract } from '../contracts/command.contract';
+import type { FileContentContract } from '../contracts/file-content.contract';
+import type { SkillContract } from '../contracts/skill.contract';
+import type { AvailableExecutionTargetSummary, ExecutionTargetResolverService } from './execution-target-resolver.service';
 
 type DirectiveRange = {
   start: number;
@@ -27,6 +27,12 @@ type FileMention = DirectiveRange & {
   quoted: boolean;
 };
 
+export type PromptEntityMention = {
+  kind: 'line' | 'chat' | 'task';
+  token: string;
+  reference: string;
+};
+
 type PromptDirectiveResolution = {
   originalPrompt: string;
   prompt: string;
@@ -35,7 +41,13 @@ type PromptDirectiveResolution = {
   explicitSkills: SkillEntity[];
   fileMentions: string[];
   mentionedTargets?: AvailableExecutionTargetSummary[];
-  appliedCommandProvenance?: { commandId: UUID; projectId: UUID; name: string; templateHash: string };
+  mentionedEntities?: PromptEntityMention[];
+  appliedCommandProvenance?: {
+    commandId: UUID;
+    projectId: UUID;
+    name: string;
+    templateHash: string;
+  };
 };
 
 const SKILL_DIRECTIVE_MARKER = '//';
@@ -77,7 +89,11 @@ export class PromptDirectiveFileMentionError extends TRPCError {
     super({
       code: 'BAD_REQUEST',
       message: displayMessage,
-      cause: { promptDirectiveError: true, code, displayMessage } satisfies PromptDirectiveFileMentionErrorCause,
+      cause: {
+        promptDirectiveError: true,
+        code,
+        displayMessage,
+      } satisfies PromptDirectiveFileMentionErrorCause,
     });
     this.name = 'PromptDirectiveFileMentionError';
     this.directiveCode = code;
@@ -108,7 +124,8 @@ export class PromptDirectiveResolverService {
     const commandResolved = await this.resolveCommandDirective(prompt, projectId, commandId, commandOrigin, commandName);
     const skillsResolved = await this.resolveSkillDirectives(commandResolved.prompt, projectId);
     const targetsResolved = await this.resolveExecutionTargetMentions(skillsResolved.prompt, projectId);
-    const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt, projectId, targetsResolved.ranges);
+    const entitiesResolved = this.resolveWorkspaceEntityMentions(skillsResolved.prompt, targetsResolved.ranges);
+    const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt, projectId, [...targetsResolved.ranges, ...entitiesResolved.ranges]);
 
     const result = {
       originalPrompt: prompt,
@@ -118,6 +135,7 @@ export class PromptDirectiveResolverService {
       explicitSkills: skillsResolved.skills,
       fileMentions: filesResolved.fileMentions,
       mentionedTargets: targetsResolved.targets,
+      mentionedEntities: entitiesResolved.entities,
       ...(commandResolved.command && projectId
         ? {
             appliedCommandProvenance: {
@@ -157,7 +175,10 @@ export class PromptDirectiveResolverService {
     // Commands are project-owned. Only unselected slash text is ordinary input outside a project.
     if (!projectId) {
       if (commandId || commandOrigin === 'harness')
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'A project is required for a selected Harness command' });
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'A project is required for a selected Harness command',
+        });
       return { prompt };
     }
     if (commandId) {
@@ -169,10 +190,16 @@ export class PromptDirectiveResolverService {
       const slash = this.extractLeadingSlashCommand(prompt);
       const matched = slash ? this.matchDirectiveName(slash.nameAndBody, [command]) : null;
       if (commandOrigin === 'harness' && ((commandName !== undefined && commandName !== command.name) || (slash && !matched))) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Command selection is stale; select the current command again' });
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Command selection is stale; select the current command again',
+        });
       }
       const commandInput = slash && matched ? slash.nameAndBody.slice(matched.end).trim() : prompt;
-      return { prompt: this.applyCommandTemplate(command, commandInput), command };
+      return {
+        prompt: this.applyCommandTemplate(command, commandInput),
+        command,
+      };
     }
 
     const slash = this.extractLeadingSlashCommand(prompt);
@@ -194,7 +221,9 @@ export class PromptDirectiveResolverService {
   private extractLeadingSlashCommand(prompt: string): { nameAndBody: string } | null {
     const trimmedStart = prompt.trimStart();
     if (!trimmedStart.startsWith(COMMAND_DIRECTIVE_MARKER) || trimmedStart.startsWith(SKILL_DIRECTIVE_MARKER)) return null;
-    return { nameAndBody: trimmedStart.slice(COMMAND_DIRECTIVE_MARKER.length).trimStart() };
+    return {
+      nameAndBody: trimmedStart.slice(COMMAND_DIRECTIVE_MARKER.length).trimStart(),
+    };
   }
 
   private applyCommandTemplate(command: CommandEntity, rawUserPrompt: string): string {
@@ -208,7 +237,14 @@ export class PromptDirectiveResolverService {
       : [template, input].filter(Boolean).join('\n');
   }
 
-  private async resolveSkillDirectives(prompt: string, projectId?: UUID | null): Promise<{ prompt: string; parts: ParsedUserPrompt[]; skills: SkillEntity[] }> {
+  private async resolveSkillDirectives(
+    prompt: string,
+    projectId?: UUID | null,
+  ): Promise<{
+    prompt: string;
+    parts: ParsedUserPrompt[];
+    skills: SkillEntity[];
+  }> {
     if (!prompt.includes(SKILL_DIRECTIVE_MARKER)) return { prompt, parts: [], skills: [] };
 
     this.logger.info('Resolving explicit skill directives');
@@ -220,7 +256,10 @@ export class PromptDirectiveResolverService {
     const matches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, skills);
     for (const match of matches) {
       if (skills.filter((skill) => skill.name.trim().toLowerCase() === match.candidate.name.trim().toLowerCase()).length > 1) {
-        throw new TRPCError({ code: 'CONFLICT', message: 'Skill name is ambiguous; rename the duplicate skills before using this directive' });
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'Skill name is ambiguous; rename the duplicate skills before using this directive',
+        });
       }
     }
     if (matches.length === 0) return { prompt, parts: [], skills: [] };
@@ -238,7 +277,10 @@ export class PromptDirectiveResolverService {
   private async resolveExecutionTargetMentions(
     prompt: string,
     projectId?: UUID | null,
-  ): Promise<{ targets: AvailableExecutionTargetSummary[]; ranges: DirectiveRange[] }> {
+  ): Promise<{
+    targets: AvailableExecutionTargetSummary[];
+    ranges: DirectiveRange[];
+  }> {
     if (!prompt.includes(FILE_DIRECTIVE_MARKER) || !this.executionTargetResolver) {
       return { targets: [], ranges: [] };
     }
@@ -257,9 +299,16 @@ export class PromptDirectiveResolverService {
       if (!rawToken) continue;
       const lowered = rawToken.toLowerCase();
       const normalizedColon = lowered.replace(/>/g, ':');
+      const withoutAgentPrefix = normalizedColon.startsWith('@agent:') ? `@${normalizedColon.slice('@agent:'.length)}` : normalizedColon;
+      const withAgentPrefix = normalizedColon.startsWith('@agent:') ? normalizedColon : `@agent:${normalizedColon.slice(1)}`;
       const target = sorted.find((candidate) => {
-        const candidateLower = candidate.mentionToken.toLowerCase();
-        return candidateLower === lowered || candidateLower === normalizedColon || candidateLower.replace(/>/g, ':') === normalizedColon;
+        const candidateLower = candidate.mentionToken.toLowerCase().replace(/>/g, ':');
+        return (
+          candidateLower === normalizedColon ||
+          candidateLower === withAgentPrefix ||
+          candidateLower === withoutAgentPrefix ||
+          (candidateLower.startsWith('@agent:') && `@${candidateLower.slice('@agent:'.length)}` === withoutAgentPrefix)
+        );
       });
       if (!target) continue;
       const start = (match.index ?? 0) + prefix.length;
@@ -275,11 +324,43 @@ export class PromptDirectiveResolverService {
     return { targets: matched, ranges };
   }
 
+  private resolveWorkspaceEntityMentions(
+    prompt: string,
+    excludedRanges: readonly DirectiveRange[],
+  ): { entities: PromptEntityMention[]; ranges: DirectiveRange[] } {
+    if (!prompt.includes(FILE_DIRECTIVE_MARKER)) return { entities: [], ranges: [] };
+    const ranges: DirectiveRange[] = [];
+    const entities: PromptEntityMention[] = [];
+    const seen = new Set<string>();
+    const pattern = /(^|\s)(@(line|chat|task):([^\s<"'`]+))/gi;
+    for (const match of prompt.matchAll(pattern)) {
+      const prefix = match[1] ?? '';
+      const rawToken = (match[2] ?? '').replace(TRAILING_FILE_MENTION_PUNCTUATION_PATTERN, '');
+      const kind = (match[3] ?? '').toLowerCase() as 'line' | 'chat' | 'task';
+      const reference = rawToken.slice(`@${kind}:`.length).trim();
+      if (!reference) continue;
+      const start = (match.index ?? 0) + prefix.length;
+      const end = start + rawToken.length;
+      if (excludedRanges.some((excluded) => start < excluded.end && end > excluded.start)) continue;
+      ranges.push({ start, end });
+      const key = `${kind}:${reference.toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        entities.push({ kind, token: rawToken, reference });
+      }
+    }
+    return { entities, ranges };
+  }
+
   private async resolveFileDirectives(
     prompt: string,
     projectId?: UUID | null,
     excludedRanges: readonly DirectiveRange[] = [],
-  ): Promise<{ prompt: string; parts: ParsedUserPrompt[]; fileMentions: string[] }> {
+  ): Promise<{
+    prompt: string;
+    parts: ParsedUserPrompt[];
+    fileMentions: string[];
+  }> {
     if (!prompt.includes(FILE_DIRECTIVE_MARKER)) return { prompt, parts: [], fileMentions: [] };
 
     const mentions = this.findFileMentionRanges(prompt).filter(
@@ -408,7 +489,11 @@ export class PromptDirectiveResolverService {
         index = start + marker.length;
         continue;
       }
-      matches.push({ candidate: match.candidate, start, end: start + marker.length + match.end });
+      matches.push({
+        candidate: match.candidate,
+        start,
+        end: start + marker.length + match.end,
+      });
       index = start + marker.length + match.end;
     }
     return this.deduplicateMatches(matches);
@@ -455,7 +540,14 @@ export class PromptDirectiveResolverService {
     const rawPath = match[2] ?? '';
     if (!this.isValidFileMentionPath(rawPath)) return [];
     const start = (match.index ?? 0) + prefix.length;
-    return [{ start, end: start + rawPath.length + 3, path: this.unescapeQuotedPath(rawPath), quoted: true }];
+    return [
+      {
+        start,
+        end: start + rawPath.length + 3,
+        path: this.unescapeQuotedPath(rawPath),
+        quoted: true,
+      },
+    ];
   }
 
   private toUnquotedFileMention(match: RegExpMatchArray, quotedMentions: FileMention[]): FileMention[] {
@@ -464,7 +556,14 @@ export class PromptDirectiveResolverService {
     if (!this.isValidFileMentionPath(rawPath)) return [];
     const start = (match.index ?? 0) + prefix.length;
     if (quotedMentions.some((quoted) => start >= quoted.start && start < quoted.end)) return [];
-    return [{ start, end: start + rawPath.length + FILE_DIRECTIVE_MARKER.length, path: rawPath, quoted: false }];
+    return [
+      {
+        start,
+        end: start + rawPath.length + FILE_DIRECTIVE_MARKER.length,
+        path: rawPath,
+        quoted: false,
+      },
+    ];
   }
 
   private findSkillMd(skill: SkillEntity): { path: string; content: string } | null {

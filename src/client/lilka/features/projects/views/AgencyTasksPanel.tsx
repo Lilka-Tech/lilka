@@ -4,6 +4,7 @@ import { Dot } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { getStatusDotPresentation } from '@/client/lilka/components/molecules/StatusChip';
+import { useOptionalAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
@@ -52,7 +53,8 @@ type LineTabItem =
       label: string;
     };
 
-type LineRowAction = 'open' | 'new-task' | 'edit';
+type LineRowAction = 'open' | 'new-task' | 'copy-id' | 'edit';
+type TaskRowAction = 'open' | 'copy-id';
 
 export interface AgencyTasksPanelProps {
   visible?: boolean;
@@ -366,7 +368,13 @@ export function AgencyTasksPanel({ visible = true, listResetKey = 0, defaultAgen
                   onMatchChange={onMatchChange}
                   onOpenLine={() => openLineTab(agency.id)}
                   onNewTask={() => openLineTab(agency.id, { tab: 'tasks', createTask: true })}
-                  onEditLine={() => navigate(projectHarnessPath(projectId, { section: 'harness-lines' }))}
+                  onEditLine={() =>
+                    navigate(
+                      projectHarnessPath(projectId, {
+                        section: 'harness-lines',
+                      }),
+                    )
+                  }
                   onOpenTask={(taskId, label) => openTaskTab(agency.id, taskId, label)}
                 />
               ))}
@@ -444,8 +452,104 @@ function lineRowActionItems(): ActionMenuItem<LineRowAction>[] {
   return [
     { action: 'open', label: t('lines.list.openLine') },
     { action: 'new-task', label: t('work.newTask') },
+    { action: 'copy-id', label: t('lines.list.copyId'), separatorBefore: true },
     { action: 'edit', label: t('lines.list.editLine'), separatorBefore: true },
   ];
+}
+
+function taskRowActionItems(): ActionMenuItem<TaskRowAction>[] {
+  return [
+    { action: 'open', label: t('tasks.list.openTask') },
+    { action: 'copy-id', label: t('tasks.list.copyId'), separatorBefore: true },
+  ];
+}
+
+function TaskListItemRow({
+  task,
+  agencyName,
+  selected,
+  onOpenTask,
+  onCopyId,
+}: {
+  task: TaskLike;
+  agencyName: string;
+  selected: boolean;
+  onOpenTask: (taskId: string, label: string) => void;
+  onCopyId: (taskId: string) => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [contextMenuPoint, setContextMenuPoint] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const dotMeta = getStatusDotPresentation(mapTaskStatus(task.status));
+  const label = taskLabel(task, agencyName);
+  const started = toStartedLabel(task.createdAt);
+
+  const handleTaskAction = (action: TaskRowAction) => {
+    if (action === 'open') onOpenTask(task.id, label);
+    else if (action === 'copy-id') onCopyId(task.id);
+  };
+
+  return (
+    <div
+      className={styles.dropdownTaskRow}
+      data-task-id={task.id}
+      data-selected={selected ? 'true' : undefined}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setContextMenuPoint({ x: event.clientX, y: event.clientY });
+        setMenuOpen(true);
+      }}
+    >
+      <button
+        type="button"
+        className={styles.dropdownTaskBtn}
+        data-task-id={task.id}
+        data-selected={selected ? 'true' : undefined}
+        aria-label={label}
+        title={`${label} · ${started}`}
+        onClick={() => onOpenTask(task.id, label)}
+      >
+        <Dot status={dotMeta.status} ariaLabel={dotMeta.ariaLabel} className={styles.taskDot} />
+        <span className={styles.taskLabel}>{label}</span>
+        <span className={styles.taskMeta}>
+          <span className={styles.taskTime}>{started}</span>
+          <span className={styles.taskId}>{toShortId(task.id)}</span>
+        </span>
+      </button>
+      <ActionMenu
+        items={taskRowActionItems()}
+        minWidth={190}
+        onAction={handleTaskAction}
+        externalOpen={menuOpen}
+        externalAnchorPoint={contextMenuPoint}
+        onOpenChange={(nextOpen) => {
+          setMenuOpen(nextOpen);
+          if (!nextOpen) setContextMenuPoint(null);
+        }}
+        ariaLabel={t('tasks.list.moreActions', { name: label })}
+        trigger={(open, toggle) => (
+          <div className="lk-conversation-row__menu" data-open={open ? 'true' : undefined}>
+            <button
+              type="button"
+              className="lk-conversation-row__more"
+              aria-label={t('tasks.list.moreActions', { name: label })}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggle();
+              }}
+            >
+              <Icon name="Dots" size="sm" />
+            </button>
+          </div>
+        )}
+      />
+    </div>
+  );
 }
 
 function LineListItem({
@@ -475,7 +579,13 @@ function LineListItem({
   onEditLine: () => void;
   onOpenTask: (taskId: string, label: string) => void;
 }) {
+  const toast = useOptionalAppToast();
   const [expanded, setExpanded] = useState(false);
+  const [lineMenuOpen, setLineMenuOpen] = useState(false);
+  const [lineContextMenuPoint, setLineContextMenuPoint] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
 
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery(
     { projectId, agencyId },
@@ -510,7 +620,19 @@ function LineListItem({
   const handleRowAction = (action: LineRowAction) => {
     if (action === 'open') onOpenLine();
     else if (action === 'new-task') onNewTask();
-    else if (action === 'edit') onEditLine();
+    else if (action === 'copy-id') {
+      void navigator.clipboard?.writeText(agencyId).then(
+        () => toast?.success(t('lines.list.copyIdSuccess')),
+        () => toast?.error(t('common.copyError')),
+      );
+    } else if (action === 'edit') onEditLine();
+  };
+
+  const handleCopyTaskId = (taskId: string) => {
+    void navigator.clipboard?.writeText(taskId).then(
+      () => toast?.success(t('tasks.list.copyIdSuccess')),
+      () => toast?.error(t('common.copyError')),
+    );
   };
 
   if (query && !hasMatches && !tasksQuery.isLoading && !tasksQuery.error) {
@@ -523,6 +645,11 @@ function LineListItem({
       data-line-id={agencyId}
       data-selected={isLineTabOpen ? 'true' : undefined}
       data-running={hasRunningTask}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setLineContextMenuPoint({ x: event.clientX, y: event.clientY });
+        setLineMenuOpen(true);
+      }}
     >
       <button
         type="button"
@@ -566,6 +693,12 @@ function LineListItem({
           items={lineRowActionItems()}
           minWidth={200}
           onAction={handleRowAction}
+          externalOpen={lineMenuOpen}
+          externalAnchorPoint={lineContextMenuPoint}
+          onOpenChange={(nextOpen) => {
+            setLineMenuOpen(nextOpen);
+            if (!nextOpen) setLineContextMenuPoint(null);
+          }}
           ariaLabel={t('lines.list.moreActions', { name: agencyName })}
           trigger={(open, toggle) => (
             <div className="lk-conversation-row__menu" data-open={open ? 'true' : undefined}>
@@ -606,31 +739,16 @@ function LineListItem({
           {!tasksQuery.isLoading && !tasksQuery.error && visibleTasks.length === 0 ? (
             <p className={styles.dropdownEmpty}>{t('lines.list.noTasksYet')}</p>
           ) : null}
-          {visibleTasks.map((task) => {
-            const dotMeta = getStatusDotPresentation(mapTaskStatus(task.status));
-            const label = taskLabel(task, agencyName);
-            const started = toStartedLabel(task.createdAt);
-            const selected = activeTabKey === taskTabKey(agencyId, task.id);
-            return (
-              <button
-                key={task.id}
-                type="button"
-                className={styles.dropdownTaskBtn}
-                data-task-id={task.id}
-                data-selected={selected ? 'true' : undefined}
-                aria-label={label}
-                title={`${label} · ${started}`}
-                onClick={() => onOpenTask(task.id, label)}
-              >
-                <Dot status={dotMeta.status} ariaLabel={dotMeta.ariaLabel} className={styles.taskDot} />
-                <span className={styles.taskLabel}>{label}</span>
-                <span className={styles.taskMeta}>
-                  <span className={styles.taskTime}>{started}</span>
-                  <span className={styles.taskId}>{toShortId(task.id)}</span>
-                </span>
-              </button>
-            );
-          })}
+          {visibleTasks.map((task) => (
+            <TaskListItemRow
+              key={task.id}
+              task={task}
+              agencyName={agencyName}
+              selected={activeTabKey === taskTabKey(agencyId, task.id)}
+              onOpenTask={onOpenTask}
+              onCopyId={handleCopyTaskId}
+            />
+          ))}
         </div>
       ) : null}
     </li>

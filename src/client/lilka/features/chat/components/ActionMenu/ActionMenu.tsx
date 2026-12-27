@@ -20,6 +20,9 @@ export interface ActionMenuProps<Action extends string> {
   onAction: (action: Action) => void;
   minWidth?: number;
   ariaLabel?: string;
+  externalOpen?: boolean;
+  externalAnchorPoint?: { x: number; y: number } | null;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function ActionMenu<Action extends string>({
@@ -28,13 +31,31 @@ export function ActionMenu<Action extends string>({
   onAction,
   minWidth = 180,
   ariaLabel = uiText('chat.actions.menu.88eb04'),
+  externalOpen,
+  externalAnchorPoint,
+  onOpenChange,
 }: ActionMenuProps<Action>) {
   const menuId = useId();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = externalOpen !== undefined ? externalOpen : internalOpen;
+  const setOpen = useCallback(
+    (next: boolean | ((current: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(open) : next;
+      if (externalOpen === undefined) setInternalOpen(resolved);
+      onOpenChange?.(resolved);
+    },
+    [externalOpen, onOpenChange, open],
+  );
   const wrapperRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const initialFocusSet = useRef(false);
-  const [floatingStyle, setFloatingStyle] = useState<{ top: number; left: number; minWidth: number; maxWidth: number; maxHeight: number } | null>(null);
+  const [floatingStyle, setFloatingStyle] = useState<{
+    top: number;
+    left: number;
+    minWidth: number;
+    maxWidth: number;
+    maxHeight: number;
+  } | null>(null);
 
   const focusTrigger = useCallback(() => {
     wrapperRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -45,7 +66,7 @@ export function ActionMenu<Action extends string>({
       setOpen(false);
       if (restoreFocus) requestAnimationFrame(focusTrigger);
     },
-    [focusTrigger],
+    [focusTrigger, setOpen],
   );
 
   const focusMenuItem = useCallback((index: number) => {
@@ -56,10 +77,6 @@ export function ActionMenu<Action extends string>({
   }, []);
 
   const updateFloatingStyle = useCallback(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-
-    const rect = wrapper.getBoundingClientRect();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     const edgePadding = 8;
@@ -67,6 +84,30 @@ export function ActionMenu<Action extends string>({
     const estimatedHeight = items.reduce((height, item) => height + (item.separatorBefore ? 9 : 0) + (item.description ? 64 : 40), 8);
     const maxHeight = viewportHeight - edgePadding * 2;
     const panelHeight = Math.min(estimatedHeight, maxHeight);
+
+    if (externalAnchorPoint) {
+      const width = Math.min(minWidth, viewportWidth - edgePadding * 2);
+      const left = Math.min(Math.max(edgePadding, externalAnchorPoint.x), Math.max(edgePadding, viewportWidth - width - edgePadding));
+      const spaceBelow = viewportHeight - externalAnchorPoint.y - edgePadding;
+      const spaceAbove = externalAnchorPoint.y - edgePadding;
+      const placeAbove = spaceBelow < panelHeight && spaceAbove > spaceBelow;
+      const top = placeAbove
+        ? Math.max(edgePadding, externalAnchorPoint.y - panelHeight)
+        : Math.min(externalAnchorPoint.y, Math.max(edgePadding, viewportHeight - panelHeight - edgePadding));
+      setFloatingStyle({
+        top,
+        left,
+        minWidth: width,
+        maxWidth: viewportWidth - edgePadding * 2,
+        maxHeight,
+      });
+      return;
+    }
+
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const rect = wrapper.getBoundingClientRect();
     const width = Math.min(Math.max(minWidth, rect.width), viewportWidth - edgePadding * 2);
     const left = Math.min(Math.max(edgePadding, rect.right - width), Math.max(edgePadding, viewportWidth - width - edgePadding));
     const spaceBelow = viewportHeight - rect.bottom - edgePadding;
@@ -76,8 +117,14 @@ export function ActionMenu<Action extends string>({
       ? Math.max(edgePadding, rect.top - gap - panelHeight)
       : Math.min(rect.bottom + gap, Math.max(edgePadding, viewportHeight - panelHeight - edgePadding));
 
-    setFloatingStyle({ top, left, minWidth: width, maxWidth: viewportWidth - edgePadding * 2, maxHeight });
-  }, [items, minWidth]);
+    setFloatingStyle({
+      top,
+      left,
+      minWidth: width,
+      maxWidth: viewportWidth - edgePadding * 2,
+      maxHeight,
+    });
+  }, [externalAnchorPoint, items, minWidth]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -96,13 +143,24 @@ export function ActionMenu<Action extends string>({
 
   useEffect(() => {
     if (!open) return;
+    const eventName = 'lilka:action-menu-open';
+    window.dispatchEvent(new window.CustomEvent(eventName, { detail: menuId }));
+    const onAnotherMenuOpen = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== menuId) {
+        closeMenu(false);
+      }
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       closeMenu();
     };
+    window.addEventListener(eventName, onAnotherMenuOpen);
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [closeMenu, open]);
+    return () => {
+      window.removeEventListener(eventName, onAnotherMenuOpen);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [closeMenu, menuId, open]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -174,15 +232,24 @@ export function ActionMenu<Action extends string>({
           <>
             <button
               type="button"
-              aria-label={uiText('chat.close.030ba4', { value0: ariaLabel.toLowerCase() })}
+              aria-label={uiText('chat.close.030ba4', {
+                value0: ariaLabel.toLowerCase(),
+              })}
               onClick={() => closeMenu()}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                closeMenu(false);
+              }}
               className={styles.backdrop}
             />
             <div
               role="menu"
               aria-label={ariaLabel}
               className={styles.menu}
-              style={{ ...floatingStyle, visibility: floatingStyle ? 'visible' : 'hidden' }}
+              style={{
+                ...floatingStyle,
+                visibility: floatingStyle ? 'visible' : 'hidden',
+              }}
               onKeyDown={handleMenuKeyDown}
             >
               {items.map((item, index) => (

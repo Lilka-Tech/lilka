@@ -123,8 +123,21 @@
   font-size: 12px;
 }
 
-.dropdownTaskBtn {
+.dropdownTaskRow {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border-radius: 6px;
+}
+
+.dropdownTaskRow[data-selected="true"] {
+  background: var(--lk-accent-soft);
+}
+
+.dropdownTaskBtn {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 7px;

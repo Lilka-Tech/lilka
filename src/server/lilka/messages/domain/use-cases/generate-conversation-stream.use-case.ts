@@ -1,25 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { ModuleRef } from '@nestjs/core';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { HomeDotAgentsConversationService } from '@/server/lilka/conversations/application/services/home-dotagents-conversation.service';
-import { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
+import type { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
-import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
-import { ExecutionJournalService, StepUsageAccumulator } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import type { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
+import { type ExecutionJournalService, StepUsageAccumulator } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import type { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { DEFAULT_JOURNAL_PART_MAX_BYTES, JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import type { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
-import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
+import type { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
+import type { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { workBrowserStreamJournal } from '@/server/lilka/tools/application/services/work-browser-stream-journal.context';
 import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
@@ -52,23 +52,22 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
-import { AcpStreamPort } from '../contracts/acp-stream.port';
-import { AgentContract } from '../contracts/agent.contract';
-import { AiContract } from '../contracts/ai.contract';
-import { ConversationContract } from '../contracts/conversation.contract';
-import { type CapturedConversationContextPlan, ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
-import { DecisionExplorationStreamPort } from '../contracts/decision-exploration-stream.port';
-import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
-import { MemoryContextContract } from '../contracts/memory-context.contract';
-import { UserSettingsContract } from '../contracts/user-settings.contract';
+import type { AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
+import type { AgentContract } from '../contracts/agent.contract';
+import type { AiContract } from '../contracts/ai.contract';
+import type { ConversationContract } from '../contracts/conversation.contract';
+import type { CapturedConversationContextPlan, ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
+import type { DecisionExplorationStreamPort } from '../contracts/decision-exploration-stream.port';
+import type { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
+import type { MemoryContextContract } from '../contracts/memory-context.contract';
+import type { UserSettingsContract } from '../contracts/user-settings.contract';
 import type { MessageEntity } from '../entities/message.entity';
-import { MessagesRepository } from '../repositories/messages.repository';
-import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
-import { AcpWarmSessionService } from '../services/acp-warm-session.service';
-import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
+import type { MessagesRepository } from '../repositories/messages.repository';
+import type { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
+import type { AcpWarmSessionService } from '../services/acp-warm-session.service';
+import type { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { applyHookModelOverride, applyModelOverride, resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
-import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import type { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import {
@@ -77,9 +76,9 @@ import {
   isRateLimitError,
   resolveEffectiveRateLimitPolicy,
 } from '../services/conversation-engine-transition.policy';
-import { ExecutionTargetResolverService } from '../services/execution-target-resolver.service';
-import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
-import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
+import type { ExecutionTargetResolverService } from '../services/execution-target-resolver.service';
+import type { FallbackContinuationService, FallbackContinuationState } from '../services/fallback-continuation.service';
+import type { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { fullPersistenceRecovery } from '../services/full-persistence-recovery';
 import { isHookConfigurationError } from '../services/hook-configuration-error';
 import {
@@ -90,24 +89,24 @@ import {
 } from '../services/instruction-context';
 import { isInternalPersistenceError } from '../services/internal-persistence-error';
 import { JournalTranscriptRetention, retainTranscriptValue } from '../services/journal-transcript-retention';
-import { type JournalTranscriptOwner, JournalTranscriptSourceService } from '../services/journal-transcript-source.service';
-import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
+import type { JournalTranscriptOwner, JournalTranscriptSourceService } from '../services/journal-transcript-source.service';
+import type { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { ObservedGenerationMetrics } from '../services/observed-generation-metrics';
-import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
-import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
-import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
+import type { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import type { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
+import type { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { resolveFirstChunkTimeoutMs, routerStreamIdleTimeout, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
-import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
+import type { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import {
   computeTransientRetryDelayMs,
   isTransientStreamTransportError,
   MAX_TRANSIENT_SAME_MODEL_RETRIES,
   sleepWithAbort,
 } from '../services/transient-stream-retry.helper';
-import { UserPromptParserService } from '../services/user-prompt-parser.service';
+import type { UserPromptParserService } from '../services/user-prompt-parser.service';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
-import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
+import type { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 
 type DeliveryRecoveryContext = {
   version: 1;
@@ -315,7 +314,13 @@ export class GenerateConversationStreamUseCase {
       },
       stream,
     );
-    if (!shouldEmitRunLifecycleBoundary({ trigger, parentRunId: input.parentRunId, userMessageCount })) {
+    if (
+      !shouldEmitRunLifecycleBoundary({
+        trigger,
+        parentRunId: input.parentRunId,
+        userMessageCount,
+      })
+    ) {
       return yield* turn as AsyncGenerator<MessageStreamChunk, string, unknown>;
     }
     const run = this.stableLifecycle.executeStream(
@@ -348,10 +353,11 @@ export class GenerateConversationStreamUseCase {
 
   private async *executeForAgentOwned(
     input: Parameters<GenerateConversationStreamUseCase['execute']>[0],
-    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+    initialAgent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
     observedStreamParts: StoredStreamPart[],
     contextOwner: ContextSourceOwner,
   ): AsyncGenerator<MessageStreamChunk, string, unknown> {
+    let agent = initialAgent;
     const observedMetrics = new ObservedGenerationMetrics(Date.now, input.requestStartedAt);
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -579,7 +585,13 @@ export class GenerateConversationStreamUseCase {
         history = activeContextHistory.slice(0, lastUserIndex);
         parsedPrompt = await this.recoverParsedPromptFromUserMessage(lastUserMessage, effectiveAgentModel);
         const recoveredText = this.toAcpUserPrompt(parsedPrompt);
-        resolvedPrompt = { originalPrompt: recoveredText, prompt: recoveredText, parts: [], explicitSkills: [], fileMentions: [] };
+        resolvedPrompt = {
+          originalPrompt: recoveredText,
+          prompt: recoveredText,
+          parts: [],
+          explicitSkills: [],
+          fileMentions: [],
+        };
         effectivePromptForHooks = recoveredText;
         contextCurrentMessageId = lastUserMessage.id;
         continuationMetadata = {
@@ -595,7 +607,13 @@ export class GenerateConversationStreamUseCase {
         const reason: GenerationContinuationReason = lastPartial.lifecycleStatus === 'cancelled' ? 'cancelled' : 'failed';
         const continuationPromptText = buildGenerationContinuationPrompt(reason);
         parsedPrompt = [{ type: 'text', text: continuationPromptText }];
-        resolvedPrompt = { originalPrompt: continuationPromptText, prompt: continuationPromptText, parts: [], explicitSkills: [], fileMentions: [] };
+        resolvedPrompt = {
+          originalPrompt: continuationPromptText,
+          prompt: continuationPromptText,
+          parts: [],
+          explicitSkills: [],
+          fileMentions: [],
+        };
         effectivePromptForHooks = continuationPromptText;
         contextCurrentMessageId = undefined;
         continuationTurnContext = buildInterruptedTurnContinuationContext(meaningfulAssistants, reason);
@@ -649,7 +667,12 @@ export class GenerateConversationStreamUseCase {
       conversationId,
       generationRunId,
     });
-    const transcriptOwner: JournalTranscriptOwner = { ownerKind: 'conversation', conversationId, generationRunId, principalId: privateMemoryPrincipal };
+    const transcriptOwner: JournalTranscriptOwner = {
+      ownerKind: 'conversation',
+      conversationId,
+      generationRunId,
+      principalId: privateMemoryPrincipal,
+    };
     const resolveJournalTranscript = async () => {
       if (!conversationTrace || !this.transcriptSources) throw new Error('JOURNAL_TRANSCRIPT_SOURCE_UNAVAILABLE');
       await journalState.buffer?.flush();
@@ -769,6 +792,17 @@ export class GenerateConversationStreamUseCase {
       ].join('\n');
       conversationContext = mergeHookContexts([conversationContext ?? '', delegationContextBlock].filter(Boolean));
     }
+    const mentionedEntities = resolvedPrompt.mentionedEntities ?? [];
+    if (mentionedEntities.length > 0) {
+      const entityLines = mentionedEntities.map((item) => `- ${item.token} (kind=${item.kind}, id=${item.reference})`);
+      const entitiesContextBlock = [
+        '<lilka-referenced-entities>',
+        'O usuário referenciou os recursos do projeto abaixo via `@`:',
+        ...entityLines,
+        '</lilka-referenced-entities>',
+      ].join('\n');
+      conversationContext = mergeHookContexts([conversationContext ?? '', entitiesContextBlock].filter(Boolean));
+    }
     if (continuationTurnContext) {
       conversationContext = mergeHookContexts([conversationContext ?? '', continuationTurnContext].filter(Boolean));
     }
@@ -836,7 +870,14 @@ export class GenerateConversationStreamUseCase {
             await this.conversationService
               .update?.(conversationId, {
                 activeExecutionOverride: requestedOverride,
-                ...(resolvedTarget.acpOptionsPatch ? { acpOptions: { ...(conversation.acpOptions ?? {}), ...resolvedTarget.acpOptionsPatch } } : {}),
+                ...(resolvedTarget.acpOptionsPatch
+                  ? {
+                      acpOptions: {
+                        ...(conversation.acpOptions ?? {}),
+                        ...resolvedTarget.acpOptionsPatch,
+                      },
+                    }
+                  : {}),
                 appendTransition: {
                   kind: transitionKind,
                   from: priorResolved.displayLabel,
@@ -850,14 +891,27 @@ export class GenerateConversationStreamUseCase {
             await this.conversationService
               .update?.(conversationId, {
                 activeExecutionOverride: requestedOverride,
-                ...(resolvedTarget.acpOptionsPatch ? { acpOptions: { ...(conversation.acpOptions ?? {}), ...resolvedTarget.acpOptionsPatch } } : {}),
+                ...(resolvedTarget.acpOptionsPatch
+                  ? {
+                      acpOptions: {
+                        ...(conversation.acpOptions ?? {}),
+                        ...resolvedTarget.acpOptionsPatch,
+                      },
+                    }
+                  : {}),
               })
               .catch(() => undefined);
           }
         }
         executionSequence = [...resolvedTarget.entries];
         if (resolvedTarget.acpOptionsPatch) {
-          agent = { ...agent, acpOptions: { ...(agent.acpOptions ?? {}), ...resolvedTarget.acpOptionsPatch } };
+          agent = {
+            ...agent,
+            acpOptions: {
+              ...(agent.acpOptions ?? {}),
+              ...resolvedTarget.acpOptionsPatch,
+            },
+          };
         }
       }
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
@@ -1193,7 +1247,11 @@ export class GenerateConversationStreamUseCase {
                   partialText,
                   partialStreamParts,
                   transcriptRetention?.externalized ? resolveJournalTranscript : undefined,
-                  { name: entryName, type: entry.type, reason: this.errorMessage(error) },
+                  {
+                    name: entryName,
+                    type: entry.type,
+                    reason: this.errorMessage(error),
+                  },
                   generationRunId,
                 );
                 await this.recordSameModelRetryEvents({
@@ -1266,7 +1324,11 @@ export class GenerateConversationStreamUseCase {
                 partialText,
                 partialStreamParts,
                 transcriptRetention?.externalized ? resolveJournalTranscript : undefined,
-                { name: entryName, type: entry.type, reason: this.errorMessage(error) },
+                {
+                  name: entryName,
+                  type: entry.type,
+                  reason: this.errorMessage(error),
+                },
                 generationRunId,
               );
               const mergedParts = continuationState.partialStreamParts;
@@ -1399,7 +1461,11 @@ export class GenerateConversationStreamUseCase {
       });
       if (input.lifecycleTrigger !== 'child' && agent.ioProfile && AgentIoProfileSchema.safeParse(agent.ioProfile).data?.outputContract) {
         const accepted = acceptSpecializedOutputForConsumer(agent.ioProfile, generation.text);
-        if (!accepted.ok) throw new BadRequestException({ code: accepted.code, message: accepted.message });
+        if (!accepted.ok)
+          throw new BadRequestException({
+            code: accepted.code,
+            message: accepted.message,
+          });
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(

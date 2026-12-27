@@ -20,7 +20,7 @@ export const LOCAL_DRAFT_CONVERSATION_ID = '__local_draft__';
 
 export type ConversationRowAction = Extract<
   ChatAction,
-  'share' | 'rename' | 'settle' | 'unsettle' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'
+  'share' | 'rename' | 'settle' | 'unsettle' | 'copy-id' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'
 >;
 
 export interface ActiveConversationMenuOptions {
@@ -190,6 +190,7 @@ export function rowActionItems(
     ];
   }
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
+    { action: 'copy-id', label: uiText('chat.copyId') },
     { action: 'share', label: uiText('chat.share.conversation.ae8bd1') },
     { action: 'rename', label: uiText('chat.rename.conversation.4fd6e2') },
     ...(activeConversationMenu?.canSettle
@@ -248,16 +249,25 @@ function ConversationRowMenu({
   conversation,
   activeConversationMenu,
   onAction,
+  externalOpen,
+  externalAnchorPoint,
+  onOpenChange,
 }: {
   conversation: ConversationListItemResponse;
   activeConversationMenu?: ActiveConversationMenuOptions;
   onAction: (action: ConversationRowAction) => void;
+  externalOpen?: boolean;
+  externalAnchorPoint?: { x: number; y: number } | null;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
     <ActionMenu
       items={rowActionItems(conversation, activeConversationMenu)}
       minWidth={260}
       onAction={onAction}
+      externalOpen={externalOpen}
+      externalAnchorPoint={externalAnchorPoint}
+      onOpenChange={onOpenChange}
       ariaLabel={uiText('chat.conversation.actions.18fbf9')}
       trigger={(open, toggle) => (
         <div className="lk-conversation-row__menu" data-open={open ? 'true' : undefined}>
@@ -315,6 +325,11 @@ function ConversationRow({
   const hasLinkedTask = Boolean(!isDraft && conversation.linkedTaskId && conversation.targetId && onOpenRelatedTask);
   const hasRelatedDiff = Boolean(!isDraft && !hasLinkedTask && worktreeBranch && onOpenRelatedDiff);
   const canSettleRow = Boolean(settleEnabled && !isDraft && onConversationAction);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [contextMenuPoint, setContextMenuPoint] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
   const rowMenuOptions = useMemo(
     () => (settleEnabled ? { ...activeConversationMenu, canSettle: true } : activeConversationMenu),
     [activeConversationMenu, settleEnabled],
@@ -329,6 +344,12 @@ function ConversationRow({
       data-running={Boolean(generating)}
       data-rail={rail ? 'true' : undefined}
       style={{ paddingLeft: renderThreadChildren && !rail ? 20 : undefined }}
+      onContextMenu={(event) => {
+        if (!onConversationAction || rail) return;
+        event.preventDefault();
+        setContextMenuPoint({ x: event.clientX, y: event.clientY });
+        setMenuOpen(true);
+      }}
     >
       <ConvItem
         id={conversation.id}
@@ -402,6 +423,12 @@ function ConversationRow({
             <ConversationRowMenu
               conversation={conversation}
               activeConversationMenu={rowMenuOptions}
+              externalOpen={menuOpen}
+              externalAnchorPoint={contextMenuPoint}
+              onOpenChange={(nextOpen) => {
+                setMenuOpen(nextOpen);
+                if (!nextOpen) setContextMenuPoint(null);
+              }}
               onAction={(action) => onConversationAction(conversation.id, action)}
             />
           ) : null}
@@ -461,7 +488,10 @@ export function ChatConversationList({
 
   const { activeConversations, settledConversations } = useMemo(() => {
     if (!settleEnabled) {
-      return { activeConversations: conversations, settledConversations: [] as ConversationListItemResponse[] };
+      return {
+        activeConversations: conversations,
+        settledConversations: [] as ConversationListItemResponse[],
+      };
     }
     const active: ConversationListItemResponse[] = [];
     const settled: ConversationListItemResponse[] = [];
@@ -545,7 +575,9 @@ export function ChatConversationList({
             title={uiText('chat.settle.allSettled')}
             actions={[
               {
-                label: uiText('chat.settle.toggleShow', { count: settledCount }),
+                label: uiText('chat.settle.toggleShow', {
+                  count: settledCount,
+                }),
                 variant: 'secondary',
                 onClick: () => setShowSettled(true),
               },

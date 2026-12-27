@@ -21,7 +21,7 @@ export interface PromptFileCandidate {
 }
 
 export interface PromptAssistOption {
-  kind: 'command' | 'file' | 'agent' | 'harness-model';
+  kind: 'command' | 'file' | 'agent' | 'harness-model' | 'line' | 'chat' | 'task' | 'category';
   label: string;
   description?: string;
   replacement: string;
@@ -46,10 +46,15 @@ export interface UsePromptAssistOptions {
   projectId?: string | null;
   fileCandidates?: PromptFileCandidate[];
   limit?: number;
-  nativeCommands?: Array<{ name: string; description?: string | null; inputHint?: string | null }>;
+  nativeCommands?: Array<{
+    name: string;
+    description?: string | null;
+    inputHint?: string | null;
+  }>;
 }
 
 type TriggerKind = PromptAssistOption['kind'];
+type MentionCategory = 'agent' | 'line' | 'chat' | 'task';
 
 export interface PromptTrigger {
   kind: TriggerKind;
@@ -58,10 +63,15 @@ export interface PromptTrigger {
   query: string;
 }
 
-function iconForKind(kind: TriggerKind): IconName {
+function iconForKind(kind: TriggerKind, customIcon?: IconName): IconName {
+  if (customIcon) return customIcon;
   if (kind === 'command') return 'Hash';
   if (kind === 'agent') return 'Agents';
   if (kind === 'harness-model') return 'Model';
+  if (kind === 'line') return 'Agency';
+  if (kind === 'chat') return 'Chat';
+  if (kind === 'task') return 'Flag';
+  if (kind === 'category') return 'Sparkles';
   return 'File';
 }
 
@@ -79,6 +89,21 @@ export function getTrailingPromptTrigger(value: string): PromptTrigger | null {
   if (token.startsWith('/')) return { kind: 'command', start, end: value.length, query };
   if (token.startsWith('@')) return { kind: 'file', start, end: value.length, query };
   return null;
+}
+
+function parseMentionNamespace(query: string): {
+  category: MentionCategory;
+  filter: string;
+  explicitModelScope: boolean;
+} | null {
+  const trimmed = query.trim();
+  const match = /^(agent|line|chat|task)(?:[:/](.*))?$/i.exec(trimmed);
+  if (!match?.[1]) return null;
+  const category = match[1].toLowerCase() as MentionCategory;
+  const hasSeparator = trimmed.length > category.length;
+  const filter = hasSeparator ? (match[2] ?? '') : '';
+  const explicitModelScope = category === 'agent' && (filter.includes(':') || filter.includes('>'));
+  return { category, filter, explicitModelScope };
 }
 
 function scoreText(label: string, query: string): boolean {
@@ -143,6 +168,10 @@ export function formatPromptFileReplacement(path: string, isDirectory = false): 
   return `@"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
 }
 
+function shortId(id: string): string {
+  return id.slice(0, 8);
+}
+
 const NOOP_TARGETS_QUERY = () => ({
   data: undefined as
     | undefined
@@ -157,11 +186,94 @@ const NOOP_TARGETS_QUERY = () => ({
       }>,
 });
 
+const NOOP_LINES_QUERY = () => ({
+  data: undefined as undefined | Array<{ id: string; name: string; description?: string | null }>,
+});
+
+const NOOP_CONVERSATIONS_QUERY = () => ({
+  data: undefined as
+    | undefined
+    | Array<{
+        id: string;
+        title: string;
+        kind?: string;
+        targetName?: string | null;
+      }>,
+});
+
+const NOOP_TASKS_QUERY = () => ({
+  data: undefined as undefined | Array<{ id: string; input?: string | null; status?: string | null }>,
+});
+
+const MENTION_CATEGORIES: Array<{
+  key: MentionCategory;
+  icon: IconName;
+  labelKey: 'prompt.mention.category.agent' | 'prompt.mention.category.line' | 'prompt.mention.category.chat' | 'prompt.mention.category.task';
+  token: string;
+  replacement: string;
+}> = [
+  {
+    key: 'agent',
+    icon: 'Agents',
+    labelKey: 'prompt.mention.category.agent',
+    token: '@agent',
+    replacement: '@agent:',
+  },
+  {
+    key: 'line',
+    icon: 'Agency',
+    labelKey: 'prompt.mention.category.line',
+    token: '@line',
+    replacement: '@line:',
+  },
+  {
+    key: 'chat',
+    icon: 'Chat',
+    labelKey: 'prompt.mention.category.chat',
+    token: '@chat',
+    replacement: '@chat:',
+  },
+  {
+    key: 'task',
+    icon: 'Flag',
+    labelKey: 'prompt.mention.category.task',
+    token: '@task',
+    replacement: '@task:',
+  },
+];
+
 export function usePromptAssist({ value, projectId, fileCandidates = [], limit = 8, nativeCommands = [] }: UsePromptAssistOptions): PromptAssistState {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const trigger = getTrailingPromptTrigger(value);
+  const mentionNamespace = trigger?.kind === 'file' ? parseMentionNamespace(trigger.query) : null;
+
   const useExecutionTargetsQuery = trpc.messageRouter?.queryExecutionTargets?.useQuery ?? NOOP_TARGETS_QUERY;
-  const targetsQuery = useExecutionTargetsQuery({ projectId: projectId ?? null }, { enabled: trigger?.kind === 'file', staleTime: 30_000 });
+  const targetsQuery = useExecutionTargetsQuery({ projectId: projectId ?? null }, { enabled: mentionNamespace?.category === 'agent', staleTime: 30_000 });
+
+  const useLinesByProjectQuery = trpc.lineRouter?.queryLinesByProject?.useQuery ?? NOOP_LINES_QUERY;
+  const linesByProjectQuery = useLinesByProjectQuery(
+    { projectId: projectId ?? '' },
+    {
+      enabled: mentionNamespace?.category === 'line' && Boolean(projectId),
+      staleTime: 30_000,
+    },
+  );
+
+  const useGlobalLinesQuery = trpc.lineRouter?.queryLines?.useQuery ?? NOOP_LINES_QUERY;
+  const globalLinesQuery = useGlobalLinesQuery(undefined, {
+    enabled: mentionNamespace?.category === 'line' && !projectId,
+    staleTime: 30_000,
+  });
+
+  const useConversationsQuery = trpc.conversationRouter?.queryConversations?.useQuery ?? NOOP_CONVERSATIONS_QUERY;
+  const conversationsQuery = useConversationsQuery(projectId ? { projectId } : {}, { enabled: mentionNamespace?.category === 'chat', staleTime: 15_000 });
+
+  const useTasksQuery = trpc.taskRouter?.queryTasks?.useQuery ?? NOOP_TASKS_QUERY;
+  const tasksQuery = useTasksQuery(projectId ? { projectId } : {}, {
+    enabled: mentionNamespace?.category === 'task',
+    staleTime: 15_000,
+  });
+
   const optionLimit = normalizeLimit(limit);
 
   const options = useMemo<PromptAssistOption[]>(() => {
@@ -177,8 +289,14 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
       }
       const harnessCommands = (commandsQuery.data ?? []) as PromptCommand[];
       const commands = [
-        ...BUILTIN_COMMANDS.map((command) => ({ ...command, origin: 'builtin' as const })),
-        ...harnessCommands.map((command) => ({ ...command, origin: 'harness' as const })),
+        ...BUILTIN_COMMANDS.map((command) => ({
+          ...command,
+          origin: 'builtin' as const,
+        })),
+        ...harnessCommands.map((command) => ({
+          ...command,
+          origin: 'harness' as const,
+        })),
         ...nativeCommands.map((command) => ({
           name: command.name,
           description: [command.description, command.inputHint].filter(Boolean).join(' · '),
@@ -206,39 +324,114 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
       return matches.length > 0 ? matches : [noMatchesOption(trigger)];
     }
 
+    // Namespace mode: @agent, @line, @chat, @task
+    if (mentionNamespace) {
+      const words = mentionNamespace.filter
+        .trim()
+        .toLowerCase()
+        .replace(/[>:/-]+/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+
+      if (mentionNamespace.category === 'agent') {
+        const allTargets = targetsQuery.data ?? [];
+        const filtered = allTargets
+          .filter((target) => {
+            if (mentionNamespace.explicitModelScope) {
+              const haystack = `${target.mentionToken} ${target.harnessLabel} ${target.modelLabel} ${target.displayLabel}`.toLowerCase();
+              return target.kind === 'harness-model' && words.every((word) => haystack.includes(word));
+            }
+            if (words.length === 0) return target.kind === 'agent';
+            const haystack =
+              `${target.mentionToken} ${target.harnessLabel} ${target.modelLabel} ${target.displayLabel} ${target.description ?? ''}`.toLowerCase();
+            return words.every((word) => haystack.includes(word));
+          })
+          .sort((a, b) => {
+            if (a.kind === 'agent' && b.kind !== 'agent') return -1;
+            if (b.kind === 'agent' && a.kind !== 'agent') return 1;
+            return a.harnessLabel.localeCompare(b.harnessLabel);
+          })
+          .slice(0, 50)
+          .map((target) => ({
+            kind: target.kind === 'agent' ? ('agent' as const) : ('harness-model' as const),
+            label: target.kind === 'agent' ? `${target.harnessLabel} · ${target.modelLabel}` : `${target.harnessLabel}:${target.modelLabel}`,
+            description: target.mentionToken,
+            replacement: `${target.mentionToken} `,
+          }));
+        return filtered.length > 0 ? filtered : [stateOption('agent', 'empty', uiText('prompt.mention.emptyAgents'))];
+      }
+
+      if (mentionNamespace.category === 'line') {
+        const lines = (projectId ? linesByProjectQuery.data : globalLinesQuery.data) ?? [];
+        const matches = lines
+          .filter((line) => {
+            if (words.length === 0) return true;
+            const haystack = `${line.name} ${line.description ?? ''} ${line.id}`.toLowerCase();
+            return words.every((word) => haystack.includes(word));
+          })
+          .slice(0, 40)
+          .map((line) => ({
+            kind: 'line' as const,
+            label: line.name,
+            description: `@line:${shortId(line.id)}${line.description?.trim() ? ` · ${line.description.trim()}` : ''}`,
+            replacement: `@line:${line.id} `,
+          }));
+        return matches.length > 0 ? matches : [stateOption('line', 'empty', uiText('prompt.mention.emptyLines'))];
+      }
+
+      if (mentionNamespace.category === 'chat') {
+        const conversations = conversationsQuery.data ?? [];
+        const matches = conversations
+          .filter((conv) => {
+            if (words.length === 0) return true;
+            const haystack = `${conv.title} ${conv.targetName ?? ''} ${conv.id}`.toLowerCase();
+            return words.every((word) => haystack.includes(word));
+          })
+          .slice(0, 40)
+          .map((conv) => ({
+            kind: 'chat' as const,
+            label: cleanText(conv.title, uiText('chat.untitled.224273')),
+            description: `@chat:${shortId(conv.id)}${conv.targetName ? ` · ${conv.targetName}` : ''}`,
+            replacement: `@chat:${conv.id} `,
+          }));
+        return matches.length > 0 ? matches : [stateOption('chat', 'empty', uiText('prompt.mention.emptyChats'))];
+      }
+
+      const tasks = tasksQuery.data ?? [];
+      const matches = tasks
+        .filter((task) => {
+          if (words.length === 0) return true;
+          const haystack = `${task.input ?? ''} ${task.status ?? ''} ${task.id}`.toLowerCase();
+          return words.every((word) => haystack.includes(word));
+        })
+        .slice(0, 40)
+        .map((task) => {
+          const title = cleanText(task.input?.split('\n')[0]?.slice(0, 80), `Task ${shortId(task.id)}`);
+          return {
+            kind: 'task' as const,
+            label: title,
+            description: `@task:${shortId(task.id)}${task.status ? ` · ${task.status}` : ''}`,
+            replacement: `@task:${task.id} `,
+          };
+        });
+      return matches.length > 0 ? matches : [stateOption('task', 'empty', uiText('prompt.mention.emptyTasks'))];
+    }
+
+    // Default `@` mode: ALWAYS preserve workspace files + show matching @agent / @line / @chat / @task category shortcuts.
     const rawQuery = trigger.query.trim().toLowerCase();
-    const filteringModelScope = rawQuery.includes(':') || rawQuery.includes('>');
-    const queryWords = rawQuery
-      .replace(/[>:/-]+/g, ' ')
-      .split(/\s+/)
-      .filter(Boolean);
+    const categoryOptions: PromptAssistOption[] = MENTION_CATEGORIES.filter((cat) =>
+      rawQuery === '' ? true : cat.key.startsWith(rawQuery) || cat.token.slice(1).startsWith(rawQuery),
+    ).map((cat) => ({
+      kind: 'category' as const,
+      icon: cat.icon,
+      label: cat.token,
+      description: uiText(cat.labelKey),
+      replacement: cat.replacement,
+    }));
 
-    const targetMatches: PromptAssistOption[] = (targetsQuery.data ?? [])
-      .filter((target) => {
-        if (queryWords.length === 0) return target.kind === 'agent' || target.kind === 'harness-model';
-        const haystack = `${target.mentionToken} ${target.harnessLabel} ${target.modelLabel} ${target.displayLabel} ${target.description ?? ''}`.toLowerCase();
-        return queryWords.every((word) => haystack.includes(word));
-      })
-      .sort((a, b) => {
-        if (filteringModelScope) {
-          if (a.kind === 'harness-model' && b.kind !== 'harness-model') return -1;
-          if (b.kind === 'harness-model' && a.kind !== 'harness-model') return 1;
-        }
-        return 0;
-      })
-      .slice(0, filteringModelScope ? optionLimit : Math.max(4, Math.ceil(optionLimit / 2)))
-      .map((target) => ({
-        kind: target.kind === 'agent' ? ('agent' as const) : ('harness-model' as const),
-        label: target.kind === 'agent' ? target.harnessLabel : `${target.harnessLabel}:${target.modelLabel}`,
-        description: target.mentionToken,
-        replacement: `${target.mentionToken} `,
-        badge: target.kind === 'agent' ? uiText('prompt.mention.agentBadge') : target.harnessLabel,
-      }));
-
-    const fileLimit = Math.max(2, optionLimit - Math.min(targetMatches.length, Math.floor(optionLimit / 2)));
     const fileMatches: PromptAssistOption[] = uniqFiles(fileCandidates)
       .filter((file) => scoreText(file.name, trigger.query) || scoreText(file.path, trigger.query))
-      .slice(0, fileLimit)
+      .slice(0, optionLimit)
       .map((file) => ({
         kind: 'file' as const,
         label: cleanText(file.name, uiText('components.unnamed.file.959d4a')),
@@ -249,9 +442,25 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         resolvedIcon: file.resolvedIcon,
       }));
 
-    const combined = [...targetMatches, ...fileMatches].slice(0, optionLimit);
+    // Files stay visible; category shortcuts are appended cleanly when files exist so file navigation stays uninterrupted.
+    const combined = rawQuery === '' ? [...categoryOptions, ...fileMatches] : [...fileMatches, ...categoryOptions];
     return combined.length > 0 ? combined : [noMatchesOption(trigger)];
-  }, [commandsQuery.data, commandsQuery.isError, commandsQuery.isLoading, fileCandidates, nativeCommands, optionLimit, targetsQuery.data, trigger]);
+  }, [
+    commandsQuery.data,
+    commandsQuery.isError,
+    commandsQuery.isLoading,
+    conversationsQuery.data,
+    fileCandidates,
+    globalLinesQuery.data,
+    linesByProjectQuery.data,
+    mentionNamespace,
+    nativeCommands,
+    optionLimit,
+    projectId,
+    targetsQuery.data,
+    tasksQuery.data,
+    trigger,
+  ]);
 
   return {
     isOpen: Boolean(trigger && options.length > 0),
@@ -291,7 +500,7 @@ export function PromptAssistPanel({
         return (
           <button
             type="button"
-            key={`${option.kind}:${option.commandOrigin ?? 'file'}:${option.commandId ?? option.replacement}`}
+            key={`${option.kind}:${option.commandOrigin ?? 'item'}:${option.commandId ?? option.replacement}:${option.label}`}
             id={`${optionIdPrefix}-${index}`}
             role="option"
             aria-selected={isActive}
@@ -313,14 +522,20 @@ export function PromptAssistPanel({
             {option.kind === 'file' ? (
               <FileSystemIconGlyph icon={option.icon} resolvedIcon={option.resolvedIcon} isDirectory={option.isDirectory ?? false} color="var(--lk-accent)" />
             ) : (
-              <Icon name={iconForKind(option.kind)} size="sm" className={styles.accentIcon} />
+              <Icon name={iconForKind(option.kind, option.icon)} size="sm" className={styles.accentIcon} />
             )}
             <span className={styles.optionBody}>
               <Text as="span" dir="auto" size={12} weight={600} className={styles.optionText}>
                 {option.label}
               </Text>
               {option.description && (
-                <span dir="auto" className={styles.optionDescription} style={{ color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}>
+                <span
+                  dir="auto"
+                  className={styles.optionDescription}
+                  style={{
+                    color: isActive && !isDisabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+                  }}
+                >
                   {option.description}
                 </span>
               )}

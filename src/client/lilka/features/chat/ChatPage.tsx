@@ -254,12 +254,18 @@ export function ChatPage({
     title: string;
   } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
-  const [deleteConversationTarget, setDeleteConversationTarget] = useState<{ id: string; title: string } | null>(null);
+  const [deleteConversationTarget, setDeleteConversationTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [importChatOpen, setImportChatOpen] = useState(false);
   const [importChatError, setImportChatError] = useState<string | null>(null);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [importAgentOpen, setImportAgentOpen] = useState(false);
-  const pendingRowExportRef = useRef<{ conversationId: string; action: ChatAction } | null>(null);
+  const pendingRowExportRef = useRef<{
+    conversationId: string;
+    action: ChatAction;
+  } | null>(null);
   const [activeConversationMenu, setActiveConversationMenu] = useState<ActiveConversationMenuOptions>({});
   const [activityConversationId, setActivityConversationId] = useState<string | null>(null);
   const [activityFocusMessageId, setActivityFocusMessageId] = useState<string | null>(null);
@@ -293,7 +299,11 @@ export function ChatPage({
   // Optimistic transcript shown the instant the user sends the FIRST message of a
   // new conversation, so their message and a "preparing" indicator appear with zero
   // delay — before the create round-trip and the ActiveChatPane mount complete.
-  const [optimisticSend, setOptimisticSend] = useState<{ text: string; attachments: ChatComposerAttachment[]; agentId: string | null } | null>(null);
+  const [optimisticSend, setOptimisticSend] = useState<{
+    text: string;
+    attachments: ChatComposerAttachment[];
+    agentId: string | null;
+  } | null>(null);
   const [createdConversation, setCreatedConversation] = useState<ClientConversationListItem | null>(null);
   const completedProjectOpeningRef = useRef<string | null>(null);
   const [failedAgentBinding, setFailedAgentBinding] = useState<string | null>(null);
@@ -380,7 +390,10 @@ export function ChatPage({
         },
       ]);
       if (!activeConversationId) setIsDraftOpen(true);
-      notifyReviewCommentAdded({ conversationId: draftId, autoSend: Boolean(detail.autoSend) });
+      notifyReviewCommentAdded({
+        conversationId: draftId,
+        autoSend: Boolean(detail.autoSend),
+      });
     };
 
     const handleReviewCommentUpdate = (event: Event) => {
@@ -447,7 +460,11 @@ export function ChatPage({
     isLoading: isLoadingGlobalConversations,
     isFetching: isFetchingGlobal,
     error: globalConversationsError,
-  } = useConversations({ surface: 'chat', scope: homeMode ? 'home' : 'all', enabled: !projectScope && isWorkspaceSurfaceActive });
+  } = useConversations({
+    surface: 'chat',
+    scope: homeMode ? 'home' : 'all',
+    enabled: !projectScope && isWorkspaceSurfaceActive,
+  });
   const {
     conversations: projectScopedConversations,
     isLoading: isLoadingProjectConversations,
@@ -583,7 +600,13 @@ export function ChatPage({
 
   // Legacy archived rows remain visible in the normal index; no data migration is needed.
   const canSettleConversations = Boolean(projectScope || homeMode);
-  const categoryCounts = useMemo(() => ({ all: typedAllConversations.length, 'by-agent': typedAllConversations.length }), [typedAllConversations]);
+  const categoryCounts = useMemo(
+    () => ({
+      all: typedAllConversations.length,
+      'by-agent': typedAllConversations.length,
+    }),
+    [typedAllConversations],
+  );
   const filteredConversations = typedAllConversations;
   const conversations = typedAllConversations;
   const activeConversations = useMemo(
@@ -747,14 +770,26 @@ export function ChatPage({
     if (!agent) return;
     let disposed = false;
     void ensureProjectOpeningConversation(projectScope.projectId, `bind:${active.id}:${agent.id}`, () =>
-      trpcClient.conversationRouter.updateConversation.mutate({ id: active.id, targetId: agent.id, targetName: agent.name }),
+      trpcClient.conversationRouter.updateConversation.mutate({
+        id: active.id,
+        targetId: agent.id,
+        targetName: agent.name,
+      }),
     )
       .then((result) => {
         if (disposed) return;
         const next = result as Awaited<ReturnType<typeof trpcClient.conversationRouter.updateConversation.mutate>>;
         utils.conversationRouter.queryConversationById.setData({ id: active.id }, next);
         utils.conversationRouter.queryConversations.setData({ projectId: projectScope.projectId }, (previous) =>
-          previous?.map((conversation) => (conversation.id === active.id ? { ...conversation, targetId: agent.id, targetName: agent.name } : conversation)),
+          previous?.map((conversation) =>
+            conversation.id === active.id
+              ? {
+                  ...conversation,
+                  targetId: agent.id,
+                  targetName: agent.name,
+                }
+              : conversation,
+          ),
         );
         setCreatedConversation((current) => (current?.id === active.id ? { ...current, targetId: agent.id, targetName: agent.name } : current));
         projectSyncOrchestrator.markDirtyAndSchedule(projectScope.projectId);
@@ -867,7 +902,11 @@ export function ChatPage({
         return;
       }
       if (text.trim() || attachments.length > 0) {
-        setOptimisticSend({ text: text.trim(), attachments, agentId: effectiveAgentId });
+        setOptimisticSend({
+          text: text.trim(),
+          attachments,
+          agentId: effectiveAgentId,
+        });
       }
       try {
         await startAgentConversation(effectiveAgentId, text, attachments, command);
@@ -931,7 +970,10 @@ export function ChatPage({
               toast.info(uiText('chat.settle.toast'), {
                 action: {
                   label: uiText('chat.settle.undo'),
-                  onClick: () => handleSettleConversation(conversationId, false, { reselectIfDraft: wasActive }),
+                  onClick: () =>
+                    handleSettleConversation(conversationId, false, {
+                      reselectIfDraft: wasActive,
+                    }),
                 },
               });
             } else {
@@ -940,7 +982,9 @@ export function ChatPage({
           },
           onError: (err) => {
             void utils.conversationRouter.queryConversations.invalidate();
-            void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+            void utils.conversationRouter.queryConversationById.invalidate({
+              id: conversationId,
+            });
             toast.error(err.message ?? uiText('chat.settle.error'));
           },
         },
@@ -971,6 +1015,13 @@ export function ChatPage({
           const fallback = pickPreferredConversation(activeConversations);
           if (fallback) setActiveConversationId(fallback.id, { replace: true });
         }
+        return;
+      }
+      if (action === 'copy-id') {
+        void navigator.clipboard?.writeText(conversationId).then(
+          () => toast.success(uiText('chat.copyIdSuccess')),
+          () => toast.error(uiText('common.copyError')),
+        );
         return;
       }
       if (action === 'settle' || action === 'unsettle') {
@@ -1018,6 +1069,7 @@ export function ChatPage({
       handleSettleConversation,
       setActiveConversationId,
       setIsDraftOpen,
+      toast,
       typedAllConversations,
     ],
   );
@@ -1151,7 +1203,10 @@ export function ChatPage({
             setImportChatOpen(true);
           },
       onConversationAction: handleSidebarConversationAction,
-      activeConversationMenu: { ...activeConversationMenu, canInspect: Boolean(projectScope?.projectId) },
+      activeConversationMenu: {
+        ...activeConversationMenu,
+        canInspect: Boolean(projectScope?.projectId),
+      },
       targetIdentity,
       groupByAgent: chatCategory === 'by-agent',
       header: sidebarHeader,
@@ -1254,7 +1309,11 @@ export function ChatPage({
                 // Show the user's message + a preparing indicator immediately, before
                 // the create round-trip. Cleared once the real conversation pane mounts.
                 if (text.trim() || attachments.length > 0) {
-                  setOptimisticSend({ text: text.trim(), attachments, agentId: effectiveAgentId });
+                  setOptimisticSend({
+                    text: text.trim(),
+                    attachments,
+                    agentId: effectiveAgentId,
+                  });
                 }
                 try {
                   await handleStartDraftSend(
@@ -2089,8 +2148,17 @@ function ActiveChatPaneWithChanges({
             if ((!conversationTargetId && selectedAssistant) || untitled) {
               await updateConversation.mutateAsync({
                 id: conversation.id,
-                ...(!conversationTargetId && selectedAssistant ? { targetId: selectedAssistant.id, targetName: selectedAssistant.name } : {}),
-                ...(untitled ? { title: titleFromPrompt(titleSourceFromPrompt(text), attachments) } : {}),
+                ...(!conversationTargetId && selectedAssistant
+                  ? {
+                      targetId: selectedAssistant.id,
+                      targetName: selectedAssistant.name,
+                    }
+                  : {}),
+                ...(untitled
+                  ? {
+                      title: titleFromPrompt(titleSourceFromPrompt(text), attachments),
+                    }
+                  : {}),
               });
             }
             // Text-only fast path: skip the upload round-trip entirely so `send`
@@ -2121,8 +2189,17 @@ function ActiveChatPaneWithChanges({
             if ((!conversationTargetId && selectedAssistant) || untitled) {
               await updateConversation.mutateAsync({
                 id: conversation.id,
-                ...(!conversationTargetId && selectedAssistant ? { targetId: selectedAssistant.id, targetName: selectedAssistant.name } : {}),
-                ...(untitled ? { title: titleFromPrompt(titleSourceFromPrompt(text), attachments) } : {}),
+                ...(!conversationTargetId && selectedAssistant
+                  ? {
+                      targetId: selectedAssistant.id,
+                      targetName: selectedAssistant.name,
+                    }
+                  : {}),
+                ...(untitled
+                  ? {
+                      title: titleFromPrompt(titleSourceFromPrompt(text), attachments),
+                    }
+                  : {}),
               });
             }
             const uploaded = await uploadAttachments(attachments, onToastError);
@@ -2168,7 +2245,11 @@ function ActiveChatPaneWithChanges({
           onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
           contextWindow={{
             conversationId: conversation.id,
-            usage: resolveChatContextUsage({ messages, streaming, checkpoints: contextCheckpoints }),
+            usage: resolveChatContextUsage({
+              messages,
+              streaming,
+              checkpoints: contextCheckpoints,
+            }),
             fallbackContextWindow: resolveChatContextWindow(selectedAssistant, agents),
           }}
         />
@@ -2251,7 +2332,10 @@ export function EmptyState({
 
   // Temporary conversationId for the warm session — released automatically when EmptyState unmounts.
   const draftConversationId = useMemo(() => crypto.randomUUID(), []);
-  const [draftAcpState, setDraftAcpState] = useState<{ agentId: string | null; options: Record<string, unknown> } | null>(null);
+  const [draftAcpState, setDraftAcpState] = useState<{
+    agentId: string | null;
+    options: Record<string, unknown>;
+  } | null>(null);
   const draftAcpOptions = draftAcpState?.agentId === selectedAgent ? draftAcpState.options : null;
   const acpWarm = useAcpWarmSession({
     projectId: projectScope?.projectId ?? null,
@@ -2294,7 +2378,11 @@ export function EmptyState({
       workspaceControl={workspaceControl}
       contextWindow={{
         conversationId: null,
-        usage: resolveChatContextUsage({ messages: [], streaming: null, checkpoints: [] }),
+        usage: resolveChatContextUsage({
+          messages: [],
+          streaming: null,
+          checkpoints: [],
+        }),
         fallbackContextWindow: resolveChatContextWindow(resolvedAgent, agents),
       }}
     />

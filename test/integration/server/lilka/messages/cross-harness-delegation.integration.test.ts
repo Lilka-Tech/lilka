@@ -79,7 +79,7 @@ function makeAgent(id: UUID, name: string, type: AgentType, acpProvider?: AcpPro
 }
 
 describe('Cross-harness & self-delegation integration', () => {
-  it('resolves @cursor:gpt-astra-6.3, @dev:claude-sonnet-4 and @gemini alongside real @file mentions without ENOENT', async () => {
+  it('resolves @agent:cursor:gpt-astra-6.3, @agent:gemini, @line/@chat/@task alongside real @file mentions without ENOENT', async () => {
     const workspace = mkdtempSync(join(tmpdir(), 'lilka-mention-'));
     tempDirs.push(workspace);
     writeFileSync(join(workspace, 'notes.md'), 'hello workspace\n', 'utf8');
@@ -92,17 +92,24 @@ describe('Cross-harness & self-delegation integration', () => {
           displayLabel: 'Cursor:gpt-astra-6.3',
           harnessLabel: 'Cursor',
           modelLabel: 'gpt-astra-6.3',
-          mentionToken: '@cursor:gpt-astra-6.3',
-          ref: { kind: 'acp', acpProviderId: CURSOR_ACP_ID, modelSlug: 'gpt-astra-6.3' } satisfies ExecutionTargetRef,
+          mentionToken: '@agent:cursor:gpt-astra-6.3',
+          ref: {
+            kind: 'acp',
+            acpProviderId: CURSOR_ACP_ID,
+            modelSlug: 'gpt-astra-6.3',
+          } satisfies ExecutionTargetRef,
         },
         {
           id: `agent:${GEMINI_AGENT_ID}`,
           kind: 'agent' as const,
-          displayLabel: 'Gemini CLI',
+          displayLabel: 'Gemini CLI · ACP',
           harnessLabel: 'Gemini CLI',
-          modelLabel: 'default',
-          mentionToken: '@gemini',
-          ref: { kind: 'agent', agentId: GEMINI_AGENT_ID } satisfies ExecutionTargetRef,
+          modelLabel: 'ACP',
+          mentionToken: '@agent:gemini',
+          ref: {
+            kind: 'agent',
+            agentId: GEMINI_AGENT_ID,
+          } satisfies ExecutionTargetRef,
         },
       ],
     } as unknown as ExecutionTargetResolverService;
@@ -121,23 +128,33 @@ describe('Cross-harness & self-delegation integration', () => {
     );
 
     const projectId = '66666666-6666-4666-8666-666666666666' as UUID;
-    const resolved = await resolver.resolve('Peça ao @cursor:gpt-astra-6.3 e ao @gemini para revisar @notes.md', projectId);
+    const resolved = await resolver.resolve(
+      'Peça ao @agent:cursor:gpt-astra-6.3 e ao @gemini para revisar @notes.md com @line:line-123 @chat:chat-456 @task:task-789',
+      projectId,
+    );
 
     expect(resolved.mentionedTargets).toHaveLength(2);
-    expect(resolved.mentionedTargets?.[0]?.mentionToken).toBe('@cursor:gpt-astra-6.3');
+    expect(resolved.mentionedTargets?.[0]?.mentionToken).toBe('@agent:cursor:gpt-astra-6.3');
     expect(resolved.mentionedTargets?.[0]?.ref).toEqual({
       kind: 'acp',
       acpProviderId: CURSOR_ACP_ID,
       modelSlug: 'gpt-astra-6.3',
     });
-    expect(resolved.mentionedTargets?.[1]?.mentionToken).toBe('@gemini');
+    expect(resolved.mentionedTargets?.[1]?.mentionToken).toBe('@agent:gemini');
+    expect(resolved.mentionedEntities).toEqual([
+      { kind: 'line', token: '@line:line-123', reference: 'line-123' },
+      { kind: 'chat', token: '@chat:chat-456', reference: 'chat-456' },
+      { kind: 'task', token: '@task:task-789', reference: 'task-789' },
+    ]);
     expect(resolved.fileMentions).toEqual(['notes.md']);
   });
 
   it('lists and resolves @agent:model uniformly from fallback/custom models for Lilka agents and discovered models for ACP agents', async () => {
     const dbDir = mkdtempSync(join(tmpdir(), 'lilka-targets-db-'));
     tempDirs.push(dbDir);
-    const dataSource = createLilkaSqliteDataSource({ database: join(dbDir, 'lilka.sqlite') });
+    const dataSource = createLilkaSqliteDataSource({
+      database: join(dbDir, 'lilka.sqlite'),
+    });
     await dataSource.initialize();
     try {
       const providerRepo = dataSource.getRepository(ProviderEntity);
@@ -208,19 +225,29 @@ describe('Cross-harness & self-delegation integration', () => {
       const targets = await resolver.listAvailableTargets();
       const tokens = targets.map((t) => t.mentionToken);
 
-      expect(tokens).toContain('@dev');
-      expect(tokens).toContain('@dev:gpt-5');
-      expect(tokens).toContain('@dev:claude-sonnet-4');
-      expect(tokens).toContain('@cursor');
-      expect(tokens).toContain('@cursor:gpt-astra-6.3');
+      expect(tokens).toContain('@agent:dev');
+      expect(tokens).toContain('@agent:dev:gpt-5');
+      expect(tokens).toContain('@agent:dev:claude-sonnet-4');
+      expect(tokens).toContain('@agent:cursor');
+      expect(tokens).toContain('@agent:cursor:gpt-astra-6.3');
 
-      const resolvedFallback = await resolver.resolve({ kind: 'agent', agentId: devAgent.id, modelSlug: 'claude-sonnet-4' });
+      const resolvedFallback = await resolver.resolve({
+        kind: 'agent',
+        agentId: devAgent.id,
+        modelSlug: 'claude-sonnet-4',
+      });
       expect(resolvedFallback.targetAgent?.id).toBe(devAgent.id);
       expect(resolvedFallback.entries[0]?.type).toBe('model');
       expect(resolvedFallback.entries[0]?.id).toBe(sonnet.id);
       expect(resolvedFallback.displayLabel).toBe('Dev:claude-sonnet-4');
 
-      await expect(resolver.resolve({ kind: 'agent', agentId: devAgent.id, modelSlug: 'not-configured' })).rejects.toThrow(/não está configurado no agente/);
+      await expect(
+        resolver.resolve({
+          kind: 'agent',
+          agentId: devAgent.id,
+          modelSlug: 'not-configured',
+        }),
+      ).rejects.toThrow(/não está configurado no agente/);
     } finally {
       if (dataSource.isInitialized) await dataSource.destroy();
     }
@@ -235,20 +262,34 @@ describe('Cross-harness & self-delegation integration', () => {
     const acpStreamStub = {
       async *generateStream(params: AcpGenerateStreamParams) {
         capturedAcpCalls.push(params);
-        yield { type: 'tool-result' as const, toolCallId: 'tc-1', toolName: 'file_edit', output: 'ok' };
-        yield { type: 'text-delta' as const, text: `Executed by ${params.agent.acpProvider?.name} (${params.configOverrides?.model ?? 'default'})` };
+        yield {
+          type: 'tool-result' as const,
+          toolCallId: 'tc-1',
+          toolName: 'file_edit',
+          output: 'ok',
+        };
+        yield {
+          type: 'text-delta' as const,
+          text: `Executed by ${params.agent.acpProvider?.name} (${params.configOverrides?.model ?? 'default'})`,
+        };
         return { text: '' };
       },
     } as unknown as AcpStreamPort;
 
-    const capturedModelCalls: Array<{ model: ModelEntity; disableSelfDelegation?: boolean }> = [];
+    const capturedModelCalls: Array<{
+      model: ModelEntity;
+      disableSelfDelegation?: boolean;
+    }> = [];
     const aiContractStub = {
       async *generateStream(params: { model: ModelEntity; subagentExecutionContext?: { disableSelfDelegation?: boolean } }) {
         capturedModelCalls.push({
           model: params.model,
           disableSelfDelegation: params.subagentExecutionContext?.disableSelfDelegation,
         });
-        yield { type: 'text-delta' as const, text: `Model ${params.model.name} via cred ${params.model.credentialId ?? 'default'}` };
+        yield {
+          type: 'text-delta' as const,
+          text: `Model ${params.model.name} via cred ${params.model.credentialId ?? 'default'}`,
+        };
         return { text: '' };
       },
     } as unknown as AiContract;
@@ -258,7 +299,11 @@ describe('Cross-harness & self-delegation integration', () => {
         if (target.kind === 'acp' && target.acpProviderId === CURSOR_ACP_ID) {
           return {
             entries: [{ type: 'acp', id: cursorAcp.id, entity: cursorAcp }],
-            descriptor: { kind: 'acp', acpProviderId: cursorAcp.id, modelSlug: target.modelSlug ?? null },
+            descriptor: {
+              kind: 'acp',
+              acpProviderId: cursorAcp.id,
+              modelSlug: target.modelSlug ?? null,
+            },
             acpOptionsPatch: target.modelSlug ? { model: target.modelSlug } : undefined,
             displayLabel: `Cursor · ${target.modelSlug ?? 'default'}`,
             harnessLabel: 'Cursor',
@@ -268,7 +313,11 @@ describe('Cross-harness & self-delegation integration', () => {
         if (target.kind === 'agent' && target.agentId === GEMINI_AGENT_ID) {
           return {
             entries: [{ type: 'acp', id: geminiAcp.id, entity: geminiAcp }],
-            descriptor: { kind: 'acp', acpProviderId: geminiAcp.id, modelSlug: target.modelSlug ?? null },
+            descriptor: {
+              kind: 'acp',
+              acpProviderId: geminiAcp.id,
+              modelSlug: target.modelSlug ?? null,
+            },
             targetAgent: geminiAgent,
             displayLabel: 'Gemini CLI',
             harnessLabel: 'Gemini CLI',
@@ -283,7 +332,11 @@ describe('Cross-harness & self-delegation integration', () => {
           } as unknown as ModelEntity;
           return {
             entries: [{ type: 'model', id: MODEL_ID, entity: model }],
-            descriptor: { kind: 'model', modelId: MODEL_ID, credentialId: target.credentialId ?? null },
+            descriptor: {
+              kind: 'model',
+              modelId: MODEL_ID,
+              credentialId: target.credentialId ?? null,
+            },
             displayLabel: 'gpt-5 (Work Account)',
             harnessLabel: 'OpenAI Subscription',
             modelLabel: 'gpt-5 (Work Account)',
@@ -304,7 +357,11 @@ describe('Cross-harness & self-delegation integration', () => {
     const cursorResult = await service.delegate(
       {
         prompt: 'Implementar parser',
-        target: { kind: 'acp', acpProviderId: CURSOR_ACP_ID, modelSlug: 'gpt-astra-6.3' },
+        target: {
+          kind: 'acp',
+          acpProviderId: CURSOR_ACP_ID,
+          modelSlug: 'gpt-astra-6.3',
+        },
       },
       {
         callerAgent: geminiAgent,
@@ -318,7 +375,9 @@ describe('Cross-harness & self-delegation integration', () => {
     expect(cursorResult.modelLabel).toBe('gpt-astra-6.3');
     expect(cursorResult.resultText).toContain('gpt-astra-6.3');
     expect(cursorResult.toolSteps).toEqual([{ name: 'file_edit', status: 'done' }]);
-    expect(capturedAcpCalls[0]?.configOverrides).toEqual({ model: 'gpt-astra-6.3' });
+    expect(capturedAcpCalls[0]?.configOverrides).toEqual({
+      model: 'gpt-astra-6.3',
+    });
     expect(capturedAcpCalls[0]?.subagentExecutionContext?.currentDepth).toBe(1);
     expect(capturedAcpCalls[0]?.subagentExecutionContext?.disableSelfDelegation).toBe(false);
 
@@ -368,7 +427,11 @@ describe('Cross-harness & self-delegation integration', () => {
     const modelResult = await service.delegate(
       {
         prompt: 'Revisar arquitetura',
-        target: { kind: 'model', modelId: MODEL_ID, credentialId: OAUTH_CRED_ID },
+        target: {
+          kind: 'model',
+          modelId: MODEL_ID,
+          credentialId: OAUTH_CRED_ID,
+        },
       },
       {
         callerAgent: geminiAgent,

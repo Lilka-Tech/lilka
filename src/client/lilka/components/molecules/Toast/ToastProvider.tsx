@@ -76,3 +76,7 @@ export function useAppToast(): ToastApi {
   if (!context) throw new Error('useAppToast must be used within ToastProvider');
   return context;
 }
+
+export function useOptionalAppToast(): ToastApi | null {
+  return useContext(ToastContext);
+}
