@@ -113,12 +113,16 @@ interface HarnessSectionExplorerProps {
   onSelectSection: (section: HarnessSectionDef) => void;
 }
 
+const NOOP_GLOBAL_AGENTS_QUERY = () => ({ data: undefined as undefined | Array<{ id: string; type?: string }> });
+
 export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSelectSection }: HarnessSectionExplorerProps) {
   const { scope } = useActiveProject();
   const projectId = scope?.projectId ?? '';
   const { conversations } = useProjectConversations(projectId);
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
+  const useGlobalAgentsQuery = trpc.agentRouter.queryAgents?.useQuery ?? NOOP_GLOBAL_AGENTS_QUERY;
+  const globalAgentsQuery = useGlobalAgentsQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.lineRouter.queryLinesByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const memoriesQuery = trpc.memoryRouter.listMemoryDirectoryTree.useQuery({ scope: 'project', projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
@@ -173,7 +177,10 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   }, [allSections]);
 
   const counts = useMemo(() => {
-    const projectAgents = (agentsQuery.data ?? []).filter((a) => a.type !== 'system').length;
+    const projectAgentList = (agentsQuery.data ?? []).filter((a) => a.type !== 'system');
+    const seenIds = new Set(projectAgentList.map((a) => a.id));
+    const directAcpCount = (globalAgentsQuery.data ?? []).filter((a) => a.type === 'acp_direct' && !seenIds.has(a.id)).length;
+    const projectAgents = projectAgentList.length + directAcpCount;
     const projectAgencies = (agenciesQuery.data ?? []).length;
     const memoryEntries = (memoriesQuery.data as { entries?: MemoryTreeEntryLike[] } | undefined)?.entries;
     return {
@@ -197,6 +204,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     scope?.linkedAgents?.length,
     scope?.linkedAgencies?.length,
     agentsQuery.data,
+    globalAgentsQuery.data,
     agenciesQuery.data,
     tasksQuery.data?.length,
     conversations.length,

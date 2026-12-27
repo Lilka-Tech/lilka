@@ -304,18 +304,6 @@ export function ChatPage({
       )
     : null;
   const setActiveConversationId = useConversationRouteSelection(setShellActiveConversationId);
-  const handleManageAgent = useCallback(
-    (agentId: string) => {
-      if (homeMode) {
-        navigate('/projects?view=console&section=agents');
-        return;
-      }
-      navigate(
-        projectScope ? `/projects/${projectScope.projectId}/harness/resources/agents/${encodeURIComponent(agentId)}/identity` : '/console/intelligence/catalog',
-      );
-    },
-    [homeMode, navigate, projectScope],
-  );
   const [draftStartedAt, setDraftStartedAt] = useState<Date | null>(() => (openInLocalDraft || homeMode ? new Date() : null));
   const draftScopeKey = homeMode ? 'home' : (projectScope?.projectId ?? 'global');
   const previousDraftScopeRef = useRef(draftScopeKey);
@@ -470,26 +458,32 @@ export function ChatPage({
   const conversationsError = projectScope ? projectConversationsError : globalConversationsError;
   const toast = useAppToast();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
-    enabled: !projectScope && isWorkspaceSurfaceActive,
+    enabled: isWorkspaceSurfaceActive,
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
   });
   const agents = useMemo(() => {
     // System agents are internal hook engines and are never chat targets.
     const globalAgents = ((agentsQuery.data ?? []) as ChatAgent[]).filter((agent) => agent.type !== 'system');
+    const directAcpAgents = globalAgents.filter((agent) => agent.type === 'acp_direct');
     if (homeMode) {
       const globalLilkagent =
         globalAgents.find(
           (agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !(agent as { scopeProjectId?: string | null }).scopeProjectId,
         ) ?? globalAgents.find((agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase());
-      return globalLilkagent ? [globalLilkagent] : globalAgents;
+      const base = globalLilkagent ? [globalLilkagent] : globalAgents.filter((agent) => agent.type !== 'acp_direct');
+      const seen = new Set(base.map((agent) => agent.id));
+      return [...base, ...directAcpAgents.filter((agent) => !seen.has(agent.id))];
     }
     if (!projectScope) return globalAgents;
-    return projectScope.linkedAgents as ChatAgent[];
+    const projectAgents = projectScope.linkedAgents as ChatAgent[];
+    const seen = new Set(projectAgents.map((agent) => agent.id));
+    return [...projectAgents, ...directAcpAgents.filter((agent) => !seen.has(agent.id))];
   }, [agentsQuery.data, homeMode, projectScope]);
   useEffect(() => {
     if (!projectScope && agentsQuery.isLoading) return;
     setSelectedAgentId((current) => {
       if (homeMode) {
+        if (current && agents.some((agent) => agent.id === current)) return current;
         const next = agents[0]?.id ?? null;
         return next === current ? current : next;
       }
@@ -498,6 +492,23 @@ export function ChatPage({
     });
   }, [agents, agentsQuery.isLoading, homeMode, projectScope, setSelectedAgentId]);
   const utils = trpc.useUtils();
+  const handleManageAgent = useCallback(
+    (agentId: string) => {
+      const target = agents.find((agent) => agent.id === agentId);
+      if (target?.type === 'acp_direct') {
+        navigate('/console/providers/acp');
+        return;
+      }
+      if (homeMode) {
+        navigate('/projects?view=console&section=agents');
+        return;
+      }
+      navigate(
+        projectScope ? `/projects/${projectScope.projectId}/harness/resources/agents/${encodeURIComponent(agentId)}/identity` : '/console/intelligence/catalog',
+      );
+    },
+    [agents, homeMode, navigate, projectScope],
+  );
   const agentSetupActions = useMemo(
     () => ({
       onCreateAgent: () => setNewAgentOpen(true),
@@ -1232,7 +1243,7 @@ export function ChatPage({
         <div className="flex-1 flex flex-col min-h-0">
           <EmptyState
             pendingSend={optimisticSend}
-            hideAgentPicker={homeMode}
+            hideAgentPicker={homeMode && agents.length <= 1}
             bypassExecutorPreflight={Boolean(onInterceptFirstSend)}
             onSend={async (text, attachments, target, command, draftAcpOptions) => {
               const resolvedAgentId = target?.kind === 'agent' ? target.id : (selectedAgentId ?? agents[0]?.id ?? null);
@@ -1324,7 +1335,7 @@ export function ChatPage({
             setActivityFocusMessageId(open ? (focusMsgId ?? null) : null);
           }}
           agentSetupActions={homeMode ? undefined : agentSetupActions}
-          hideAgentPicker={homeMode}
+          hideAgentPicker={homeMode && agents.length <= 1}
         />
       );
     }
