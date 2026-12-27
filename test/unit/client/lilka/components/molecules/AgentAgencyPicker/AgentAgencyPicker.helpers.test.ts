@@ -65,6 +65,54 @@ describe('AgentAgencyPicker helpers', () => {
     }
   });
 
+  it('omits the ACP suffix on agent labels when an agent uses ACP as its engine', async () => {
+    const { Window } = await import('happy-dom');
+    const { act, createElement } = await import('react');
+    const browser = new Window();
+    const names = ['window', 'document', 'navigator', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
+    const previous = Object.fromEntries(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    Object.assign(globalThis, {
+      window: browser,
+      document: browser.document,
+      navigator: browser.navigator,
+      HTMLElement: browser.HTMLElement,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    });
+    const { createRoot } = await import('react-dom/client');
+    const { AgentPicker } = await import('@/client/lilka/components/molecules/AgentPicker/AgentPicker');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(
+          createElement(AgentPicker, {
+            value: 'agent-acp',
+            agents: [
+              { id: 'agent-acp', name: 'lilkagent', type: 'internal', executionSequence: [{ type: 'acp' }] },
+              { id: 'direct-acp', name: 'OpenCode', type: 'acp_direct', executionSequence: [{ type: 'acp' }] },
+            ],
+            onChange: () => undefined,
+            compact: true,
+          }),
+        ),
+      );
+      const optionTexts = [...container.querySelectorAll('option')].map((option) => option.textContent?.trim());
+      expect(optionTexts).toContain('lilkagent');
+      expect(optionTexts).toContain('OpenCode');
+      expect(optionTexts.some((text) => text?.includes('ACP'))).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      await browser.happyDOM.abort();
+      for (const name of names) {
+        const descriptor = previous[name];
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete (globalThis as any)[name];
+      }
+    }
+  });
+
   it('recognizes lilkagent as the default chat agent', () => {
     const agents = [
       { id: 'other', name: 'Researcher' },

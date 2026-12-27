@@ -52,8 +52,8 @@ export interface LilkagentSettingsProps {
 }
 
 /**
- * Dedicated configuration surface for the global `lilkagent`, opened exclusively
- * from the settings button on the `Lil K-agent` item in the main hub sidebar.
+ * Dedicated configuration surface for the global `lilkagent`, opened from
+ * the settings button next to the attachment trigger in the Lil K-agent chat composer.
  */
 export function LilkagentSettings({ onBackToChat }: LilkagentSettingsProps) {
   const navigate = useNavigate();

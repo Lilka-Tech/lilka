@@ -4,7 +4,6 @@ import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
-import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -46,9 +45,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       buildEntry({
         id: agent.id,
         name: agent.name,
-        role: isAcpAgent(agent)
-          ? `ACP · ${agent.description || uiText('components.external.agent.f0e5e0')}`
-          : agent.description || uiText('components.agent.354b2d'),
+        role: agent.description || uiText('components.agent.354b2d'),
         kind: 'agent',
       }),
     );
@@ -158,7 +155,6 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                 {customAgents.map((agent) => (
                   <option key={agent.id} value={agent.id}>
                     {agent.name}
-                    {isAcpAgent(agent) ? ' · ACP' : ''}
                   </option>
                 ))}
               </optgroup>
@@ -174,7 +170,6 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             visibleAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>
                 {agent.name}
-                {isAcpAgent(agent) ? ' · ACP' : ''}
               </option>
             ))
           )}

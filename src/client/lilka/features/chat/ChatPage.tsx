@@ -488,9 +488,7 @@ export function ChatPage({
         globalAgents.find(
           (agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase() && !(agent as { scopeProjectId?: string | null }).scopeProjectId,
         ) ?? globalAgents.find((agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase());
-      const base = globalLilkagent ? [globalLilkagent] : globalAgents.filter((agent) => agent.type !== 'acp_direct');
-      const seen = new Set(base.map((agent) => agent.id));
-      return [...base, ...directAcpAgents.filter((agent) => !seen.has(agent.id))];
+      return globalLilkagent ? [globalLilkagent] : globalAgents.filter((agent) => agent.type !== 'acp_direct');
     }
     if (!projectScope) return globalAgents;
     const projectAgents = projectScope.linkedAgents as ChatAgent[];
@@ -501,7 +499,6 @@ export function ChatPage({
     if (!projectScope && agentsQuery.isLoading) return;
     setSelectedAgentId((current) => {
       if (homeMode) {
-        if (current && agents.some((agent) => agent.id === current)) return current;
         const next = agents[0]?.id ?? null;
         return next === current ? current : next;
       }
@@ -510,6 +507,10 @@ export function ChatPage({
     });
   }, [agents, agentsQuery.isLoading, homeMode, projectScope, setSelectedAgentId]);
   const utils = trpc.useUtils();
+  const handleOpenLilkagentSettings = useCallback(() => {
+    navigate(lilkagentSettingsPath());
+  }, [navigate]);
+
   const handleManageAgent = useCallback(
     (agentId: string) => {
       const target = agents.find((agent) => agent.id === agentId);
@@ -1299,7 +1300,8 @@ export function ChatPage({
         <div className="flex-1 flex flex-col min-h-0">
           <EmptyState
             pendingSend={optimisticSend}
-            hideAgentPicker={homeMode && agents.length <= 1}
+            hideAgentPicker={homeMode}
+            onOpenAgentSettings={homeMode ? handleOpenLilkagentSettings : undefined}
             bypassExecutorPreflight={Boolean(onInterceptFirstSend)}
             onSend={async (text, attachments, target, command, draftAcpOptions) => {
               const resolvedAgentId = target?.kind === 'agent' ? target.id : (selectedAgentId ?? agents[0]?.id ?? null);
@@ -1395,7 +1397,8 @@ export function ChatPage({
             setActivityFocusMessageId(open ? (focusMsgId ?? null) : null);
           }}
           agentSetupActions={homeMode ? undefined : agentSetupActions}
-          hideAgentPicker={homeMode && agents.length <= 1}
+          hideAgentPicker={homeMode}
+          onOpenAgentSettings={homeMode ? handleOpenLilkagentSettings : undefined}
         />
       );
     }
@@ -1553,6 +1556,7 @@ interface ActiveChatPaneProps {
     onImportAgent?: () => void;
   };
   hideAgentPicker?: boolean;
+  onOpenAgentSettings?: () => void;
 }
 
 /**
@@ -1584,6 +1588,7 @@ export function ActiveChatPane({
   agentSetupActions,
   surfaceActive = true,
   hideAgentPicker = false,
+  onOpenAgentSettings,
 }: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
@@ -1899,6 +1904,7 @@ export function ActiveChatPane({
       onActivityClose={() => onActivityOpenChange?.(false, null)}
       agentSetupActions={agentSetupActions}
       hideAgentPicker={hideAgentPicker}
+      onOpenAgentSettings={onOpenAgentSettings}
     />
   );
 }
@@ -1955,6 +1961,7 @@ function ActiveChatPaneWithChanges({
   onActivityClose,
   agentSetupActions,
   hideAgentPicker = false,
+  onOpenAgentSettings,
 }: {
   conversation: ClientConversationListItem;
   conversationTargetId: string | undefined;
@@ -2026,6 +2033,7 @@ function ActiveChatPaneWithChanges({
     onImportAgent?: () => void;
   };
   hideAgentPicker?: boolean;
+  onOpenAgentSettings?: () => void;
 }) {
   const projectId = projectScope?.projectId ?? null;
   const openWorkPanel = useOpenWorkPanel(projectId);
@@ -2227,6 +2235,7 @@ function ActiveChatPaneWithChanges({
           agentSelectionDisabled={isLoading || updateConversation.isPending}
           onCreateAgent={hideAgentPicker ? undefined : agentSetupActions?.onCreateAgent}
           onImportAgent={hideAgentPicker ? undefined : agentSetupActions?.onImportAgent}
+          onOpenAgentSettings={onOpenAgentSettings}
           acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
           showAcpOptions={showAcpOptions}
           acpAgentId={warmAgentId}
@@ -2299,6 +2308,7 @@ interface EmptyStateProps {
   };
   centerComposer?: boolean;
   hideAgentPicker?: boolean;
+  onOpenAgentSettings?: () => void;
   bypassExecutorPreflight?: boolean;
   emptyThreadHeader?: ReactNode;
 }
@@ -2320,6 +2330,7 @@ export function EmptyState({
   agentSetupActions,
   centerComposer = false,
   hideAgentPicker = false,
+  onOpenAgentSettings,
   bypassExecutorPreflight = false,
   emptyThreadHeader,
 }: EmptyStateProps) {
@@ -2364,6 +2375,7 @@ export function EmptyState({
       onAgentChange={hideAgentPicker ? undefined : onSelectedAgentChange}
       onCreateAgent={hideAgentPicker ? undefined : agentSetupActions?.onCreateAgent}
       onImportAgent={hideAgentPicker ? undefined : agentSetupActions?.onImportAgent}
+      onOpenAgentSettings={onOpenAgentSettings}
       acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
       showAcpOptions={showAcpOptions}
       acpAgentId={selectedAgent}

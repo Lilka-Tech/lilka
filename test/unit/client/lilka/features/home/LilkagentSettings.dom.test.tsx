@@ -1,4 +1,14 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { useLocation } from 'react-router-dom';
+import { ToastProvider } from '@/client/lilka/components/molecules/Toast/ToastProvider';
+import { AppModeProvider } from '@/client/lilka/contexts/AppModeContext';
+import { AuthProvider } from '@/client/lilka/contexts/AuthContext';
+import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
+import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
+import { ChatComposer } from '@/client/lilka/features/chat/components/ChatComposer';
+import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { HomePage } from '@/client/lilka/features/home/HomePage';
 import { LilkagentSettings } from '@/client/lilka/features/home/LilkagentSettings';
 import { renderWithProviders, type TrpcHandlerMap, useClientDom } from '../../../../../harnesses/client-dom.harness';
 
@@ -261,6 +271,109 @@ describe('LilkagentSettings', () => {
     await view.waitFor(() => {
       expect(view.container.textContent).toContain('Not configured');
       expect(view.container.textContent).toContain('Select a model or ACP below');
+    });
+  });
+
+  it('places the Lil K-agent settings gear next to the attachment button only when onOpenAgentSettings is provided and hides agent dropdown when omitted', async () => {
+    const onOpenSettings = mock(() => undefined);
+    const agentRef = { current: makeGlobalLilkagent() };
+
+    const homeComposer = await renderWithProviders(
+      <ChatComposer onSend={() => undefined} agents={[agentRef.current as never]} selectedAgentId={AGENT_ID} onOpenAgentSettings={onOpenSettings} />,
+      {
+        trpcHandlers: createBaseHandlers(agentRef),
+        strictTrpc: false,
+      },
+    );
+
+    const attachBtn = homeComposer.container.querySelector<HTMLButtonElement>('button[aria-label="Attach files"]')!;
+    const gearBtn = homeComposer.container.querySelector<HTMLButtonElement>('[data-testid="composer-lilkagent-settings"]')!;
+    expect(attachBtn).not.toBeNull();
+    expect(gearBtn).not.toBeNull();
+    // Gear button is immediately adjacent to the AttachmentPicker wrapper in the composer toolbar.
+    expect(attachBtn.parentElement?.nextElementSibling).toBe(gearBtn);
+    // No agent picker dropdown when onAgentChange is omitted (homeMode).
+    expect(homeComposer.container.querySelector('select[aria-label*="Agent"], select[aria-label*="Select agent"]')).toBeNull();
+
+    await homeComposer.click(gearBtn);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    await homeComposer.unmount();
+
+    // Non-home composer omits the Lil K-agent settings gear button.
+    const projectComposer = await renderWithProviders(
+      <ChatComposer onSend={() => undefined} agents={[agentRef.current as never]} selectedAgentId={AGENT_ID} onAgentChange={() => undefined} />,
+      {
+        trpcHandlers: createBaseHandlers(agentRef),
+        strictTrpc: false,
+      },
+    );
+    expect(projectComposer.container.querySelector('[data-testid="composer-lilkagent-settings"]')).toBeNull();
+  });
+
+  it('keeps HomePage locked exclusively to lilkagent without an agent dropdown (even when ACP_DIRECT agents exist) and opens settings from the composer gear', async () => {
+    const agentRef = { current: makeGlobalLilkagent() };
+    const openCodeAgent = {
+      ...makeGlobalLilkagent({
+        id: '00000000-0000-4000-8000-000000000099',
+        type: 'acp_direct',
+        name: 'OpenCode',
+        model: null,
+        acpProvider: { id: ACP_ID, name: 'OpenCode', command: 'opencode' },
+        executionSequence: [{ type: 'acp', id: ACP_ID, name: 'OpenCode', command: 'opencode' }],
+      }),
+    };
+
+    function LocationProbe() {
+      const location = useLocation();
+      return <output data-testid="home-location-probe">{`${location.pathname}${location.search}`}</output>;
+    }
+
+    const view = await renderWithProviders(
+      <AppModeProvider>
+        <AuthProvider>
+          <WorkspacePreferencesProvider>
+            <WorkspaceChromeProvider>
+              <BackgroundProvider>
+                <ToastProvider>
+                  <ChatShellProvider>
+                    <HomePage />
+                    <LocationProbe />
+                  </ChatShellProvider>
+                </ToastProvider>
+              </BackgroundProvider>
+            </WorkspaceChromeProvider>
+          </WorkspacePreferencesProvider>
+        </AuthProvider>
+      </AppModeProvider>,
+      {
+        route: '/projects?view=home',
+        trpcHandlers: {
+          ...createBaseHandlers(agentRef),
+          'agentRouter.queryAgents': () => [agentRef.current, openCodeAgent],
+          'conversationRouter.queryConversations': () => [],
+          'messageRouter.queryExecutorReadiness': () => ({ status: 'ready' }),
+          'userSettingsRouter.queryUserSettings': () => ({ localDisplayName: 'Dev' }),
+        },
+        strictTrpc: false,
+      },
+    );
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-testid="composer-lilkagent-settings"]')).not.toBeNull();
+    });
+
+    // Exclusively lilkagent: no agent selector dropdown and no OpenCode harness option.
+    expect(view.container.querySelector('select[aria-label*="Agent"], select[aria-label*="Select agent"]')).toBeNull();
+    expect(view.container.textContent).not.toContain('OpenCode');
+
+    // Gear button sits right next to the attachment button and navigates to Lil K-agent settings.
+    const attachBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Attach files"]')!;
+    const gearBtn = view.container.querySelector<HTMLButtonElement>('[data-testid="composer-lilkagent-settings"]')!;
+    expect(attachBtn.parentElement?.nextElementSibling).toBe(gearBtn);
+
+    await view.click(gearBtn);
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-testid="home-location-probe"]')?.textContent).toBe('/projects?view=home&section=lilkagent');
     });
   });
 });

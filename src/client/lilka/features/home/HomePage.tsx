@@ -154,6 +154,7 @@ export function HomePage() {
                 onUpdatePending={handleUpdatePendingState}
                 onConfigured={handleConfigured}
                 onQueueUserMessage={queueMessageForOnboarding}
+                onOpenSettings={handleOpenLilkagentSettings}
               />
             ) : undefined
           }

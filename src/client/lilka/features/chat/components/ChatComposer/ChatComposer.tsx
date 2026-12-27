@@ -231,6 +231,8 @@ export interface ChatComposerProps {
   onCreateAgent?: () => void;
   /** Opens the import-agent flow when no agents are available (project scope). */
   onImportAgent?: () => void;
+  /** Opens the Lil K-agent configuration view (shown next to the attachment trigger in Home chat). */
+  onOpenAgentSettings?: () => void;
   value?: string;
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
@@ -296,6 +298,7 @@ export function ChatComposer({
   agentSelectionDisabled = false,
   onCreateAgent,
   onImportAgent,
+  onOpenAgentSettings,
   value,
   onValueChange,
   attachments: controlledAttachments,
@@ -765,6 +768,20 @@ export function ChatComposer({
           {workspaceControl && <div className={styles.workspaceControl}>{workspaceControl}</div>}
           <Inline gap={6} align="center" wrap className={styles.composerToolbar}>
             <AttachmentPicker filesOnly disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+            {onOpenAgentSettings ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={onOpenAgentSettings}
+                aria-label={uiText('configCard.section.lilkagent')}
+                title={uiText('configCard.section.lilkagent')}
+                className={styles.borderedIconButton}
+                data-testid="composer-lilkagent-settings"
+              >
+                <Icon name="Settings" size="sm" />
+              </Button>
+            ) : null}
             {goalEnabled ? (
               <Button
                 variant="ghost"

@@ -104,12 +104,14 @@ export function HomeOnboardingThread({
   onUpdatePending,
   onConfigured,
   onQueueUserMessage,
+  onOpenSettings,
 }: {
   pending: HomePendingOnboarding;
   agent: AgentResponse | null;
   onUpdatePending: (patch: Partial<HomePendingOnboarding>) => void;
   onConfigured: (agentId: string) => Promise<void> | void;
   onQueueUserMessage?: (payload: { text: string; attachments: ChatComposerAttachment[]; command?: CommandInvocation }) => void;
+  onOpenSettings?: () => void;
 }) {
   const auth = useAuth();
   const utils = trpc.useUtils();
@@ -870,6 +872,7 @@ export function HomeOnboardingThread({
       <ChatComposer
         disabled={hasQueuedMessage || !onQueueUserMessage}
         bypassExecutorPreflight
+        onOpenAgentSettings={onOpenSettings}
         onSend={async (text, attachments, command) => {
           if (hasQueuedMessage || !onQueueUserMessage) return;
           if (!text.trim() && attachments.length === 0) return;

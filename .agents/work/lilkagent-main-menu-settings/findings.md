@@ -1,42 +1,24 @@
-# Findings & Walkthrough — Configurações do Lil K-agent no Menu Principal
+# Findings & Walkthrough — Configurações do Lil K-agent e Composer Principal
 
 ## O que foi implementado
 
-1. **Roteamento e contrato de navegação (`src/client/lilka/features/settings/settings-navigation.ts`)**
-   - Mantidas estritamente as 3 seções em `PERSONAL_SETTINGS_SECTIONS` (`account`, `handoff`, `execution`).
-   - Adicionados `LILKAGENT_SETTINGS_SECTION`, `isLilkagentSettingsSection` e `lilkagentSettingsPath()` retornando `/projects?view=home&section=lilkagent`.
-   - Atualizado `projectsHubPath('home', 'lilkagent')` e o redirecionamento legado `resolveLegacySettingsRedirect('lilkagent')` para apontarem diretamente para `/projects?view=home&section=lilkagent` (em vez de `Console › Intelligence › Agents`, que é somente leitura).
+1. **Botão de engrenagem no composer do Lil K-agent (`ChatComposer.tsx`, `ChatPage.tsx`, `HomeOnboardingThread.tsx`, `HomePage.tsx`)**
+   - Adicionada a prop opcional `onOpenAgentSettings` em `ChatComposer`, renderizando o botão de engrenagem (`data-testid="composer-lilkagent-settings"`, `aria-label="Configure Lil K-agent"`) imediatamente ao lado do botão de anexo (`AttachmentPicker`) na barra inferior do composer.
+   - Conectado exclusivamente em `homeMode` (rascunho, conversa ativa e fluxo de onboarding da Home), abrindo `/projects?view=home&section=lilkagent`.
 
-2. **Superfície dedicada de edição do Lil K-agent (`src/client/lilka/features/home/LilkagentSettings.tsx`)**
-   - Renderizada inline dentro do hub principal (mantendo a sidebar principal visível) com botão **Voltar ao chat** e chip de status do backend ativo.
-   - Reúne 4 abas reutilizando os editores oficiais de agente:
-     - **Model & execution:** `AgentRuntimeSection` (seleção de modelo/credencial ou provedor ACP + capability models), `AcpNativeOptions` (descoberta sob demanda e persistência de `acpOptions` quando o backend ativo é ACP) e `ConfigTab` (descrição, estratégia de contexto, toggles de injeção, I/O profile, parâmetros).
-     - **System prompt:** `PromptTab`.
-     - **Tools & capabilities:** `SkillsTab`.
-     - **Hooks:** `AgentDotAgentsBindingsPanel` (`projectId={null}`, `agentName={lilkagent.name}`).
-   - Invalida `messageRouter.queryExecutorReadiness` após salvar runtime ou opções ACP para atualizar imediatamente o estado de prontidão do chat da Home.
+2. **Tela principal (`homeMode`) exclusiva para o `lilkagent` (`ChatPage.tsx`)**
+   - Em `homeMode`, a lista de agentes mantém exclusivamente o `lilkagent` global (sem anexar agentes `acp_direct` como OpenCode).
+   - `hideAgentPicker={homeMode}` garante que o seletor/dropdown de agentes não apareça no chat do Lil K-agent.
 
-3. **Botão exclusivo no menu principal (`src/client/lilka/features/projects/ProjectsListLayout.tsx` e `ProjectsListLayout.module.css`)**
-   - Adicionado o botão de engrenagem (`data-testid="sidebar-lilkagent-settings"`) **exclusivamente** na linha do item **Lil K-agent** (`.sidebarItemRow`) usando botões irmãos (sem aninhamento inválido de `<button>`).
-   - Visibilidade discreta permanente à direita do item, com destaque em `:hover`, `:focus-visible` e estado ativo (`aria-current="page"`) quando a tela de configurações do Lil K-agent está aberta.
-   - `aria-label` definido com `uiText('configCard.section.lilkagent')` (`Configure Lil K-agent` / `Configurar Lil K-agent`), preservando o seletor estrito do Playwright para o botão global `Settings` e para o item `Lil K-agent`.
+3. **Remoção do sufixo/prefixo `ACP` nos rótulos de agente (`AgentPicker.tsx`)**
+   - Agentes cujo motor de execução é ACP exibem apenas seu nome (`lilkagent`) sem o sufixo `· ACP` nas opções do seletor nem o prefixo `ACP · ` no papel/descrição.
 
-4. **Atualização dos atalhos existentes e i18n**
-   - Atualizados `HomePage.tsx`, `ChatPage.tsx` (`homeMode`) e `ConfigCardPreview.tsx` para abrir `lilkagentSettingsPath()`.
-   - Adicionada a chave `settings.lilkagent.backToChat` nos 3 idiomas (`en.ts`, `pt.ts`, `es.ts`).
+4. **Superfície dedicada de edição do Lil K-agent (`LilkagentSettings.tsx`, `settings-navigation.ts`, `ProjectsListLayout.tsx`)**
+   - Rota `/projects?view=home&section=lilkagent` mantém a sidebar principal visível com botão **Voltar ao chat** e 4 abas: **Model & execution** (`AgentRuntimeSection` + `AcpNativeOptions` + `ConfigTab`), **System prompt** (`PromptTab`), **Tools & capabilities** (`SkillsTab`) e **Hooks** (`AgentDotAgentsBindingsPanel`).
+   - `Settings` global permanece restrito às 3 seções (`Account`, `Handoff`, `Execution`).
+   - Atalhos (`HomeWelcomeMessage`, `ChatPage` em `homeMode`, `ConfigCardPreview`, `/settings/lilkagent`) redirecionam para `/projects?view=home&section=lilkagent`.
 
 ## Validação executada
 
-- **Testes unitários e DOM (18/18 aprovados, 117 asserções):**
-  - `test/unit/client/lilka/features/settings/settings-navigation.test.ts` (8 testes)
-  - `test/unit/client/lilka/features/projects/ProjectsListLayout.dom.test.tsx` (8 testes, incluindo exclusividade do botão na linha do Lil K-agent, não-colisão com o botão global Settings, abertura da tela e retorno ao chat)
-  - `test/unit/client/lilka/features/home/LilkagentSettings.dom.test.tsx` (2 testes integrados via `renderWithProviders` cobrindo troca para ACP, descoberta/salvamento de `AcpNativeOptions`, navegação nas 4 abas, `Back to chat` e estado não configurado)
-- **Teste de integração de Settings (1/1 aprovado):**
-  - `test/integration/client/lilka/console-models-providers-settings.integration.test.tsx -t "redirects legacy /settings"`
-- **Paridade i18n (`test/unit/client/lilka/i18n/i18n.test.ts`):**
-  - `keeps Portuguese and Spanish complete and interpolation-safe` aprovado.
-- **Qualidade estática:**
-  - `biome check` nos arquivos criados/modificados: 0 erros, 0 warnings.
-  - `bun run typecheck` (`tsc --noEmit`): 0 erros em todo o repositório.
-- **Observação fora de escopo (pré-existente):**
-  - Ao rodar `vite build`, todos os módulos alterados foram transformados sem erro; o build completo falhou apenas por um import pré-existente quebrado em `src/client/lilka/features/projects/views/AgencyTasksPanel.tsx:14` (`@/client/lilka/hooks/useAppToast`), arquivo não tocado por esta entrega.
+- Testes unitários e DOM: `settings-navigation.test.ts`, `ProjectsListLayout.dom.test.tsx`, `AgentAgencyPicker.helpers.test.ts` e `LilkagentSettings.dom.test.tsx`.
+- Qualidade estática: `biome check` e `bun run typecheck` (`tsc --noEmit`).
