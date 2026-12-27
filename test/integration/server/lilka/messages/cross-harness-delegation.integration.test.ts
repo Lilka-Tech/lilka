@@ -129,7 +129,7 @@ describe('Cross-harness & self-delegation integration', () => {
 
     const projectId = '66666666-6666-4666-8666-666666666666' as UUID;
     const resolved = await resolver.resolve(
-      'Peça ao @agent:cursor:gpt-astra-6.3 e ao @gemini para revisar @notes.md com @line:line-123 @chat:chat-456 @task:task-789',
+      'Peça ao @agent:cursor:gpt-astra-6.3 e ao @gemini para revisar @file:notes.md com @line:line-123 @chat:chat-456 @task:task-789',
       projectId,
     );
 

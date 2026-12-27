@@ -56,8 +56,8 @@ const FILE_DIRECTIVE_MARKER = '@';
 const SKILL_MARKDOWN_FILE_NAME = 'skill.md';
 const COMMAND_TEMPLATE_INPUT_TOKEN = '{{input}}';
 const DIRECTIVE_NAME_BOUNDARY_PATTERN = /[\s,.;:!?()[\]{}"'`]/;
-const QUOTED_FILE_MENTION_PATTERN = /(^|\s)@"((?:\\.|[^"\\])+)"/g;
-const UNQUOTED_FILE_MENTION_PATTERN = /(^|\s)@([^\s<>"'`]+)/g;
+const QUOTED_FILE_MENTION_PATTERN = /(^|\s)@(?:file:)?"((?:\\.|[^"\\])+)"/gi;
+const UNQUOTED_FILE_MENTION_PATTERN = /(^|\s)@((?:file:)?[^\s<>"'`]+)/gi;
 const TRAILING_FILE_MENTION_PUNCTUATION_PATTERN = /[),.;:!?]+$/g;
 const QUOTED_PATH_ESCAPE_PATTERN = /\\(["\\])/g;
 const DUPLICATE_HORIZONTAL_SPACE_PATTERN = /[ \t]{2,}/g;
@@ -540,10 +540,11 @@ export class PromptDirectiveResolverService {
     const rawPath = match[2] ?? '';
     if (!this.isValidFileMentionPath(rawPath)) return [];
     const start = (match.index ?? 0) + prefix.length;
+    const tokenLength = match[0].length - prefix.length;
     return [
       {
         start,
-        end: start + rawPath.length + 3,
+        end: start + tokenLength,
         path: this.unescapeQuotedPath(rawPath),
         quoted: true,
       },
@@ -552,14 +553,15 @@ export class PromptDirectiveResolverService {
 
   private toUnquotedFileMention(match: RegExpMatchArray, quotedMentions: FileMention[]): FileMention[] {
     const prefix = match[1] ?? '';
-    const rawPath = match[2]?.replace(TRAILING_FILE_MENTION_PUNCTUATION_PATTERN, '') ?? '';
+    const rawToken = match[2]?.replace(TRAILING_FILE_MENTION_PUNCTUATION_PATTERN, '') ?? '';
+    const rawPath = rawToken.replace(/^file:/i, '');
     if (!this.isValidFileMentionPath(rawPath)) return [];
     const start = (match.index ?? 0) + prefix.length;
     if (quotedMentions.some((quoted) => start >= quoted.start && start < quoted.end)) return [];
     return [
       {
         start,
-        end: start + rawPath.length + FILE_DIRECTIVE_MARKER.length,
+        end: start + rawToken.length + FILE_DIRECTIVE_MARKER.length,
         path: rawPath,
         quoted: false,
       },

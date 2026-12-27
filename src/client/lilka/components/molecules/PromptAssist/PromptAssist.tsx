@@ -54,7 +54,7 @@ export interface UsePromptAssistOptions {
 }
 
 type TriggerKind = PromptAssistOption['kind'];
-type MentionCategory = 'agent' | 'line' | 'chat' | 'task';
+type MentionCategory = 'file' | 'agent' | 'line' | 'chat' | 'task';
 
 export interface PromptTrigger {
   kind: TriggerKind;
@@ -97,7 +97,7 @@ function parseMentionNamespace(query: string): {
   explicitModelScope: boolean;
 } | null {
   const trimmed = query.trim();
-  const match = /^(agent|line|chat|task)(?:[:/](.*))?$/i.exec(trimmed);
+  const match = /^(file|agent|line|chat|task)(?:[:/](.*))?$/i.exec(trimmed);
   if (!match?.[1]) return null;
   const category = match[1].toLowerCase() as MentionCategory;
   const hasSeparator = trimmed.length > category.length;
@@ -168,6 +168,12 @@ export function formatPromptFileReplacement(path: string, isDirectory = false): 
   return `@"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
 }
 
+function formatNamespacedFileReplacement(path: string, isDirectory = false): string {
+  if (isDirectory) return `@file:${path.replace(/\/$/, '')}/`;
+  if (!/\s/.test(path)) return `@file:${path} `;
+  return `@file:"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
+}
+
 function shortId(id: string): string {
   return id.slice(0, 8);
 }
@@ -208,10 +214,22 @@ const NOOP_TASKS_QUERY = () => ({
 const MENTION_CATEGORIES: Array<{
   key: MentionCategory;
   icon: IconName;
-  labelKey: 'prompt.mention.category.agent' | 'prompt.mention.category.line' | 'prompt.mention.category.chat' | 'prompt.mention.category.task';
+  labelKey:
+    | 'prompt.mention.category.file'
+    | 'prompt.mention.category.agent'
+    | 'prompt.mention.category.line'
+    | 'prompt.mention.category.chat'
+    | 'prompt.mention.category.task';
   token: string;
   replacement: string;
 }> = [
+  {
+    key: 'file',
+    icon: 'File',
+    labelKey: 'prompt.mention.category.file',
+    token: '@file',
+    replacement: '@file:',
+  },
   {
     key: 'agent',
     icon: 'Agents',
@@ -324,8 +342,25 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
       return matches.length > 0 ? matches : [noMatchesOption(trigger)];
     }
 
-    // Namespace mode: @agent, @line, @chat, @task
+    // Namespace mode: @file, @agent, @line, @chat, @task
     if (mentionNamespace) {
+      if (mentionNamespace.category === 'file') {
+        const fileFilter = mentionNamespace.filter.trim();
+        const matches = uniqFiles(fileCandidates)
+          .filter((file) => scoreText(file.name, fileFilter) || scoreText(file.path, fileFilter))
+          .slice(0, 50)
+          .map((file) => ({
+            kind: 'file' as const,
+            label: cleanText(file.name, uiText('components.unnamed.file.959d4a')),
+            description: cleanText(file.path, uiText('components.path.unavailable.63f0cb')),
+            replacement: formatNamespacedFileReplacement(file.path, file.isDirectory),
+            isDirectory: file.isDirectory,
+            icon: file.icon,
+            resolvedIcon: file.resolvedIcon,
+          }));
+        return matches.length > 0 ? matches : [noMatchesOption({ ...trigger, query: fileFilter })];
+      }
+
       const words = mentionNamespace.filter
         .trim()
         .toLowerCase()
@@ -442,8 +477,9 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         resolvedIcon: file.resolvedIcon,
       }));
 
-    // Files stay visible; category shortcuts are appended cleanly when files exist so file navigation stays uninterrupted.
-    const combined = rawQuery === '' ? [...categoryOptions, ...fileMatches] : [...fileMatches, ...categoryOptions];
+    // Prefix category autocomplete comes first so typing `@a` + Tab completes `@agent:` (same for `@f`, `@l`, `@c`, `@t`),
+    // while workspace files remain available right below (and immediately at index 0 for direct file queries like `@README`).
+    const combined = [...categoryOptions, ...fileMatches];
     return combined.length > 0 ? combined : [noMatchesOption(trigger)];
   }, [
     commandsQuery.data,

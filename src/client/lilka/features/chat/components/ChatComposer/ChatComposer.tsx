@@ -559,6 +559,7 @@ export function ChatComposer({
   };
 
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
+    setAssistIndex(0);
     handleTextChange(assist.apply(option));
     if (option.commandOrigin === 'builtin') {
       setSelectedCommand(undefined);
