@@ -22,8 +22,6 @@
     "test/fixtures/**/*.{ts,tsx,mjs}",
     "test/harnesses/**/*.{ts,tsx}",
     "test/e2e/app/pages/**/*.ts",
-    "src/server/apps/coding-agents/main.ts",
-    "src/server/apps/coding-agents/worker.ts",
     "src/infrastructure/repo/configs/playwright*.config.ts",
     "test/setup/*.ts"
   ],

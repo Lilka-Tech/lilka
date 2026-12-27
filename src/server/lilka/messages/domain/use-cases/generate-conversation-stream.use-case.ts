@@ -1,25 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import type { ModuleRef } from '@nestjs/core';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { ModuleRef } from '@nestjs/core';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { HomeDotAgentsConversationService } from '@/server/lilka/conversations/application/services/home-dotagents-conversation.service';
-import type { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
+import { GoalCommandService } from '@/server/lilka/goals/domain/services/goal-command.service';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
-import type { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
-import { type ExecutionJournalService, StepUsageAccumulator } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
-import type { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
+import { ExecutionJournalService, StepUsageAccumulator } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { DEFAULT_JOURNAL_PART_MAX_BYTES, JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import type { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import type { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
-import type { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
+import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { workBrowserStreamJournal } from '@/server/lilka/tools/application/services/work-browser-stream-journal.context';
 import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
@@ -52,22 +52,22 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
-import type { AgentContract } from '../contracts/agent.contract';
-import type { AiContract } from '../contracts/ai.contract';
-import type { ConversationContract } from '../contracts/conversation.contract';
-import type { CapturedConversationContextPlan, ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
-import type { DecisionExplorationStreamPort } from '../contracts/decision-exploration-stream.port';
-import type { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
-import type { MemoryContextContract } from '../contracts/memory-context.contract';
-import type { UserSettingsContract } from '../contracts/user-settings.contract';
+import { type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
+import { AgentContract } from '../contracts/agent.contract';
+import { AiContract } from '../contracts/ai.contract';
+import { ConversationContract } from '../contracts/conversation.contract';
+import { type CapturedConversationContextPlan, ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
+import { DecisionExplorationStreamPort } from '../contracts/decision-exploration-stream.port';
+import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
+import { MemoryContextContract } from '../contracts/memory-context.contract';
+import { UserSettingsContract } from '../contracts/user-settings.contract';
 import type { MessageEntity } from '../entities/message.entity';
-import type { MessagesRepository } from '../repositories/messages.repository';
-import type { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
-import type { AcpWarmSessionService } from '../services/acp-warm-session.service';
-import type { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
+import { MessagesRepository } from '../repositories/messages.repository';
+import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
+import { AcpWarmSessionService } from '../services/acp-warm-session.service';
+import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { applyHookModelOverride, applyModelOverride, resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
-import type { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import {
@@ -76,9 +76,9 @@ import {
   isRateLimitError,
   resolveEffectiveRateLimitPolicy,
 } from '../services/conversation-engine-transition.policy';
-import type { ExecutionTargetResolverService } from '../services/execution-target-resolver.service';
-import type { FallbackContinuationService, FallbackContinuationState } from '../services/fallback-continuation.service';
-import type { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
+import { ExecutionTargetResolverService } from '../services/execution-target-resolver.service';
+import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
+import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { fullPersistenceRecovery } from '../services/full-persistence-recovery';
 import { isHookConfigurationError } from '../services/hook-configuration-error';
 import {
@@ -89,24 +89,24 @@ import {
 } from '../services/instruction-context';
 import { isInternalPersistenceError } from '../services/internal-persistence-error';
 import { JournalTranscriptRetention, retainTranscriptValue } from '../services/journal-transcript-retention';
-import type { JournalTranscriptOwner, JournalTranscriptSourceService } from '../services/journal-transcript-source.service';
-import type { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
+import { type JournalTranscriptOwner, JournalTranscriptSourceService } from '../services/journal-transcript-source.service';
+import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { ObservedGenerationMetrics } from '../services/observed-generation-metrics';
-import type { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
-import type { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
-import type { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
+import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
+import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { resolveFirstChunkTimeoutMs, routerStreamIdleTimeout, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
-import type { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
+import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import {
   computeTransientRetryDelayMs,
   isTransientStreamTransportError,
   MAX_TRANSIENT_SAME_MODEL_RETRIES,
   sleepWithAbort,
 } from '../services/transient-stream-retry.helper';
-import type { UserPromptParserService } from '../services/user-prompt-parser.service';
+import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
-import type { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
+import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 
 type DeliveryRecoveryContext = {
   version: 1;

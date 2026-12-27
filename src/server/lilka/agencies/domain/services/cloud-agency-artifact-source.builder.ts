@@ -1,6 +1,4 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { CloudManifest } from '@/server/apps/coding-agents/cloud/domain/cloud-manifest';
-import type { SnapshotAgencySource, SnapshotAgentSource } from '@/server/apps/coding-agents/cloud/domain/cloud-snapshot.builder';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
@@ -8,6 +6,45 @@ import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entit
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import type { UUID } from '@/server/shared/types/uuid';
+
+export interface CloudManifest {
+  schemaVersion: 2;
+  runtime: { name: 'lilka'; version: string; entrypoint: string };
+  target: { kind: 'agent' | 'agency'; id: string };
+  tools?: string[];
+  secrets?: string[];
+  network?: { allowHosts: string[] };
+  filesystem?: { writable: boolean; maxBytes: number };
+  limits?: { durationMs: number; memoryMiB: number; cpuMillis: number };
+}
+
+export interface SnapshotAgentSource {
+  id: string;
+  name: string;
+  description: string;
+  systemPrompt: string;
+  modelRequirements?: string[];
+  skills?: Array<{ id: string; name: string; description: string; content: string }>;
+  tools?: Array<{ id: string; name: string; description: string; parametersSchema: Record<string, unknown> }>;
+}
+
+export interface SnapshotAgencySource {
+  id: string;
+  name: string;
+  description: string;
+  entryStepId: string;
+  steps: Array<{
+    id: string;
+    name: string;
+    prompt: string;
+    agent: SnapshotAgentSource;
+    allowedNextStepIds: string[];
+    stepKind?: 'normal' | 'quality_gate' | 'final' | 'fail';
+    qualityGate?: { includes: string };
+    maxAttempts?: number;
+    numberOfReexecutions?: number;
+  }>;
+}
 
 const CLOUD_RUNTIME_ENTRYPOINT = 'runtime/main.ts';
 const CLOUD_RUNTIME_VERSION = process.env.npm_package_version ?? '0.0.1';

@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '@/server/api/auth/auth.module';
 import { BillingModule } from '@/server/api/billing/billing.module';
 import { TenancyModule } from '@/server/api/tenancy/tenancy.module';
-import { RestTenantContextService } from '@/server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
 import { MarketplacePackageStorageContract } from './domain/contracts/marketplace-package-storage.contract';
 import { TenantApiKeyEntity } from './domain/entities/api-key.entity';
 import {
@@ -31,6 +30,7 @@ import { MarketplaceController } from './inbound/marketplace.controller';
 import { MarketplacePaymentWebhookController } from './inbound/marketplace-payment-webhook.controller';
 import { PublicBillingController } from './inbound/public-billing.controller';
 import { PublicUsageController } from './inbound/public-usage.controller';
+import { RestTenantContextService } from './inbound/rest-tenant-context.service';
 import { S3MarketplacePackageStorageAdapter } from './outbound/s3-marketplace-package-storage.adapter';
 export const MARKETPLACE_ENTITIES = [
   TenantApiKeyEntity,

@@ -1,6 +1,6 @@
 import { Controller, Get, Headers, Query } from '@nestjs/common';
 import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
-import { RestTenantContextService } from '@/server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
+import { RestTenantContextService } from './rest-tenant-context.service';
 @Controller('v1/usage')
 export class PublicUsageController {
   constructor(
