@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
   handoffSettingsPath,
+  isLilkagentSettingsSection,
   isPersonalSettingsSection,
   legacyVoiceSettingsPath,
+  lilkagentSettingsPath,
   PERSONAL_SETTINGS_SECTIONS,
   parseHandoffSettingsTab,
   parseProjectsHubView,
@@ -48,7 +50,7 @@ describe('legacy Settings redirects', () => {
     expect(resolveLegacySettingsRedirect('transcription')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(resolveLegacySettingsRedirect('voice')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(resolveLegacySettingsRedirect('annotate')).toBe('/projects?view=settings&section=handoff&tab=annotate');
-    expect(resolveLegacySettingsRedirect('lilkagent')).toBe('/projects?view=console&section=agents');
+    expect(resolveLegacySettingsRedirect('lilkagent')).toBe('/projects?view=home&section=lilkagent');
     expect(resolveLegacySettingsRedirect('appearance')).toBe('/projects?view=marketplace&category=theme');
     expect(resolveLegacySettingsRedirect('notifications')).toBe('/projects?view=settings&section=account');
     expect(resolveLegacySettingsRedirect('updates')).toBe('/projects?view=settings&section=execution');
@@ -72,5 +74,14 @@ describe('top-level hub navigation', () => {
 
   it('supports opening Marketplace directly on the themes category', () => {
     expect(projectsHubPath('marketplace', 'theme')).toBe('/projects?view=marketplace&category=theme');
+  });
+
+  it('routes Lil K-agent configuration exclusively under the Home hub item', () => {
+    expect(lilkagentSettingsPath()).toBe('/projects?view=home&section=lilkagent');
+    expect(projectsHubPath('home')).toBe('/projects?view=home');
+    expect(projectsHubPath('home', 'lilkagent')).toBe('/projects?view=home&section=lilkagent');
+    expect(isLilkagentSettingsSection('lilkagent')).toBe(true);
+    expect(isLilkagentSettingsSection('settings')).toBe(false);
+    expect(isLilkagentSettingsSection(null)).toBe(false);
   });
 });

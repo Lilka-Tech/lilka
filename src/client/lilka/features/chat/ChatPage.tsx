@@ -32,6 +32,7 @@ import { ResizableWorkSidePanel } from '@/client/lilka/features/projects/views/R
 import { ThreadAccessPanel } from '@/client/lilka/features/projects/views/ThreadAccessPanel';
 import { useOpenWorkPanel } from '@/client/lilka/features/projects/views/workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from '@/client/lilka/features/projects/views/workConversationIndexHostContext';
+import { lilkagentSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
@@ -500,7 +501,7 @@ export function ChatPage({
         return;
       }
       if (homeMode) {
-        navigate('/projects?view=console&section=agents');
+        navigate(lilkagentSettingsPath());
         return;
       }
       navigate(

@@ -14,11 +14,14 @@ import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
 import { type ConsoleSectionId, resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { HomePage } from '@/client/lilka/features/home/HomePage';
+import { LilkagentSettings } from '@/client/lilka/features/home/LilkagentSettings';
 import { useProjectActivity } from '@/client/lilka/features/inbox/useProjectActivity';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
   type HandoffSettingsTab,
   handoffSettingsPath,
+  isLilkagentSettingsSection,
+  lilkagentSettingsPath,
   type PersonalSettingsSection,
   type ProjectsHubView,
   parseHandoffSettingsTab,
@@ -256,11 +259,36 @@ function ProjectCard({
   );
 }
 
-function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void }) {
+function ProjectsSidebar({
+  view,
+  homeSettingsOpen,
+  onSelectView,
+  onOpenLilkagentSettings,
+}: {
+  view: ProjectsView;
+  homeSettingsOpen: boolean;
+  onSelectView: (view: ProjectsView) => void;
+  onOpenLilkagentSettings: () => void;
+}) {
+  const lilkagentSettingsLabel = uiText('configCard.section.lilkagent');
+
   return (
     <aside className={`lk-projects-sidebar lk-glass-surface ${styles.sidebar}`} aria-label={uiText('components.projects.2ae76d')}>
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
-        <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />
+        <div className={styles.sidebarItemRow}>
+          <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home' && !homeSettingsOpen} />
+          <button
+            type="button"
+            className={homeSettingsOpen ? `${styles.sidebarItemAction} ${styles.sidebarItemActionActive}` : styles.sidebarItemAction}
+            onClick={onOpenLilkagentSettings}
+            aria-label={lilkagentSettingsLabel}
+            title={lilkagentSettingsLabel}
+            aria-current={homeSettingsOpen ? 'page' : undefined}
+            data-testid="sidebar-lilkagent-settings"
+          >
+            <Icon name="Settings" size="sm" />
+          </button>
+        </div>
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
         <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
         <SidebarItem icon="Activity" label={uiText('usage.nav.usage')} onClick={() => onSelectView('usage')} active={view === 'usage'} />
@@ -296,6 +324,7 @@ export function ProjectsListLayout() {
   const legacySettingsRedirect = requestedView === 'settings' ? resolveLegacySettingsRedirect(searchParams.get('section')) : null;
   const legacyConsoleUpdatesRedirect = requestedView === 'console' && searchParams.get('section') === 'updates' ? personalSettingsPath('execution') : null;
   const view = requestedView;
+  const homeSettingsOpen = view === 'home' && isLilkagentSettingsSection(searchParams.get('section'));
   const settingsSection = parsePersonalSettingsSection(searchParams.get('section'));
   const handoffSettingsTab = parseHandoffSettingsTab(searchParams.get('tab'));
   const consoleSectionParam = searchParams.get('section') ?? undefined;
@@ -429,6 +458,10 @@ export function ProjectsListLayout() {
     },
     [navigate, settingsSection],
   );
+
+  const openLilkagentSettings = useCallback(() => {
+    navigate(lilkagentSettingsPath());
+  }, [navigate]);
 
   const selectSettingsSection = useCallback(
     (section: PersonalSettingsSection) => {
@@ -569,7 +602,9 @@ export function ProjectsListLayout() {
         hideHeader
         title={
           view === 'home'
-            ? uiText('home.title')
+            ? homeSettingsOpen
+              ? uiText('configCard.section.lilkagent')
+              : uiText('home.title')
             : view === 'settings'
               ? uiText('chat.settings.cfe85a')
               : view === 'usage'
@@ -583,11 +618,15 @@ export function ProjectsListLayout() {
         constrainWidth={false}
       >
         <div className={styles.layout}>
-          <ProjectsSidebar view={view} onSelectView={selectView} />
+          <ProjectsSidebar view={view} homeSettingsOpen={homeSettingsOpen} onSelectView={selectView} onOpenLilkagentSettings={openLilkagentSettings} />
 
           <div className={styles.contentArea}>
             {view === 'home' ? (
-              <HomePage />
+              homeSettingsOpen ? (
+                <LilkagentSettings onBackToChat={() => selectView('home')} />
+              ) : (
+                <HomePage />
+              )
             ) : view === 'captures' ? (
               <GlobalCapturesView />
             ) : view === 'usage' ? (

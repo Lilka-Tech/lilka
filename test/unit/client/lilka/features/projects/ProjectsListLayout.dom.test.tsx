@@ -113,7 +113,17 @@ mock.module('@/client/lilka/components/shells/ContentShell', () => ({
 mock.module('@/client/lilka/layouts/AutoUpdateNotice/HomeUpdateButton', () => ({
   HomeUpdateButton: () => null,
 }));
-mock.module('@/client/lilka/features/home/HomePage', () => ({ HomePage: () => <div>Home</div> }));
+mock.module('@/client/lilka/features/home/HomePage', () => ({ HomePage: () => <div data-testid="home-chat-view">Home</div> }));
+mock.module('@/client/lilka/features/home/LilkagentSettings', () => ({
+  LilkagentSettings: ({ onBackToChat }: { onBackToChat?: () => void }) => (
+    <div data-testid="lilkagent-settings-view">
+      <span>LilkagentSettings</span>
+      <button type="button" data-testid="mock-back-to-chat" onClick={onBackToChat}>
+        Back to chat
+      </button>
+    </div>
+  ),
+}));
 mock.module('@/client/lilka/features/ambient-capture/GlobalCapturesView', () => ({ GlobalCapturesView: () => <div>Captures</div> }));
 mock.module('@/client/lilka/features/usage/UsageView', () => ({ UsageView: () => <div>Usage</div> }));
 mock.module('@/client/lilka/features/console/ConsolePage', () => ({ ConsoleContent: () => <div>Console</div> }));
@@ -397,5 +407,54 @@ describe('ProjectsListLayout', () => {
     expect(createMutateMock).toHaveBeenCalledTimes(1);
     expect(initializeHarnessMock).toHaveBeenCalledWith({ projectId: 'proj-new' });
     expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe('/projects/proj-new/work');
+  });
+
+  it('exposes a dedicated settings button exclusively on the Lil K-agent sidebar item and opens its configuration view', async () => {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/projects']}>
+          <ProjectsListLayout />
+          <LocationProbe />
+        </MemoryRouter>,
+      ),
+    );
+
+    const sidebar = container.querySelector('aside.lk-projects-sidebar')!;
+    const lilkagentSettingsButtons = sidebar.querySelectorAll<HTMLButtonElement>('[data-testid="sidebar-lilkagent-settings"]');
+    expect(lilkagentSettingsButtons).toHaveLength(1);
+
+    const gearBtn = lilkagentSettingsButtons[0]!;
+    expect(gearBtn.getAttribute('aria-label')).toBe('Configure Lil K-agent');
+    // Must not collide with the global Settings nav button selector.
+    const exactGlobalSettingsButtons = [...sidebar.querySelectorAll<HTMLButtonElement>('button')].filter(
+      (btn) => btn.getAttribute('aria-label') === 'Settings',
+    );
+    expect(exactGlobalSettingsButtons).toHaveLength(1);
+
+    // Clicking the gear opens Lil K-agent settings directly under the Home hub route.
+    await act(async () => gearBtn.click());
+    expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe('/projects?view=home&section=lilkagent');
+    expect(container.querySelector('[data-testid="lilkagent-settings-view"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="home-chat-view"]')).toBeNull();
+    expect(gearBtn.getAttribute('aria-current')).toBe('page');
+
+    const homeBtn = [...sidebar.querySelectorAll<HTMLButtonElement>('button')].find((btn) => btn.getAttribute('aria-label') === 'Lil K-agent')!;
+    expect(homeBtn.getAttribute('aria-current')).toBeNull();
+
+    // Clicking the Lil K-agent primary item returns to the Home chat view.
+    await act(async () => homeBtn.click());
+    expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe('/projects?view=home');
+    expect(container.querySelector('[data-testid="home-chat-view"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="lilkagent-settings-view"]')).toBeNull();
+    expect(homeBtn.getAttribute('aria-current')).toBe('page');
+    expect(gearBtn.getAttribute('aria-current')).toBeNull();
+
+    // Back-to-chat callback inside LilkagentSettings also returns to Home chat.
+    await act(async () => gearBtn.click());
+    expect(container.querySelector('[data-testid="lilkagent-settings-view"]')).not.toBeNull();
+    const backBtn = container.querySelector<HTMLButtonElement>('[data-testid="mock-back-to-chat"]')!;
+    await act(async () => backBtn.click());
+    expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe('/projects?view=home');
+    expect(container.querySelector('[data-testid="home-chat-view"]')).not.toBeNull();
   });
 });

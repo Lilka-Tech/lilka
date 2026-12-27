@@ -17,9 +17,12 @@ export const PERSONAL_SETTINGS_SECTIONS: readonly {
 
 export const DEFAULT_PERSONAL_SETTINGS_SECTION: PersonalSettingsSection = 'account';
 export const DEFAULT_HANDOFF_SETTINGS_TAB: HandoffSettingsTab = 'handoff';
+export const LILKAGENT_SETTINGS_SECTION = 'lilkagent';
 
 export const isPersonalSettingsSection = (value: string | undefined): value is PersonalSettingsSection =>
   PERSONAL_SETTINGS_SECTIONS.some((section) => section.id === value);
+
+export const isLilkagentSettingsSection = (value: string | null | undefined): boolean => value === LILKAGENT_SETTINGS_SECTION;
 
 export const parseHandoffSettingsTab = (value: string | null | undefined): HandoffSettingsTab => {
   if (value === 'transcription' || value === 'annotate' || value === 'handoff') return value;
@@ -39,6 +42,9 @@ export const parsePersonalSettingsSection = (value: string | null | undefined): 
 /** Personal settings live inside the projects hub so the main sidebar stays available. */
 export const personalSettingsPath = (section: PersonalSettingsSection = DEFAULT_PERSONAL_SETTINGS_SECTION) => `/projects?view=settings&section=${section}`;
 
+/** Lil K-agent configuration lives under the Home (`Lil K-agent`) item in the main menu. */
+export const lilkagentSettingsPath = (): string => `/projects?view=home&section=${LILKAGENT_SETTINGS_SECTION}`;
+
 export const handoffSettingsPath = (tab: HandoffSettingsTab = DEFAULT_HANDOFF_SETTINGS_TAB): string => {
   if (tab === DEFAULT_HANDOFF_SETTINGS_TAB) return personalSettingsPath('handoff');
   return `/projects?view=settings&section=handoff&tab=${tab}`;
@@ -46,7 +52,7 @@ export const handoffSettingsPath = (tab: HandoffSettingsTab = DEFAULT_HANDOFF_SE
 
 export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: PersonalSettingsSection | string): string => {
   if (view === 'projects') return '/projects';
-  if (view === 'home') return '/projects?view=home';
+  if (view === 'home') return section === LILKAGENT_SETTINGS_SECTION ? lilkagentSettingsPath() : '/projects?view=home';
   const params = new URLSearchParams({ view });
   if (view === 'settings') params.set('section', (section as PersonalSettingsSection) ?? DEFAULT_PERSONAL_SETTINGS_SECTION);
   if (view === 'console' && section) params.set('section', section);
@@ -57,7 +63,7 @@ export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: Pe
 
 /**
  * Redirects removed or consolidated Settings sections to their canonical home:
- * - `lilkagent` -> Console › Intelligence › Agents
+ * - `lilkagent` -> Lil K-agent › Settings (under the Home main-menu item)
  * - `appearance` -> Marketplace › Themes
  * - `capture` -> Settings › Handoff
  * - `transcription` / `voice` -> Settings › Handoff (Transcription tab)
@@ -75,7 +81,7 @@ export const resolveLegacySettingsRedirect = (section: string | null | undefined
     case 'annotate':
       return handoffSettingsPath('annotate');
     case 'lilkagent':
-      return projectsHubPath('console', 'agents');
+      return lilkagentSettingsPath();
     case 'appearance':
       return projectsHubPath('marketplace', 'theme');
     case 'notifications':

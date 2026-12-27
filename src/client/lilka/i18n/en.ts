@@ -2936,6 +2936,7 @@ export const en: Record<string, Message> = {
   'settings.lilkagent.tabsAria': 'Lil K-agent configuration sections',
   'settings.lilkagent.tab.model': 'Model & execution',
   'settings.lilkagent.tab.tools': 'Tools & capabilities',
+  'settings.lilkagent.backToChat': 'Back to chat',
   'home.onboarding.chat.proactiveIntroMessage':
     'Hi! I am Lil K-agent, your main Lilka configuration assistant. Before we start our first conversation, set up how you want to connect me below — using Lilka Free (free proxy), an API key / private provider, or an ACP agent.',
   'home.onboarding.chat.welcomeTitle': 'Hi! I am Lil K-agent, your main Lilka assistant.',

@@ -4,7 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { ProvidersTab } from '@/client/lilka/features/console/views/SettingsView/tabs/ProvidersTab';
-import { personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { lilkagentSettingsPath, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -108,7 +108,7 @@ function sectionLinkTarget(section: Exclude<ConfigCardSection, 'provider' | 'tie
     case 'profile':
       return { to: personalSettingsPath('account'), description: uiText('home.onboarding.nameHelp') };
     case 'lilkagent':
-      return { to: projectsHubPath('console', 'agents'), description: uiText('settings.lilkagent.description') };
+      return { to: lilkagentSettingsPath(), description: uiText('settings.lilkagent.description') };
   }
 }
 

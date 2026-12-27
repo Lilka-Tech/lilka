@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { type ChatDraftSender, type ChatFirstSendInterceptPayload, ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import type { ChatComposerAttachment, CommandInvocation } from '@/client/lilka/features/chat/components/ChatComposer';
 import { ActiveProjectWorkProvider } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
-import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { lilkagentSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -131,7 +131,7 @@ export function HomePage() {
   const activeOnboarding = useMemo(() => pendingOnboarding ?? createProactiveOnboarding(lilkagent?.id), [lilkagent?.id, pendingOnboarding]);
 
   const handleOpenLilkagentSettings = useCallback(() => {
-    navigate(projectsHubPath('console', 'agents'));
+    navigate(lilkagentSettingsPath());
   }, [navigate]);
 
   return (

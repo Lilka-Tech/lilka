@@ -6983,6 +6983,7 @@ export const pt: Record<string, Message> = {
   'settings.lilkagent.tabsAria': 'Seções de configuração do Lil K-agent',
   'settings.lilkagent.tab.model': 'Modelo e execução',
   'settings.lilkagent.tab.tools': 'Ferramentas e capacidades',
+  'settings.lilkagent.backToChat': 'Voltar ao chat',
   'home.onboarding.chat.proactiveIntroMessage':
     'Olá! Eu sou o Lil K-agent, seu assistente principal de configuração do Lilka. Antes de começarmos nossa primeira conversa, configure abaixo como prefere me conectar — usando o Lilka Free (proxy gratuito), uma chave de API / provedor privado ou um agente ACP.',
   'home.onboarding.chat.welcomeTitle': 'Olá! Eu sou o Lil K-agent, seu assistente principal do Lilka.',
