@@ -514,6 +514,39 @@
   font-size: 9px;
 }
 
+.projectRow:hover {
+  background: color-mix(in oklab, var(--lk-bg-2) 65%, transparent);
+}
+
+.projectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.projectBtn:hover .cellStrong {
+  text-decoration: underline;
+}
+
+.projectBtn:focus-visible {
+  outline: 2px solid var(--lk-accent-ring);
+  outline-offset: 2px;
+  border-radius: var(--lk-r-xs);
+}
+
+.projectLabelStatic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .errorDetail {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

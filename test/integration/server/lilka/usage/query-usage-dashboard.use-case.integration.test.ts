@@ -709,5 +709,64 @@ describe('QueryUsageDashboardUseCase & Usage Domain (SQLite integration)', () =>
     expect(lilkaDash.totals.totalTokens + otherDash.totals.totalTokens).toBe(globalDash.totals.totalTokens);
     expect(lilkaDash.totals.requests).toBeGreaterThan(0);
     expect(otherDash.totals.requests).toBeGreaterThan(0);
+
+    // Configured Lilka projects with 0 usage in the period still appear in dashboard.projects
+    const projectRepo = dataSource.getRepository(ProjectEntity);
+    const idleProject = await projectRepo.save(projectRepo.create({ name: 'Paramount Idle', localFolderPath: '/workspaces/paramount' }));
+    const dashWithIdle = await dashboardUseCase.execute({ range: '30d', scope: 'all', nowMs: dec31Ms });
+    const idleSummary = dashWithIdle.projects.find((p) => p.projectId === idleProject.id);
+    expect(idleSummary).toBeDefined();
+    expect(idleSummary?.projectName).toBe('Paramount Idle');
+    expect(idleSummary?.projectKind).toBe('lilka');
+    expect(idleSummary?.requests).toBe(0);
+    expect(idleSummary?.apiEquivUsd).toBe(0);
+
+    // Large Kiro-scale watermark + double-pass external event upserts never exceed SQLite limits or collide on id
+    const largeWatermarks = Array.from({ length: 1_650 }, (_, idx) => ({
+      source: UsageSourceKind.KIRO,
+      scope: `kiro-session-${idx}`,
+      mtimeMs: dec31Ms,
+      byteOffset: 1024 + idx,
+      cursorValue: null,
+      updatedAtMs: dec31Ms,
+    }));
+    await store.saveWatermarks(largeWatermarks);
+    await store.saveWatermarks(largeWatermarks);
+    const savedWms = await store.listWatermarksBySource(UsageSourceKind.KIRO);
+    expect(savedWms).toHaveLength(1_650);
+
+    const kiroBatch = Array.from({ length: 80 }, (_, idx) => ({
+      eventKey: `kiro:integration-batch:${idx}`,
+      source: UsageSourceKind.KIRO,
+      subProvider: 'aws-idc',
+      defaultBillingMode: UsageBillingCategory.ENTERPRISE,
+      occurredAtMs: dec31Ms,
+      ...toBuckets(dec31Ms, 'UTC'),
+      sessionId: `kiro-session-${idx}`,
+      cwd: '/workspaces/paramount',
+      projectId: idleProject.id,
+      projectName: idleProject.name,
+      rawModel: 'auto',
+      resolvedModel: 'anthropic/claude-sonnet-4.5',
+      inputTokens: 100,
+      outputTokens: 50,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      cacheWrite1hTokens: 0,
+      reasoningTokens: 0,
+      reasoningIncludedInOutput: true,
+      totalTokens: 150,
+      providerCredits: 0.1,
+      providerCostUsd: null,
+      providerChargedUsd: null,
+      apiEquivUsd: 0.01,
+      tokenAccuracy: 'estimated' as const,
+      pricingMethod: UsagePricingMethod.OPENROUTER_EXACT,
+      createdAtMs: dec31Ms,
+    }));
+    await store.upsertExternalEventsBatch(kiroBatch);
+    await store.upsertExternalEventsBatch(kiroBatch);
+    const dashAfterKiro = await dashboardUseCase.execute({ range: '30d', projectId: idleProject.id, nowMs: dec31Ms });
+    expect(dashAfterKiro.totals.requests).toBe(80);
   });
 });

@@ -9,6 +9,8 @@ export type UsageScopeSelection = 'global' | 'lilka' | 'other';
 export type UsageSyncWarningItem = UsageDashboardData['meta']['syncRuns'][number];
 
 const DISMISSED_WARNINGS_STORAGE_KEY = 'lilka.usage.dismissedSyncWarnings';
+const STALE_ERROR_RETRY_MS = 5 * 60 * 1000;
+const STALE_SYNC_REFRESH_MS = 30 * 60 * 1000;
 
 export interface UseUsageDashboardStateInput {
   selectedProject?: string;
@@ -47,22 +49,39 @@ export function isActiveSubscriptionPlan(sub: UsageSubscriptionItem, liveLinkedI
   return Boolean(liveLinkedIds?.has(sub.id));
 }
 
-function shouldAutoSyncUsage(meta: UsageDashboardData['meta'] | undefined): boolean {
+function shouldAutoSyncUsage(meta: UsageDashboardData['meta'] | undefined, nowMs = Date.now()): boolean {
   if (!meta) return false;
-  if (meta.openRouterCatalog.modelCount !== 0 || meta.syncRuns.length !== 0) return false;
-  return meta.externalSyncEnabled || meta.liveQuotasEnabled;
+  if (!meta.externalSyncEnabled && !meta.liveQuotasEnabled) return false;
+  if (meta.openRouterCatalog.modelCount === 0 && meta.syncRuns.length === 0) return true;
+  if (meta.syncRuns.length === 0) return false;
+
+  const hasStaleError = meta.syncRuns.some((run) => run.status === 'error' && nowMs - run.lastSyncAtMs > STALE_ERROR_RETRY_MS);
+  if (hasStaleError) return true;
+
+  const latestSyncMs = meta.syncRuns.reduce((latest, run) => Math.max(latest, run.lastSyncAtMs), 0);
+  return latestSyncMs > 0 && nowMs - latestSyncMs > STALE_SYNC_REFRESH_MS;
 }
 
 function useUsageNavSelection({ selectedProject, onSelectProject }: UseUsageDashboardStateInput) {
   const [activeNavId, setActiveNavId] = useState<string>(USAGE_NAV_ID);
-  const prevSelectedProjectRef = useRef<string | undefined>(selectedProject);
+  const [internalSelectedProject, setInternalSelectedProject] = useState<string | undefined>(selectedProject);
+  const isControlled = typeof onSelectProject === 'function';
+  const effectiveSelectedProject = isControlled ? selectedProject : internalSelectedProject;
+
+  useEffect(() => {
+    if (!isControlled) {
+      setInternalSelectedProject(selectedProject);
+    }
+  }, [isControlled, selectedProject]);
+
+  const prevSelectedProjectRef = useRef<string | undefined>(effectiveSelectedProject);
   const selfClearedForSubscriptionsRef = useRef(false);
 
   useEffect(() => {
     const prevSelected = prevSelectedProjectRef.current;
-    prevSelectedProjectRef.current = selectedProject;
+    prevSelectedProjectRef.current = effectiveSelectedProject;
 
-    if (selectedProject !== undefined) {
+    if (effectiveSelectedProject !== undefined) {
       selfClearedForSubscriptionsRef.current = false;
       setActiveNavId(USAGE_NAV_ID);
       return;
@@ -75,21 +94,44 @@ function useUsageNavSelection({ selectedProject, onSelectProject }: UseUsageDash
       }
       setActiveNavId(USAGE_NAV_ID);
     }
-  }, [selectedProject]);
+  }, [effectiveSelectedProject]);
+
+  const selectProject = useCallback(
+    (nextProjectId: string | undefined) => {
+      selfClearedForSubscriptionsRef.current = false;
+      setActiveNavId(USAGE_NAV_ID);
+      if (isControlled) {
+        onSelectProject(nextProjectId);
+      } else {
+        setInternalSelectedProject(nextProjectId);
+      }
+    },
+    [isControlled, onSelectProject],
+  );
 
   const selectNav = useCallback(
     (nextId: string) => {
-      const target = nextId === SUBSCRIPTIONS_NAV_ID ? SUBSCRIPTIONS_NAV_ID : USAGE_NAV_ID;
-      selfClearedForSubscriptionsRef.current = target === SUBSCRIPTIONS_NAV_ID && selectedProject !== undefined;
-      setActiveNavId(target);
-      if (selectedProject !== undefined) {
-        onSelectProject?.(undefined);
+      if (nextId === SUBSCRIPTIONS_NAV_ID) {
+        selfClearedForSubscriptionsRef.current = effectiveSelectedProject !== undefined;
+        setActiveNavId(SUBSCRIPTIONS_NAV_ID);
+        if (effectiveSelectedProject !== undefined) {
+          if (isControlled) onSelectProject(undefined);
+          else setInternalSelectedProject(undefined);
+        }
+        return;
       }
+
+      if (nextId === USAGE_NAV_ID) {
+        selectProject(undefined);
+        return;
+      }
+
+      selectProject(nextId);
     },
-    [onSelectProject, selectedProject],
+    [effectiveSelectedProject, isControlled, onSelectProject, selectProject],
   );
 
-  return { activeNavId, selectNav };
+  return { activeNavId, selectedProjectId: effectiveSelectedProject, selectProject, selectNav };
 }
 
 function useUsageDialogState(subscriptionsById: ReadonlyMap<string, UsageSubscriptionItem>, selectNav: (nextId: string) => void) {
@@ -370,13 +412,15 @@ function useUsageQueriesAndSync(queryInput: ReturnType<typeof useUsageFilterStat
 }
 
 export function useUsageDashboardState({ selectedProject, onSelectProject }: UseUsageDashboardStateInput) {
-  const { activeNavId, selectNav } = useUsageNavSelection({ selectedProject, onSelectProject });
-  const { queryInput, ...filters } = useUsageFilterState(selectedProject, onSelectProject);
+  const { activeNavId, selectedProjectId, selectProject, selectNav } = useUsageNavSelection({ selectedProject, onSelectProject });
+  const { queryInput, ...filters } = useUsageFilterState(selectedProjectId, selectProject);
   const { subscriptionsById, ...queries } = useUsageQueriesAndSync(queryInput);
   const dialogs = useUsageDialogState(subscriptionsById, selectNav);
 
   return {
     activeNavId,
+    selectedProjectId,
+    selectProject,
     selectNav,
     ...filters,
     ...queries,

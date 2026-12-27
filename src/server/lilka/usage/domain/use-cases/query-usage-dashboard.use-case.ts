@@ -5,6 +5,7 @@ import { UsagePricingMethod } from '../enums/usage-pricing-method.enum';
 import { UsageStoreRepository } from '../repositories/usage-store.repository';
 import { sanitizeOptionalUsageError } from '../services/usage-error-sanitizer.helper';
 import type { UsagePricingEngineInstance } from '../services/usage-pricing-engine.service';
+import type { ProjectPathIndex } from '../services/usage-project-matcher.service';
 import type { PeriodSavingsSummary } from '../services/usage-savings-calculator.service';
 import {
   countRangeDays,
@@ -508,8 +509,31 @@ function buildTimeSeries(
   return [...bucketMap.values()].sort((left, right) => left.bucket.localeCompare(right.bucket));
 }
 
-function buildProjectsBreakdown(records: readonly UnifiedUsageRecord[]): UsageProjectSummary[] {
+function buildProjectsBreakdown(records: readonly UnifiedUsageRecord[], projectIndex?: ProjectPathIndex): UsageProjectSummary[] {
   const projectMap = new Map<string, { summary: UsageProjectSummary; models: Set<string>; providers: Map<string, UsageProjectProviderChip> }>();
+
+  if (projectIndex) {
+    for (const configured of projectIndex.byId.values()) {
+      projectMap.set(configured.id, {
+        summary: {
+          projectId: configured.id,
+          projectName: configured.name,
+          projectKind: 'lilka',
+          isHome: configured.isHome,
+          requests: 0,
+          totalTokens: 0,
+          apiEquivUsd: 0,
+          directSpendUsd: 0,
+          pricedCalls: 0,
+          unpricedCalls: 0,
+          modelCount: 0,
+          providerBreakdown: [],
+        },
+        models: new Set<string>(),
+        providers: new Map<string, UsageProjectProviderChip>(),
+      });
+    }
+  }
 
   for (const rec of records) {
     const key = rec.projectId ?? UNASSIGNED_PROJECT_KEY;
@@ -880,7 +904,7 @@ export class QueryUsageDashboardUseCase {
       today: buildTodaySummary(dataset.records, tz, query),
       comparison: buildPeriodComparison(dataset.records, fromDay, toDay, totals, query),
       series: buildTimeSeries(scopedRecords, query.granularity, effectiveFrom, toDay),
-      projects: buildProjectsBreakdown(projectCandidateRecords),
+      projects: buildProjectsBreakdown(projectCandidateRecords, dataset.projectIndex),
       providers: buildProvidersBreakdown(scopedRecords, dataset.engine),
       models: buildModelsList(scopedRecords, dataset.engine, 200),
       byBillingCategory: buildBillingCategoryBreakdown(scopedRecords),

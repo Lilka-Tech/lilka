@@ -470,10 +470,27 @@ describe('Usage dashboard UI components', () => {
     expect(onProviderFilter).toHaveBeenCalledWith('kiro');
   });
 
-  it('UsageView renders only 2 sidebar items (Usage, Subscriptions), switches scopes/periods, and handles actionable sync warnings', async () => {
+  it('UsageView lists configured Lilka projects in sidebar and By project table without noisy external subfolders, switches scopes/periods, and handles actionable sync warnings', async () => {
     const dashboardCalls: Array<Record<string, unknown>> = [];
     const syncCalls: Array<Record<string, unknown>> = [];
     const sampleDashboard = makeSampleDashboard({
+      projects: [
+        ...makeSampleDashboard().projects,
+        {
+          projectId: 'proj-zero-usage',
+          projectName: 'Paramount',
+          projectKind: 'lilka',
+          isHome: false,
+          requests: 0,
+          totalTokens: 0,
+          apiEquivUsd: 0,
+          directSpendUsd: 0,
+          pricedCalls: 0,
+          unpricedCalls: 0,
+          modelCount: 0,
+          providerBreakdown: [],
+        },
+      ],
       meta: {
         ...makeSampleDashboard().meta,
         syncRuns: [
@@ -507,17 +524,30 @@ describe('Usage dashboard UI components', () => {
 
     await view.waitFor(() => {
       const navButtons = [...view.container.querySelectorAll<HTMLButtonElement>('nav[data-context-nav] button')];
-      expect(navButtons).toHaveLength(2);
-      expect(navButtons.map((b) => b.getAttribute('aria-label'))).toEqual(['Usage', 'Subscriptions']);
+      expect(navButtons.map((b) => b.getAttribute('aria-label'))).toEqual(['Usage', 'Subscriptions', 'Usage Telemetry Project', 'Paramount']);
       // Subfolders like src / notes must NOT appear in sidebar
       const navText = view.container.querySelector('nav[data-context-nav]')!.textContent ?? '';
       expect(navText).not.toContain('src');
       expect(navText).not.toContain('notes');
       expect(navText).not.toContain('All projects');
       expect(navText).not.toContain('Unassigned');
+      // Stale Kiro error (>5m old) triggers one automatic incremental sync to self-heal
+      expect(syncCalls.some((c) => c.force === false)).toBe(true);
     });
 
-    // Switch scope Global -> Lilka -> Other
+    // By project table lists all configured projects (including $0.00 projects) and lets user drill into one
+    const projectSection = view.container.querySelector('section[aria-label="Usage and cost by project"]');
+    expect(projectSection).not.toBeNull();
+    expect(projectSection!.textContent).toContain('Usage Telemetry Project');
+    expect(projectSection!.textContent).toContain('Paramount');
+    const paramountRowBtn = [...projectSection!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Paramount'));
+    expect(paramountRowBtn).toBeDefined();
+    await view.click(paramountRowBtn!);
+    await view.waitFor(() => {
+      expect(dashboardCalls.some((c) => c.scope === 'project' && c.projectId === 'proj-zero-usage')).toBe(true);
+    });
+
+    // Switch scope Global -> Lilka -> Other (also exits project drill-down)
     const scopeButtons = [...view.container.querySelectorAll<HTMLButtonElement>('fieldset[aria-label="Usage scope"] button')];
     await view.click(scopeButtons[1]!);
     await view.waitFor(() => {

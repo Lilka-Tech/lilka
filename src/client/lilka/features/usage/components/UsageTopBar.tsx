@@ -8,6 +8,7 @@ import { formatRelativeAge, sourceDisplayName, type UsageRangePreset } from '../
 
 export interface UsageTopBarProps {
   scope: UsageScopeSelection;
+  hasSelectedProject?: boolean;
   onSelectScope: (next: UsageScopeSelection) => void;
   range: UsageRangePreset;
   onSelectRange: (next: UsageRangePreset) => void;
@@ -152,6 +153,7 @@ function SyncWarningsPopover({
 
 export function UsageTopBar({
   scope,
+  hasSelectedProject = false,
   onSelectScope,
   range,
   onSelectRange,
@@ -170,7 +172,7 @@ export function UsageTopBar({
     <div className={styles.topBar}>
       <fieldset className={styles.segmentedGroup} aria-label={uiText('usage.scope.aria')}>
         {SCOPE_OPTIONS.map((option) => {
-          const active = scope === option.value;
+          const active = !hasSelectedProject && scope === option.value;
           return (
             <button
               key={option.value}

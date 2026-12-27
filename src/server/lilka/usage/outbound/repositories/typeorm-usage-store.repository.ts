@@ -281,11 +281,16 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
 
   async saveOpenRouterModelsBatch(items: Array<Partial<UsageOpenRouterModelEntity>>, batchSize = DEFAULT_BATCH_SIZE): Promise<void> {
     if (items.length === 0) return;
+    const deduped = new Map<string, Partial<UsageOpenRouterModelEntity>>();
+    for (const item of items) {
+      if (item.modelId) deduped.set(item.modelId, item);
+    }
+    const rows = [...deduped.values()];
+    const safeBatchSize = Math.min(batchSize, 50);
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageOpenRouterModelEntity);
-      const entities = items.map((item) => txRepo.create(item));
-      for (let offset = 0; offset < entities.length; offset += batchSize) {
-        await txRepo.save(entities.slice(offset, offset + batchSize));
+      for (let offset = 0; offset < rows.length; offset += safeBatchSize) {
+        await txRepo.upsert(rows.slice(offset, offset + safeBatchSize), ['modelId']);
       }
     });
   }
@@ -325,7 +330,7 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
 
   async saveExternalEventsBatch(events: UsageExternalEventEntity[], batchSize = DEFAULT_BATCH_SIZE): Promise<void> {
     if (events.length === 0) return;
-    const safeBatchSize = Math.min(batchSize, 50);
+    const safeBatchSize = Math.min(batchSize, 25);
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageExternalEventEntity);
       for (let offset = 0; offset < events.length; offset += safeBatchSize) {
@@ -336,11 +341,50 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
 
   async upsertExternalEventsBatch(rows: Array<Partial<UsageExternalEventEntity>>, batchSize = DEFAULT_BATCH_SIZE): Promise<void> {
     if (rows.length === 0) return;
-    const safeBatchSize = Math.min(batchSize, 30);
+    const deduped = new Map<string, Partial<UsageExternalEventEntity>>();
+    for (const row of rows) {
+      if (row.eventKey) deduped.set(row.eventKey, row);
+    }
+    const uniqueRows = [...deduped.values()];
+    const safeBatchSize = Math.min(batchSize, 25);
+    const updateColumns = [
+      'source',
+      'subProvider',
+      'defaultBillingMode',
+      'occurredAtMs',
+      'localDay',
+      'localWeek',
+      'localMonth',
+      'sessionId',
+      'cwd',
+      'projectId',
+      'projectName',
+      'rawModel',
+      'resolvedModel',
+      'inputTokens',
+      'outputTokens',
+      'cacheReadTokens',
+      'cacheWriteTokens',
+      'cacheWrite1hTokens',
+      'reasoningTokens',
+      'reasoningIncludedInOutput',
+      'totalTokens',
+      'providerCredits',
+      'providerCostUsd',
+      'providerChargedUsd',
+      'apiEquivUsd',
+      'tokenAccuracy',
+      'pricingMethod',
+      'createdAtMs',
+    ];
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageExternalEventEntity);
-      for (let offset = 0; offset < rows.length; offset += safeBatchSize) {
-        await txRepo.upsert(rows.slice(offset, offset + safeBatchSize), ['eventKey']);
+      for (let offset = 0; offset < uniqueRows.length; offset += safeBatchSize) {
+        const chunk = uniqueRows.slice(offset, offset + safeBatchSize).map((item) => {
+          const { id: _ignoredId, ...rest } = item;
+          return rest;
+        });
+        await txRepo.createQueryBuilder().insert().into(UsageExternalEventEntity).values(chunk).orUpdate(updateColumns, ['eventKey']).execute();
       }
     });
   }
@@ -359,7 +403,7 @@ export class TypeOrmUsageStoreRepository extends UsageStoreRepository {
       deduped.set(`${item.source ?? ''}\0${item.scope ?? ''}`, item);
     }
     const rows = [...deduped.values()];
-    const safeBatchSize = 100;
+    const safeBatchSize = 50;
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const txRepo = manager.getRepository(UsageSourceWatermarkEntity);
       for (let offset = 0; offset < rows.length; offset += safeBatchSize) {
