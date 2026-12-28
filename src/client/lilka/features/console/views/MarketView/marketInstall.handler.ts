@@ -33,6 +33,7 @@ export type MarketInstallDispatch = {
   importPackage: (input: Record<string, unknown>) => Promise<unknown>;
   installCatalogSkill: (input: { ref: string }) => Promise<{ success: boolean; skillId: string | null }>;
   downloadPackage: (input: { id: string; version: string }) => Promise<DownloadedPackage>;
+  installOpenVsxAppearance?: (input: { id: string; type: 'theme' | 'iconTheme'; version?: string; activate?: boolean }) => Promise<{ id: string }>;
   installGitPlugin?: (input: { id: string; version: string; scope: 'personal' | 'project'; projectId?: string | null }) => Promise<unknown>;
   installOfficialPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null }) => Promise<unknown>;
   installOfficialHookPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null; agentName?: string }) => Promise<unknown>;
@@ -71,6 +72,23 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       scope: dispatch.projectId ? 'project' : 'user',
       projectId: dispatch.projectId ?? null,
       ...(dispatch.agentName ? { agentName: dispatch.agentName } : {}),
+    });
+  }
+
+  if (item.openVsxId && (item.type === 'theme' || item.type === 'iconTheme')) {
+    if (item.active && !item.versionChangeAvailable) return;
+    if (!dispatch.installOpenVsxAppearance) {
+      throw new Error(
+        item.type === 'theme'
+          ? uiText('console.could.not.download.the.theme.try.another.item.or.6e7d61')
+          : uiText('console.could.not.download.the.icon.package.try.another.item.abd0ad'),
+      );
+    }
+    return dispatch.installOpenVsxAppearance({
+      id: item.openVsxId,
+      type: item.type,
+      ...(item.marketplaceCatalogVersion ? { version: item.marketplaceCatalogVersion } : {}),
+      activate: true,
     });
   }
 

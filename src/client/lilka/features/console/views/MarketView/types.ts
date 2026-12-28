@@ -52,6 +52,8 @@ export type MarketItem = ListingSummary & {
   themePreviewTokens?: Record<string, string>;
   appearanceIconThemeId?: string;
   appearanceMarketplaceId?: string;
+  openVsxId?: string;
+  openVsxExtensionId?: string;
   agencyCatalogId?: string;
   marketplaceCatalogId?: string;
   marketplaceCatalogVersion?: string;

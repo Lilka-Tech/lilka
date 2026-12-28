@@ -43,6 +43,7 @@ import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/li
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
 import { BrowseMarketplaceCatalogInputSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema, MarketplaceCatalogEntriesSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
 import { LinePublicPreviewSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/agency-public-preview";
+import { InstallOpenVsxAppearanceInputSchema, InstallOpenVsxAppearanceOutputSchema, PreviewOpenVsxThemeInputSchema, PreviewOpenVsxThemeOutputSchema, SearchOpenVsxAppearancesInputSchema, SearchOpenVsxAppearancesOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/openvsx-appearance.schema";
 import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema, McpCatalogResponseSchema, McpExplorationPreviewResponseSchema, McpListResponseSchema, McpResponseSchema, QueryMcpByIdSchema, UpdateMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPageSchema, HistoryDeletionResponseSchema, ReassessHistoryDeletionResponseSchema, ReassessHistoryDeletionSchema, RequestHistoryDeletionSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
@@ -1563,6 +1564,18 @@ const appRouter = t.router({
     installGitPlugin: publicProcedure
       .input(InstallGitPluginInputSchema)
       .output(z.unknown())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchOpenVsxAppearances: publicProcedure
+      .input(SearchOpenVsxAppearancesInputSchema)
+      .output(SearchOpenVsxAppearancesOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewOpenVsxTheme: publicProcedure
+      .input(PreviewOpenVsxThemeInputSchema)
+      .output(PreviewOpenVsxThemeOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    installOpenVsxAppearance: publicProcedure
+      .input(InstallOpenVsxAppearanceInputSchema)
+      .output(InstallOpenVsxAppearanceOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   mcpRouter: t.router({

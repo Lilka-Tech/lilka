@@ -6,6 +6,7 @@ import type { Repository } from 'typeorm';
 import { z } from 'zod';
 import { MarketplaceCatalogService } from '@/server/lilka/marketplace-catalog/application/marketplace-catalog.service';
 import { FreeGitPublicationService } from '../application/free-git-publication.service';
+import { OpenVsxAppearanceService } from '../application/openvsx-appearance.service';
 import { LinePublicPreviewSchema, linePublicPreview } from '../domain/agency-public-preview';
 import {
   PublicationRepositoriesOutputSchema,
@@ -23,12 +24,24 @@ import {
   MarketplaceCatalogEntriesSchema,
 } from '../domain/marketplace-catalog.schema';
 import { MarketplaceInstallationEntity } from '../domain/marketplace-installation.entity';
+import {
+  type InstallOpenVsxAppearanceInput,
+  InstallOpenVsxAppearanceInputSchema,
+  InstallOpenVsxAppearanceOutputSchema,
+  type PreviewOpenVsxThemeInput,
+  PreviewOpenVsxThemeInputSchema,
+  PreviewOpenVsxThemeOutputSchema,
+  type SearchOpenVsxAppearancesInput,
+  SearchOpenVsxAppearancesInputSchema,
+  SearchOpenVsxAppearancesOutputSchema,
+} from '../domain/openvsx-appearance.schema';
 
 @Router()
 export class MarketplaceCatalogRouter {
   constructor(
     private readonly catalog: MarketplaceCatalogService,
     private readonly publication: FreeGitPublicationService,
+    private readonly openVsx: OpenVsxAppearanceService,
     @InjectRepository(MarketplaceInstallationEntity) private readonly installations: Repository<MarketplaceInstallationEntity>,
   ) {}
 
@@ -122,6 +135,21 @@ export class MarketplaceCatalogRouter {
   @Mutation({ input: InstallGitPluginInputSchema, output: z.unknown() })
   installGitPlugin(@Input() input: z.infer<typeof InstallGitPluginInputSchema>) {
     return this.catalog.installGitPlugin(input);
+  }
+
+  @Query({ input: SearchOpenVsxAppearancesInputSchema, output: SearchOpenVsxAppearancesOutputSchema })
+  searchOpenVsxAppearances(@Input() input: SearchOpenVsxAppearancesInput) {
+    return this.openVsx.search(input).catch(throwPublicationError);
+  }
+
+  @Query({ input: PreviewOpenVsxThemeInputSchema, output: PreviewOpenVsxThemeOutputSchema })
+  previewOpenVsxTheme(@Input() input: PreviewOpenVsxThemeInput) {
+    return this.openVsx.previewTheme(input).catch(throwPublicationError);
+  }
+
+  @Mutation({ input: InstallOpenVsxAppearanceInputSchema, output: InstallOpenVsxAppearanceOutputSchema })
+  installOpenVsxAppearance(@Input() input: InstallOpenVsxAppearanceInput) {
+    return this.openVsx.install(input).catch(throwPublicationError);
   }
 }
 

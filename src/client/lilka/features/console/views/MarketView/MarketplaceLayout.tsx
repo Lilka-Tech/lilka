@@ -33,9 +33,11 @@ import {
   filterMarketItemsBySearch,
   marketItemOrigin,
   marketplaceArtifactKey,
+  mergeOpenVsxAppearanceItems,
   sortMarketItems,
   toGitMarketplaceItems,
   toOfficialHookPackItems,
+  toOpenVsxAppearanceMarketItems,
 } from './marketView.mappers';
 import {
   beginLoginGatedPurchase,
@@ -108,6 +110,16 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
   const [quickFilter, setQuickFilter] = useState<MarketQuickFilter>('all');
   const [sort, setSort] = useState<MarketSortId>('recent');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed.length < 2) {
+      setDebouncedSearch(trimmed);
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedSearch(trimmed), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<MarketItem | null>(null);
@@ -210,6 +222,27 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     },
     { staleTime: 45_000 },
   );
+  const openVsxTypes: Array<'theme' | 'iconTheme'> = useMemo(
+    () => (category === 'theme' ? ['theme'] : category === 'iconTheme' ? ['iconTheme'] : ['theme', 'iconTheme']),
+    [category],
+  );
+  const openVsxEnabled =
+    debouncedSearch.length >= 2 &&
+    quickFilter !== 'official' &&
+    quickFilter !== 'installed' &&
+    (category === 'discover' || category === 'theme' || category === 'iconTheme');
+  const openVsxQuery = trpc.marketplaceCatalogRouter.searchOpenVsxAppearances.useQuery(
+    {
+      query: debouncedSearch,
+      types: openVsxTypes,
+      limit: 24,
+    },
+    {
+      enabled: openVsxEnabled,
+      staleTime: 60_000,
+      retry: false,
+    },
+  );
   const downloadPackage = trpc.marketplaceCatalogRouter.downloadMarketplacePackage.useMutation();
   const installGitPlugin = trpc.marketplaceCatalogRouter.installGitPlugin.useMutation();
   const installDotAgentsHook = trpc.hookConfigurationRouter.writeDotAgentsHook.useMutation();
@@ -265,6 +298,16 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     },
     onError: (error) => {
       setInstallError(error.message ?? uiText('console.failed.to.save.icons.locally.6f8dfd'));
+    },
+  });
+  const installOpenVsxAppearance = trpc.marketplaceCatalogRouter.installOpenVsxAppearance.useMutation({
+    onSuccess: () => {
+      invalidateLocalAppearance();
+      setInstallError(null);
+      setPreviewItem(null);
+    },
+    onError: (error) => {
+      setInstallError(error.message ?? uiText('console.failed.to.install.the.marketplace.item.538231'));
     },
   });
 
@@ -547,8 +590,13 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       };
     });
 
-    return [...officialHookPackItems, ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState), ...paidMapped];
-  }, [activeScope, catalogQuery.data, localInstallState, officialHookPackItems, paidItems]);
+    const baseItems = [...officialHookPackItems, ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState), ...paidMapped];
+    if (search.trim().length < 2 || !openVsxQuery.data?.items?.length) {
+      return baseItems;
+    }
+    const openVsxItems = toOpenVsxAppearanceMarketItems(openVsxQuery.data.items, localInstallState);
+    return mergeOpenVsxAppearanceItems(baseItems, openVsxItems);
+  }, [activeScope, catalogQuery.data, localInstallState, officialHookPackItems, openVsxQuery.data?.items, paidItems, search]);
 
   const items: MarketItem[] = useMemo(() => {
     const byCategory = filterMarketItemsByCategory(allCatalogItems, category, activeScope);
@@ -563,9 +611,34 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     return items[0]?.id ?? null;
   }, [items, selectedId]);
 
+  const baseSelectedItem = useMemo(() => items.find((candidate) => candidate.id === effectiveSelectedId) ?? null, [effectiveSelectedId, items]);
+  const openVsxPreviewTarget = useMemo(() => {
+    if (previewItem?.openVsxId && previewItem.type === 'theme' && !previewItem.themePreviewTokens) return previewItem;
+    if (baseSelectedItem?.openVsxId && baseSelectedItem.type === 'theme' && !baseSelectedItem.themePreviewTokens) return baseSelectedItem;
+    return null;
+  }, [baseSelectedItem, previewItem]);
+  const openVsxThemePreviewQuery = trpc.marketplaceCatalogRouter.previewOpenVsxTheme.useQuery(
+    {
+      id: openVsxPreviewTarget?.openVsxId ?? '',
+      version: openVsxPreviewTarget?.marketplaceCatalogVersion,
+    },
+    {
+      enabled: Boolean(openVsxPreviewTarget?.openVsxId),
+      staleTime: 5 * 60_000,
+      retry: false,
+    },
+  );
+
   const selectedItem = useMemo(() => {
-    const item = items.find((candidate) => candidate.id === effectiveSelectedId) ?? null;
-    if (!item?.paidListingVersionId || paidDetail?.listingId !== item.paidListingVersionId) return item;
+    const item = baseSelectedItem;
+    if (!item) return null;
+    if (item.openVsxId && item.type === 'theme' && !item.themePreviewTokens && openVsxThemePreviewQuery.data?.marketplaceId === item.openVsxId) {
+      return {
+        ...item,
+        themePreviewTokens: openVsxThemePreviewQuery.data.tokens,
+      };
+    }
+    if (!item.paidListingVersionId || paidDetail?.listingId !== item.paidListingVersionId) return item;
     return {
       ...item,
       description: String(paidDetail.row.support?.description ?? item.description),
@@ -578,7 +651,23 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         availableVersions: paidDetail.versions.map((version) => version.version),
       },
     };
-  }, [effectiveSelectedId, items, paidDetail]);
+  }, [baseSelectedItem, openVsxThemePreviewQuery.data, paidDetail]);
+
+  const effectivePreviewItem = useMemo(() => {
+    if (!previewItem) return null;
+    if (
+      previewItem.openVsxId &&
+      previewItem.type === 'theme' &&
+      !previewItem.themePreviewTokens &&
+      openVsxThemePreviewQuery.data?.marketplaceId === previewItem.openVsxId
+    ) {
+      return {
+        ...previewItem,
+        themePreviewTokens: openVsxThemePreviewQuery.data.tokens,
+      };
+    }
+    return previewItem;
+  }, [openVsxThemePreviewQuery.data, previewItem]);
 
   useEffect(() => {
     const item = items.find((candidate) => candidate.id === effectiveSelectedId);
@@ -619,12 +708,16 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         ]
       : []),
     ...(paidSourceState === 'degraded' ? [uiText('console.the.paid.catalog.is.unavailable.public.items.remain.available.517af7')] : []),
+    ...(openVsxEnabled && (openVsxQuery.isError || openVsxQuery.data?.degraded)
+      ? ['Open VSX search is temporarily unavailable; Lilka catalog items remain available.']
+      : []),
     ...(revocationSourceState === 'degraded' ? [uiText('console.could.not.refresh.revocations.check.the.status.before.using.127ec3')] : []),
   ];
   const reloadCatalog = () => {
     setPaidSourceState('loading');
     setPaidReloadKey((value) => value + 1);
     void catalogQuery.refetch();
+    if (openVsxEnabled) void openVsxQuery.refetch();
   };
 
   // --- Sidebar grouped navigation (zero counts omitted) ---
@@ -707,6 +800,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         }),
       installCatalogSkill: (input) => installCatalogSkill.mutateAsync(input),
       downloadPackage: (input) => downloadPackage.mutateAsync(input),
+      installOpenVsxAppearance: (input) => installOpenVsxAppearance.mutateAsync(input),
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
       installDotAgentsHook: (input) => installDotAgentsHook.mutateAsync(input),
       installHookBundle: (input) => installHookBundle.mutateAsync(input),
@@ -719,6 +813,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     })
       .then(async (result) => {
         if (
+          !marketItem.openVsxId &&
           !marketItem.officialPackSlug &&
           !marketItem.officialHookPackSlug &&
           marketItem.marketplaceCatalogId &&
@@ -883,6 +978,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     installingItemId !== null ||
     saveAppearanceTheme.isPending ||
     saveAppearanceIcon.isPending ||
+    installOpenVsxAppearance.isPending ||
     saveRemoteSkill.isPending ||
     installCatalogSkill.isPending ||
     installOfficialPack.isPending ||
@@ -952,6 +1048,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
               quickFilter={quickFilter}
               isLoading={isLoading}
               isPaidLoading={paidSourceState === 'loading'}
+              isOpenVsxLoading={openVsxEnabled && openVsxQuery.isFetching}
               hasError={hasBlockingLoadError}
               search={search}
               onSelect={(id) => {
@@ -991,9 +1088,9 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
 
         {/* Dialogs */}
         {publishOpen && <MarketplacePublishDialog onClose={() => setPublishOpen(false)} onPublished={() => undefined} />}
-        {previewItem && (
+        {effectivePreviewItem && (
           <MarketplacePreviewDialog
-            item={previewItem}
+            item={effectivePreviewItem}
             isInstalling={isInstalling}
             installError={installError}
             onClose={() => {
@@ -1162,6 +1259,7 @@ export interface MarketplaceExplorerProps {
   quickFilter?: MarketQuickFilter;
   isLoading: boolean;
   isPaidLoading?: boolean;
+  isOpenVsxLoading?: boolean;
   hasError: boolean;
   search: string;
   onSelect: (id: string) => void;
@@ -1179,6 +1277,7 @@ export function MarketplaceExplorer({
   quickFilter = 'all',
   isLoading,
   isPaidLoading = false,
+  isOpenVsxLoading = false,
   hasError,
   search,
   onSelect,
@@ -1196,6 +1295,14 @@ export function MarketplaceExplorer({
         <div className={styles.catalogNoticeRow}>
           <InlineStatus icon="Refresh" compact role="status">
             {uiText('console.refreshing.paid.catalog.cac47d')}
+          </InlineStatus>
+        </div>
+      )}
+
+      {isOpenVsxLoading && (
+        <div className={styles.catalogNoticeRow}>
+          <InlineStatus icon="Refresh" compact role="status">
+            Open VSX…
           </InlineStatus>
         </div>
       )}
@@ -1268,7 +1375,7 @@ export function MarketplaceExplorer({
                     <span className={styles.catalogItemMetaSep} aria-hidden="true">
                       ·
                     </span>
-                    <span>{originLabel}</span>
+                    <span>{item.openVsxId ? 'Open VSX' : originLabel}</span>
                   </span>
                 </span>
               </button>

@@ -182,7 +182,7 @@ export function MarketplaceDetailPanel({
               <div className={styles.inspectorMetaLine}>
                 <span>{kindLabel(item.type)}</span>
                 <span aria-hidden="true">·</span>
-                <span>{originLabel}</span>
+                <span>{item.openVsxId ? 'Open VSX' : originLabel}</span>
                 {item.active ? (
                   <>
                     <span aria-hidden="true">·</span>

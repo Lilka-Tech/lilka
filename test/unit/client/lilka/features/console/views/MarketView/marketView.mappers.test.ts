@@ -6,9 +6,11 @@ import {
   filterMarketItemsBySearch,
   filterMarketItemsByTab,
   marketplaceArtifactKey,
+  mergeOpenVsxAppearanceItems,
   sortMarketItems,
   toGitMarketplaceItems,
   toOfficialHookPackItems,
+  toOpenVsxAppearanceMarketItems,
 } from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
 
 describe('marketView mappers', () => {
@@ -494,5 +496,82 @@ describe('scope-aware installed filtering, quick filters, and name sort', () => 
     expect(filterMarketItemsByQuickFilter(items, 'installed').map((i) => i.id)).toEqual(['1']);
     expect(sortMarketItems(items, 'name').map((i) => i.title)).toEqual(['Alpha', 'Zeta']);
     expect(sortMarketItems(items, 'recent').map((i) => i.title)).toEqual(['Zeta', 'Alpha']);
+  });
+});
+
+describe('Open VSX appearance merging and multi-token search', () => {
+  it('merges Open VSX themes and icon themes while deduplicating curated Lilka catalog entries', () => {
+    const local = {
+      installedSkillRefs: new Set<string>(),
+      installedThemeMarketplaceIds: new Set(['open-vsx.enkia.tokyo-night']),
+      installedIconMarketplaceIds: new Set<string>(),
+      activeThemeMarketplaceId: 'open-vsx.enkia.tokyo-night',
+      activeIconMarketplaceId: null,
+      removalTargets: new Map([
+        ['theme:open-vsx.enkia.tokyo-night', { kind: 'theme' as const, id: 'local-tokyo', marketplaceId: 'open-vsx.enkia.tokyo-night' }],
+      ]),
+    };
+
+    const lilkaItems = toGitMarketplaceItems(
+      [
+        {
+          id: 'dracula',
+          name: 'Dracula',
+          description: 'Curated Dracula theme',
+          type: 'theme',
+          version: '1.0.0',
+          downloads: 100,
+          tags: ['theme'],
+          publishedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      local,
+    );
+
+    const openVsxItems = toOpenVsxAppearanceMarketItems(
+      [
+        {
+          id: 'open-vsx.dracula-theme.theme-dracula',
+          extensionId: 'dracula-theme.theme-dracula',
+          type: 'theme',
+          name: 'Dracula',
+          description: 'Duplicate Dracula from Open VSX',
+          version: '2.25.0',
+          publisher: 'dracula-theme',
+          downloads: 5000,
+          publishedAt: '2026-01-02T00:00:00Z',
+          tags: ['open-vsx', 'vscode', 'theme'],
+          iconUrl: null,
+        },
+        {
+          id: 'open-vsx.enkia.tokyo-night',
+          extensionId: 'enkia.tokyo-night',
+          type: 'theme',
+          name: 'Tokyo Night',
+          description: 'Downtown Tokyo theme',
+          version: '1.1.2',
+          publisher: 'enkia',
+          downloads: 190000,
+          publishedAt: '2026-02-06T00:00:00Z',
+          tags: ['open-vsx', 'vscode', 'theme'],
+          iconUrl: null,
+        },
+      ],
+      local,
+    );
+
+    const merged = mergeOpenVsxAppearanceItems(lilkaItems, openVsxItems);
+    expect(merged.map((entry) => entry.title)).toEqual(['Dracula', 'Tokyo Night']);
+    expect(merged[0]?.openVsxId).toBeUndefined();
+    expect(merged[1]).toMatchObject({
+      openVsxId: 'open-vsx.enkia.tokyo-night',
+      sourceLabel: 'Open VSX',
+      installed: true,
+      active: true,
+      removalTarget: { kind: 'theme', id: 'local-tokyo', marketplaceId: 'open-vsx.enkia.tokyo-night' },
+    });
+
+    expect(filterMarketItemsBySearch(merged, 'tokyo theme').map((entry) => entry.title)).toEqual(['Tokyo Night']);
+    expect(filterMarketItemsBySearch(merged, 'enkia.tokyo-night').map((entry) => entry.title)).toEqual(['Tokyo Night']);
   });
 });

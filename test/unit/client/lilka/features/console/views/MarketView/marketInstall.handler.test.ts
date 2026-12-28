@@ -298,3 +298,47 @@ it('installs official hook packs into global or project scope with optional agen
   });
   expect(recorded[1]).toEqual({ packSlug: 'claude-code', scope: 'project', projectId: 'proj-42', agentName: 'coder' });
 });
+
+it('installs Open VSX themes and icon themes directly via the local server adapter', async () => {
+  const installed: Array<Record<string, unknown>> = [];
+  const { dispatch } = createDispatch({
+    installOpenVsxAppearance: async (input) => {
+      installed.push(input);
+      return { id: `saved-${input.type}` };
+    },
+  });
+
+  await dispatchMarketInstall(
+    marketItem({
+      type: 'theme',
+      openVsxId: 'open-vsx.enkia.tokyo-night',
+      marketplaceCatalogId: 'open-vsx.enkia.tokyo-night',
+      marketplaceCatalogVersion: '1.1.2',
+    }),
+    dispatch,
+  );
+  await dispatchMarketInstall(
+    marketItem({
+      type: 'iconTheme',
+      openVsxId: 'open-vsx.PKief.material-icon-theme',
+      marketplaceCatalogId: 'open-vsx.PKief.material-icon-theme',
+      marketplaceCatalogVersion: '5.41.0',
+    }),
+    dispatch,
+  );
+  await dispatchMarketInstall(
+    marketItem({
+      type: 'theme',
+      openVsxId: 'open-vsx.enkia.tokyo-night',
+      marketplaceCatalogId: 'open-vsx.enkia.tokyo-night',
+      marketplaceCatalogVersion: '1.1.2',
+      active: true,
+    }),
+    dispatch,
+  );
+
+  expect(installed).toEqual([
+    { id: 'open-vsx.enkia.tokyo-night', type: 'theme', version: '1.1.2', activate: true },
+    { id: 'open-vsx.PKief.material-icon-theme', type: 'iconTheme', version: '5.41.0', activate: true },
+  ]);
+});

@@ -249,6 +249,96 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
   });
 }
 
+export type OpenVsxAppearanceCatalogEntry = {
+  id: string;
+  extensionId: string;
+  type: 'theme' | 'iconTheme';
+  name: string;
+  description: string;
+  version: string;
+  publisher: string;
+  downloads: number;
+  publishedAt: string;
+  tags: string[];
+  iconUrl: string | null;
+};
+
+export function toOpenVsxAppearanceMarketItems(entries: readonly OpenVsxAppearanceCatalogEntry[], local: LocalInstallState): MarketItem[] {
+  return entries.map((entry) => {
+    const records = [...(local.installedArtifacts ?? [])].filter((value) => value.startsWith(`public:${entry.id}@`));
+    const hasRecord = records.length > 0;
+    const sameVersion = records.some((value) => value.startsWith(`public:${entry.id}@${entry.version}#`));
+    const appearanceInstalled = entry.type === 'theme' ? local.installedThemeMarketplaceIds.has(entry.id) : local.installedIconMarketplaceIds.has(entry.id);
+    const appearanceActive = entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : local.activeIconMarketplaceId === entry.id;
+    const installed = hasRecord ? sameVersion : appearanceInstalled;
+
+    return {
+      id: `open-vsx:${entry.type}:${entry.id}@${entry.version}`,
+      sellerId: entry.publisher,
+      sellerName: entry.publisher,
+      sellerAvatarUrl: entry.iconUrl,
+      type: entry.type,
+      title: entry.name,
+      description: entry.description,
+      tags: entry.tags.slice(0, 10),
+      price: 0,
+      currency: 'usd',
+      status: 'published',
+      downloadCount: entry.downloads,
+      createdAt: entry.publishedAt,
+      publishedAt: entry.publishedAt,
+      marketplaceCatalogId: entry.id,
+      marketplaceCatalogVersion: entry.version,
+      appearanceMarketplaceId: entry.id,
+      openVsxId: entry.id,
+      openVsxExtensionId: entry.extensionId,
+      origin: 'community',
+      sourceLabel: 'Open VSX',
+      themePreviewTokens: entry.type === 'theme' ? local.themePreviewTokens?.get(entry.id) : undefined,
+      installed,
+      removalTarget: local.removalTargets?.get(`${entry.type}:${entry.id}`),
+      active: appearanceActive && (!hasRecord || sameVersion),
+      installable: true,
+      versionChangeAvailable: hasRecord && !sameVersion,
+    };
+  });
+}
+
+function normalizeAppearanceTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function mergeOpenVsxAppearanceItems(primaryItems: readonly MarketItem[], openVsxItems: readonly MarketItem[]): MarketItem[] {
+  if (openVsxItems.length === 0) return [...primaryItems];
+  const seenMarketplaceIds = new Set<string>();
+  const seenTitles = new Set<string>();
+
+  for (const item of primaryItems) {
+    if (item.type !== 'theme' && item.type !== 'iconTheme') continue;
+    if (item.appearanceMarketplaceId) {
+      seenMarketplaceIds.add(`${item.type}:${item.appearanceMarketplaceId.toLowerCase()}`);
+    }
+    const normalizedTitle = normalizeAppearanceTitle(item.title);
+    if (normalizedTitle) {
+      seenTitles.add(`${item.type}:${normalizedTitle}`);
+    }
+  }
+
+  const merged = [...primaryItems];
+  for (const item of openVsxItems) {
+    const idKey = item.appearanceMarketplaceId ? `${item.type}:${item.appearanceMarketplaceId.toLowerCase()}` : null;
+    const titleKey = `${item.type}:${normalizeAppearanceTitle(item.title)}`;
+    if ((idKey && seenMarketplaceIds.has(idKey)) || seenTitles.has(titleKey)) continue;
+    if (idKey) seenMarketplaceIds.add(idKey);
+    seenTitles.add(titleKey);
+    merged.push(item);
+  }
+  return merged;
+}
+
 export type OfficialHookPackCatalogEntry = {
   slug: string;
   name: string;
@@ -354,26 +444,37 @@ export function buildMarketItems(input: BuildMarketItemsInput): MarketItem[] {
 
 export function filterMarketItemsBySearch(items: MarketItem[], search: string): MarketItem[] {
   const query = search.trim().toLowerCase();
-  return query
-    ? items.filter(
-        (item) =>
-          item.title.toLowerCase().includes(query) ||
-          item.description.toLowerCase().includes(query) ||
-          item.tags.some((tag) => tag.toLowerCase().includes(query)) ||
-          item.officialPackSlug?.toLowerCase().includes(query) ||
-          item.officialHookPackSlug?.toLowerCase().includes(query) ||
-          item.officialTools?.some(
-            (tool) => tool.name.toLowerCase().includes(query) || tool.slug.toLowerCase().includes(query) || tool.description.toLowerCase().includes(query),
-          ) ||
-          item.officialHooks?.some(
-            (hook) =>
-              hook.name.toLowerCase().includes(query) ||
-              hook.slug.toLowerCase().includes(query) ||
-              hook.event.toLowerCase().includes(query) ||
-              hook.description.toLowerCase().includes(query),
-          ),
-      )
-    : items;
+  if (!query) return items;
+  const tokens = query.split(/\s+/).filter(Boolean);
+
+  return items.filter((item) => {
+    const directMatch =
+      item.title.toLowerCase().includes(query) ||
+      item.description.toLowerCase().includes(query) ||
+      item.tags.some((tag) => tag.toLowerCase().includes(query)) ||
+      item.sellerName?.toLowerCase().includes(query) ||
+      item.openVsxExtensionId?.toLowerCase().includes(query) ||
+      item.marketplaceCatalogId?.toLowerCase().includes(query) ||
+      item.officialPackSlug?.toLowerCase().includes(query) ||
+      item.officialHookPackSlug?.toLowerCase().includes(query) ||
+      item.officialTools?.some(
+        (tool) => tool.name.toLowerCase().includes(query) || tool.slug.toLowerCase().includes(query) || tool.description.toLowerCase().includes(query),
+      ) ||
+      item.officialHooks?.some(
+        (hook) =>
+          hook.name.toLowerCase().includes(query) ||
+          hook.slug.toLowerCase().includes(query) ||
+          hook.event.toLowerCase().includes(query) ||
+          hook.description.toLowerCase().includes(query),
+      );
+    if (directMatch) return true;
+    if (tokens.length <= 1) return false;
+
+    const haystack = [item.title, item.description, item.sellerName ?? '', item.openVsxExtensionId ?? '', item.marketplaceCatalogId ?? '', ...item.tags]
+      .join(' ')
+      .toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
 }
 
 export function filterMarketItemsByTab(items: MarketItem[], filter: MarketFilterId): MarketItem[] {
