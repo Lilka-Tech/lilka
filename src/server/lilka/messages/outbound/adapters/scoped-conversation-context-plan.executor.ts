@@ -28,9 +28,22 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       signal: input.signal,
     };
     try {
+      const initialSections: Record<'instructions' | 'memory' | 'knowledge' | 'files', string[]> = {
+        instructions: [],
+        memory: [],
+        knowledge: [],
+        files: [],
+      };
+      const sessionStartBuffered =
+        typeof this.sink.drainSessionStartContext === 'function'
+          ? this.sink.drainSessionStartContext({ runId: event.runId, conversationId: event.conversationId })
+          : [];
+      for (const entry of sessionStartBuffered) {
+        initialSections[entry.section].push(entry.content);
+      }
       const state = await this.sink.execute(event, {
         context: {
-          sections: { instructions: [], memory: [], knowledge: [], files: [] },
+          sections: initialSections,
           query: input.prompt,
           cwd: input.cwd,
           conversationId: input.conversationId,

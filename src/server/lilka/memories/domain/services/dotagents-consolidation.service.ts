@@ -41,10 +41,9 @@ export interface ConsolidationResult {
 const AXIOM_PATTERN = /\[AXI-(\d+)\]/g;
 
 /**
- * Applies the DotAgents fact lifecycle: checkpointed triage of `memories/facts`
- * into BEHAVIOR (agents.md), SKILL (skills/) or DOMAIN (memories/domains), with
- * chronicle rollup and safe pruning. Classification is injected so the runtime
- * can wire an LLM task without embedding model calls in the file pipeline.
+ * Applies the DotAgents fact lifecycle: checkpointed triage of `facts/*.md`
+ * into BRIEF (`memories/brief.md`, keeping user `agents.md` untouched), SKILL (`skills/`),
+ * DOMAIN (`memories/domains/`), and safe retention pruning of consolidated facts.
  */
 @Injectable()
 export class DotAgentsConsolidationService {
@@ -52,7 +51,7 @@ export class DotAgentsConsolidationService {
 
   async consolidate(scopeRoot: string, classify: FactClassifier, policy: MemoryPolicyConfig): Promise<ConsolidationResult> {
     await migrateDotAgentsPluralDirs(scopeRoot);
-    const factsRoot = join(scopeRoot, DOTAGENTS_LAYOUT.memoryFactsDir);
+    const factsRoot = join(scopeRoot, DOTAGENTS_LAYOUT.factsDir);
     const files = (await readdir(factsRoot).catch(() => [])).filter((file) => file.endsWith('.md')).sort();
     const result: ConsolidationResult = { processed: 0, discarded: 0, behavior: 0, skill: 0, domain: 0, pending: 0, checkpoint: null };
     for (const file of files) {
@@ -81,7 +80,6 @@ export class DotAgentsConsolidationService {
           await writeFile(path, withConsolidatedUntil(current, lastProcessed), 'utf8');
         });
         result.checkpoint = lastProcessed;
-        await this.rollupChronicle(scopeRoot, file, lastProcessed, policy);
         if (policy.retention.auto_prune_consolidated) await this.prune(path, lastProcessed);
       }
     }
@@ -92,12 +90,14 @@ export class DotAgentsConsolidationService {
     const content = (decision.content ?? fact.text).trim();
     if (decision.classification === 'discard') return;
     if (decision.classification === 'behavior') {
-      await this.appendUnique(join(scopeRoot, 'agents.md'), content, decision.replaces, '## Learned rules');
+      await this.appendUnique(join(scopeRoot, DOTAGENTS_LAYOUT.memoryBriefFile), content, decision.replaces, '## Diretrizes Aprendidas');
       return;
     }
     if (decision.classification === 'skill') {
       const slug = toDotAgentsSlug(decision.target ?? content, 64, 'learned-skill');
-      const path = join(scopeRoot, 'skills', slug, 'SKILL.md');
+      const skillDir = join(scopeRoot, 'skills', slug);
+      await Promise.all([mkdir(join(skillDir, 'scenarios'), { recursive: true }), mkdir(join(skillDir, 'scripts'), { recursive: true })]);
+      const path = join(skillDir, 'SKILL.md');
       const existing = await readFile(path, 'utf8').catch(() => null);
       if (existing === null) {
         await writeFile(path, `---\nname: ${slug}\ndescription: ${content.replace(/\n/g, ' ')}\n---\n\n# ${slug}\n\n- ${content}\n`, 'utf8');
@@ -148,28 +148,13 @@ export class DotAgentsConsolidationService {
     return max + 1;
   }
 
-  private async rollupChronicle(scopeRoot: string, file: string, checkpoint: string, policy: MemoryPolicyConfig): Promise<void> {
-    const facts = parseFactLines(await readFile(join(scopeRoot, DOTAGENTS_LAYOUT.memoryFactsDir, file), 'utf8').catch(() => '')).filter(
-      (fact) => fact.time <= checkpoint,
-    );
-    if (facts.length === 0) return;
-    const period = chroniclePeriod(checkpoint, policy.retention.chronicle_period, file);
-    const path = join(scopeRoot, DOTAGENTS_LAYOUT.memoryChroniclesDir, `${period}.md`);
-    const source = await readFile(path, 'utf8').catch(() => `# ${period}\n`);
-    const existing = new Set(source.split(/\r?\n/));
-    const lines = facts.map((fact) => `- [${fact.time}] ${fact.text}`).filter((line) => !existing.has(line));
-    if (lines.length === 0) return;
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, `${source.replace(/\s*$/, '')}\n${lines.join('\n')}\n`, 'utf8');
-  }
-
   private async prune(path: string, checkpoint: string): Promise<void> {
     await this.mutex.runExclusive(path, async () => {
       const source = await readFile(path, 'utf8').catch(() => '');
       const kept = source
         .split(/\r?\n/)
         .filter((line) => {
-          const match = /^\[(\d{2}:\d{2}:\d{2})\]/.exec(line.trim());
+          const match = /^(?:-\s*)?\[(\d{2}:\d{2}:\d{2})\]/.exec(line.trim());
           return !match || match[1] > checkpoint;
         })
         .join('\n');

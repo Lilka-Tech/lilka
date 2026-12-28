@@ -523,11 +523,18 @@ function hasForbiddenActiveKey(value: unknown, depth = 0): boolean {
 function buildBridgeBlockedResult(beforeState: Record<string, unknown> | undefined): Record<string, unknown> | null {
   if (!beforeState?.toolBlocked || typeof beforeState.toolBlocked !== 'object') return null;
   const blocked = beforeState.toolBlocked as { reason?: string; hookRef?: string };
+  const entries = Array.isArray(beforeState.dotAgentsAppendedContext)
+    ? (beforeState.dotAgentsAppendedContext as Array<{ section?: string; content?: string }>).filter(
+        (entry): entry is { section?: string; content: string } => typeof entry?.content === 'string' && entry.content.trim().length > 0,
+      )
+    : [];
+  const injectedMemoryContext = entries.length > 0 ? entries.map((entry) => entry.content.trim()).join('\n\n') : undefined;
   return {
     success: false,
     code: 'HOOK_BLOCKED',
     error: blocked.reason ?? 'Tool execution blocked by lifecycle hook',
     ...(blocked.hookRef ? { hookRef: blocked.hookRef } : {}),
+    ...(injectedMemoryContext ? { injectedMemoryContext } : {}),
   };
 }
 

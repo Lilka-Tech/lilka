@@ -2005,6 +2005,8 @@ export const en: Record<string, Message> = {
   'hooks.event.session_start.help': 'When a root session starts — seed run metadata before work begins.',
   'hooks.event.session_end': 'Session end',
   'hooks.event.session_end.help': 'When a root session ends — patch run metadata or dispatch a follow-up reaction.',
+  'hooks.event.session_reset': 'Session reset',
+  'hooks.event.session_reset.help': 'When a session context is reset or truncated — clear cached reads and ephemeral session state.',
   'hooks.event.run_cancel': 'Run cancelled',
   'hooks.event.run_cancel.help': 'When a run is cancelled — observe the cancellation. No effects are applied.',
   // Subagent lifecycle (run with a parent run).

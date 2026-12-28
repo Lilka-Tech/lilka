@@ -9,6 +9,7 @@ export const DOTAGENTS_HOOK_PACK_BRAND = 'dotagents.hook-pack.v1' as const;
 export const DOTAGENTS_HOOK_EVENTS = [
   'session_start',
   'session_end',
+  'session_reset',
   'run_cancel',
   'subagent_start',
   'subagent_stop',
@@ -97,8 +98,10 @@ export interface DotAgentsHistoryPruneResult {
 
 export interface DotAgentsHookEventMap {
   session_start: {
-    payload: DotAgentsBaseHookEvent<'session_start'>;
-    result: DotAgentsMetadataHookReturn | void;
+    payload: DotAgentsBaseHookEvent<'session_start'> & {
+      readonly cwd?: string;
+    };
+    result: (DotAgentsContextHookReturn & DotAgentsMetadataHookReturn) | void;
   };
   session_end: {
     payload: DotAgentsBaseHookEvent<'session_end'> & {
@@ -109,6 +112,12 @@ export interface DotAgentsHookEventMap {
       readonly toolEvents?: readonly { readonly toolName: string; readonly summary: string }[];
     };
     result: (DotAgentsMetadataHookReturn & { readonly dispatchReaction?: DotAgentsReactionDispatch }) | void;
+  };
+  session_reset: {
+    payload: DotAgentsBaseHookEvent<'session_reset'> & {
+      readonly reason?: string;
+    };
+    result: void;
   };
   run_cancel: {
     payload: DotAgentsBaseHookEvent<'run_cancel'>;

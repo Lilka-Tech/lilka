@@ -167,28 +167,6 @@ function mergeDirectorySync(fromDir: string, toDir: string): void {
   }
 }
 
-async function hasDotAgentsMemoryLayout(memoryDir: string): Promise<boolean> {
-  const briefStat = await lstat(join(memoryDir, 'BRIEF.md')).catch(() => null);
-  if (briefStat?.isFile()) return true;
-  const workHistoryStat = await lstat(join(memoryDir, 'work', 'history.md')).catch(() => null);
-  if (workHistoryStat?.isFile()) return true;
-  const factEntries = await readdir(join(memoryDir, 'facts'), { withFileTypes: true }).catch(() => null);
-  if (factEntries?.some((entry) => entry.isFile() && entry.name.endsWith('.txt'))) return true;
-  return false;
-}
-
-function hasDotAgentsMemoryLayoutSync(memoryDir: string): boolean {
-  try {
-    if (lstatSync(join(memoryDir, 'BRIEF.md')).isFile()) return true;
-  } catch {}
-  try {
-    if (lstatSync(join(memoryDir, 'work', 'history.md')).isFile()) return true;
-  } catch {}
-  const entries = readDirEntriesSync(join(memoryDir, 'facts'));
-  if (entries?.some((entry) => entry.isFile() && entry.name.endsWith('.txt'))) return true;
-  return false;
-}
-
 function isPlainDirectory(stat: { isSymbolicLink(): boolean; isDirectory(): boolean } | null | undefined): boolean {
   return Boolean(stat && !stat.isSymbolicLink() && stat.isDirectory());
 }
@@ -206,7 +184,6 @@ async function migrateSinglePluralDir(root: string, legacyName: string, targetNa
   const targetPath = join(root, targetName);
   const legacyStat = await lstat(legacyPath).catch(() => null);
   if (!isPlainDirectory(legacyStat)) return null;
-  if (legacyName === 'memory' && (await hasDotAgentsMemoryLayout(legacyPath))) return null;
 
   const targetStat = await lstat(targetPath).catch(() => null);
   if (!targetStat) {
@@ -252,7 +229,6 @@ function migrateSinglePluralDirSync(canonical: string, legacyName: string, targe
   const legacyPath = join(canonical, legacyName);
   const targetPath = join(canonical, targetName);
   if (!isPlainDirectory(safeLstatSync(legacyPath))) return null;
-  if (legacyName === 'memory' && hasDotAgentsMemoryLayoutSync(legacyPath)) return null;
 
   const targetStat = safeLstatSync(targetPath);
   if (!targetStat) {

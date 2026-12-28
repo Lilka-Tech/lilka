@@ -431,7 +431,7 @@ async function collectMarkdownAndTextCorpus(root: string): Promise<string[]> {
 async function buildDeduplicationCorpus(scopes: readonly ResolvedMemoryScope[]): Promise<string> {
   const parts: string[] = [];
   for (const scope of scopes) {
-    for (const filePath of [join(scope.agentsRoot, 'agents.md'), join(scope.memoryRoot, 'BRIEF.md')]) {
+    for (const filePath of [scope.agentsMdPath, scope.briefPath]) {
       const raw = await readFile(filePath, 'utf8').catch(() => '');
       if (raw.trim()) parts.push(raw);
     }

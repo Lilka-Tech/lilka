@@ -356,7 +356,9 @@ function readTurnDetailsFromState(state: Record<string, unknown>): TurnDetailsSn
 }
 
 function isInternalHookExecutionBypassed(): boolean {
-  return process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1';
+  if (process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1') return true;
+  const als = (globalThis as Record<symbol, { getStore?: () => unknown } | undefined>)[Symbol.for('lilka.hooks.dotagents.internalExecutionAls')];
+  return als?.getStore?.() === true;
 }
 
 function buildTurnDetailsSnapshot(

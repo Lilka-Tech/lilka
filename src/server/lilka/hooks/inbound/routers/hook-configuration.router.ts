@@ -73,7 +73,7 @@ export class HookConfigurationRouter {
   })
   async listScopedMemoryHooks(@Ctx() ctx: DesktopAuthenticatedContext) {
     requireActor(ctx);
-    const events: DotAgentsMemoryHookEvent[] = ['SessionStart', 'PreToolUse', 'Compact', 'Stop'];
+    const events: DotAgentsMemoryHookEvent[] = ['SessionStart', 'PreToolUse', 'PreCompact', 'Compact', 'SessionReset', 'Stop'];
     const entries: z.infer<typeof ScopedMemoryHooksListSchema>['hooks'] = [];
 
     const appendFromRoot = async (root: string, scope: 'subproject' | 'project' | 'user', projectId: string | null, subprojectPath: string | null) => {

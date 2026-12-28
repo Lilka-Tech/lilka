@@ -172,12 +172,12 @@ export class MemoryRouter {
   async readMemoryTree(@Input() input: DotAgentsMemoryScopeTargetInput) {
     const root = await this.memoryScopeRoot(input);
     await this.dotAgentsFiles.ensureLayout(root);
-    const history = await readFile(join(root, DOTAGENTS_LAYOUT.memoryWorkHistoryFile), 'utf8').catch(() => '');
+    const workOverview = await readFile(join(root, DOTAGENTS_LAYOUT.memoryWorkOverviewFile), 'utf8').catch(() => '');
     return {
       root,
       facts: await this.dotAgentsFiles.listFactFiles(root),
       domains: await this.dotAgentsFiles.listDomains(root),
-      workHistoryBytes: Buffer.byteLength(history, 'utf8'),
+      workHistoryBytes: Buffer.byteLength(workOverview, 'utf8'),
     };
   }
 

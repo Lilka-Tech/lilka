@@ -48,6 +48,7 @@ export const MemoryConsolidationConfigSchema = z
 export const MemoryRetentionConfigSchema = z
   .object({
     auto_prune_consolidated: z.boolean().default(true),
+    retention_days: z.number().int().min(0).max(3650).default(7),
     chronicle_period: z.enum(['daily', 'weekly', 'monthly']).default('weekly'),
   })
   .passthrough();
@@ -80,14 +81,16 @@ export function serializeMemoryPolicyConfig(config: MemoryPolicyConfig): string 
 // ---------------------------------------------------------------------------
 
 /** Declarative lifecycle names used by the DotAgents memory hooks contract. */
-export const DotAgentsMemoryHookEventSchema = z.enum(['SessionStart', 'PreToolUse', 'Compact', 'Stop']);
+export const DotAgentsMemoryHookEventSchema = z.enum(['SessionStart', 'PreToolUse', 'PreCompact', 'Compact', 'SessionReset', 'Stop']);
 export type DotAgentsMemoryHookEvent = z.infer<typeof DotAgentsMemoryHookEventSchema>;
 
 /** Maps the portable lifecycle names to Lilka's internal hook events. */
 export const DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES: Record<DotAgentsMemoryHookEvent, string> = {
   SessionStart: 'session_start',
   PreToolUse: 'tool_calling_before',
+  PreCompact: 'context_compression_before',
   Compact: 'context_compression_after',
+  SessionReset: 'session_reset',
   Stop: 'agent_message_after',
 };
 
@@ -157,23 +160,23 @@ export function mergeMemoryHooksFiles(files: DotAgentsMemoryHooksFile[]): DotAge
 // Consolidation checkpoint
 // ---------------------------------------------------------------------------
 
-const CONSOLIDATED_UNTIL_PATTERN = /<!--\s*dotagents:consolidated-until:\s*(\d{2}:\d{2}:\d{2})\s*-->/;
+const CONSOLIDATED_UNTIL_PATTERN = /<!--\s*(?:dotagents:)?consolidated-until:\s*(\d{2}:\d{2}:\d{2})\s*-->/;
 
 export function parseConsolidatedUntil(source: string): string | null {
   return CONSOLIDATED_UNTIL_PATTERN.exec(source)?.[1] ?? null;
 }
 
 export function withConsolidatedUntil(source: string, time: string): string {
-  const marker = `<!-- dotagents:consolidated-until: ${time} -->`;
+  const marker = `<!-- consolidated-until: ${time} -->`;
   if (CONSOLIDATED_UNTIL_PATTERN.test(source)) return source.replace(CONSOLIDATED_UNTIL_PATTERN, marker);
   return `${source.replace(/\s*$/, '')}\n${marker}\n`;
 }
 
 // ---------------------------------------------------------------------------
-// Fact lines: `[HH:MM:SS] fact`
+// Fact lines: `- [HH:MM:SS] fact` or `[HH:MM:SS] fact`
 // ---------------------------------------------------------------------------
 
-const FACT_LINE_PATTERN = /^\[(\d{2}:\d{2}:\d{2})\]\s+(.+)$/;
+const FACT_LINE_PATTERN = /^(?:-\s*)?\[(\d{2}:\d{2}:\d{2})\]\s+(.+)$/;
 
 export interface ParsedFactLine {
   time: string;

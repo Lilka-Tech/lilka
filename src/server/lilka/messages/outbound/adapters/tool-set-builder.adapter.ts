@@ -922,11 +922,14 @@ function rewrapLifecycleToolInput(name: string, raw: unknown, patched: unknown):
 function buildBlockedHookResult(beforeState: Record<string, unknown>): Record<string, unknown> | null {
   if (!beforeState.toolBlocked || typeof beforeState.toolBlocked !== 'object') return null;
   const blocked = beforeState.toolBlocked as { reason?: string; hookRef?: string };
+  const injectedEntries = collectInjectedContextEntries([beforeState]);
+  const injectedMemoryContext = injectedEntries.length > 0 ? injectedEntries.join('\n\n') : undefined;
   return {
     success: false,
     code: 'HOOK_BLOCKED',
     error: blocked.reason ?? 'Tool execution blocked by lifecycle hook',
     ...(blocked.hookRef ? { hookRef: blocked.hookRef } : {}),
+    ...(injectedMemoryContext ? { injectedMemoryContext } : {}),
   };
 }
 

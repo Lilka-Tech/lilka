@@ -137,7 +137,7 @@ export const HOOK_PACK_TOOL_SPECS: readonly HookPackToolSpec[] = [
   {
     slug: 'import_memory',
     description:
-      'On-demand action that imports external agent memories (CLAUDE.md, AGENTS.md, .cursor/rules/*.mdc, GEMINI.md, etc.) into .agents/agents.md, .agents/memory/BRIEF.md, and .agents/memory/work/.',
+      'On-demand action that imports external agent memories (CLAUDE.md, AGENTS.md, .cursor/rules/*.mdc, GEMINI.md, etc.) into .agents/memories/brief.md and .agents/memories/work/.',
     parameters: {
       type: 'object',
       properties: {

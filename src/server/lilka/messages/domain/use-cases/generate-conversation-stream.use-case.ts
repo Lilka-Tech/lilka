@@ -528,6 +528,25 @@ export class GenerateConversationStreamUseCase {
         if (editAnchor.conversationId === conversationId) {
           const superseded = await this.messagesRepository.deleteConversationMessagesFrom(editAnchor);
           this.logger.info(`Edit truncation superseded ${superseded} message(s) from ${input.editFromMessageId} in ${conversationId}`);
+          if (superseded > 0 && this.stableLifecycle) {
+            await this.stableLifecycle
+              .execute(
+                {
+                  boundary: 'context',
+                  operationKind: 'reset',
+                  operationId: `session-reset:${conversationId}:${input.editFromMessageId}`,
+                  runId: input.generationRunId,
+                  planRevision: 0,
+                  projectId: input.projectId ?? undefined,
+                  agentId: agent.id,
+                  agentName: agent.name,
+                  conversationId,
+                  trigger: input.lifecycleTrigger ?? 'conversation',
+                },
+                async () => undefined,
+              )
+              .catch(() => undefined);
+          }
         }
       } catch (error) {
         this.logger.warn(

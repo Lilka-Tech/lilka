@@ -6035,6 +6035,8 @@ export const es: Record<string, Message> = {
   'hooks.event.session_start.help': 'Cuando arranca una sesión raíz — inicializa los metadatos del run antes de que empiece el trabajo.',
   'hooks.event.session_end': 'Fin de sesión',
   'hooks.event.session_end.help': 'Cuando termina una sesión raíz — actualiza los metadatos del run o dispara una reacción de seguimiento.',
+  'hooks.event.session_reset': 'Reinicio de sesión',
+  'hooks.event.session_reset.help': 'Cuando se reinicia o trunca el contexto de la sesión — limpia la caché de lecturas y el estado efímero de la sesión.',
   'hooks.event.run_cancel': 'Run cancelado',
   'hooks.event.run_cancel.help': 'Cuando se cancela un run — observa la cancelación. No se aplican efectos.',
   // Ciclo de vida del subagente (run con run padre).

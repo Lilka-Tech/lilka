@@ -29,8 +29,8 @@ export async function runImportMemoryScript(argv: string[]): Promise<number> {
         `Destino: ${report.targetAgentsRoot}`,
         `Arquivos lidos: ${report.importedFiles.length}`,
         `agents.md atualizado: ${report.updatedAgentsMd ? 'sim' : 'não'}`,
-        `BRIEF.md atualizado: ${report.updatedBriefMd ? 'sim' : 'não'}`,
-        `Memórias gravadas em work/: ${report.workFiles.length}`,
+        `memories/brief.md atualizado: ${report.updatedBriefMd ? 'sim' : 'não'}`,
+        `Memórias gravadas em memories/work/: ${report.workFiles.length}`,
         `Duplicatas ignoradas: ${report.skippedDuplicates}`,
       ].join('\n')}\n`,
     );

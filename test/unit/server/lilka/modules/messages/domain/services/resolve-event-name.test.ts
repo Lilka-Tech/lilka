@@ -29,6 +29,7 @@ describe('resolveEventName', () => {
     // Context compression → context_compression_*
     ['context.before compression', { boundary: 'context', phase: 'before', ctx: { operationKind: 'compression' }, expected: 'context_compression_before' }],
     ['context.after compression', { boundary: 'context', phase: 'after', ctx: { operationKind: 'compression' }, expected: 'context_compression_after' }],
+    ['context.before reset', { boundary: 'context', phase: 'before', ctx: { operationKind: 'reset' }, expected: 'session_reset' }],
     // Tool → tool_calling_*
     ['tool.before', { boundary: 'tool', phase: 'before', expected: 'tool_calling_before' }],
     ['tool.after', { boundary: 'tool', phase: 'after', expected: 'tool_calling_after' }],
@@ -42,11 +43,12 @@ describe('resolveEventName', () => {
     });
   }
 
-  it('covers all 15 catalog events across the mapping', () => {
+  it('covers all 16 catalog events across the mapping', () => {
     const produced = new Set(cases.map(([, c]) => c.expected).filter((event): event is HookEventName => event !== null));
     const catalog: HookEventName[] = [
       'session_start',
       'session_end',
+      'session_reset',
       'run_cancel',
       'subagent_start',
       'subagent_stop',
@@ -62,7 +64,7 @@ describe('resolveEventName', () => {
       'tool_calling_error',
     ];
     for (const event of catalog) expect(produced.has(event)).toBe(true);
-    expect(produced.size).toBe(15);
+    expect(produced.size).toBe(16);
   });
 
   describe('returns null for unmapped combinations', () => {

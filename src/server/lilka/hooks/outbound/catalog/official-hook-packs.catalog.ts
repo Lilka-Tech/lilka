@@ -19,6 +19,8 @@ export interface OfficialHookPackDefinition {
   readonly tags: readonly string[];
   readonly publishedAt: string;
   readonly helpers?: Readonly<Record<string, string>>;
+  readonly retiredHelpers?: readonly string[];
+  readonly retiredHooks?: readonly string[];
   readonly hooks: readonly OfficialHookPackHookSpec[];
 }
 

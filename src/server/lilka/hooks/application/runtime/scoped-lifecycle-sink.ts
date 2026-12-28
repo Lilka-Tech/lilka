@@ -23,6 +23,9 @@ type Scope = { user: string; project: string; agent: string };
 type Captured = { definitions: HookPlanDefinition[]; scope: Scope };
 const NO_OWNER = '00000000-0000-0000-0000-000000000000';
 const MAX_CAPTURED_RUN_SCOPES = 256;
+const MAX_SESSION_START_CONTEXT_BUFFERS = 256;
+
+type BufferedContextEntry = { section: 'instructions' | 'memory' | 'knowledge' | 'files'; content: string };
 
 /**
  * A lifecycle event as seen by the sink. The emit-path ({@link StableAgentLifecycle})
@@ -38,6 +41,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   private readonly resolver = new EffectiveHookPlanResolver();
   private readonly runtime = new HookRuntimeCoordinator();
   private readonly captured = new Map<string, Captured>();
+  private readonly pendingSessionStartContext = new Map<string, BufferedContextEntry[]>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -66,6 +70,39 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     await this.execute(event, {});
   }
 
+  drainSessionStartContext(input: { runId?: string; conversationId?: string }): BufferedContextEntry[] {
+    const drained: BufferedContextEntry[] = [];
+    const seen = new Set<string>();
+    const keys = [...(input.runId ? [`run:${input.runId}`] : []), ...(input.conversationId ? [`conv:${input.conversationId}`] : [])];
+    for (const key of keys) {
+      const entries = this.pendingSessionStartContext.get(key);
+      if (!entries) continue;
+      this.pendingSessionStartContext.delete(key);
+      for (const entry of entries) {
+        const dedupKey = `${entry.section}\0${entry.content}`;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+        drained.push(entry);
+      }
+    }
+    return drained;
+  }
+
+  private bufferSessionStartContext(event: SinkLifecycleEvent, runId: string, state: Record<string, unknown>): void {
+    const appended = readBufferedAppendedContext(state);
+    if (appended.length === 0) return;
+    const keys = [`run:${runId}`, ...(event.conversationId ? [`conv:${event.conversationId}`] : [])];
+    for (const key of keys) {
+      const existing = this.pendingSessionStartContext.get(key) ?? [];
+      this.pendingSessionStartContext.delete(key);
+      this.pendingSessionStartContext.set(key, [...existing, ...appended]);
+      if (this.pendingSessionStartContext.size > MAX_SESSION_START_CONTEXT_BUFFERS) {
+        const oldest = this.pendingSessionStartContext.keys().next().value;
+        if (oldest !== undefined) this.pendingSessionStartContext.delete(oldest);
+      }
+    }
+  }
+
   async execute(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
     try {
       return await this.executeCaptured(event, initialState);
@@ -76,7 +113,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   private async executeCaptured(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1') return initialState;
+    if (isInternalHookContextActive()) return initialState;
     const runId = event.runId ?? event.operationId;
     if ((event.trigger ?? 'conversation') === 'conversation' && !event.parentRunId) {
       if (event.boundary === 'run' && event.phase === 'before') this.idleReviews?.activity(runId, true);
@@ -177,6 +214,9 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
         buildHostCapabilities: this.buildHostCapabilities ? (capabilities) => this.buildHostCapabilities!(capabilities, resolvedEvent) : undefined,
       });
       state = tsOutcome.state;
+      if (eventName === 'session_start') {
+        this.bufferSessionStartContext(resolvedEvent, runId, state);
+      }
       if (this.onEvent && tsOutcome.traces.length > 0) {
         for (let idx = 0; idx < tsOutcome.traces.length; idx += 1) {
           const trace = tsOutcome.traces[idx]!;
@@ -358,6 +398,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     const terminal = eventName === 'session_end' || eventName === 'subagent_stop' || eventName === 'run_cancel' || eventName === 'turn_interrupt';
     if (!terminal) return;
     this.runDiagnostics?.clear(runId);
+    this.pendingSessionStartContext.delete(`run:${runId}`);
     for (const key of this.captured.keys()) if (key.startsWith(`${runId}:`)) this.captured.delete(key);
   }
 
@@ -371,6 +412,12 @@ function numberOrZero(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+function isInternalHookContextActive(): boolean {
+  if (process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1') return true;
+  const als = (globalThis as Record<symbol, { getStore?: () => unknown } | undefined>)[Symbol.for('lilka.hooks.dotagents.internalExecutionAls')];
+  return als?.getStore?.() === true;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -380,6 +427,24 @@ function readMemorySections(state: Record<string, unknown>): string[] {
   const sections = ctx && isRecord(ctx.sections) ? ctx.sections : null;
   const list = sections?.memory;
   return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function readBufferedAppendedContext(state: Record<string, unknown>): BufferedContextEntry[] {
+  if (!Array.isArray(state.dotAgentsAppendedContext)) return [];
+  const entries: BufferedContextEntry[] = [];
+  for (const item of state.dotAgentsAppendedContext) {
+    if (!isRecord(item)) continue;
+    const section = item.section;
+    const content = item.content;
+    if (
+      (section === 'instructions' || section === 'memory' || section === 'knowledge' || section === 'files') &&
+      typeof content === 'string' &&
+      content.trim().length > 0
+    ) {
+      entries.push({ section, content });
+    }
+  }
+  return entries;
 }
 
 function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookPlanResolver['resolve']>): HookRuntimeEvent {

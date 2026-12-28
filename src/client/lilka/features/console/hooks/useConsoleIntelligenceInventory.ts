@@ -77,6 +77,9 @@ export function mapEventToHookTrigger(event: string): ConsoleHookTrigger {
     case 'tool_calling_error':
       return 'PreToolUse';
     case 'Compact':
+    case 'PreCompact':
+    case 'SessionReset':
+    case 'session_reset':
     case 'context_compression_before':
     case 'context_compression_after':
     case 'context_limit_reached':

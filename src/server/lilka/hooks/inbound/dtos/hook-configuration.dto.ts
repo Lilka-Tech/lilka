@@ -355,7 +355,7 @@ export const SaveAgentDotAgentsBindingsInputSchema = z.object({
 
 export const ScopedMemoryHookEntrySchema = z.object({
   id: z.string(),
-  event: z.enum(['SessionStart', 'PreToolUse', 'Compact', 'Stop']),
+  event: z.enum(['SessionStart', 'PreToolUse', 'PreCompact', 'Compact', 'SessionReset', 'Stop']),
   action: z.string(),
   enabled: z.boolean(),
   async: z.boolean(),

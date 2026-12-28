@@ -49,6 +49,7 @@ export const HOOK_EVENTS: readonly HookEventDescriptor[] = [
   // Session (root run) lifecycle.
   descriptor('session_start', 'session', AGENT_AGENCY_SCRIPT),
   descriptor('session_end', 'session', AGENT_AGENCY_SCRIPT),
+  descriptor('session_reset', 'session', AGENT_AGENCY_SCRIPT),
   descriptor('run_cancel', 'session', NONE),
   // Subagent (run with parentRunId) lifecycle.
   descriptor('subagent_start', 'subagent', NONE),

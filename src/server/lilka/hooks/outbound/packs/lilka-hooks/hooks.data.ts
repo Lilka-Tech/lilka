@@ -3,11 +3,14 @@ import { LILKA_HOOKS_FRONTMATTER_HELPER, LILKA_HOOKS_SCOPES_HELPER, LILKA_HOOKS_
 import { LILKA_HOOKS_EVALS_HELPER } from './helpers-evals.data';
 import {
   LILKA_HOOKS_CONSOLIDATION_HELPER,
+  LILKA_HOOKS_CONTEXT_HELPER,
   LILKA_HOOKS_FACTS_HELPER,
   LILKA_HOOKS_IMPORT_MEMORY_HELPER,
-  LILKA_HOOKS_WORK_HISTORY_HELPER,
+  LILKA_HOOKS_WORK_MEMORY_HELPER,
 } from './helpers-memory.data';
+import { LILKA_HOOKS_PROMPTS_HELPER } from './helpers-prompts.data';
 import { LILKA_HOOKS_PRUNING_HELPER } from './helpers-pruning.data';
+import { LILKA_HOOKS_SKILLS_HELPER } from './helpers-skills.data';
 
 export const LILKA_HOOKS_PACK_SLUG = 'lilka-hooks' as const;
 
@@ -16,40 +19,45 @@ export const LILKA_HOOKS_HELPERS: Readonly<Record<string, string>> = {
   '_frontmatter.ts': LILKA_HOOKS_FRONTMATTER_HELPER,
   '_search.ts': LILKA_HOOKS_SEARCH_HELPER,
   '_session-cache.ts': LILKA_HOOKS_SESSION_CACHE_HELPER,
+  '_prompts.ts': LILKA_HOOKS_PROMPTS_HELPER,
+  '_skills.ts': LILKA_HOOKS_SKILLS_HELPER,
   '_facts.ts': LILKA_HOOKS_FACTS_HELPER,
-  '_work-history.ts': LILKA_HOOKS_WORK_HISTORY_HELPER,
+  '_work-memory.ts': LILKA_HOOKS_WORK_MEMORY_HELPER,
   '_consolidation.ts': LILKA_HOOKS_CONSOLIDATION_HELPER,
+  '_context-injection.ts': LILKA_HOOKS_CONTEXT_HELPER,
   '_import-memory.ts': LILKA_HOOKS_IMPORT_MEMORY_HELPER,
   '_pruning.ts': LILKA_HOOKS_PRUNING_HELPER,
   '_evals.ts': LILKA_HOOKS_EVALS_HELPER,
 };
 
-const SESSION_CONTEXT_INJECTION_SOURCE = `import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { defineHook } from '@dotagents/sdk';
-import { collectActiveSkillCatalog } from './_consolidation';
-import { matchesAnyTrigger, parseFrontmatter } from './_frontmatter';
-import { getScopeMemoryRoots, getSessionKey, isInternalExecution, resolveMemoryScopes } from './_scopes';
-import { hasReadInSession, markReadInSession } from './_session-cache';
-
-const PRECEDENCE_HEADER = [
-  '## Scope Precedence (.agents)',
-  '- Technical, architecture, domain, and codebase rules: Subproject > Project > User.',
-  '- Personal style and communication: User (~/.agents/agents.md) takes precedence unless overridden by explicit repository conventions.',
-].join('\\n');
-
-async function readFirstMemoryFile(roots: readonly string[], relParts: readonly string[]): Promise<{ path: string; content: string } | null> {
-  for (const root of roots) {
-    const candidate = join(root, ...relParts);
-    const content = await readFile(candidate, 'utf8').catch(() => null);
-    if (content && content.trim()) return { path: candidate, content };
-  }
-  return null;
-}
+const SESSION_CONTEXT_INJECTION_SOURCE = `import { defineHook } from '@dotagents/sdk';
+import { injectSessionBaselineContext } from './_context-injection';
+import { isInternalExecution, resolveMemoryScopes } from './_scopes';
 
 export default defineHook({
   name: 'session_context_injection',
-  description: 'Injects agents.md with scope precedence, BRIEF.md, domains/overview.md, active skills catalog, and prompt-matched triggers at session start.',
+  description: 'Injeta agents.md (Subprojeto > Projeto > Usuário), memories/brief.md, memories/domains/overview.md, memories/work/overview.md e catálogo de skills no SessionStart.',
+  event: 'session_start',
+  tags: ['memory', 'dotagents', 'session'],
+  order: 5,
+  onFailure: 'continue',
+  async run(event, ctx) {
+    if (isInternalExecution()) return;
+    const scopes = await resolveMemoryScopes(ctx, event.cwd ?? null);
+    const appendContext = await injectSessionBaselineContext(ctx, scopes, { ensureLayout: true });
+    if (appendContext.length === 0) return;
+    return { appendContext };
+  },
+});
+`;
+
+const TURN_CONTEXT_REINJECT_SOURCE = `import { defineHook } from '@dotagents/sdk';
+import { injectSessionBaselineContext } from './_context-injection';
+import { isInternalExecution, resolveMemoryScopes } from './_scopes';
+
+export default defineHook({
+  name: 'turn_context_reinject',
+  description: 'Reinjeta baseline de contexto após Compact/PreCompact/SessionReset (cache-miss) e injeta domínios/skills casados por triggers no prompt.',
   event: 'user_message_before',
   tags: ['memory', 'dotagents'],
   order: 5,
@@ -57,114 +65,10 @@ export default defineHook({
   async run(event, ctx) {
     if (isInternalExecution()) return;
     const scopes = await resolveMemoryScopes(ctx, event.cwd ?? null);
-    const sessionKey = getSessionKey(ctx);
-    const instructionsParts: string[] = [];
-    const memoryParts: string[] = [];
-
-    const headerKey = 'header:precedence';
-    if (!hasReadInSession(sessionKey, headerKey)) {
-      instructionsParts.push(PRECEDENCE_HEADER);
-      markReadInSession(sessionKey, headerKey);
-    }
-
-    for (const scope of scopes) {
-      const memoryRoots = getScopeMemoryRoots(scope);
-      const agentsPath = join(scope.agentsRoot, 'agents.md');
-      if (!hasReadInSession(sessionKey, agentsPath)) {
-        const agentsContent = await readFile(agentsPath, 'utf8').catch(() => null);
-        if (agentsContent && agentsContent.trim()) {
-          instructionsParts.push(\`### agents.md (\${scope.label})\\n\${agentsContent.trim()}\`);
-          markReadInSession(sessionKey, agentsPath);
-        }
-      }
-
-      const briefKey = \`brief:\${scope.agentsRoot}\`;
-      if (!hasReadInSession(sessionKey, briefKey)) {
-        const briefFile = await readFirstMemoryFile(memoryRoots, ['BRIEF.md']);
-        if (briefFile) {
-          memoryParts.push(\`### BRIEF.md (\${scope.label})\\n\${briefFile.content.trim()}\`);
-          markReadInSession(sessionKey, briefKey);
-        }
-      }
-
-      const overviewKey = \`domains-overview:\${scope.agentsRoot}\`;
-      if (!hasReadInSession(sessionKey, overviewKey)) {
-        const overviewFile = await readFirstMemoryFile(memoryRoots, ['domains', 'overview.md']);
-        if (overviewFile) {
-          const parsed = parseFrontmatter(overviewFile.content);
-          if (parsed.body) {
-            memoryParts.push(\`### domains/overview.md (\${scope.label})\\n\${parsed.body}\`);
-            markReadInSession(sessionKey, overviewKey);
-          }
-        }
-      }
-    }
-
-    const catalogKey = 'catalog:skills';
-    if (!hasReadInSession(sessionKey, catalogKey)) {
-      const skills = await collectActiveSkillCatalog(scopes);
-      if (skills.length > 0) {
-        instructionsParts.push([
-          '### Active Skills Catalog',
-          ...skills.map((skill) => \`- **\${skill.name}** (\${skill.scope}): \${skill.description}\`),
-        ].join('\\n'));
-        markReadInSession(sessionKey, catalogKey);
-      }
-    }
-
-    if (event.prompt && event.prompt.trim()) {
-      for (const scope of scopes) {
-        const seenDomainEntries = new Set<string>();
-        for (const memoryRoot of getScopeMemoryRoots(scope)) {
-          const domainsRoot = join(memoryRoot, 'domains');
-          const entityEntries = await readdir(domainsRoot, { withFileTypes: true }).catch(() => []);
-          for (const entity of entityEntries.sort((a, b) => a.name.localeCompare(b.name))) {
-            if (!entity.isDirectory() || entity.name.startsWith('.')) continue;
-            const entityDir = join(domainsRoot, entity.name);
-            const mdFiles = (await readdir(entityDir).catch(() => [])).filter((name) => name.endsWith('.md')).sort();
-            for (const mdFile of mdFiles) {
-              const dedupKey = \`\${entity.name}/\${mdFile}\`;
-              if (seenDomainEntries.has(dedupKey)) continue;
-              const fullPath = join(entityDir, mdFile);
-              if (hasReadInSession(sessionKey, fullPath)) {
-                seenDomainEntries.add(dedupKey);
-                continue;
-              }
-              const raw = await readFile(fullPath, 'utf8').catch(() => null);
-              if (!raw) continue;
-              seenDomainEntries.add(dedupKey);
-              const parsed = parseFrontmatter(raw);
-              if (matchesAnyTrigger(parsed.triggers, event.prompt) && parsed.body) {
-                memoryParts.push(\`### Domain \${entity.name}/\${mdFile} (\${scope.label})\\n\${parsed.body}\`);
-                markReadInSession(sessionKey, fullPath);
-              }
-            }
-          }
-        }
-
-        const skillEntries = await readdir(scope.skillsRoot, { withFileTypes: true }).catch(() => []);
-        for (const entry of skillEntries.sort((a, b) => a.name.localeCompare(b.name))) {
-          if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-          const skillPath = join(scope.skillsRoot, entry.name, 'SKILL.md');
-          if (hasReadInSession(sessionKey, skillPath)) continue;
-          const raw = await readFile(skillPath, 'utf8').catch(() => null);
-          if (!raw) continue;
-          const parsed = parseFrontmatter(raw);
-          if (matchesAnyTrigger(parsed.triggers, event.prompt) && parsed.body) {
-            memoryParts.push(\`### Skill \${entry.name} (\${scope.label})\\n\${parsed.body}\`);
-            markReadInSession(sessionKey, skillPath);
-          }
-        }
-      }
-    }
-
-    const appendContext: Array<{ section: 'instructions' | 'memory'; content: string }> = [];
-    if (instructionsParts.length > 0) {
-      appendContext.push({ section: 'instructions', content: instructionsParts.join('\\n\\n') });
-    }
-    if (memoryParts.length > 0) {
-      appendContext.push({ section: 'memory', content: memoryParts.join('\\n\\n') });
-    }
+    const appendContext = await injectSessionBaselineContext(ctx, scopes, {
+      prompt: event.prompt,
+      ensureLayout: true,
+    });
     if (appendContext.length === 0) return;
     return { appendContext };
   },
@@ -175,10 +79,28 @@ const PRE_TOOL_MEMORY_GUARD_SOURCE = `import { readdir, readFile } from 'node:fs
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { defineHook } from '@dotagents/sdk';
 import { matchesAnyGlob, matchesAnyTrigger, parseFrontmatter } from './_frontmatter';
-import { getScopeMemoryRoots, getSessionKey, isInternalExecution, readEffectiveMemoryConfig, resolveMemoryScopes, type ResolvedMemoryScope } from './_scopes';
+import { ensureScopeGitignore, getSessionKey, isInternalExecution, resolveMemoryScopes, type ResolvedMemoryScope } from './_scopes';
 import { hasReadInSession, markReadInSession } from './_session-cache';
+import { inspectSkillEnvDrift } from './_skills';
 
-const CODE_EDIT_TOOLS = new Set(['edit_file', 'write_file', 'multi_edit', 'file_write', 'file_replace_text', 'file_edit_range', 'file_delete']);
+const MUTATING_OR_EXEC_TOOLS = new Set([
+  'edit_file',
+  'write_file',
+  'multi_edit',
+  'file_write',
+  'file_replace_text',
+  'file_edit_range',
+  'file_delete',
+  'ast_edit',
+  'run_shell',
+  'run_command',
+  'shell_exec',
+  'bash',
+  'execute_skill_script',
+  'run_skill_script',
+  'execute_skill_catalog_script',
+]);
+
 const PATH_KEYS = ['path', 'file_path', 'filePath', 'target', 'file', 'directory'];
 
 function extractTargetPath(toolInput: Record<string, unknown> | undefined): string | null {
@@ -210,33 +132,9 @@ function buildPathCandidates(targetPath: string | null, scope: ResolvedMemorySco
   return [...candidates];
 }
 
-async function hasFilledWorkDemand(scopes: readonly ResolvedMemoryScope[]): Promise<boolean> {
-  const required = ['investigation.md', 'direction.md', 'tasks.md'];
-  for (const scope of scopes) {
-    if (scope.scope === 'user') continue;
-    for (const memoryRoot of getScopeMemoryRoots(scope)) {
-      const workRoot = join(memoryRoot, 'work');
-      const entries = await readdir(workRoot, { withFileTypes: true }).catch(() => []);
-      for (const entry of entries) {
-        if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-        const demandDir = join(workRoot, entry.name);
-        const checks = await Promise.all(
-          required.map((name) =>
-            readFile(join(demandDir, name), 'utf8')
-              .then((content) => content.trim().length > 0)
-              .catch(() => false),
-          ),
-        );
-        if (checks.every(Boolean)) return true;
-      }
-    }
-  }
-  return false;
-}
-
 export default defineHook({
   name: 'pre_tool_memory_guard',
-  description: 'Matches domain and skill globs/triggers in Subproject > Project > User order and enforces optional work/{slug}/ artifacts.',
+  description: 'Faz match de globs/triggers com cache de sessão (bloqueia e injeta se não lido em mutação/execução; injeta em leitura) e valida drift .env.example vs .env em scripts de skills.',
   event: 'tool_calling_before',
   tags: ['memory', 'dotagents', 'guardrail'],
   order: 5,
@@ -245,64 +143,57 @@ export default defineHook({
     if (isInternalExecution()) return;
     const targetPath = extractTargetPath(event.toolInput);
     const scopes = await resolveMemoryScopes(ctx, targetPath);
-    const config = await readEffectiveMemoryConfig(scopes);
+    const warnings: string[] = [];
 
-    if (CODE_EDIT_TOOLS.has(event.toolName) && config.enforceWorkArtifacts) {
-      const normalizedTarget = targetPath ? targetPath.replaceAll('\\\\', '/') : '';
-      const isWorkArtifactWrite = Boolean(
-        normalizedTarget && (normalizedTarget.includes('.agents/memories/work/') || normalizedTarget.includes('.agents/memory/work/')),
-      );
-      if (!isWorkArtifactWrite) {
-        const filled = await hasFilledWorkDemand(scopes);
-        if (!filled) {
-          return {
-            block: {
-              reason:
-                'Work artifact enforcement is active: populate investigation.md, direction.md, and tasks.md under .agents/memories/work/{slug}/ before editing code.',
-            },
-          };
-        }
+    const envDrift = await inspectSkillEnvDrift(scopes, event.toolName, event.toolInput);
+    if (envDrift) {
+      if (envDrift.gitignoreMissing) {
+        const matchedScope = scopes.find((s) => s.label === envDrift.scopeLabel);
+        if (matchedScope) await ensureScopeGitignore(matchedScope.agentsRoot);
+        warnings.push(\`Skill \${envDrift.skillName}: .env protegido automaticamente em .gitignore.\`);
+      }
+      if (envDrift.envFileMissing || envDrift.missingInEnv.length > 0) {
+        const missingList = envDrift.missingInEnv.join(', ');
+        return {
+          block: {
+            reason: \`Skill "\${envDrift.skillName}" (.env drift): preencha as variáveis ausentes em \${envDrift.envPath} conforme \${envDrift.envExamplePath}: \${missingList}.\`,
+          },
+        };
+      }
+      if (envDrift.extraInEnv.length > 0) {
+        warnings.push(\`Skill \${envDrift.skillName}: variáveis extras em .env não declaradas em .env.example: \${envDrift.extraInEnv.join(', ')}.\`);
       }
     }
 
     const sessionKey = getSessionKey(ctx);
     const haystack = JSON.stringify(event.toolInput ?? {});
-    const injected: string[] = [];
+    const unreadInjections: string[] = [];
+    const unreadLabels: string[] = [];
 
     for (const scope of scopes) {
       const candidates = buildPathCandidates(targetPath, scope, ctx.workspace.projectRoot);
-      const seenDomainFiles = new Set<string>();
+      const entityEntries = await readdir(scope.domainsRoot, { withFileTypes: true }).catch(() => []);
 
-      for (const memoryRoot of getScopeMemoryRoots(scope)) {
-        const domainsRoot = join(memoryRoot, 'domains');
-        const entityEntries = await readdir(domainsRoot, { withFileTypes: true }).catch(() => []);
+      for (const entity of entityEntries.sort((a, b) => a.name.localeCompare(b.name))) {
+        if (!entity.isDirectory() || entity.name.startsWith('.')) continue;
+        const entityDir = join(scope.domainsRoot, entity.name);
+        const files = (await readdir(entityDir).catch(() => [])).filter((name) => name.endsWith('.md')).sort();
+        const orderedFiles = [
+          ...files.filter((name) => name === 'overview.md'),
+          ...files.filter((name) => name !== 'overview.md'),
+        ];
 
-        for (const entity of entityEntries.sort((a, b) => a.name.localeCompare(b.name))) {
-          if (!entity.isDirectory() || entity.name.startsWith('.')) continue;
-          const entityDir = join(domainsRoot, entity.name);
-          const files = (await readdir(entityDir).catch(() => [])).filter((name) => name.endsWith('.md')).sort();
-          const orderedFiles = [
-            ...files.filter((name) => name === 'overview.md'),
-            ...files.filter((name) => name !== 'overview.md'),
-          ];
-
-          for (const fileName of orderedFiles) {
-            const dedupKey = \`\${entity.name}/\${fileName}\`;
-            if (seenDomainFiles.has(dedupKey)) continue;
-            const fullPath = join(entityDir, fileName);
-            if (hasReadInSession(sessionKey, fullPath)) {
-              seenDomainFiles.add(dedupKey);
-              continue;
-            }
-            const raw = await readFile(fullPath, 'utf8').catch(() => null);
-            if (!raw) continue;
-            seenDomainFiles.add(dedupKey);
-            const parsed = parseFrontmatter(raw);
-            const matched = matchesAnyGlob(parsed.globs, candidates) || matchesAnyTrigger(parsed.triggers, haystack);
-            if (!matched || !parsed.body) continue;
-            injected.push(\`### Domain \${entity.name}/\${fileName} (\${scope.label})\\n\${parsed.body}\`);
-            markReadInSession(sessionKey, fullPath);
-          }
+        for (const fileName of orderedFiles) {
+          const fullPath = join(entityDir, fileName);
+          if (hasReadInSession(sessionKey, fullPath)) continue;
+          const raw = await readFile(fullPath, 'utf8').catch(() => null);
+          if (!raw) continue;
+          const parsed = parseFrontmatter(raw);
+          const matched = matchesAnyGlob(parsed.globs, candidates) || matchesAnyTrigger(parsed.triggers, haystack);
+          if (!matched || !parsed.body) continue;
+          unreadInjections.push(\`### Domain \${entity.name}/\${fileName} (\${scope.label})\\n\${parsed.body}\`);
+          unreadLabels.push(\`memories/domains/\${entity.name}/\${fileName}\`);
+          markReadInSession(sessionKey, fullPath);
         }
       }
 
@@ -316,15 +207,48 @@ export default defineHook({
         const parsed = parseFrontmatter(raw);
         const matched = matchesAnyGlob(parsed.globs, candidates) || matchesAnyTrigger(parsed.triggers, haystack);
         if (!matched || !parsed.body) continue;
-        injected.push(\`### Skill \${entry.name} (\${scope.label})\\n\${parsed.body}\`);
+        unreadInjections.push(\`### Skill \${entry.name} (\${scope.label})\\n\${parsed.body}\`);
+        unreadLabels.push(\`skills/\${entry.name}/SKILL.md\`);
         markReadInSession(sessionKey, skillPath);
       }
     }
 
-    if (injected.length === 0) return;
+    const combinedMemoryParts = [
+      ...unreadInjections,
+      ...(warnings.length > 0 ? [\`### Skill Environment Warnings\\n- \${warnings.join('\\n- ')}\`] : []),
+    ];
+
+    if (unreadInjections.length > 0 && MUTATING_OR_EXEC_TOOLS.has(event.toolName)) {
+      return {
+        appendContext: [{ section: 'memory', content: combinedMemoryParts.join('\\n\\n') }],
+        block: {
+          reason: \`Contexto obrigatório ainda não lido nesta sessão (\${unreadLabels.join(', ')}). As regras e axiomas foram injetados em injectedMemoryContext — revise-os e repita a chamada.\`,
+        },
+      };
+    }
+
+    if (combinedMemoryParts.length === 0) return;
     return {
-      appendContext: [{ section: 'memory', content: injected.join('\\n\\n') }],
+      appendContext: [{ section: 'memory', content: combinedMemoryParts.join('\\n\\n') }],
     };
+  },
+});
+`;
+
+const PRE_COMPACT_RESET_CACHE_SOURCE = `import { defineHook } from '@dotagents/sdk';
+import { getSessionKey, isInternalExecution } from './_scopes';
+import { clearSessionReadCache } from './_session-cache';
+
+export default defineHook({
+  name: 'pre_compact_reset_cache',
+  description: 'Limpa o cache de leituras da sessão no PreCompact para forçar reinjeção defensiva.',
+  event: 'context_compression_before',
+  tags: ['memory', 'dotagents', 'compact'],
+  order: 0,
+  onFailure: 'continue',
+  async run(_event, ctx) {
+    if (isInternalExecution()) return;
+    clearSessionReadCache(getSessionKey(ctx));
   },
 });
 `;
@@ -335,7 +259,7 @@ import { clearSessionReadCache } from './_session-cache';
 
 export default defineHook({
   name: 'compact_reset_cache',
-  description: 'Limpa o cache de leituras da sessão após compactação de contexto para forçar nova injeção defensiva.',
+  description: 'Limpa o cache de leituras da sessão após Compact para forçar nova injeção defensiva.',
   event: 'context_compression_after',
   tags: ['memory', 'dotagents', 'compact'],
   order: 0,
@@ -347,18 +271,38 @@ export default defineHook({
 });
 `;
 
-const EXTRACT_FACTS_SOURCE = `import { defineHook } from '@dotagents/sdk';
-import { appendDeduplicatedFacts, extractDeterministicFacts, extractModelFacts } from './_facts';
-import { isInternalExecution, resolveMemoryScopes } from './_scopes';
+const SESSION_RESET_CACHE_SOURCE = `import { defineHook } from '@dotagents/sdk';
+import { getSessionKey, isInternalExecution } from './_scopes';
+import { clearSessionReadCache } from './_session-cache';
 
 export default defineHook({
-  name: 'extract_facts',
-  description: 'Extrai fatos novos de forma esparsa em background, deduplica contra memória e skills e roteia para facts/*.txt.',
+  name: 'session_reset_cache',
+  description: 'Limpa o cache de leituras da sessão em SessionReset (truncamento ou reinício da conversa).',
+  event: 'session_reset',
+  tags: ['memory', 'dotagents', 'session'],
+  order: 0,
+  onFailure: 'continue',
+  async run(_event, ctx) {
+    if (isInternalExecution()) return;
+    clearSessionReadCache(getSessionKey(ctx));
+  },
+});
+`;
+
+const STOP_MEMORY_PIPELINE_SOURCE = `import { defineHook } from '@dotagents/sdk';
+import { consolidateScopeFacts, evaluateConsolidationTrigger } from './_consolidation';
+import { appendDeduplicatedFacts, extractDeterministicFacts, extractModelFacts } from './_facts';
+import { isInternalExecution, readEffectiveMemoryConfig, resolveMemoryScopes, withInternalContext } from './_scopes';
+import { updateSessionWorkMemory } from './_work-memory';
+
+export default defineHook({
+  name: 'stop_memory_pipeline',
+  description: 'Stop não-bloqueante: executa Extrator em background com flag anti-recursão (append atômico em facts/), atualiza memories/work/overview.md + memories/work/{sessao}.md e avalia gatilho do Consolidador.',
   event: 'agent_message_after',
-  tags: ['memory', 'dotagents', 'facts'],
+  tags: ['memory', 'dotagents', 'facts', 'work', 'consolidation'],
   order: 10,
   async: true,
-  timeoutMs: 45_000,
+  timeoutMs: 60_000,
   onFailure: 'continue',
   async run(event, ctx) {
     if (isInternalExecution()) return;
@@ -367,29 +311,41 @@ export default defineHook({
     const toolSummary = (event.toolEvents ?? []).map((item) => \`\${item.toolName}: \${item.summary}\`).join('\\n');
     if (!userPrompt.trim() && !assistantText.trim() && !toolSummary.trim()) return;
 
-    const scopes = await resolveMemoryScopes(ctx);
-    const hasSubproject = scopes.some((scope) => scope.scope === 'subproject');
-    const hasProject = scopes.some((scope) => scope.scope === 'project');
+    await withInternalContext(async () => {
+      const scopes = await resolveMemoryScopes(ctx);
+      const config = await readEffectiveMemoryConfig(scopes);
+      const hasSubproject = scopes.some((scope) => scope.scope === 'subproject');
+      const hasProject = scopes.some((scope) => scope.scope === 'project');
 
-    const modelFacts = await extractModelFacts(ctx, { userPrompt, assistantText, toolSummary, hasSubproject, hasProject });
-    const candidates =
-      modelFacts !== null
-        ? modelFacts
-        : extractDeterministicFacts({ userPrompt, assistantText, toolSummary, hasSubproject, hasProject });
-    if (candidates.length === 0) return;
+      const modelFacts = await extractModelFacts(ctx, { userPrompt, assistantText, toolSummary, hasSubproject, hasProject });
+      const candidates =
+        modelFacts !== null
+          ? modelFacts
+          : extractDeterministicFacts({ userPrompt, assistantText, toolSummary, hasSubproject, hasProject });
+      if (candidates.length > 0) {
+        await appendDeduplicatedFacts(ctx, scopes, candidates);
+      }
 
-    await appendDeduplicatedFacts(ctx, scopes, candidates);
+      await updateSessionWorkMemory(ctx, scopes, { userPrompt, assistantText, toolSummary });
+
+      for (const scope of scopes) {
+        const trigger = await evaluateConsolidationTrigger(scope, config);
+        if (trigger.shouldRun) {
+          await consolidateScopeFacts(ctx, scope, config);
+        }
+      }
+    });
   },
 });
 `;
 
 const EXTRACT_TOOL_FACTS_SOURCE = `import { defineHook } from '@dotagents/sdk';
 import { appendDeduplicatedFacts, extractDeterministicFacts } from './_facts';
-import { isInternalExecution, resolveMemoryScopes } from './_scopes';
+import { isInternalExecution, resolveMemoryScopes, withInternalContext } from './_scopes';
 
 export default defineHook({
   name: 'extract_tool_facts',
-  description: 'Extrai descobertas técnicas esparsas de chamadas de ferramenta sem bloquear o turno principal.',
+  description: 'Extrai descobertas técnicas esparsas de chamadas de ferramenta sem bloquear o turno principal para facts/YYYY-MM-DD[-usuario].md.',
   event: 'tool_calling_after',
   tags: ['memory', 'dotagents', 'facts'],
   order: 10,
@@ -401,55 +357,29 @@ export default defineHook({
     const rawOutput = typeof event.toolOutput === 'string' ? event.toolOutput : JSON.stringify(event.toolOutput ?? '');
     if (!rawOutput || rawOutput.length < 24) return;
     const targetPath = typeof event.toolInput?.path === 'string' ? event.toolInput.path : null;
-    const scopes = await resolveMemoryScopes(ctx, targetPath);
-    const hasSubproject = scopes.some((scope) => scope.scope === 'subproject');
-    const hasProject = scopes.some((scope) => scope.scope === 'project');
-    const candidates = extractDeterministicFacts({
-      toolSummary: rawOutput.slice(0, 1_500),
-      hasSubproject,
-      hasProject,
-    });
-    if (candidates.length === 0) return;
-    await appendDeduplicatedFacts(ctx, scopes, candidates);
-  },
-});
-`;
-
-const UPDATE_WORK_HISTORY_SOURCE = `import { defineHook } from '@dotagents/sdk';
-import { isInternalExecution, readEffectiveMemoryConfig, resolveMemoryScopes } from './_scopes';
-import { updateScopeWorkHistories } from './_work-history';
-
-export default defineHook({
-  name: 'update_work_history',
-  description: 'Atualiza memory/work/history.md no escopo ativo e no escopo de usuário ao fim de cada turno respeitando o limite máximo de tamanho.',
-  event: 'agent_message_after',
-  tags: ['memory', 'dotagents', 'work'],
-  order: 20,
-  async: true,
-  timeoutMs: 20_000,
-  onFailure: 'continue',
-  async run(event, ctx) {
-    if (isInternalExecution()) return;
-    const scopes = await resolveMemoryScopes(ctx);
-    const config = await readEffectiveMemoryConfig(scopes);
-    await updateScopeWorkHistories({
-      scopes,
-      maxBytes: config.workHistoryMaxBytes,
-      conversationId: event.conversationId ?? ctx.session.conversationId,
-      userPrompt: event.userPrompt,
-      assistantText: event.assistantText,
+    await withInternalContext(async () => {
+      const scopes = await resolveMemoryScopes(ctx, targetPath);
+      const hasSubproject = scopes.some((scope) => scope.scope === 'subproject');
+      const hasProject = scopes.some((scope) => scope.scope === 'project');
+      const candidates = extractDeterministicFacts({
+        toolSummary: rawOutput.slice(0, 1_500),
+        hasSubproject,
+        hasProject,
+      });
+      if (candidates.length === 0) return;
+      await appendDeduplicatedFacts(ctx, scopes, candidates);
     });
   },
 });
 `;
 
 const CONSOLIDATE_MEMORY_SOURCE = `import { defineHook } from '@dotagents/sdk';
-import { consolidateScopeFacts } from './_consolidation';
-import { isInternalExecution, resolveMemoryScopes } from './_scopes';
+import { consolidateScopeFacts, evaluateConsolidationTrigger } from './_consolidation';
+import { isInternalExecution, readEffectiveMemoryConfig, resolveMemoryScopes, withInternalContext } from './_scopes';
 
 export default defineHook({
   name: 'consolidate_memory',
-  description: 'Consolida linhas novas de facts/*.txt a partir do checkpoint # consolidated-until, atualiza agents.md/skills/domains e regenera BRIEF.md.',
+  description: 'Flush do Consolidador no encerramento da sessão: consolida fatos pendentes após checkpoint, atualiza memories/brief.md, memories/domains/, memories/work/ e skills/, avança checkpoint e aplica retenção segura.',
   event: 'session_end',
   tags: ['memory', 'dotagents', 'consolidation'],
   order: 30,
@@ -458,10 +388,16 @@ export default defineHook({
   onFailure: 'continue',
   async run(_event, ctx) {
     if (isInternalExecution()) return;
-    const scopes = await resolveMemoryScopes(ctx);
-    for (const scope of scopes) {
-      await consolidateScopeFacts(ctx, scope);
-    }
+    await withInternalContext(async () => {
+      const scopes = await resolveMemoryScopes(ctx);
+      const config = await readEffectiveMemoryConfig(scopes);
+      for (const scope of scopes) {
+        const trigger = await evaluateConsolidationTrigger(scope, config, { force: true });
+        if (trigger.shouldRun) {
+          await consolidateScopeFacts(ctx, scope, config);
+        }
+      }
+    });
   },
 });
 `;
@@ -622,26 +558,38 @@ export const LILKA_HOOKS_PACK_DEFINITION: OfficialHookPackDefinition = {
   slug: LILKA_HOOKS_PACK_SLUG,
   name: 'Lilka Hooks',
   description:
-    'Hookpack único oficial do lilkagent: ciclo de vida completo de memória .agents, guarda de shell destrutivo, triagem System 1 de erros de tool e poda inteligente de histórico com histerese de KV-cache.',
-  version: '1.1.0',
+    'Hookpack oficial do lilkagent: ciclo de vida completo de memória, skills e agents em .agents/ e ~/.agents/, guarda de shell destrutivo, triagem System 1 de erros e poda de histórico.',
+  version: '2.0.0',
   publisher: 'Lilka Official',
-  tags: ['lilka', 'dotagents', 'memory', 'safety', 'system1', 'official'],
-  publishedAt: '2026-12-23T00:00:00.000Z',
+  tags: ['lilka', 'dotagents', 'memory', 'skills', 'safety', 'system1', 'official'],
+  publishedAt: '2026-12-28T00:00:00.000Z',
   helpers: LILKA_HOOKS_HELPERS,
+  retiredHelpers: ['_work-history.ts'],
+  retiredHooks: ['extract_facts', 'update_work_history'],
   hooks: [
     {
       slug: 'session_context_injection',
-      name: 'Injeção de contexto e precedência (.agents)',
-      event: 'user_message_before',
-      description: 'Resolve Subprojeto > Projeto > Usuário e injeta agents.md, BRIEF.md, domains/overview.md e catálogo de skills.',
+      name: 'Injeção de contexto no SessionStart (.agents)',
+      event: 'session_start',
+      description:
+        'Resolve Subprojeto > Projeto > Usuário e injeta agents.md, memories/brief.md, memories/domains/overview.md, memories/work/overview.md e catálogo de skills.',
       enabled: true,
       source: SESSION_CONTEXT_INJECTION_SOURCE,
     },
     {
+      slug: 'turn_context_reinject',
+      name: 'Reinjeção de contexto e triggers por turno',
+      event: 'user_message_before',
+      description: 'Reinjeta baseline após limpeza de cache (Compact/PreCompact/SessionReset) e injeta domínios/skills casados por triggers no prompt.',
+      enabled: true,
+      source: TURN_CONTEXT_REINJECT_SOURCE,
+    },
+    {
       slug: 'pre_tool_memory_guard',
-      name: 'Guarda pré-ferramenta (globs, triggers e work/{slug}/)',
+      name: 'Guarda pré-ferramenta (globs, cache e drift .env)',
       event: 'tool_calling_before',
-      description: 'Injeta domínios e skills por globs/triggers ainda não lidos na sessão e aplica enforcement opcional de work/{slug}/.',
+      description:
+        'Bloqueia e injeta domínios/skills não lidos em mutação/execução, injeta em leitura e valida drift .env.example vs .env em scripts de skills.',
       enabled: true,
       source: PRE_TOOL_MEMORY_GUARD_SOURCE,
     },
@@ -654,42 +602,51 @@ export const LILKA_HOOKS_PACK_DEFINITION: OfficialHookPackDefinition = {
       source: GUARD_DESTRUCTIVE_SHELL_SOURCE,
     },
     {
+      slug: 'pre_compact_reset_cache',
+      name: 'Reset de cache no PreCompact',
+      event: 'context_compression_before',
+      description: 'Limpa o cache de leituras da sessão antes da compactação de contexto.',
+      enabled: true,
+      source: PRE_COMPACT_RESET_CACHE_SOURCE,
+    },
+    {
       slug: 'compact_reset_cache',
-      name: 'Reset de cache em compactação',
+      name: 'Reset de cache no Compact',
       event: 'context_compression_after',
-      description: 'Limpa o cache de leituras da sessão em compactação para forçar reinjeção defensiva.',
+      description: 'Limpa o cache de leituras da sessão após compactação de contexto.',
       enabled: true,
       source: COMPACT_RESET_CACHE_SOURCE,
     },
     {
-      slug: 'extract_facts',
-      name: 'Extração esparsa de facts no turno',
-      event: 'agent_message_after',
-      description: 'Extrai fatos novos em background, deduplica contra memória e skills e grava em facts/*.txt.',
+      slug: 'session_reset_cache',
+      name: 'Reset de cache no SessionReset',
+      event: 'session_reset',
+      description: 'Limpa o cache de leituras da sessão ao reiniciar ou truncar a conversa.',
       enabled: true,
-      source: EXTRACT_FACTS_SOURCE,
+      source: SESSION_RESET_CACHE_SOURCE,
+    },
+    {
+      slug: 'stop_memory_pipeline',
+      name: 'Pipeline Stop (Extrator, memories/work e gatilho Consolidador)',
+      event: 'agent_message_after',
+      description:
+        'Executa em background com flag anti-recursão: append atômico em facts/*.md, atualização de memories/work/ e disparo híbrido do Consolidador.',
+      enabled: true,
+      source: STOP_MEMORY_PIPELINE_SOURCE,
     },
     {
       slug: 'extract_tool_facts',
       name: 'Extração esparsa de facts em ferramentas',
       event: 'tool_calling_after',
-      description: 'Extrai descobertas técnicas relevantes de tool calls sem bloquear o turno principal.',
+      description: 'Extrai descobertas técnicas relevantes de tool calls em background para facts/*.md.',
       enabled: true,
       source: EXTRACT_TOOL_FACTS_SOURCE,
     },
     {
-      slug: 'update_work_history',
-      name: 'Atualização de work/history.md',
-      event: 'agent_message_after',
-      description: 'Atualiza memory/work/history.md no escopo ativo e no usuário ao fim do turno respeitando o limite máximo de tamanho.',
-      enabled: true,
-      source: UPDATE_WORK_HISTORY_SOURCE,
-    },
-    {
       slug: 'consolidate_memory',
-      name: 'Consolidação de memória no fim da sessão',
+      name: 'Flush do Consolidador no fim da sessão',
       event: 'session_end',
-      description: 'Consolida facts/*.txt desde # consolidated-until, aplica updates cirúrgicos com Axiomas [AXI-XX] e regenera BRIEF.md.',
+      description: 'Consolida facts/*.md pendentes após checkpoint, atualiza memories/brief.md, domains/, work/ e skills/ e executa retenção segura.',
       enabled: true,
       source: CONSOLIDATE_MEMORY_SOURCE,
     },

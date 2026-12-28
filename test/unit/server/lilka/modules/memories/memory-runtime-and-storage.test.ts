@@ -161,8 +161,8 @@ describe('dotagents-consolidation', () => {
   async function fixture(lines: string[]): Promise<{ root: string; facts: string }> {
     const root = await mkdtemp(join(tmpdir(), 'lilka-dotagents-consolidation-'));
     roots.push(root);
-    const facts = join(root, 'memories', 'facts', '2026-12-08-caleul.md');
-    await mkdir(join(root, 'memories', 'facts'), { recursive: true });
+    const facts = join(root, 'facts', '2026-12-08-caleul.md');
+    await mkdir(join(root, 'facts'), { recursive: true });
     await writeFile(facts, lines.join('\n'), 'utf8');
     return { root, facts };
   }
@@ -172,8 +172,9 @@ describe('dotagents-consolidation', () => {
   });
 
   describe('DotAgentsConsolidationService', () => {
-    it('routes facts into behavior, domain and discard, then checkpoints and prunes', async () => {
+    it('routes facts into brief, domain and discard without mutating agents.md, then checkpoints and prunes', async () => {
       const { root, facts } = await fixture(['[09:00:00] Always run bun instead of npm', '[09:01:00] Auth tokens rotate every 15 minutes', '[09:02:00] Noise']);
+      await writeFile(join(root, 'agents.md'), '# User-controlled rules\n', 'utf8');
       const service = new DotAgentsConsolidationService(new DotAgentsFileMutex());
       const result = await service.consolidate(
         root,
@@ -182,19 +183,19 @@ describe('dotagents-consolidation', () => {
           if (fact.text.includes('tokens')) return { classification: 'domain', target: 'auth', event: 'token-rotation', content: fact.text };
           return { classification: 'discard' };
         },
-        MemoryPolicyConfigSchema.parse({ retention: { chronicle_period: 'daily' } }),
+        MemoryPolicyConfigSchema.parse({ retention: { retention_days: 7 } }),
       );
 
       expect(result.processed).toBe(3);
       expect(result.behavior).toBe(1);
       expect(result.domain).toBe(1);
       expect(result.discarded).toBe(1);
-      expect(await readFile(join(root, 'agents.md'), 'utf8')).toContain('- Always run bun instead of npm');
+      expect(await readFile(join(root, 'agents.md'), 'utf8')).toBe('# User-controlled rules\n');
+      expect(await readFile(join(root, 'memories', 'brief.md'), 'utf8')).toContain('- Always run bun instead of npm');
       const event = await readFile(join(root, 'memories', 'domains', 'auth', 'token-rotation.md'), 'utf8');
       expect(event).toContain('[AXI-01]');
-      expect(await readFile(facts, 'utf8')).toContain('dotagents:consolidated-until: 09:02:00');
+      expect(await readFile(facts, 'utf8')).toContain('consolidated-until: 09:02:00');
       expect(await readFile(facts, 'utf8')).not.toContain('Always run bun');
-      expect(await readFile(join(root, 'memories', 'chronicles', '2026-12-08.md'), 'utf8')).toContain('Always run bun');
     });
 
     it('keeps the checkpoint before unclassified facts', async () => {
@@ -268,7 +269,9 @@ describe('dotagents-memory-schema', () => {
     it('maps portable lifecycle names to Lilka events', () => {
       expect(DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES.SessionStart).toBe('session_start');
       expect(DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES.PreToolUse).toBe('tool_calling_before');
+      expect(DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES.PreCompact).toBe('context_compression_before');
       expect(DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES.Compact).toBe('context_compression_after');
+      expect(DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES.SessionReset).toBe('session_reset');
       expect(DOTAGENTS_MEMORY_HOOK_EVENT_ALIASES.Stop).toBe('agent_message_after');
     });
   });
@@ -277,14 +280,17 @@ describe('dotagents-memory-schema', () => {
     it('formats and parses timestamped fact lines', () => {
       const line = formatFactLine('09:41:02', '  The   build uses bun  ');
       expect(line).toBe('[09:41:02] The build uses bun');
-      expect(parseFactLines(`# log\n${line}\n`)).toEqual([{ time: '09:41:02', text: 'The build uses bun' }]);
+      expect(parseFactLines(`# log\n${line}\n- [09:42:00] Markdown bullet fact\n`)).toEqual([
+        { time: '09:41:02', text: 'The build uses bun' },
+        { time: '09:42:00', text: 'Markdown bullet fact' },
+      ]);
     });
 
     it('writes and replaces the consolidation checkpoint', () => {
       const first = withConsolidatedUntil('[09:00:00] a\n', '09:00:00');
       expect(parseConsolidatedUntil(first)).toBe('09:00:00');
       const second = withConsolidatedUntil(first, '10:00:00');
-      expect(second.match(/dotagents:consolidated-until/g)).toHaveLength(1);
+      expect(second.match(/consolidated-until/g)).toHaveLength(1);
       expect(parseConsolidatedUntil(second)).toBe('10:00:00');
     });
   });

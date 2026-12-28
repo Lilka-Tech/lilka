@@ -39,10 +39,14 @@ export class DeleteConversationUseCase {
       planRevision: 0,
       projectId: existing.projectId ?? undefined,
       agentId: existing.kind === ConversationKind.AGENT ? (existing.targetId ?? undefined) : undefined,
+      conversationId: id,
       trigger: 'manual' as const,
       operationKind: 'conversation-delete',
     };
-    if (closing) await sink?.emit({ ...lifecycle, phase: 'before' });
+    if (closing) {
+      await sink?.emit({ ...lifecycle, boundary: 'context', phase: 'before', operationKind: 'reset', operationId: `session-reset:${id}:${runId}` });
+      await sink?.emit({ ...lifecycle, phase: 'before' });
+    }
 
     try {
       await this.deleteSideChildren(id);

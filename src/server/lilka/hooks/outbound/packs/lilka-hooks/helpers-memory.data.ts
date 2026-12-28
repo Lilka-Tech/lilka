@@ -1,14 +1,18 @@
-export const LILKA_HOOKS_FACTS_HELPER = `import { access, appendFile, mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+export const LILKA_HOOKS_FACTS_HELPER = `import { access, mkdir, readdir, readFile, unlink } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { DotAgentsContext } from '@dotagents/sdk';
+import { buildExtractorUserPrompt, EXTRACTOR_SYSTEM_PROMPT } from './_prompts';
 import {
+  ensureScopeLayout,
   factFilePathForScope,
-  formatHourMinute,
-  getScopeMemoryRoots,
+  formatDateStamp,
+  formatTimeStamp,
   type MemoryScopeKind,
   type ResolvedMemoryScope,
   resolveUserFirstName,
-  withInternalExecution,
+  withFileLock,
+  withInternalContext,
+  writeFileAtomically,
 } from './_scopes';
 import {
   isSemanticallyDuplicateText,
@@ -23,12 +27,66 @@ export interface CandidateFact {
   readonly text: string;
 }
 
+export interface ParsedRawFactLine {
+  readonly lineIndex: number;
+  readonly time: string;
+  readonly text: string;
+}
+
+export interface PendingFactsSnapshot {
+  readonly checkpoint: string | null;
+  readonly checkpointIndex: number;
+  readonly pending: readonly ParsedRawFactLine[];
+}
+
+export const CHECKPOINT_COMMENT_RE = /^<!--\\s*(?:dotagents:)?consolidated-until:\\s*(\\d{2}:\\d{2}(?::\\d{2})?)\\s*-->$/i;
+export const FACT_LINE_RE = /^(?:-\\s*)?\\[(\\d{2}:\\d{2}(?::\\d{2})?)\\]\\s+(.+)$/;
+
+const SECRET_LEAK_RE =
+  /(?:\\bsk-[A-Za-z0-9_-]{16,}\\b|\\bgh[pousr]_[A-Za-z0-9]{20,}\\b|\\bAKIA[0-9A-Z]{16}\\b|-----BEGIN\\s+(?:RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----|\\bBearer\\s+[A-Za-z0-9._-]{20,}\\b|(?:API_KEY|SECRET|PASSWORD|TOKEN)\\s*=\\s*["']?[^\\s"']{8,})/i;
+
 const USER_PREFERENCE_HINT =
   /\\b(?:prefere|preferencia|estilo|tom|portugues|ingles|idioma|nao precisa pedir|sem pedir permissao|conciso|objetivo|direto|always ask|never ask|prefer|style|tone|response format|communication)\\b/i;
+
 const SIGNAL_HINT =
   /\\b(?:porque|because|motivo|decidiu|definiu|descoberto|descoberta|passou a|alterado|aumentado|reduzido|regra|sempre|nunca|evitar|timeout|http\\s*\\d{3}|erro|falha|contrato|workaround|invariante|prefer|must|never|always|discovered|changed from|increased|decreased)\\b/i;
 
-async function existingRoots(paths: readonly string[]): Promise<string[]> {
+export function containsSecretMaterial(text: string): boolean {
+  return SECRET_LEAK_RE.test(text);
+}
+
+export function parsePendingFactLines(source: string): PendingFactsSnapshot {
+  const lines = source.replaceAll('\\r\\n', '\\n').split('\\n');
+  let checkpointIndex = -1;
+  let checkpoint: string | null = null;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = CHECKPOINT_COMMENT_RE.exec(lines[index].trim());
+    if (match) {
+      checkpointIndex = index;
+      checkpoint = match[1];
+    }
+  }
+
+  const pending: ParsedRawFactLine[] = [];
+  for (let index = checkpointIndex + 1; index < lines.length; index += 1) {
+    const match = FACT_LINE_RE.exec(lines[index].trim());
+    if (!match) continue;
+    pending.push({ lineIndex: index, time: match[1], text: match[2].trim() });
+  }
+
+  return { checkpoint, checkpointIndex, pending };
+}
+
+export function formatFactLine(text: string, now = new Date()): string {
+  const cleaned = text
+    .replace(/^(?:-\\s*)?\\[\\d{2}:\\d{2}(?::\\d{2})?\\]\\s*/, '')
+    .replace(/\\s+/g, ' ')
+    .trim();
+  return \`- [\${formatTimeStamp(now)}] \${cleaned}\`;
+}
+
+async function existingPaths(paths: readonly string[]): Promise<string[]> {
   const present: string[] = [];
   for (const target of paths) {
     const ok = await access(target)
@@ -40,23 +98,20 @@ async function existingRoots(paths: readonly string[]): Promise<string[]> {
 }
 
 export async function isFactDuplicated(candidateText: string, scopes: readonly ResolvedMemoryScope[]): Promise<boolean> {
+  if (containsSecretMaterial(candidateText)) return true;
   const normalized = normalizeForComparison(candidateText);
   if (!normalized || normalized.length < 12) return true;
 
-  const searchDirs = await existingRoots(
-    scopes.flatMap((scope) => [...getScopeMemoryRoots(scope), scope.skillsRoot]),
-  );
-  const singleFiles = await existingRoots(scopes.map((scope) => join(scope.agentsRoot, 'agents.md')));
+  const searchDirs = await existingPaths(scopes.flatMap((scope) => [scope.factsRoot, scope.memoryRoot, scope.skillsRoot]));
+  const singleFiles = await existingPaths(scopes.map((scope) => scope.agentsMdPath));
   const rgTargets = [...searchDirs, ...singleFiles];
 
-  const excludedRollup = new Set(['history.md']);
-
   if (rgTargets.length > 0) {
-    const exactHit = await searchFixedTextWithRipgrepAsync(rgTargets, candidateText.trim(), ['history.md']);
+    const exactHit = await searchFixedTextWithRipgrepAsync(rgTargets, candidateText.trim());
     if (exactHit && exactHit.length > 0) return true;
   }
 
-  const corpus = await readAllIndexedCorpusLines(searchDirs, singleFiles, excludedRollup);
+  const corpus = await readAllIndexedCorpusLines(searchDirs, singleFiles);
   for (const entry of corpus) {
     if (isSemanticallyDuplicateText(candidateText, entry.line)) {
       return true;
@@ -65,24 +120,13 @@ export async function isFactDuplicated(candidateText: string, scopes: readonly R
   return false;
 }
 
-export function selectExclusiveScope(
-  requestedScope: MemoryScopeKind,
-  scopes: readonly ResolvedMemoryScope[],
-): ResolvedMemoryScope | null {
+export function selectExclusiveScope(requestedScope: MemoryScopeKind, scopes: readonly ResolvedMemoryScope[]): ResolvedMemoryScope | null {
   const exact = scopes.find((entry) => entry.scope === requestedScope);
   if (exact) return exact;
   if (requestedScope === 'subproject') {
     return scopes.find((entry) => entry.scope === 'project') ?? scopes.find((entry) => entry.scope === 'user') ?? null;
   }
   return scopes[0] ?? null;
-}
-
-export function formatPureFactLine(text: string, now = new Date()): string {
-  const cleaned = text
-    .replace(/^\\[\\d{2}:\\d{2}(?::\\d{2})?\\]\\s*/, '')
-    .replace(/\\s+/g, ' ')
-    .trim();
-  return \`[\${formatHourMinute(now)}] \${cleaned}\`;
 }
 
 export function extractDeterministicFacts(input: {
@@ -101,6 +145,7 @@ export function extractDeterministicFacts(input: {
   const results: CandidateFact[] = [];
   const seen = new Set<string>();
   for (const sentence of combined) {
+    if (containsSecretMaterial(sentence)) continue;
     if (!SIGNAL_HINT.test(sentence) && !USER_PREFERENCE_HINT.test(sentence)) continue;
     if (significantTokens(sentence).size < 4) continue;
     const key = normalizeForComparison(sentence);
@@ -131,25 +176,24 @@ export async function extractModelFacts(
 ): Promise<CandidateFact[] | null> {
   const engine = ctx.supportModel ?? (ctx.model.id !== 'unconfigured' ? ctx.model : undefined);
   if (!engine) return null;
-  const source = [
-    input.userPrompt ? \`USER: \${input.userPrompt}\` : '',
-    input.assistantText ? \`ASSISTANT: \${input.assistantText}\` : '',
-    input.toolSummary ? \`TOOL: \${input.toolSummary}\` : '',
-  ]
-    .filter(Boolean)
-    .join('\\n\\n');
-  if (!source.trim()) return [];
+  const availableScopes = [
+    ...(input.hasSubproject ? ['subproject'] : []),
+    ...(input.hasProject ? ['project'] : []),
+    'user',
+  ];
+  const prompt = buildExtractorUserPrompt({
+    userPrompt: input.userPrompt,
+    assistantText: input.assistantText,
+    toolSummary: input.toolSummary,
+    availableScopes,
+  });
+  if (!prompt.trim()) return [];
 
   try {
-    const response = await withInternalExecution(() =>
+    const response = await withInternalContext(() =>
       engine.generateText({
-        system: [
-          'Extract only genuinely new durable facts, decisions, user preferences, or technical discoveries (including technical rationale when present).',
-          'Return at most 4 lines in the exact format: SCOPE | fact text',
-          'SCOPE must be one of: user, project, subproject.',
-          'Output NONE if nothing durable and new was learned.',
-        ].join('\\n'),
-        prompt: source.slice(0, 6_000),
+        system: EXTRACTOR_SYSTEM_PROMPT,
+        prompt,
         temperature: 0.1,
         maxOutputTokens: 320,
       }),
@@ -160,6 +204,8 @@ export async function extractModelFacts(
     for (const line of text.split(/\\r?\\n/)) {
       const match = /^\\s*(user|project|subproject)\\s*\\|\\s*(.+)$/i.exec(line.trim());
       if (!match) continue;
+      const factText = match[2].trim();
+      if (factText.length < 16 || containsSecretMaterial(factText)) continue;
       const rawScope = match[1].toLowerCase() as MemoryScopeKind;
       const resolvedScope: MemoryScopeKind =
         rawScope === 'subproject' && !input.hasSubproject
@@ -169,10 +215,7 @@ export async function extractModelFacts(
           : rawScope === 'project' && !input.hasProject
             ? 'user'
             : rawScope;
-      const factText = match[2].trim();
-      if (factText.length >= 16) {
-        facts.push({ scope: resolvedScope, text: factText });
-      }
+      facts.push({ scope: resolvedScope, text: factText });
     }
     return facts;
   } catch {
@@ -191,69 +234,173 @@ export async function appendDeduplicatedFacts(
   const batchSeen: string[] = [];
 
   for (const candidate of candidates) {
+    if (containsSecretMaterial(candidate.text)) continue;
     if (batchSeen.some((previous) => isSemanticallyDuplicateText(candidate.text, previous))) continue;
     if (await isFactDuplicated(candidate.text, scopes)) continue;
     const targetScope = selectExclusiveScope(candidate.scope, scopes);
     if (!targetScope) continue;
+
+    await ensureScopeLayout(targetScope);
     const filePath = factFilePathForScope(targetScope, userFirstName, now);
-    const line = formatPureFactLine(candidate.text, now);
-    await mkdir(dirname(filePath), { recursive: true });
-    await appendFile(filePath, \`\${line}\\n\`, 'utf8');
-    batchSeen.push(candidate.text);
-    written.push({ path: filePath, line, scope: targetScope.scope });
+    const line = formatFactLine(candidate.text, now);
+    const dateStamp = formatDateStamp(now);
+
+    await withFileLock(filePath, async () => {
+      await mkdir(targetScope.factsRoot, { recursive: true });
+      const existing = await readFile(filePath, 'utf8').catch(() => '');
+      const existingLines = existing.split(/\\r?\\n/);
+      if (existingLines.some((existingLine) => isSemanticallyDuplicateText(candidate.text, existingLine))) {
+        return;
+      }
+      const trimmed = existing.trimEnd();
+      const next = trimmed ? \`\${trimmed}\\n\${line}\\n\` : \`# Facts \${dateStamp}\\n\\n\${line}\\n\`;
+      await writeFileAtomically(filePath, next);
+      batchSeen.push(candidate.text);
+      written.push({ path: filePath, line, scope: targetScope.scope });
+    });
   }
 
   return written;
 }
-`;
 
-export const LILKA_HOOKS_WORK_HISTORY_HELPER = `import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { formatDateStamp, formatHourMinute, type ResolvedMemoryScope } from './_scopes';
-
-export function truncateWorkHistoryToCeiling(existingSource: string, newEntry: string, maxBytes: number): string {
-  const ceiling = Math.max(256, maxBytes);
-  const blocks = existingSource
-    .replaceAll('\\r\\n', '\\n')
-    .split(/\\n(?=## )/g)
-    .map((block) => block.trim())
-    .filter(Boolean);
-  const trimmedEntry = newEntry.trim();
-  if (trimmedEntry) blocks.push(trimmedEntry);
-
-  let combined = blocks.join('\\n\\n');
-  while (blocks.length > 1 && Buffer.byteLength(\`\${combined}\\n\`, 'utf8') > ceiling) {
-    blocks.shift();
-    combined = blocks.join('\\n\\n');
-  }
-
-  if (Buffer.byteLength(\`\${combined}\\n\`, 'utf8') > ceiling) {
-    const budget = Math.max(1, ceiling - 1);
-    const sliced = Buffer.from(combined, 'utf8').subarray(0, budget).toString('utf8').replace(/[\\uFFFD]+$/, '').trimEnd();
-    return \`\${sliced}\\n\`;
-  }
-
-  return combined ? \`\${combined}\\n\` : '';
+function daysBetweenDateStamps(fileDate: string, todayDate: string): number | null {
+  const parsedFile = Date.parse(\`\${fileDate}T00:00:00Z\`);
+  const parsedToday = Date.parse(\`\${todayDate}T00:00:00Z\`);
+  if (!Number.isFinite(parsedFile) || !Number.isFinite(parsedToday)) return null;
+  return Math.floor((parsedToday - parsedFile) / 86_400_000);
 }
 
-export function buildWorkHistoryEntry(input: {
-  scopeLabel: string;
-  conversationId?: string | null;
-  userPrompt?: string;
-  assistantText?: string;
-  now?: Date;
-}): string {
-  const now = input.now ?? new Date();
-  const stamp = \`\${formatDateStamp(now)} \${formatHourMinute(now)}\`;
-  const summarySource = firstNonEmptyLine(input.userPrompt || input.assistantText || 'Turno concluído');
-  const outcomeSource = firstNonEmptyLine(input.assistantText || '');
-  const lines = [
-    \`## \${stamp} — \${summarySource.slice(0, 140)}\`,
-    \`- Escopo: \${input.scopeLabel}\`,
-    ...(input.conversationId ? [\`- Sessão: \${input.conversationId}\`] : []),
-    ...(outcomeSource && outcomeSource !== summarySource ? [\`- Resultado: \${outcomeSource.slice(0, 200)}\`] : []),
-  ];
-  return lines.join('\\n');
+export async function advanceCheckpointAndPrune(
+  filePath: string,
+  consolidatedFacts: readonly ParsedRawFactLine[],
+  options: {
+    autoPruneConsolidated: boolean;
+    retentionDays: number;
+    now?: Date;
+  },
+): Promise<{ checkpoint: string; prunedLines: number; deletedFile: boolean }> {
+  const lastFact = consolidatedFacts.at(-1);
+  if (!lastFact) return { checkpoint: '', prunedLines: 0, deletedFile: false };
+  const checkpointTime = lastFact.time;
+  const marker = \`<!-- consolidated-until: \${checkpointTime} -->\`;
+  const processedKeys = new Set(consolidatedFacts.map((fact) => \`\${fact.time}\\0\${fact.text}\`));
+  const now = options.now ?? new Date();
+
+  return withFileLock(filePath, async () => {
+    const current = await readFile(filePath, 'utf8').catch(() => '');
+    const lines = current.replaceAll('\\r\\n', '\\n').split('\\n');
+
+    let prevCheckpointIndex = -1;
+    for (let index = 0; index < lines.length; index += 1) {
+      if (CHECKPOINT_COMMENT_RE.test(lines[index].trim())) {
+        prevCheckpointIndex = index;
+      }
+    }
+
+    const headerLines: string[] = [];
+    const consolidatedBucket: string[] = [];
+    const unconsolidatedBucket: string[] = [];
+
+    for (let index = 0; index < lines.length; index += 1) {
+      const trimmed = lines[index].trim();
+      if (!trimmed) continue;
+      if (CHECKPOINT_COMMENT_RE.test(trimmed)) continue;
+      if (trimmed.startsWith('# ')) {
+        if (headerLines.length === 0) headerLines.push(lines[index]);
+        continue;
+      }
+      const match = FACT_LINE_RE.exec(trimmed);
+      if (!match) {
+        if (index > prevCheckpointIndex) unconsolidatedBucket.push(lines[index]);
+        continue;
+      }
+      const key = \`\${match[1]}\\0\${match[2].trim()}\`;
+      if (index <= prevCheckpointIndex || processedKeys.has(key)) {
+        consolidatedBucket.push(lines[index]);
+      } else {
+        unconsolidatedBucket.push(lines[index]);
+      }
+    }
+
+    const prunedLines = options.autoPruneConsolidated ? consolidatedBucket.length : 0;
+
+    if (options.autoPruneConsolidated && unconsolidatedBucket.length === 0) {
+      const dateMatch = /^(\\d{4}-\\d{2}-\\d{2})/.exec(basename(filePath));
+      if (dateMatch) {
+        const ageDays = daysBetweenDateStamps(dateMatch[1], formatDateStamp(now));
+        if (ageDays !== null && ageDays >= Math.max(1, options.retentionDays)) {
+          await unlink(filePath).catch(() => undefined);
+          return { checkpoint: checkpointTime, prunedLines, deletedFile: true };
+        }
+      }
+    }
+
+    const outputParts: string[] = [];
+    if (headerLines.length > 0) {
+      outputParts.push(...headerLines, '');
+    }
+    if (!options.autoPruneConsolidated && consolidatedBucket.length > 0) {
+      outputParts.push(...consolidatedBucket);
+    }
+    outputParts.push(marker);
+    if (unconsolidatedBucket.length > 0) {
+      outputParts.push(...unconsolidatedBucket);
+    }
+
+    await writeFileAtomically(filePath, \`\${outputParts.join('\\n').trimEnd()}\\n\`);
+    return { checkpoint: checkpointTime, prunedLines, deletedFile: false };
+  });
+}
+
+export async function listFactFiles(factsRoot: string): Promise<string[]> {
+  const entries = await readdir(factsRoot).catch(() => []);
+  return entries.filter((name) => name.endsWith('.md')).sort();
+}
+`;
+
+export const LILKA_HOOKS_WORK_MEMORY_HELPER = `import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { DotAgentsContext } from '@dotagents/sdk';
+import { buildWorkConsolidatorPrompt, WORK_CONSOLIDATOR_SYSTEM_PROMPT } from './_prompts';
+import {
+  ensureScopeLayout,
+  formatDateStamp,
+  formatTimeStamp,
+  getSessionKey,
+  type ResolvedMemoryScope,
+  toSlug,
+  withFileLock,
+  withInternalContext,
+  writeFileAtomically,
+} from './_scopes';
+
+interface WorkSessionRecord {
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly updatedAt: string;
+}
+
+interface ParsedWorkSynthesis {
+  readonly title: string;
+  readonly summary: string;
+  readonly objective: string;
+  readonly decisions: readonly string[];
+  readonly outcomes: readonly string[];
+  readonly nextSteps: readonly string[];
+}
+
+const MAX_OVERVIEW_ENTRIES = 25;
+const WORK_SESSION_SLUGS_SYMBOL = Symbol.for('lilka.hooks.dotagents.workSessionSlugs');
+
+function getSessionSlugMap(): Map<string, string> {
+  const holder = globalThis as Record<symbol, Map<string, string> | undefined>;
+  let map = holder[WORK_SESSION_SLUGS_SYMBOL];
+  if (!map) {
+    map = new Map<string, string>();
+    holder[WORK_SESSION_SLUGS_SYMBOL] = map;
+  }
+  return map;
 }
 
 function firstNonEmptyLine(text: string): string {
@@ -265,62 +412,285 @@ function firstNonEmptyLine(text: string): string {
   );
 }
 
-export async function updateScopeWorkHistories(input: {
-  scopes: readonly ResolvedMemoryScope[];
-  maxBytes: number;
-  conversationId?: string | null;
+function deterministicWorkSynthesis(input: {
   userPrompt?: string;
   assistantText?: string;
-  now?: Date;
-}): Promise<Array<{ path: string; bytes: number }>> {
-  const targets: ResolvedMemoryScope[] = [];
-  const activeScope = input.scopes[0];
-  const userScope = input.scopes.find((scope) => scope.scope === 'user');
-  if (activeScope) targets.push(activeScope);
-  if (userScope && userScope.agentsRoot !== activeScope?.agentsRoot) {
-    targets.push(userScope);
+  toolSummary?: string;
+}): ParsedWorkSynthesis {
+  const objectiveLine = firstNonEmptyLine(input.userPrompt || input.assistantText || 'Sessão de trabalho').slice(0, 140);
+  const outcomeLine = firstNonEmptyLine(input.assistantText || input.toolSummary || '').slice(0, 200);
+  const titleWords = objectiveLine.split(/\\s+/).slice(0, 7).join(' ');
+  return {
+    title: titleWords || 'Trabalho da sessão',
+    summary: (outcomeLine && outcomeLine !== objectiveLine ? \`\${objectiveLine} — \${outcomeLine}\` : objectiveLine).slice(0, 160),
+    objective: objectiveLine,
+    decisions: [],
+    outcomes: outcomeLine ? [outcomeLine] : [],
+    nextSteps: [],
+  };
+}
+
+async function synthesizeWorkWithModel(
+  ctx: DotAgentsContext<Record<string, unknown>>,
+  scope: ResolvedMemoryScope,
+  existingNote: string,
+  input: { userPrompt?: string; assistantText?: string; toolSummary?: string },
+): Promise<ParsedWorkSynthesis | null> {
+  const engine = ctx.supportModel ?? (ctx.model.id !== 'unconfigured' ? ctx.model : undefined);
+  if (!engine) return null;
+  try {
+    const response = await withInternalContext(() =>
+      engine.generateText({
+        system: WORK_CONSOLIDATOR_SYSTEM_PROMPT,
+        prompt: buildWorkConsolidatorPrompt({
+          scopeLabel: scope.label,
+          existingNote,
+          userPrompt: input.userPrompt,
+          assistantText: input.assistantText,
+          toolSummary: input.toolSummary,
+        }),
+        temperature: 0.1,
+        maxOutputTokens: 380,
+      }),
+    );
+    const jsonMatch = /\\{[\\s\\S]*\\}/.exec(response.text.trim());
+    if (!jsonMatch) return null;
+    const parsed = JSON.parse(jsonMatch[0]) as Partial<ParsedWorkSynthesis>;
+    if (!parsed.title || !parsed.summary) return null;
+    const toStrings = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim()) : [];
+    return {
+      title: String(parsed.title).trim().slice(0, 80),
+      summary: String(parsed.summary).trim().slice(0, 180),
+      objective: typeof parsed.objective === 'string' && parsed.objective.trim() ? parsed.objective.trim() : String(parsed.title).trim(),
+      decisions: toStrings(parsed.decisions),
+      outcomes: toStrings(parsed.outcomes),
+      nextSteps: toStrings(parsed.nextSteps),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function mergeBullets(existing: readonly string[], additions: readonly string[], maxItems = 12): string[] {
+  const merged = [...existing];
+  for (const item of additions) {
+    const normalized = item.toLowerCase().trim();
+    if (!normalized) continue;
+    if (merged.some((prev) => prev.toLowerCase().trim() === normalized)) continue;
+    merged.push(item.trim());
+  }
+  return merged.slice(-maxItems);
+}
+
+function parseExistingWorkSection(source: string, heading: string): string[] {
+  const lines = source.replaceAll('\\r\\n', '\\n').split('\\n');
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start < 0) return [];
+  const items: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const trimmed = lines[index].trim();
+    if (trimmed.startsWith('## ')) break;
+    if (trimmed.startsWith('- ')) items.push(trimmed.slice(2).trim());
+  }
+  return items;
+}
+
+function renderWorkSessionNote(input: {
+  title: string;
+  sessionKey: string;
+  scopeLabel: string;
+  dateStamp: string;
+  timeStamp: string;
+  objective: string;
+  decisions: readonly string[];
+  outcomes: readonly string[];
+  nextSteps: readonly string[];
+}): string {
+  const lines = [
+    \`# \${input.title}\`,
+    '',
+    \`- **Data:** \${input.dateStamp} \${input.timeStamp}\`,
+    \`- **Escopo:** \${input.scopeLabel}\`,
+    \`- **Sessão:** \${input.sessionKey}\`,
+    '',
+    '## Objetivo',
+    input.objective,
+    '',
+    ...(input.decisions.length > 0 ? ['## Decisões e Achados', ...input.decisions.map((item) => \`- \${item}\`), ''] : []),
+    ...(input.outcomes.length > 0 ? ['## Resultados Consolidados', ...input.outcomes.map((item) => \`- \${item}\`), ''] : []),
+    ...(input.nextSteps.length > 0 ? ['## Próximos Passos', ...input.nextSteps.map((item) => \`- \${item}\`), ''] : []),
+  ];
+  return \`\${lines.join('\\n').trimEnd()}\\n\`;
+}
+
+export async function refreshWorkOverview(scope: ResolvedMemoryScope, updatedRecord: WorkSessionRecord): Promise<void> {
+  await withFileLock(scope.workOverviewPath, async () => {
+    const existing = await readFile(scope.workOverviewPath, 'utf8').catch(() => '');
+    const entries = new Map<string, WorkSessionRecord>();
+    const entryRe = /^-\\s+\\*\\*(\\d{4}-\\d{2}-\\d{2})\\s+·\\s+([^*]+)\\*\\*\\s+\\(\`([^)]+)\`\\):\\s*(.+)$/;
+
+    for (const rawLine of existing.replaceAll('\\r\\n', '\\n').split('\\n')) {
+      const match = entryRe.exec(rawLine.trim());
+      if (!match) continue;
+      const slug = match[3].replace(/\\.md$/i, '');
+      entries.set(slug, {
+        slug,
+        title: match[2].trim(),
+        summary: match[4].trim(),
+        updatedAt: match[1],
+      });
+    }
+
+    entries.delete(updatedRecord.slug);
+    const ordered = [updatedRecord, ...entries.values()].slice(0, MAX_OVERVIEW_ENTRIES);
+    const lines = [
+      \`# Memória de Trabalho (\${scope.label})\`,
+      '',
+      'Resumo consolidado das sessões recentes. Consulte cada arquivo em \`memories/work/\` para detalhes.',
+      '',
+      ...ordered.map((item) => '- **' + item.updatedAt + ' · ' + item.title + '** (\`' + item.slug + '.md\`): ' + item.summary),
+      '',
+    ];
+    await writeFileAtomically(scope.workOverviewPath, lines.join('\\n'));
+  });
+}
+
+async function resolveSessionWorkSlug(scope: ResolvedMemoryScope, sessionKey: string, titleHint: string, now: Date): Promise<string> {
+  const mapKey = \`\${scope.agentsRoot}\\0\${sessionKey}\`;
+  const cache = getSessionSlugMap();
+  const cached = cache.get(mapKey);
+  if (cached) return cached;
+
+  const existingFiles = (await readdir(scope.workRoot).catch(() => [])).filter((name) => name.endsWith('.md') && name !== 'overview.md');
+  for (const fileName of existingFiles) {
+    const raw = await readFile(join(scope.workRoot, fileName), 'utf8').catch(() => '');
+    if (raw.includes(\`- **Sessão:** \${sessionKey}\`)) {
+      const slug = fileName.replace(/\\.md$/i, '');
+      cache.set(mapKey, slug);
+      return slug;
+    }
   }
 
-  const results: Array<{ path: string; bytes: number }> = [];
-  for (const target of targets) {
-    const historyPath = join(target.workRoot, 'history.md');
-    const existing = await readFile(historyPath, 'utf8').catch(() => '');
-    const entry = buildWorkHistoryEntry({
-      scopeLabel: target.label,
-      conversationId: input.conversationId,
-      userPrompt: input.userPrompt,
-      assistantText: input.assistantText,
-      now: input.now,
-    });
-    const nextContent = truncateWorkHistoryToCeiling(existing, entry, input.maxBytes);
-    await mkdir(dirname(historyPath), { recursive: true });
-    await writeFile(historyPath, nextContent, 'utf8');
-    results.push({ path: historyPath, bytes: Buffer.byteLength(nextContent, 'utf8') });
-  }
-  return results;
+  const dateStamp = formatDateStamp(now);
+  const titleSlug = toSlug(titleHint, 48) || toSlug(sessionKey, 32) || 'sessao';
+  const slug = \`\${dateStamp}-\${titleSlug}\`;
+  cache.set(mapKey, slug);
+  return slug;
+}
+
+export async function updateSessionWorkMemory(
+  ctx: DotAgentsContext<Record<string, unknown>>,
+  scopes: readonly ResolvedMemoryScope[],
+  input: {
+    userPrompt?: string;
+    assistantText?: string;
+    toolSummary?: string;
+    now?: Date;
+  },
+): Promise<{ path: string; overviewPath: string; slug: string } | null> {
+  const targetScope = scopes[0];
+  if (!targetScope) return null;
+  if (!input.userPrompt?.trim() && !input.assistantText?.trim() && !input.toolSummary?.trim()) return null;
+
+  await ensureScopeLayout(targetScope);
+  const now = input.now ?? new Date();
+  const sessionKey = getSessionKey(ctx);
+  const fallback = deterministicWorkSynthesis(input);
+  const slug = await resolveSessionWorkSlug(targetScope, sessionKey, fallback.title, now);
+  const notePath = join(targetScope.workRoot, \`\${slug}.md\`);
+
+  const existingNote = await readFile(notePath, 'utf8').catch(() => '');
+  const synthesis = (await synthesizeWorkWithModel(ctx, targetScope, existingNote, input)) ?? fallback;
+
+  const mergedDecisions = mergeBullets(parseExistingWorkSection(existingNote, '## Decisões e Achados'), synthesis.decisions);
+  const mergedOutcomes = mergeBullets(parseExistingWorkSection(existingNote, '## Resultados Consolidados'), synthesis.outcomes);
+  const mergedNextSteps = mergeBullets(parseExistingWorkSection(existingNote, '## Próximos Passos'), synthesis.nextSteps, 8);
+
+  const dateStamp = formatDateStamp(now);
+  const timeStamp = formatTimeStamp(now);
+  const noteContent = renderWorkSessionNote({
+    title: synthesis.title,
+    sessionKey,
+    scopeLabel: targetScope.label,
+    dateStamp,
+    timeStamp,
+    objective: synthesis.objective,
+    decisions: mergedDecisions,
+    outcomes: mergedOutcomes,
+    nextSteps: mergedNextSteps,
+  });
+
+  await withFileLock(notePath, async () => {
+    await writeFileAtomically(notePath, noteContent);
+  });
+
+  await refreshWorkOverview(targetScope, {
+    slug,
+    title: synthesis.title,
+    summary: synthesis.summary,
+    updatedAt: dateStamp,
+  });
+
+  return { path: notePath, overviewPath: targetScope.workOverviewPath, slug };
+}
+
+export async function recordConsolidatedWorkFact(scope: ResolvedMemoryScope, content: string, now = new Date()): Promise<void> {
+  await ensureScopeLayout(scope);
+  const dateStamp = formatDateStamp(now);
+  const slug = \`\${dateStamp}-consolidado\`;
+  const notePath = join(scope.workRoot, \`\${slug}.md\`);
+  const existing = await readFile(notePath, 'utf8').catch(() => '');
+  const outcomes = mergeBullets(parseExistingWorkSection(existing, '## Resultados Consolidados'), [content], 20);
+  const nextContent = renderWorkSessionNote({
+    title: \`Entregas Consolidadas (\${dateStamp})\`,
+    sessionKey: \`consolidated-\${dateStamp}\`,
+    scopeLabel: scope.label,
+    dateStamp,
+    timeStamp: formatTimeStamp(now),
+    objective: 'Marcos e entregas consolidadas a partir dos fatos da sessão.',
+    decisions: [],
+    outcomes,
+    nextSteps: [],
+  });
+  await withFileLock(notePath, async () => {
+    await writeFileAtomically(notePath, nextContent);
+  });
+  await refreshWorkOverview(scope, {
+    slug,
+    title: \`Entregas Consolidadas (\${dateStamp})\`,
+    summary: content.slice(0, 160),
+    updatedAt: dateStamp,
+  });
 }
 `;
 
-export const LILKA_HOOKS_CONSOLIDATION_HELPER = `import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+export const LILKA_HOOKS_CONSOLIDATION_HELPER = `import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { DotAgentsContext } from '@dotagents/sdk';
-import { parseFrontmatter } from './_frontmatter';
-import { type ResolvedMemoryScope, toSlug, withInternalExecution } from './_scopes';
+import { advanceCheckpointAndPrune, listFactFiles, parsePendingFactLines } from './_facts';
+import { buildConsolidatorUserPrompt, CONSOLIDATOR_SYSTEM_PROMPT } from './_prompts';
+import {
+  ensureScopeLayout,
+  type MemoryScopeConfig,
+  type ResolvedMemoryScope,
+  toSlug,
+  withFileLock,
+  withInternalContext,
+  writeFileAtomically,
+} from './_scopes';
 import { isSemanticallyDuplicateText } from './_search';
+import { ensureSkillScaffold } from './_skills';
+import { recordConsolidatedWorkFact } from './_work-memory';
 
-export type FactClassificationKind = 'DESCARTAR' | 'BEHAVIOR' | 'SKILL' | 'DOMAIN';
-
-export interface ParsedRawFactLine {
-  readonly lineIndex: number;
-  readonly time: string;
-  readonly text: string;
-}
+export type FactClassificationKind = 'DESCARTAR' | 'BRIEF' | 'SKILL' | 'DOMAIN' | 'WORK';
 
 export interface ConsolidatedFactDecision {
   readonly classification: FactClassificationKind;
   readonly content?: string;
   readonly replaces?: string;
   readonly skillName?: string;
+  readonly envVars?: readonly string[];
   readonly entity?: string;
   readonly event?: string;
   readonly axiomTitle?: string;
@@ -329,52 +699,38 @@ export interface ConsolidatedFactDecision {
   readonly structuralImpact?: boolean;
 }
 
+export interface ConsolidationTriggerEvaluation {
+  readonly shouldRun: boolean;
+  readonly reason: 'force' | 'on_fact' | 'threshold' | 'idle' | 'manual' | 'none';
+  readonly pendingCount: number;
+  readonly idleMinutes: number;
+}
+
 export interface ScopeConsolidationSummary {
   readonly scope: string;
   readonly processed: number;
   readonly discarded: number;
-  readonly behavior: number;
+  readonly brief: number;
   readonly skill: number;
   readonly domain: number;
+  readonly work: number;
+  readonly prunedLines: number;
+  readonly deletedFiles: number;
   readonly checkpoint: string | null;
   readonly briefUpdated: boolean;
 }
 
-const CHECKPOINT_RE = /^#\\s*consolidated-until:\\s*(\\d{2}:\\d{2})(?::\\d{2})?\\s*$/i;
-const FACT_LINE_RE = /^\\[(\\d{2}:\\d{2})(?::\\d{2})?\\]\\s+(.+)$/;
 const AXIOM_RE = /\\[AXI-(\\d+)\\]/g;
+const LAST_CONSOLIDATION_SYMBOL = Symbol.for('lilka.hooks.dotagents.lastConsolidationAt');
 
-export function parsePendingFactLines(source: string): { checkpoint: string | null; pending: ParsedRawFactLine[] } {
-  const lines = source.replaceAll('\\r\\n', '\\n').split('\\n');
-  let lastCheckpointIndex = -1;
-  let lastCheckpointTime: string | null = null;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = CHECKPOINT_RE.exec(lines[index].trim());
-    if (match) {
-      lastCheckpointIndex = index;
-      lastCheckpointTime = match[1];
-    }
+function getLastConsolidationMap(): Map<string, number> {
+  const holder = globalThis as Record<symbol, Map<string, number> | undefined>;
+  let map = holder[LAST_CONSOLIDATION_SYMBOL];
+  if (!map) {
+    map = new Map<string, number>();
+    holder[LAST_CONSOLIDATION_SYMBOL] = map;
   }
-
-  const pending: ParsedRawFactLine[] = [];
-  for (let index = lastCheckpointIndex + 1; index < lines.length; index += 1) {
-    const match = FACT_LINE_RE.exec(lines[index].trim());
-    if (!match) continue;
-    pending.push({ lineIndex: index, time: match[1], text: match[2].trim() });
-  }
-
-  return { checkpoint: lastCheckpointTime, pending };
-}
-
-export function withCheckpointMarker(source: string, time: string): string {
-  const normalized = source.replaceAll('\\r\\n', '\\n');
-  const lines = normalized.split('\\n').filter((line) => !CHECKPOINT_RE.test(line.trim()));
-  while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
-    lines.pop();
-  }
-  lines.push(\`# consolidated-until: \${time}\`);
-  return \`\${lines.join('\\n')}\\n\`;
+  return map;
 }
 
 export function classifyFactDeterministically(factText: string): ConsolidatedFactDecision {
@@ -390,11 +746,14 @@ export function classifyFactDeterministically(factText: string): ConsolidatedFac
       content: trimmed,
     };
   }
+  if (/\\b(?:entregue|implementado|concluido|migrado|refatorado|corrigido na sessao|pronto para)\\b/i.test(trimmed)) {
+    return { classification: 'WORK', content: trimmed };
+  }
   if (
     /\\b(?:usuario|user|prefere|estilo|comunicacao|sempre|nunca|nao precisa pedir|evitar|usar\\s+bun|sem comentarios|regras?)\\b/i.test(trimmed) &&
     !/\\b(?:http\\s*\\d{3}|gateway|endpoint|sqs|fila|webhook|pagamento|pedido|fatura|timeout|api)\\b/i.test(trimmed)
   ) {
-    return { classification: 'BEHAVIOR', content: trimmed };
+    return { classification: 'BRIEF', content: trimmed };
   }
   const entityMatch = /\\b(pagamentos?|payments?|pedidos?|orders?|usuarios?|users?|auth|autenticacao|gateway|faturamento|billing|cobranca|checkout)\\b/i.exec(
     trimmed,
@@ -419,34 +778,40 @@ export function classifyFactDeterministically(factText: string): ConsolidatedFac
 
 async function classifyFactWithModel(
   ctx: DotAgentsContext<Record<string, unknown>>,
+  scope: ResolvedMemoryScope,
   factText: string,
+  existingEntities: readonly string[],
+  existingSkills: readonly string[],
 ): Promise<ConsolidatedFactDecision | null> {
   const engine = ctx.supportModel ?? (ctx.model.id !== 'unconfigured' ? ctx.model : undefined);
   if (!engine) return null;
   try {
-    const response = await withInternalExecution(() =>
+    const response = await withInternalContext(() =>
       engine.generateText({
-        system: [
-          'Classify a single raw memory fact for DotAgents consolidation.',
-          'Return strict JSON with keys: classification ("DESCARTAR"|"BEHAVIOR"|"SKILL"|"DOMAIN"), content, replaces (optional), skillName (for SKILL), entity (for DOMAIN), event (for DOMAIN), axiomTitle (for DOMAIN), triggers (string[] optional), globs (string[] optional), structuralImpact (boolean optional).',
-          'Use business language for DOMAIN facts (no database table/column names).',
-        ].join('\\n'),
-        prompt: factText,
+        system: CONSOLIDATOR_SYSTEM_PROMPT,
+        prompt: buildConsolidatorUserPrompt({
+          scopeLabel: scope.label,
+          factText,
+          existingEntities,
+          existingSkills,
+        }),
         temperature: 0.1,
-        maxOutputTokens: 280,
+        maxOutputTokens: 320,
       }),
     );
     const jsonMatch = /\\{[\\s\\S]*\\}/.exec(response.text.trim());
     if (!jsonMatch) return null;
-    const parsed = JSON.parse(jsonMatch[0]) as Partial<ConsolidatedFactDecision>;
-    if (!parsed.classification || !['DESCARTAR', 'BEHAVIOR', 'SKILL', 'DOMAIN'].includes(parsed.classification)) {
+    const parsed = JSON.parse(jsonMatch[0]) as Partial<ConsolidatedFactDecision> & { classification?: string };
+    const normalizedClass = parsed.classification === 'BEHAVIOR' ? 'BRIEF' : parsed.classification;
+    if (!normalizedClass || !['DESCARTAR', 'BRIEF', 'SKILL', 'DOMAIN', 'WORK'].includes(normalizedClass)) {
       return null;
     }
     return {
-      classification: parsed.classification,
+      classification: normalizedClass as FactClassificationKind,
       content: typeof parsed.content === 'string' && parsed.content.trim() ? parsed.content.trim() : factText,
       replaces: typeof parsed.replaces === 'string' && parsed.replaces.trim() ? parsed.replaces.trim() : undefined,
       skillName: typeof parsed.skillName === 'string' ? toSlug(parsed.skillName, 48) : undefined,
+      envVars: Array.isArray(parsed.envVars) ? parsed.envVars.filter((item): item is string => typeof item === 'string') : undefined,
       entity: typeof parsed.entity === 'string' ? toSlug(parsed.entity, 48) : undefined,
       event: typeof parsed.event === 'string' ? toSlug(parsed.event, 48) : undefined,
       axiomTitle: typeof parsed.axiomTitle === 'string' ? parsed.axiomTitle.trim() : undefined,
@@ -459,76 +824,30 @@ async function classifyFactWithModel(
   }
 }
 
-async function applyBehaviorUpdate(scope: ResolvedMemoryScope, content: string, replaces?: string): Promise<void> {
-  const agentsPath = join(scope.agentsRoot, 'agents.md');
-  const existing = await readFile(agentsPath, 'utf8').catch(() => '');
-  const lines = existing ? existing.replaceAll('\\r\\n', '\\n').split('\\n') : [];
-  const filtered = lines.filter((line) => {
-    if (replaces && line.toLowerCase().includes(replaces.toLowerCase())) return false;
-    return true;
-  });
-  if (filtered.some((line) => isSemanticallyDuplicateText(content, line))) {
-    if (filtered.length !== lines.length) {
-      await mkdir(dirname(agentsPath), { recursive: true });
-      await writeFile(agentsPath, \`\${filtered.join('\\n').trimEnd()}\\n\`, 'utf8');
-    }
-    return;
+async function readLearnedDirectivesFromBrief(briefPath: string): Promise<string[]> {
+  const existing = await readFile(briefPath, 'utf8').catch(() => '');
+  if (!existing) return [];
+  const lines = existing.replaceAll('\\r\\n', '\\n').split('\\n');
+  const start = lines.findIndex((line) => line.trim() === '## Diretrizes Aprendidas');
+  if (start < 0) return [];
+  const directives: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const trimmed = lines[index].trim();
+    if (trimmed.startsWith('## ')) break;
+    if (trimmed.startsWith('- ')) directives.push(trimmed.slice(2).trim());
   }
-  const body = filtered.join('\\n').trimEnd();
-  const heading = '## Regras Aprendidas';
-  const hasHeading = filtered.some((line) => line.trim() === heading);
-  const next = body
-    ? \`\${body}\${hasHeading ? '\\n' : \`\\n\\n\${heading}\\n\`}- \${content}\\n\`
-    : \`# Regras do Escopo\\n\\n\${heading}\\n- \${content}\\n\`;
-  await mkdir(dirname(agentsPath), { recursive: true });
-  await writeFile(agentsPath, next, 'utf8');
+  return directives;
 }
 
-async function applySkillUpdate(scope: ResolvedMemoryScope, decision: ConsolidatedFactDecision, fallbackText: string): Promise<void> {
-  const slug = toSlug(decision.skillName || fallbackText.split(/\\s+/).slice(0, 3).join('-'), 48) || 'learned-skill';
-  const skillPath = join(scope.skillsRoot, slug, 'SKILL.md');
-  const content = (decision.content ?? fallbackText).trim();
-  const existing = await readFile(skillPath, 'utf8').catch(() => null);
-  await mkdir(dirname(skillPath), { recursive: true });
-  if (existing === null) {
-    const globs = decision.globs?.length ? JSON.stringify(decision.globs) : '[]';
-    const triggers = decision.triggers?.length ? JSON.stringify(decision.triggers) : '[]';
-    const doc = [
-      '---',
-      \`description: \${JSON.stringify(content.slice(0, 140))}\`,
-      \`globs: \${globs}\`,
-      \`triggers: \${triggers}\`,
-      'requires: []',
-      '---',
-      '',
-      \`# Skill: \${slug}\`,
-      '',
-      '## Como Avaliar',
-      \`- Verificar aplicabilidade quando: \${content}\`,
-      '',
-      '## Como Fazer',
-      \`- \${content}\`,
-      '',
-      '## Validações',
-      '- Confirmar o comportamento esperado com verificação direcionada.',
-      '',
-      '## Gotchas',
-      \`- \${content}\`,
-      '',
-    ].join('\\n');
-    await writeFile(skillPath, doc, 'utf8');
-    return;
-  }
-  const lines = existing.replaceAll('\\r\\n', '\\n').split('\\n');
-  const filtered = decision.replaces ? lines.filter((line) => !line.toLowerCase().includes(decision.replaces!.toLowerCase())) : lines;
-  if (filtered.some((line) => isSemanticallyDuplicateText(content, line))) return;
-  const headingIndex = filtered.findIndex((line) => line.trim() === '## Gotchas');
-  if (headingIndex >= 0) {
-    filtered.splice(headingIndex + 1, 0, \`- \${content}\`);
-  } else {
-    filtered.push('', '## Gotchas', \`- \${content}\`);
-  }
-  await writeFile(skillPath, \`\${filtered.join('\\n').trimEnd()}\\n\`, 'utf8');
+async function applyBriefDirectiveUpdate(scope: ResolvedMemoryScope, content: string, replaces?: string): Promise<void> {
+  await withFileLock(scope.briefPath, async () => {
+    const existing = await readLearnedDirectivesFromBrief(scope.briefPath);
+    const filtered = replaces ? existing.filter((line) => !line.toLowerCase().includes(replaces.toLowerCase())) : existing;
+    if (!filtered.some((line) => isSemanticallyDuplicateText(content, line))) {
+      filtered.push(content.trim());
+    }
+    await writeBriefFileUnlocked(scope, filtered);
+  });
 }
 
 async function nextAxiomNumber(entityDir: string): Promise<number> {
@@ -542,6 +861,27 @@ async function nextAxiomNumber(entityDir: string): Promise<number> {
     }
   }
   return maxNumber + 1;
+}
+
+async function updateRootDomainsOverview(scope: ResolvedMemoryScope): Promise<void> {
+  const entityEntries = await readdir(scope.domainsRoot, { withFileTypes: true }).catch(() => []);
+  const items: string[] = [];
+  for (const entry of entityEntries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const entityDir = join(scope.domainsRoot, entry.name);
+    const events = (await readdir(entityDir).catch(() => [])).filter((name) => name.endsWith('.md') && name !== 'overview.md').sort();
+    items.push('- **' + entry.name + '** (\`' + entry.name + '/overview.md\`): ' + events.length + ' evento(s) mapeado(s).');
+  }
+  if (items.length === 0) return;
+  const content = [
+    \`# Domínios (\${scope.label})\`,
+    '',
+    'Mapa de entidades e invariantes de domínio. Arquivos específicos são injetados automaticamente via frontmatter \`globs\`/\`triggers\`.',
+    '',
+    ...items,
+    '',
+  ].join('\\n');
+  await writeFileAtomically(scope.domainsOverviewPath, content);
 }
 
 async function applyDomainUpdate(scope: ResolvedMemoryScope, decision: ConsolidatedFactDecision, fallbackText: string): Promise<void> {
@@ -575,9 +915,7 @@ async function applyDomainUpdate(scope: ResolvedMemoryScope, decision: Consolida
       '',
       '## Fluxo e Conexões',
       \`- **Entidades envolvidas:** \${entitySlug}\`,
-      '- **Pré-condições:** A detalhar conforme descobertas do domínio.',
       \`- **Efeitos:** \${content}\`,
-      '- **Unicidade:** Preservada pelo fluxo do domínio.',
       '',
       '## Integrações e Limites',
       \`- \${content}\`,
@@ -586,7 +924,7 @@ async function applyDomainUpdate(scope: ResolvedMemoryScope, decision: Consolida
       \`- **[\${axiomId}] \${title}:** \${content}\`,
       '',
     ].join('\\n');
-    await writeFile(eventPath, eventDoc, 'utf8');
+    await writeFileAtomically(eventPath, eventDoc);
   } else {
     const lines = existingEvent.replaceAll('\\r\\n', '\\n').split('\\n');
     const filtered = decision.replaces ? lines.filter((line) => !line.toLowerCase().includes(decision.replaces!.toLowerCase())) : lines;
@@ -599,60 +937,55 @@ async function applyDomainUpdate(scope: ResolvedMemoryScope, decision: Consolida
       } else {
         filtered.push('', '## Axiomas', axiomLine);
       }
-      await writeFile(eventPath, \`\${filtered.join('\\n').trimEnd()}\\n\`, 'utf8');
+      await writeFileAtomically(eventPath, \`\${filtered.join('\\n').trimEnd()}\\n\`);
     } else if (filtered.length !== lines.length) {
-      await writeFile(eventPath, \`\${filtered.join('\\n').trimEnd()}\\n\`, 'utf8');
+      await writeFileAtomically(eventPath, \`\${filtered.join('\\n').trimEnd()}\\n\`);
     }
   }
 
   const shouldUpdateOverview = existingOverview === null || isNewEvent || decision.structuralImpact === true;
-  if (!shouldUpdateOverview) return;
-
-  if (existingOverview === null) {
-    const globs = decision.globs?.length ? JSON.stringify(decision.globs) : '[]';
-    const overviewDoc = [
-      '---',
-      \`globs: \${globs}\`,
-      '---',
-      '',
-      \`# Domínio: \${entitySlug}\`,
-      '',
-      '## Modelagem Entity-Event e Invariantes',
-      \`- Entidade de negócio \${entitySlug} e seus eventos principais.\`,
-      '',
-      '## Índice de Eventos',
-      '- \`' + eventSlug + '.md\`: ' + content.slice(0, 140),
-      '',
-    ].join('\\n');
-    await writeFile(overviewPath, overviewDoc, 'utf8');
-    return;
-  }
-
-  const eventRef = '\`' + eventSlug + '.md\`';
-  if (!existingOverview.includes(eventRef)) {
-    const lines = existingOverview.replaceAll('\\r\\n', '\\n').split('\\n');
-    const indexHeading = lines.findIndex((line) => line.trim() === '## Índice de Eventos');
-    const entry = \`- \${eventRef}: \${content.slice(0, 140)}\`;
-    if (indexHeading >= 0) {
-      lines.push(entry);
+  if (shouldUpdateOverview) {
+    if (existingOverview === null) {
+      const globs = decision.globs?.length ? JSON.stringify(decision.globs) : '[]';
+      const triggers = decision.triggers?.length ? JSON.stringify(decision.triggers) : '[]';
+      const overviewDoc = [
+        '---',
+        \`globs: \${globs}\`,
+        \`triggers: \${triggers}\`,
+        '---',
+        '',
+        \`# Domínio: \${entitySlug}\`,
+        '',
+        '## Modelagem Entity-Event e Invariantes',
+        \`- Entidade de negócio \${entitySlug} e seus eventos principais.\`,
+        '',
+        '## Índice de Eventos',
+        '- \`' + eventSlug + '.md\`: ' + content.slice(0, 140),
+        '',
+      ].join('\\n');
+      await writeFileAtomically(overviewPath, overviewDoc);
     } else {
-      lines.push('', '## Índice de Eventos', entry);
+      const eventRef = '\`' + eventSlug + '.md\`';
+      if (!existingOverview.includes(eventRef)) {
+        const lines = existingOverview.replaceAll('\\r\\n', '\\n').split('\\n');
+        const indexHeading = lines.findIndex((line) => line.trim() === '## Índice de Eventos');
+        const entry = \`- \${eventRef}: \${content.slice(0, 140)}\`;
+        if (indexHeading >= 0) {
+          lines.push(entry);
+        } else {
+          lines.push('', '## Índice de Eventos', entry);
+        }
+        await writeFileAtomically(overviewPath, \`\${lines.join('\\n').trimEnd()}\\n\`);
+      }
     }
-    await writeFile(overviewPath, \`\${lines.join('\\n').trimEnd()}\\n\`, 'utf8');
+    await updateRootDomainsOverview(scope);
   }
 }
 
-export async function regenerateBrief(scope: ResolvedMemoryScope): Promise<void> {
-  const agentsRaw = await readFile(join(scope.agentsRoot, 'agents.md'), 'utf8').catch(() => '');
-  const domainsOverviewRaw = await readFile(join(scope.domainsRoot, 'overview.md'), 'utf8').catch(() => '');
+async function writeBriefFileUnlocked(scope: ResolvedMemoryScope, learnedDirectives: readonly string[]): Promise<void> {
+  const domainsOverviewRaw = await readFile(scope.domainsOverviewPath, 'utf8').catch(() => '');
+  const workOverviewRaw = await readFile(scope.workOverviewPath, 'utf8').catch(() => '');
   const entityEntries = await readdir(scope.domainsRoot, { withFileTypes: true }).catch(() => []);
-  const workHistoryRaw = await readFile(join(scope.workRoot, 'history.md'), 'utf8').catch(() => '');
-
-  const ruleBullets = agentsRaw
-    .split(/\\r?\\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .slice(-5);
 
   const entityHighlights: string[] = [];
   const frequentPointers: string[] = [];
@@ -662,21 +995,23 @@ export async function regenerateBrief(scope: ResolvedMemoryScope): Promise<void>
     const files = (await readdir(entityDir).catch(() => [])).filter((name) => name.endsWith('.md') && name !== 'overview.md').sort();
     entityHighlights.push(\`- **\${entry.name}:** \${files.length} evento(s) mapeado(s).\`);
     if (files.length >= 2) {
-      frequentPointers.push('- \`memory/domains/' + entry.name + '/overview.md\`');
+      frequentPointers.push('- \`memories/domains/' + entry.name + '/overview.md\`');
     }
   }
 
-  const recentWork = workHistoryRaw
+  const recentWork = workOverviewRaw
     .split(/\\r?\\n/)
     .map((line) => line.trim())
-    .filter((line) => line.startsWith('## '))
-    .slice(-3)
-    .map((line) => \`- \${line.slice(3)}\`);
+    .filter((line) => line.startsWith('- **'))
+    .slice(0, 3);
 
   const summaryLines = [
-    \`# BRIEF (\${scope.label})\`,
+    \`# Brief Automático (\${scope.label})\`,
     '',
-    ...(domainsOverviewRaw.trim()
+    'Gerado e mantido automaticamente pelos hooks de memória. Regras manuais do usuário vivem em \`agents.md\`.',
+    '',
+    ...(learnedDirectives.length > 0 ? ['## Diretrizes Aprendidas', ...learnedDirectives.map((line) => \`- \${line}\`), ''] : []),
+    ...(domainsOverviewRaw.trim() && entityHighlights.length === 0
       ? [
           '## Visão Geral',
           domainsOverviewRaw
@@ -688,113 +1023,312 @@ export async function regenerateBrief(scope: ResolvedMemoryScope): Promise<void>
           '',
         ]
       : []),
-    ...(ruleBullets.length > 0 ? ['## Diretrizes Ativas', ...ruleBullets, ''] : []),
     ...(entityHighlights.length > 0 ? ['## Domínios', ...entityHighlights, ''] : []),
     ...(recentWork.length > 0 ? ['## Trabalho Recente', ...recentWork, ''] : []),
     ...(frequentPointers.length > 0 ? ['## Apontamentos Recorrentes', ...frequentPointers, ''] : []),
   ];
 
-  const briefPath = join(scope.memoryRoot, 'BRIEF.md');
-  await mkdir(dirname(briefPath), { recursive: true });
-  await writeFile(briefPath, \`\${summaryLines.join('\\n').trimEnd()}\\n\`, 'utf8');
+  await writeFileAtomically(scope.briefPath, \`\${summaryLines.join('\\n').trimEnd()}\\n\`);
+}
+
+export async function regenerateBrief(scope: ResolvedMemoryScope): Promise<void> {
+  await withFileLock(scope.briefPath, async () => {
+    const directives = await readLearnedDirectivesFromBrief(scope.briefPath);
+    await writeBriefFileUnlocked(scope, directives);
+  });
+}
+
+export async function evaluateConsolidationTrigger(
+  scope: ResolvedMemoryScope,
+  config: MemoryScopeConfig,
+  options?: { force?: boolean; now?: Date },
+): Promise<ConsolidationTriggerEvaluation> {
+  const files = await listFactFiles(scope.factsRoot);
+  let pendingCount = 0;
+  let oldestPendingMs: number | null = null;
+
+  for (const fileName of files) {
+    const filePath = join(scope.factsRoot, fileName);
+    const source = await readFile(filePath, 'utf8').catch(() => '');
+    const { pending } = parsePendingFactLines(source);
+    if (pending.length === 0) continue;
+    pendingCount += pending.length;
+    const info = await stat(filePath).catch(() => null);
+    if (info && (oldestPendingMs === null || info.mtimeMs < oldestPendingMs)) {
+      oldestPendingMs = info.mtimeMs;
+    }
+  }
+
+  if (pendingCount === 0) {
+    return { shouldRun: false, reason: 'none', pendingCount: 0, idleMinutes: 0 };
+  }
+
+  const nowMs = (options?.now ?? new Date()).getTime();
+  const lastConsolidatedMs = getLastConsolidationMap().get(scope.agentsRoot) ?? oldestPendingMs ?? nowMs;
+  const idleMinutes = Math.max(0, (nowMs - lastConsolidatedMs) / 60_000);
+
+  if (options?.force) {
+    return { shouldRun: true, reason: 'force', pendingCount, idleMinutes };
+  }
+  if (config.consolidationTrigger === 'manual') {
+    return { shouldRun: false, reason: 'manual', pendingCount, idleMinutes };
+  }
+  if (config.consolidationTrigger === 'on_fact') {
+    return { shouldRun: true, reason: 'on_fact', pendingCount, idleMinutes };
+  }
+  if (pendingCount >= config.pendingFactsThreshold) {
+    return { shouldRun: true, reason: 'threshold', pendingCount, idleMinutes };
+  }
+  if (config.consolidationTrigger === 'hybrid' && idleMinutes >= config.idleTimeoutMinutes) {
+    return { shouldRun: true, reason: 'idle', pendingCount, idleMinutes };
+  }
+
+  return { shouldRun: false, reason: 'none', pendingCount, idleMinutes };
 }
 
 export async function consolidateScopeFacts(
   ctx: DotAgentsContext<Record<string, unknown>>,
   scope: ResolvedMemoryScope,
+  config: MemoryScopeConfig,
+  options?: { now?: Date },
 ): Promise<ScopeConsolidationSummary> {
-  const entries = (await readdir(scope.factsRoot).catch(() => []))
-    .filter((name) => name.endsWith('.txt'))
-    .sort();
+  await ensureScopeLayout(scope);
+  const lockTarget = join(scope.memoryRoot, '.consolidate');
+  return withFileLock(lockTarget, async () => {
+    const files = await listFactFiles(scope.factsRoot);
+    const existingEntities = (await readdir(scope.domainsRoot, { withFileTypes: true }).catch(() => []))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name);
+    const existingSkills = (await readdir(scope.skillsRoot, { withFileTypes: true }).catch(() => []))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name);
 
-  let processed = 0;
-  let discarded = 0;
-  let behavior = 0;
-  let skill = 0;
-  let domain = 0;
-  let lastCheckpoint: string | null = null;
+    let processed = 0;
+    let discarded = 0;
+    let brief = 0;
+    let skill = 0;
+    let domain = 0;
+    let work = 0;
+    let prunedLines = 0;
+    let deletedFiles = 0;
+    let lastCheckpoint: string | null = null;
+    const now = options?.now ?? new Date();
 
-  for (const fileName of entries) {
-    const filePath = join(scope.factsRoot, fileName);
-    const source = await readFile(filePath, 'utf8').catch(() => '');
-    const { pending } = parsePendingFactLines(source);
-    if (pending.length === 0) continue;
+    for (const fileName of files) {
+      const filePath = join(scope.factsRoot, fileName);
+      const source = await readFile(filePath, 'utf8').catch(() => '');
+      const { pending } = parsePendingFactLines(source);
+      if (pending.length === 0) continue;
 
-    let fileLastTime: string | null = null;
-    for (const fact of pending) {
-      const decision = (await classifyFactWithModel(ctx, fact.text)) ?? classifyFactDeterministically(fact.text);
-      processed += 1;
-      fileLastTime = fact.time;
-      if (decision.classification === 'DESCARTAR') {
-        discarded += 1;
-      } else if (decision.classification === 'BEHAVIOR') {
-        await applyBehaviorUpdate(scope, decision.content ?? fact.text, decision.replaces);
-        behavior += 1;
-      } else if (decision.classification === 'SKILL') {
-        await applySkillUpdate(scope, decision, fact.text);
-        skill += 1;
-      } else if (decision.classification === 'DOMAIN') {
-        await applyDomainUpdate(scope, decision, fact.text);
-        domain += 1;
+      for (const fact of pending) {
+        const decision =
+          (await classifyFactWithModel(ctx, scope, fact.text, existingEntities, existingSkills)) ?? classifyFactDeterministically(fact.text);
+        processed += 1;
+        if (decision.classification === 'DESCARTAR') {
+          discarded += 1;
+        } else if (decision.classification === 'BRIEF') {
+          await applyBriefDirectiveUpdate(scope, decision.content ?? fact.text, decision.replaces);
+          brief += 1;
+        } else if (decision.classification === 'SKILL') {
+          await ensureSkillScaffold(scope, decision.skillName || fact.text.split(/\\s+/).slice(0, 3).join('-'), {
+            content: decision.content ?? fact.text,
+            replaces: decision.replaces,
+            globs: decision.globs,
+            triggers: decision.triggers,
+            envVars: decision.envVars,
+          });
+          skill += 1;
+        } else if (decision.classification === 'DOMAIN') {
+          await applyDomainUpdate(scope, decision, fact.text);
+          domain += 1;
+        } else if (decision.classification === 'WORK') {
+          await recordConsolidatedWorkFact(scope, decision.content ?? fact.text, now);
+          work += 1;
+        }
       }
-    }
 
-    if (fileLastTime) {
-      await writeFile(filePath, withCheckpointMarker(source, fileLastTime), 'utf8');
-      lastCheckpoint = fileLastTime;
-    }
-  }
-
-  let briefUpdated = false;
-  if (processed > 0) {
-    await regenerateBrief(scope);
-    briefUpdated = true;
-  }
-
-  return {
-    scope: scope.label,
-    processed,
-    discarded,
-    behavior,
-    skill,
-    domain,
-    checkpoint: lastCheckpoint,
-    briefUpdated,
-  };
-}
-
-export async function collectActiveSkillCatalog(scopes: readonly ResolvedMemoryScope[]): Promise<Array<{ name: string; description: string; scope: string }>> {
-  const catalog: Array<{ name: string; description: string; scope: string }> = [];
-  const seen = new Set<string>();
-  for (const scope of scopes) {
-    const entries = await readdir(scope.skillsRoot, { withFileTypes: true }).catch(() => []);
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!entry.isDirectory() || entry.name.startsWith('.') || seen.has(entry.name)) continue;
-      const raw = await readFile(join(scope.skillsRoot, entry.name, 'SKILL.md'), 'utf8').catch(() => null);
-      if (!raw) continue;
-      const parsed = parseFrontmatter(raw);
-      seen.add(entry.name);
-      catalog.push({
-        name: entry.name,
-        description: parsed.description || 'Skill ativa no escopo.',
-        scope: scope.label,
+      const retention = await advanceCheckpointAndPrune(filePath, pending, {
+        autoPruneConsolidated: config.autoPruneConsolidated,
+        retentionDays: config.retentionDays,
+        now,
       });
+      if (retention.checkpoint) lastCheckpoint = retention.checkpoint;
+      prunedLines += retention.prunedLines;
+      if (retention.deletedFile) deletedFiles += 1;
     }
-  }
-  return catalog;
+
+    let briefUpdated = false;
+    if (processed > 0) {
+      await regenerateBrief(scope);
+      briefUpdated = true;
+      getLastConsolidationMap().set(scope.agentsRoot, now.getTime());
+    }
+
+    return {
+      scope: scope.label,
+      processed,
+      discarded,
+      brief,
+      skill,
+      domain,
+      work,
+      prunedLines,
+      deletedFiles,
+      checkpoint: lastCheckpoint,
+      briefUpdated,
+    };
+  });
 }
 `;
 
-export const LILKA_HOOKS_IMPORT_MEMORY_HELPER = `import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+export const LILKA_HOOKS_CONTEXT_HELPER = `import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { DotAgentsContext } from '@dotagents/sdk';
+import { matchesAnyTrigger, parseFrontmatter } from './_frontmatter';
+import { ensureScopeLayout, getSessionKey, type ResolvedMemoryScope } from './_scopes';
+import { hasReadInSession, markReadInSession } from './_session-cache';
+import { collectActiveSkillCatalog } from './_skills';
+
+const PRECEDENCE_HEADER = [
+  '## Scope Precedence (.agents)',
+  '- Technical, architecture, domain, and codebase rules: Subproject > Project > User.',
+  '- Personal style and communication: User (~/.agents/agents.md) takes precedence unless overridden by explicit repository conventions.',
+  '- User-owned instructions live in agents.md; automated summaries and learned directives live in memories/brief.md.',
+].join('\\n');
+
+export async function injectSessionBaselineContext(
+  ctx: DotAgentsContext<Record<string, unknown>>,
+  scopes: readonly ResolvedMemoryScope[],
+  options?: { prompt?: string; ensureLayout?: boolean },
+): Promise<Array<{ section: 'instructions' | 'memory'; content: string }>> {
+  const sessionKey = getSessionKey(ctx);
+  if (options?.ensureLayout && scopes[0]) {
+    await ensureScopeLayout(scopes[0]);
+  }
+
+  const instructionsParts: string[] = [];
+  const memoryParts: string[] = [];
+
+  const headerKey = 'header:precedence';
+  if (!hasReadInSession(sessionKey, headerKey)) {
+    instructionsParts.push(PRECEDENCE_HEADER);
+    markReadInSession(sessionKey, headerKey);
+  }
+
+  for (const scope of scopes) {
+    if (!hasReadInSession(sessionKey, scope.agentsMdPath)) {
+      const agentsContent = await readFile(scope.agentsMdPath, 'utf8').catch(() => null);
+      if (agentsContent && agentsContent.trim()) {
+        instructionsParts.push(\`### agents.md (\${scope.label})\\n\${agentsContent.trim()}\`);
+        markReadInSession(sessionKey, scope.agentsMdPath);
+      }
+    }
+
+    if (!hasReadInSession(sessionKey, scope.briefPath)) {
+      const briefContent = await readFile(scope.briefPath, 'utf8').catch(() => null);
+      if (briefContent && briefContent.trim()) {
+        memoryParts.push(\`### memories/brief.md (\${scope.label})\\n\${briefContent.trim()}\`);
+        markReadInSession(sessionKey, scope.briefPath);
+      }
+    }
+
+    if (!hasReadInSession(sessionKey, scope.domainsOverviewPath)) {
+      const overviewContent = await readFile(scope.domainsOverviewPath, 'utf8').catch(() => null);
+      if (overviewContent && overviewContent.trim()) {
+        const parsed = parseFrontmatter(overviewContent);
+        if (parsed.body) {
+          memoryParts.push(\`### memories/domains/overview.md (\${scope.label})\\n\${parsed.body}\`);
+          markReadInSession(sessionKey, scope.domainsOverviewPath);
+        }
+      }
+    }
+
+    if (!hasReadInSession(sessionKey, scope.workOverviewPath)) {
+      const workOverviewContent = await readFile(scope.workOverviewPath, 'utf8').catch(() => null);
+      if (workOverviewContent && workOverviewContent.trim()) {
+        const parsed = parseFrontmatter(workOverviewContent);
+        if (parsed.body) {
+          memoryParts.push(\`### memories/work/overview.md (\${scope.label})\\n\${parsed.body}\`);
+          markReadInSession(sessionKey, scope.workOverviewPath);
+        }
+      }
+    }
+  }
+
+  const catalogKey = 'catalog:skills';
+  if (!hasReadInSession(sessionKey, catalogKey)) {
+    const skills = await collectActiveSkillCatalog(scopes);
+    if (skills.length > 0) {
+      instructionsParts.push(
+        [
+          '### Active Skills Catalog',
+          ...skills.map(
+            (skill) =>
+              \`- **\${skill.name}** (\${skill.scope}): \${skill.description}\${skill.hasScripts ? ' [scripts]' : ''}\${skill.hasEnvExample ? ' [.env.example]' : ''}\`,
+          ),
+        ].join('\\n'),
+      );
+      markReadInSession(sessionKey, catalogKey);
+    }
+  }
+
+  if (options?.prompt && options.prompt.trim()) {
+    for (const scope of scopes) {
+      const entityEntries = await readdir(scope.domainsRoot, { withFileTypes: true }).catch(() => []);
+      for (const entity of entityEntries.sort((a, b) => a.name.localeCompare(b.name))) {
+        if (!entity.isDirectory() || entity.name.startsWith('.')) continue;
+        const entityDir = join(scope.domainsRoot, entity.name);
+        const mdFiles = (await readdir(entityDir).catch(() => [])).filter((name) => name.endsWith('.md')).sort();
+        for (const mdFile of mdFiles) {
+          const fullPath = join(entityDir, mdFile);
+          if (hasReadInSession(sessionKey, fullPath)) continue;
+          const raw = await readFile(fullPath, 'utf8').catch(() => null);
+          if (!raw) continue;
+          const parsed = parseFrontmatter(raw);
+          if (matchesAnyTrigger(parsed.triggers, options.prompt) && parsed.body) {
+            memoryParts.push(\`### Domain \${entity.name}/\${mdFile} (\${scope.label})\\n\${parsed.body}\`);
+            markReadInSession(sessionKey, fullPath);
+          }
+        }
+      }
+
+      const skillEntries = await readdir(scope.skillsRoot, { withFileTypes: true }).catch(() => []);
+      for (const entry of skillEntries.sort((a, b) => a.name.localeCompare(b.name))) {
+        if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+        const skillPath = join(scope.skillsRoot, entry.name, 'SKILL.md');
+        if (hasReadInSession(sessionKey, skillPath)) continue;
+        const raw = await readFile(skillPath, 'utf8').catch(() => null);
+        if (!raw) continue;
+        const parsed = parseFrontmatter(raw);
+        if (matchesAnyTrigger(parsed.triggers, options.prompt) && parsed.body) {
+          memoryParts.push(\`### Skill \${entry.name} (\${scope.label})\\n\${parsed.body}\`);
+          markReadInSession(sessionKey, skillPath);
+        }
+      }
+    }
+  }
+
+  const appendContext: Array<{ section: 'instructions' | 'memory'; content: string }> = [];
+  if (instructionsParts.length > 0) {
+    appendContext.push({ section: 'instructions', content: instructionsParts.join('\\n\\n') });
+  }
+  if (memoryParts.length > 0) {
+    appendContext.push({ section: 'memory', content: memoryParts.join('\\n\\n') });
+  }
+  return appendContext;
+}
+`;
+
+export const LILKA_HOOKS_IMPORT_MEMORY_HELPER = `import { readdir, readFile } from 'node:fs/promises';
+import { basename, join, relative, resolve } from 'node:path';
 import { parseFrontmatter } from './_frontmatter';
-import { resolveCanonicalMemoryRoot, toSlug } from './_scopes';
+import { buildScope, ensureScopeLayout, formatDateStamp, toSlug, writeFileAtomically } from './_scopes';
 import { isSemanticallyDuplicateText } from './_search';
+import { refreshWorkOverview } from './_work-memory';
 
 export interface ImportedExternalMemoryReport {
   readonly targetAgentsRoot: string;
   readonly importedFiles: string[];
-  readonly updatedAgentsMd: boolean;
   readonly updatedBriefMd: boolean;
   readonly workFiles: string[];
   readonly skippedDuplicates: number;
@@ -809,32 +1343,32 @@ const RULE_FILE_CANDIDATES = [
   '.github/copilot-instructions.md',
 ] as const;
 
-const AGENT_MEMORY_DIRS = ['.claude/memory', '.cursor/memory', '.codex/memory', '.windsurf/memory'] as const;
+const EXTERNAL_MEMORY_DIRS = ['.claude/memory', '.cursor/memory', '.codex/memory', '.windsurf/memory'] as const;
 
 async function collectCursorRules(workspaceRoot: string): Promise<string[]> {
-  const rulesDir = join(workspaceRoot, '.cursor', 'rules');
-  const entries = await readdir(rulesDir, { withFileTypes: true }).catch(() => []);
+  const dir = join(workspaceRoot, '.cursor', 'rules');
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   return entries
     .filter((entry) => entry.isFile() && /\\.(?:mdc|md)$/i.test(entry.name))
-    .map((entry) => join(rulesDir, entry.name))
+    .map((entry) => join(dir, entry.name))
     .sort();
 }
 
-async function collectAgentMemoryFiles(workspaceRoot: string): Promise<string[]> {
-  const collected: string[] = [];
-  for (const relDir of AGENT_MEMORY_DIRS) {
+async function collectExternalMemoryFiles(workspaceRoot: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const relDir of EXTERNAL_MEMORY_DIRS) {
     const dir = join(workspaceRoot, relDir);
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       if (entry.isFile() && /\\.(?:md|txt)$/i.test(entry.name)) {
-        collected.push(join(dir, entry.name));
+        found.push(join(dir, entry.name));
       }
     }
   }
-  return collected;
+  return found;
 }
 
-function extractRuleLines(markdownBody: string): string[] {
+function extractRuleBullets(markdownBody: string): string[] {
   return markdownBody
     .replaceAll('\\r\\n', '\\n')
     .split('\\n')
@@ -850,117 +1384,78 @@ export async function importExternalMemoriesIntoScope(input: {
 }): Promise<ImportedExternalMemoryReport> {
   const workspaceRoot = resolve(input.workspaceRoot);
   const targetAgentsRoot = resolve(input.targetAgentsRoot);
-  const memoryRoot = await resolveCanonicalMemoryRoot(targetAgentsRoot);
-  const workRoot = join(memoryRoot, 'work');
+  const scope = buildScope('project', targetAgentsRoot, workspaceRoot, 'project');
+  await ensureScopeLayout(scope);
 
   const ruleSources: string[] = [];
   for (const rel of RULE_FILE_CANDIDATES) {
     const candidate = join(workspaceRoot, rel);
     const raw = await readFile(candidate, 'utf8').catch(() => null);
-    if (raw && raw.trim()) ruleSources.push(candidate);
+    if (raw?.trim()) ruleSources.push(candidate);
   }
   ruleSources.push(...(await collectCursorRules(workspaceRoot)));
 
-  const externalMemoryFiles = await collectAgentMemoryFiles(workspaceRoot);
+  const externalMemoryFiles = await collectExternalMemoryFiles(workspaceRoot);
   const importedFiles: string[] = [];
-  const summaryBullets: string[] = [];
   const extractedRules: string[] = [];
 
   for (const sourcePath of ruleSources) {
     const raw = await readFile(sourcePath, 'utf8').catch(() => null);
-    if (!raw || !raw.trim()) continue;
+    if (!raw?.trim()) continue;
     const rel = relative(workspaceRoot, sourcePath).replaceAll('\\\\', '/');
     importedFiles.push(rel);
     const parsed = parseFrontmatter(raw);
-    const body = parsed.body || raw.trim();
-    const lines = extractRuleLines(body);
-    if (parsed.description) {
-      summaryBullets.push(\`- \${rel}: \${parsed.description}\`);
-    } else if (lines[0]) {
-      summaryBullets.push(\`- \${rel}: \${lines[0].slice(0, 140)}\`);
-    }
-    extractedRules.push(...lines);
+    extractedRules.push(...extractRuleBullets(parsed.body || raw));
   }
 
-  const agentsMdPath = join(targetAgentsRoot, 'agents.md');
-  const existingAgents = await readFile(agentsMdPath, 'utf8').catch(() => '');
-  const existingAgentLines = existingAgents.split(/\\r?\\n/).filter((line) => line.trim());
-  const addedRules: string[] = [];
   let skippedDuplicates = 0;
-
-  for (const rule of extractedRules) {
-    const duplicatedInExisting = existingAgentLines.some((line) => isSemanticallyDuplicateText(rule, line));
-    const duplicatedInBatch = addedRules.some((line) => isSemanticallyDuplicateText(rule, line));
-    if (duplicatedInExisting || duplicatedInBatch) {
-      skippedDuplicates += 1;
-      continue;
-    }
-    addedRules.push(rule);
-  }
-
-  let updatedAgentsMd = false;
-  if (addedRules.length > 0) {
-    const heading = '## Regras Importadas';
-    const hasHeading = existingAgentLines.some((line) => line.trim() === heading);
-    const prefix = existingAgents.trimEnd();
-    const nextAgents = prefix
-      ? \`\${prefix}\${hasHeading ? '\\n' : \`\\n\\n\${heading}\\n\`}\${addedRules.map((rule) => \`- \${rule}\`).join('\\n')}\\n\`
-      : \`# Regras do Escopo\\n\\n\${heading}\\n\${addedRules.map((rule) => \`- \${rule}\`).join('\\n')}\\n\`;
-    await mkdir(dirname(agentsMdPath), { recursive: true });
-    await writeFile(agentsMdPath, nextAgents, 'utf8');
-    updatedAgentsMd = true;
-  }
-
   const workFiles: string[] = [];
+  const today = formatDateStamp();
+
   for (const memoryFile of externalMemoryFiles) {
     const raw = await readFile(memoryFile, 'utf8').catch(() => null);
-    if (!raw || !raw.trim()) continue;
+    if (!raw?.trim()) continue;
     const rel = relative(workspaceRoot, memoryFile).replaceAll('\\\\', '/');
     importedFiles.push(rel);
-    const slug = toSlug(rel.replace(/\\.[^.]+$/, ''), 64) || toSlug(basename(memoryFile), 48) || 'external-memory';
-    const destPath = join(workRoot, \`imported-\${slug}.md\`);
+    const slug = \`imported-\${toSlug(rel.replace(/\\.[^.]+$/, ''), 48) || toSlug(basename(memoryFile), 48) || 'memory'}\`;
+    const destPath = join(scope.workRoot, \`\${slug}.md\`);
     const content = \`# Memória Importada (\${rel})\\n\\n\${raw.trim()}\\n\`;
     const previous = await readFile(destPath, 'utf8').catch(() => null);
     if (previous === content) {
       skippedDuplicates += 1;
       continue;
     }
-    await mkdir(dirname(destPath), { recursive: true });
-    await writeFile(destPath, content, 'utf8');
-    workFiles.push(destPath);
-  }
-
-  for (const sourcePath of ruleSources) {
-    if (!sourcePath.includes('.cursor/rules') && !sourcePath.includes('.claude')) continue;
-    const raw = await readFile(sourcePath, 'utf8').catch(() => null);
-    if (!raw || !raw.trim()) continue;
-    const rel = relative(workspaceRoot, sourcePath).replaceAll('\\\\', '/');
-    const slug = toSlug(rel.replace(/\\.[^.]+$/, ''), 64) || 'external-agent';
-    const destPath = join(workRoot, \`imported-\${slug}.md\`);
-    const content = \`# Contexto Importado (\${rel})\\n\\n\${raw.trim()}\\n\`;
-    const previous = await readFile(destPath, 'utf8').catch(() => null);
-    if (previous === content) continue;
-    await mkdir(dirname(destPath), { recursive: true });
-    await writeFile(destPath, content, 'utf8');
+    await writeFileAtomically(destPath, content);
+    await refreshWorkOverview(scope, {
+      slug,
+      title: \`Importado: \${rel}\`,
+      summary: \`Memória importada de \${rel}.\`,
+      updatedAt: today,
+    });
     workFiles.push(destPath);
   }
 
   let updatedBriefMd = false;
-  if (summaryBullets.length > 0 || workFiles.length > 0) {
-    const briefPath = join(memoryRoot, 'BRIEF.md');
-    const existingBrief = await readFile(briefPath, 'utf8').catch(() => '');
-    const existingLines = existingBrief.split(/\\r?\\n/);
-    const newBullets = summaryBullets.filter((bullet) => !existingLines.some((line) => isSemanticallyDuplicateText(bullet, line)));
-    if (newBullets.length > 0 || !existingBrief.trim()) {
-      const heading = '## Contexto Importado';
+  if (extractedRules.length > 0 || workFiles.length > 0) {
+    const existingBrief = await readFile(scope.briefPath, 'utf8').catch(() => '');
+    const existingLines = existingBrief.split(/\\r?\\n/).filter((line) => line.trim());
+    const added: string[] = [];
+    for (const rule of extractedRules) {
+      if (existingLines.some((line) => isSemanticallyDuplicateText(rule, line)) || added.some((line) => isSemanticallyDuplicateText(rule, line))) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      added.push(rule);
+    }
+    if (added.length > 0 || !existingBrief.trim()) {
+      const heading = '## Diretrizes Aprendidas';
       const hasHeading = existingLines.some((line) => line.trim() === heading);
       const base = existingBrief.trimEnd();
-      const bulletsToWrite = newBullets.length > 0 ? newBullets : [\`- Fontes importadas: \${importedFiles.join(', ')}\`];
+      const entries = added.length > 0 ? added.map((rule) => \`- \${rule}\`) : [\`- Fontes importadas: \${importedFiles.join(', ')}\`];
       const nextBrief = base
-        ? \`\${base}\${hasHeading ? '\\n' : \`\\n\\n\${heading}\\n\`}\${bulletsToWrite.join('\\n')}\\n\`
-        : \`# BRIEF\\n\\n\${heading}\\n\${bulletsToWrite.join('\\n')}\\n\`;
-      await mkdir(dirname(briefPath), { recursive: true });
-      await writeFile(briefPath, nextBrief, 'utf8');
+        ? \`\${base}\${hasHeading ? '\\n' : \`\\n\\n\${heading}\\n\`}\${entries.join('\\n')}\\n\`
+        : \`# Brief Automático\\n\\n\${heading}\\n\${entries.join('\\n')}\\n\`;
+      await writeFileAtomically(scope.briefPath, nextBrief);
       updatedBriefMd = true;
     }
   }
@@ -968,7 +1463,6 @@ export async function importExternalMemoriesIntoScope(input: {
   return {
     targetAgentsRoot,
     importedFiles,
-    updatedAgentsMd,
     updatedBriefMd,
     workFiles,
     skippedDuplicates,

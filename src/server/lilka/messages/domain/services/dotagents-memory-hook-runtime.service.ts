@@ -40,16 +40,20 @@ export interface DotAgentsMemoryRuntimeOutput {
 
 // Assembly is the first point where injected context is consumed by the prompt.
 const INTERNAL_EVENTS: readonly (readonly [string, DotAgentsMemoryHookEvent])[] = [
+  ['session_start', 'SessionStart'],
   ['user_message_before', 'SessionStart'],
   ['tool_calling_before', 'PreToolUse'],
+  ['context_compression_before', 'PreCompact'],
   ['context_compression_after', 'Compact'],
+  ['session_reset', 'SessionReset'],
   ['agent_message_after', 'Stop'],
 ];
 
 const DEFAULT_HIERARCHY_TARGETS = [
   DOTAGENTS_LAYOUT.agentsMd,
+  DOTAGENTS_LAYOUT.memoryBriefFile,
   DOTAGENTS_LAYOUT.memoryDomainsOverviewFile,
-  DOTAGENTS_LAYOUT.memoryWorkHistoryFile,
+  DOTAGENTS_LAYOUT.memoryWorkOverviewFile,
   `${DOTAGENTS_LAYOUT.skillsDir}/*/SKILL.md`,
 ];
 const DEFAULT_EDIT_TOOLS = ['edit_file', 'write_file', 'multi_edit', 'file_write', 'file_replace_text'];

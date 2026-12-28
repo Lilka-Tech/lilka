@@ -125,7 +125,7 @@ function parseSafeFrontmatter(raw: string): { description: string; body: string 
 export async function importExternalMemories(input: ExternalMemoryImportInput): Promise<ExternalMemoryImportResult> {
   const workspaceRoot = resolve(input.workspaceRoot);
   const targetAgentsRoot = resolve(input.targetAgentsRoot);
-  const memoryRoot = join(targetAgentsRoot, 'memory');
+  const memoryRoot = join(targetAgentsRoot, 'memories');
   const workRoot = join(memoryRoot, 'work');
 
   const ruleSources: string[] = [];
@@ -156,14 +156,14 @@ export async function importExternalMemories(input: ExternalMemoryImportInput): 
     extractedRules.push(...lines);
   }
 
-  const agentsMdPath = join(targetAgentsRoot, 'agents.md');
-  const existingAgents = await readFile(agentsMdPath, 'utf8').catch(() => '');
-  const existingAgentLines = existingAgents.split(/\r?\n/).filter((line) => line.trim());
+  const briefPath = join(memoryRoot, 'brief.md');
+  const existingBrief = await readFile(briefPath, 'utf8').catch(() => '');
+  const existingBriefLines = existingBrief.split(/\r?\n/).filter((line) => line.trim());
   const addedRules: string[] = [];
   let skippedDuplicates = 0;
 
   for (const rule of extractedRules) {
-    const duplicatedInExisting = existingAgentLines.some((line) => isDuplicateLine(rule, line));
+    const duplicatedInExisting = existingBriefLines.some((line) => isDuplicateLine(rule, line));
     const duplicatedInBatch = addedRules.some((line) => isDuplicateLine(rule, line));
     if (duplicatedInExisting || duplicatedInBatch) {
       skippedDuplicates += 1;
@@ -172,20 +172,10 @@ export async function importExternalMemories(input: ExternalMemoryImportInput): 
     addedRules.push(rule);
   }
 
-  let updatedAgentsMd = false;
-  if (addedRules.length > 0) {
-    const heading = '## Regras Importadas';
-    const hasHeading = existingAgentLines.some((line) => line.trim() === heading);
-    const prefix = existingAgents.trimEnd();
-    const nextAgents = prefix
-      ? `${prefix}${hasHeading ? '\n' : `\n\n${heading}\n`}${addedRules.map((rule) => `- ${rule}`).join('\n')}\n`
-      : `# Regras do Escopo\n\n${heading}\n${addedRules.map((rule) => `- ${rule}`).join('\n')}\n`;
-    await mkdir(dirname(agentsMdPath), { recursive: true });
-    await writeFile(agentsMdPath, nextAgents, 'utf8');
-    updatedAgentsMd = true;
-  }
+  const updatedAgentsMd = false;
 
   const workFiles: string[] = [];
+  const overviewEntries: string[] = [];
   for (const memoryFile of externalMemoryFiles) {
     const raw = await readFile(memoryFile, 'utf8').catch(() => null);
     if (!raw?.trim()) continue;
@@ -202,6 +192,7 @@ export async function importExternalMemories(input: ExternalMemoryImportInput): 
     await mkdir(dirname(destPath), { recursive: true });
     await writeFile(destPath, content, 'utf8');
     workFiles.push(destPath);
+    overviewEntries.push(`- **Importado · ${rel}** (\`imported-${slug}.md\`): memória importada de ${rel}.`);
   }
 
   for (const sourcePath of ruleSources) {
@@ -220,22 +211,35 @@ export async function importExternalMemories(input: ExternalMemoryImportInput): 
     await mkdir(dirname(destPath), { recursive: true });
     await writeFile(destPath, content, 'utf8');
     workFiles.push(destPath);
+    overviewEntries.push(`- **Importado · ${rel}** (\`imported-${slug}.md\`): contexto importado de ${rel}.`);
+  }
+
+  if (overviewEntries.length > 0) {
+    const workOverviewPath = join(workRoot, 'overview.md');
+    const existingOverview = await readFile(workOverviewPath, 'utf8').catch(() => '');
+    const newOverviewLines = overviewEntries.filter((entry) => !existingOverview.includes(entry));
+    if (newOverviewLines.length > 0) {
+      const base = existingOverview.trimEnd();
+      const nextOverview = base ? `${base}\n${newOverviewLines.join('\n')}\n` : `# Memória de Trabalho\n\n${newOverviewLines.join('\n')}\n`;
+      await mkdir(dirname(workOverviewPath), { recursive: true });
+      await writeFile(workOverviewPath, nextOverview, 'utf8');
+    }
   }
 
   let updatedBriefMd = false;
-  if (summaryBullets.length > 0 || workFiles.length > 0) {
-    const briefPath = join(memoryRoot, 'BRIEF.md');
-    const existingBrief = await readFile(briefPath, 'utf8').catch(() => '');
-    const existingLines = existingBrief.split(/\r?\n/);
-    const newBullets = summaryBullets.filter((bullet) => !existingLines.some((line) => isDuplicateLine(bullet, line)));
+  if (addedRules.length > 0 || summaryBullets.length > 0 || workFiles.length > 0) {
+    const newBullets = [
+      ...addedRules.map((rule) => `- ${rule}`),
+      ...summaryBullets.filter((bullet) => !existingBriefLines.some((line) => isDuplicateLine(bullet, line))),
+    ];
     if (newBullets.length > 0 || !existingBrief.trim()) {
-      const heading = '## Contexto Importado';
-      const hasHeading = existingLines.some((line) => line.trim() === heading);
+      const heading = '## Diretrizes Importadas';
+      const hasHeading = existingBriefLines.some((line) => line.trim() === heading);
       const base = existingBrief.trimEnd();
       const bulletsToWrite = newBullets.length > 0 ? newBullets : [`- Fontes importadas: ${importedFiles.join(', ')}`];
       const nextBrief = base
         ? `${base}${hasHeading ? '\n' : `\n\n${heading}\n`}${bulletsToWrite.join('\n')}\n`
-        : `# BRIEF\n\n${heading}\n${bulletsToWrite.join('\n')}\n`;
+        : `# Brief Automático\n\n${heading}\n${bulletsToWrite.join('\n')}\n`;
       await mkdir(dirname(briefPath), { recursive: true });
       await writeFile(briefPath, nextBrief, 'utf8');
       updatedBriefMd = true;

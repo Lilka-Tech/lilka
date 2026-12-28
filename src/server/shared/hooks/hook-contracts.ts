@@ -5,6 +5,7 @@ import { isDecisionMetadataPath } from './hook-decision-prelude.schema';
 export const HookEventNameSchema = z.enum([
   'session_start',
   'session_end',
+  'session_reset',
   'run_cancel',
   'subagent_start',
   'subagent_stop',
@@ -183,8 +184,9 @@ export const HookEffectSchema = z.discriminatedUnion('type', [
 
 const EFFECTS_BY_EVENT = {
   // biome-ignore-start lint/style/useNamingConvention: HookEventName catalog uses snake_case event names
-  session_start: new Set(['run.metadata.patch']),
+  session_start: new Set(['run.metadata.patch', 'context.append']),
   session_end: new Set(['run.metadata.patch', 'reaction.dispatch']),
+  session_reset: new Set<string>([]),
   run_cancel: new Set<string>([]),
   subagent_start: new Set<string>([]),
   subagent_stop: new Set<string>([]),
