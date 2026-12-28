@@ -36,7 +36,7 @@ import {
   isDefinedHookPack,
 } from '@/shared/dotagents-sdk';
 import { modelHasCapability } from '@/shared/models/model-capabilities';
-import { findOfficialHookPack, OFFICIAL_HOOK_PACKS } from '../../outbound/catalog/official-hook-packs.catalog';
+import { findOfficialHookPack, OFFICIAL_HOOK_PACKS, type OfficialHookPackDefinition } from '../../outbound/catalog/official-hook-packs.catalog';
 
 export type DotAgentsHookScope = 'user' | 'project';
 export type DotAgentsHookLinkKind = 'reexport' | 'extended' | 'local';
@@ -225,6 +225,46 @@ function serializeHookPackMetadata(pack: DefinedHookPack, slug: string): Record<
 function parseEventFolder(name: string): HookEventName | null {
   const parsed = HookEventNameSchema.safeParse(name);
   return parsed.success ? parsed.data : null;
+}
+
+function parseSemverTuple(version: string | null | undefined): [number, number, number] | null {
+  if (!version) return null;
+  const match = /^\s*v?(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function compareSemverVersions(current: string | null | undefined, target: string): number {
+  const currentTuple = parseSemverTuple(current);
+  const targetTuple = parseSemverTuple(target);
+  if (!currentTuple || !targetTuple) {
+    return current === target ? 0 : -1;
+  }
+  for (let index = 0; index < 3; index += 1) {
+    if (currentTuple[index] !== targetTuple[index]) {
+      return currentTuple[index] > targetTuple[index] ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
+function buildOfficialHookPackIndexSource(spec: OfficialHookPackDefinition): string {
+  const imports = spec.hooks.map((hook) => {
+    const identifier = `hook_${hook.slug.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+    return { identifier, line: `import ${identifier} from './${hook.slug}';` };
+  });
+  return `import { defineHookPack } from '@dotagents/sdk';
+
+${imports.map((entry) => entry.line).join('\n')}
+
+export default defineHookPack({
+  name: ${JSON.stringify(spec.name)},
+  description: ${JSON.stringify(spec.description)},
+  version: ${JSON.stringify(spec.version)},
+  enabled: true,
+  hooks: [${imports.map((entry) => entry.identifier).join(', ')}],
+});
+`;
 }
 
 /**
@@ -481,28 +521,45 @@ export class DotAgentsHookLoaderService {
 
     const indexSourceBefore = await readFile(indexPath, 'utf8').catch(() => '');
     const parsedVersion = /version\s*:\s*['"]([^'"]*)['"]/.exec(indexSourceBefore)?.[1] ?? null;
-    const needsVersionUpgrade = parsedVersion !== spec.version;
+    const versionComparison = compareSemverVersions(parsedVersion, spec.version);
+
+    // Avoid destructive downgrades when a newer official pack is already valid on disk.
+    if (versionComparison > 0) {
+      const existingNewer = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
+      if (existingNewer) return existingNewer;
+    }
+
+    let cleanedRetired = false;
+    for (const retiredSlug of spec.retiredHooks ?? []) {
+      const retiredPath = join(packDirectory, `${retiredSlug}.ts`);
+      if (await this.exists(retiredPath)) cleanedRetired = true;
+      await unlink(retiredPath).catch(() => undefined);
+      await this.removeHookFromPackIndex(indexPath, retiredSlug);
+    }
+
+    for (const helperFile of spec.retiredHelpers ?? []) {
+      if (!helperFile.startsWith('_') || !TS_FILE.test(helperFile) || helperFile.includes('/') || helperFile.includes('\\')) continue;
+      const retiredHelperPath = join(packDirectory, helperFile);
+      if (await this.exists(retiredHelperPath)) cleanedRetired = true;
+      await unlink(retiredHelperPath).catch(() => undefined);
+    }
 
     if (spec.helpers) {
       await this.writeOfficialPackHelpers(root, spec.slug, spec.helpers);
+    } else if (cleanedRetired) {
+      invalidateDotAgentsPackModules();
+      this.invalidateRuntimeCaches();
     }
 
-    if (needsVersionUpgrade) {
-      for (const retiredSlug of spec.retiredHooks ?? []) {
-        await unlink(join(packDirectory, `${retiredSlug}.ts`)).catch(() => undefined);
-        await this.removeHookFromPackIndex(indexPath, retiredSlug);
-      }
+    const existingSameVersion = versionComparison === 0 ? await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug) : null;
+    const needsFullSync = versionComparison !== 0 || !existingSameVersion;
 
-      for (const helperFile of spec.retiredHelpers ?? []) {
-        if (!helperFile.startsWith('_') || !TS_FILE.test(helperFile) || helperFile.includes('/') || helperFile.includes('\\')) continue;
-        await unlink(join(packDirectory, helperFile)).catch(() => undefined);
-      }
-
+    if (needsFullSync) {
       for (const hook of spec.hooks) {
         await this.writeAtomically(join(packDirectory, `${hook.slug}.ts`), hook.source);
       }
 
-      let nextIndex = await readFile(indexPath, 'utf8');
+      let nextIndex = await readFile(indexPath, 'utf8').catch(() => '');
       if (!REEXPORT_PATTERN.test(nextIndex)) {
         for (const hook of spec.hooks) {
           const escapedSlug = hook.slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -532,8 +589,7 @@ export class DotAgentsHookLoaderService {
       invalidateDotAgentsPackModules();
       this.invalidateRuntimeCaches();
     } else {
-      const existing = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
-      const existingSlugs = new Set((existing?.hooks ?? []).map((hook) => hook.slug));
+      const existingSlugs = new Set(existingSameVersion.hooks.map((hook) => hook.slug));
       for (const hook of spec.hooks) {
         if (existingSlugs.has(hook.slug)) continue;
         await this.savePackHookSource({
@@ -546,7 +602,20 @@ export class DotAgentsHookLoaderService {
       }
     }
 
-    const refreshed = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
+    let refreshed = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
+    if (!refreshed) {
+      if (spec.helpers) {
+        await this.writeOfficialPackHelpers(root, spec.slug, spec.helpers);
+      }
+      for (const hook of spec.hooks) {
+        await this.writeAtomically(join(packDirectory, `${hook.slug}.ts`), hook.source);
+      }
+      await this.writeAtomically(indexPath, buildOfficialHookPackIndexSource(spec));
+      invalidateDotAgentsPackModules();
+      this.invalidateRuntimeCaches();
+      refreshed = await this.readHookPack(indexPath, root, input.scope, input.projectId, spec.slug);
+    }
+
     if (!refreshed) {
       throw new BadRequestException(`INVALID_DOTAGENTS_HOOK_PACK:${spec.slug}`);
     }

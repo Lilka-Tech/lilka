@@ -213,6 +213,32 @@ describe('lilka-hooks native DotAgents memory & skills lifecycle (v2)', () => {
     expect(synced.hooks.some((h) => h.slug === 'custom_user_hook')).toBe(true);
     expect(synced.hooks.some((h) => h.slug === 'stop_memory_pipeline')).toBe(true);
 
+    // Preserves a valid newer semver pack on disk without destructive downgrade.
+    const newerIndex = (await readFile(join(packDir, 'index.ts'), 'utf8')).replace(/version:\s*['"]2\.0\.0['"]/, "version: '3.0.0'");
+    await fixture.loader.saveHookPackSource({ scope: 'user', projectId: null, packSlug: 'lilka-hooks', source: newerIndex });
+    const preservedNewer = await fixture.loader.syncOfficialHookPack({ packSlug: 'lilka-hooks', scope: 'user', projectId: null });
+    expect(preservedNewer.definition.version).toBe('3.0.0');
+
+    // Recovers from partial downgrade / corruption even when index.ts already reports 2.0.0 and removes retired leftovers.
+    await writeFile(join(packDir, '_work-history.ts'), 'export const zombie = true;\n', 'utf8');
+    await writeFile(
+      join(packDir, 'update_work_history.ts'),
+      "import { defineHook } from '@dotagents/sdk'; export default defineHook({ name: 'update_work_history', event: 'agent_message_after', async run() {} });\n",
+      'utf8',
+    );
+    await writeFile(join(packDir, '_scopes.ts'), 'export const broken = true;\n', 'utf8');
+    await writeFile(
+      join(packDir, 'index.ts'),
+      "import { defineHookPack } from '@dotagents/sdk';\nimport missingHook from './does_not_exist';\nexport default defineHookPack({ name: 'Lilka Hooks', version: '2.0.0', enabled: true, hooks: [missingHook] });\n",
+      'utf8',
+    );
+    const repaired = await fixture.loader.syncOfficialHookPack({ packSlug: 'lilka-hooks', scope: 'user', projectId: null });
+    expect(repaired.definition.version).toBe('2.0.0');
+    expect(existsSync(join(packDir, '_work-history.ts'))).toBe(false);
+    expect(existsSync(join(packDir, 'update_work_history.ts'))).toBe(false);
+    expect(repaired.hooks.some((h) => h.slug === 'stop_memory_pipeline')).toBe(true);
+    expect(repaired.hooks.some((h) => h.slug === 'turn_context_reinject')).toBe(true);
+
     const serialized = PortableAgentCodec.serialize({
       metadata: { id: 'agent-1', name: 'lilkagent', description: 'Main', enabled: true },
       systemPrompt: 'You are Lilka.',
