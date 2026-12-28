@@ -13,15 +13,17 @@ const rootStyle: CSSProperties = {
 
 interface AgencyFlowSectionProps {
   agencyId: string;
+  selectedStepId?: string | null;
+  onSelectStepId?: (stepId: string | null) => void;
 }
 
 /**
- * Agency Flow section. Wraps the existing EditorTab (DAG workflow editor).
+ * Agency Flow section. Wraps the structured production-line EditorTab.
  */
-export function AgencyFlowSection({ agencyId }: AgencyFlowSectionProps) {
+export function AgencyFlowSection({ agencyId, selectedStepId, onSelectStepId }: AgencyFlowSectionProps) {
   return (
     <div style={rootStyle}>
-      <EditorTab agencyId={agencyId} />
+      <EditorTab agencyId={agencyId} selectedStepId={selectedStepId} onSelectStepId={onSelectStepId} hideHeaderToolbar />
     </div>
   );
 }

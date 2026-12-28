@@ -335,4 +335,25 @@ describe('JournalTranscriptRetention oversized non-control safety', () => {
     }
     expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
   });
+
+  it('handles 10,000 small streaming reasoning-delta and text-delta chunks without throwing JOURNAL_TRANSCRIPT_WORKING_SET_CAPACITY', () => {
+    const baseline = desktopStreamBudget.snapshot().usedBytes;
+    const retention = new JournalTranscriptRetention();
+    const parts: StoredStreamPart[] = [];
+    try {
+      for (let i = 0; i < 8_000; i += 1) {
+        retention.append(parts, { type: 'reasoning-delta', text: 'step analysis ' } as StoredStreamPart);
+      }
+      for (let i = 0; i < 2_000; i += 1) {
+        retention.append(parts, { type: 'text-delta', text: 'final plan ' } as StoredStreamPart);
+      }
+      expect(retention.externalized).toBe(true);
+      expect(retention.hasSemanticOutput).toBe(true);
+      // 2,000 * 11 UTF-8 bytes * 2 = ~44 KB, far below the 8 MiB working-set limit
+      expect(retention.snapshot().retainedBytes).toBeLessThan(256 * 1024);
+    } finally {
+      retention.clear();
+    }
+    expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
+  });
 });

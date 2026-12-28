@@ -432,8 +432,8 @@ function parseOnMaxRetriesExceeded(raw: unknown, stationName: string): StepMaxRe
 
 function parsePreCheckTimeoutMs(raw: unknown, stationName: string): number | undefined {
   if (raw === undefined) return undefined;
-  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1_000 || raw > 300_000) {
-    throw new Error(`Invalid preCheck.timeoutMs on station "${stationName}": expected an integer between 1000 and 300000.`);
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1_000 || raw > 1_800_000) {
+    throw new Error(`Invalid preCheck.timeoutMs on station "${stationName}": expected an integer between 1000 and 1800000.`);
   }
   return raw;
 }

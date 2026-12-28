@@ -184,6 +184,12 @@ export function StationExecutionBlock({
         </div>
 
         <div className={styles.stationHeaderMeta}>
+          {visit.comments.length > 0 ? (
+            <span className={styles.stationCommentCount} title={`${visit.comments.length} ${visit.comments.length === 1 ? 'comentário' : 'comentários'}`}>
+              <Icon name="Chat" size="sm" aria-hidden="true" />
+              <span>{visit.comments.length}</span>
+            </span>
+          ) : null}
           {visit.durationLabel ? <span className={styles.stationDuration}>{visit.durationLabel}</span> : null}
           <span className={statusDotClass(visit.status)} role="img" aria-label={statusAriaLabel(visit.status)} title={statusAriaLabel(visit.status)} />
           <Icon name="Chev" size="sm" className={open ? `${styles.stationChevron} ${styles.stationChevronOpen}` : styles.stationChevron} aria-hidden="true" />

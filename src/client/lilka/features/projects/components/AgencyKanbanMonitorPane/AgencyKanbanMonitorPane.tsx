@@ -257,7 +257,22 @@ export function AgencyKanbanMonitorPane({
             <div className={styles.panelsGrid}>
               <div role="tabpanel" aria-labelledby={stationsTabId} hidden={activeTab !== 'stations'} tabIndex={activeTab === 'stations' ? 0 : undefined}>
                 <div className={styles.panelInner}>
-                  <h2 className={styles.sectionTitle}>{uiText('lines.monitor.stationTrackTitle')}</h2>
+                  <div className={styles.sectionHeaderRow}>
+                    <h2 className={styles.sectionTitle}>{uiText('lines.monitor.stationTrackTitle')}</h2>
+                    {!hideCreateButton ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Icon name="Plus" size="sm" />}
+                        onClick={() => {
+                          setActiveTab('tasks');
+                          setCreatingTask(true);
+                        }}
+                      >
+                        {uiText('work.newTask')}
+                      </Button>
+                    ) : null}
+                  </div>
 
                   {orderedStations.length === 0 ? (
                     <p className={styles.emptyState}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</p>

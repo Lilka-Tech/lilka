@@ -587,6 +587,7 @@ export class ExecuteTaskUseCase {
       {
         finalStepId,
         failStepId,
+        continuousLoop: Boolean(agency.continuousLoop),
         initialStepIndex: checkpoint.stepIndex,
         initialPendingFinalLabel: checkpoint.pendingFinalLabel,
         initialPendingTerminalWalkthrough: checkpoint.pendingTerminalWalkthrough,

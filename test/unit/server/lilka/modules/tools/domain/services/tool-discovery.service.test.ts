@@ -1116,5 +1116,32 @@ describe('ToolDiscoveryService', () => {
       expect(rejected.code).toBe('TOOL_VALIDATION_ERROR');
       expect(rejected.error).toContain('additional properties');
     });
+
+    it('normalizes comment/content/text/message aliases to body for post_task_comment before schema validation', async () => {
+      const received: Record<string, unknown>[] = [];
+      const postCommentTool = {
+        name: 'post_task_comment',
+        description: 'Appends a durable collaboration note',
+        group: 'agency-runtime',
+        parametersSchema: {
+          type: 'object',
+          properties: { body: { type: 'string' } },
+          required: ['body'],
+        },
+        execute: async (args: Record<string, unknown>) => {
+          received.push(args);
+          return { success: true };
+        },
+      };
+      const service = createService();
+      const customTools = new Map([['post_task_comment', postCommentTool]]);
+
+      const res = await service.execute('post_task_comment', { comment: '  Benchmark rejected at -0.35%  ' }, ['post_task_comment'], undefined, [], {
+        customTools,
+      });
+
+      expect(res).toEqual({ success: true });
+      expect(received).toEqual([{ body: 'Benchmark rejected at -0.35%' }]);
+    });
   });
 });

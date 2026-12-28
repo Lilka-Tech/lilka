@@ -75,8 +75,10 @@ export abstract class AiContract {
       agencyId: string | null;
       terminalStep?: boolean;
       canExitSubagency?: boolean;
+      continuousLoop?: boolean;
       completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
       stepVisitId?: string | null;
+      onSendTaskCaptured?: (handoff: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff) => void;
       finalStepId?: string | null;
       failStepId?: string | null;
       allowedNextStepIds?: string[];
@@ -124,6 +126,7 @@ export abstract class AiContract {
     streamControls?: {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      hasCapturedSendTask?: () => boolean;
     };
     /** Stable execution trace propagated across runtime boundaries. */
     traceId?: string;

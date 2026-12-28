@@ -41,5 +41,6 @@ export type SharedAgency = {
   entryStepId?: string | null;
   triggerFolder?: string | null;
   cloudEnabled?: boolean;
+  continuousLoop?: boolean;
   steps?: SharedAgencyStep[];
 };

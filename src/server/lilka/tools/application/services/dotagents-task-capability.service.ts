@@ -772,10 +772,19 @@ function resolveCreateTaskType(input: Record<string, unknown>, rawLineRef: strin
   return '';
 }
 
+function resolveDependsOnTaskId(input: Record<string, unknown>, scope: ToolScope): string | undefined {
+  const raw = optionalString(input.dependsOnTaskId);
+  if (!raw) return undefined;
+  if (raw.toLowerCase() === 'current') return scope.taskId ?? undefined;
+  return raw;
+}
+
 function resolveTaskLineageFields(input: Record<string, unknown>, scope: ToolScope) {
+  const dependsOnTaskId = resolveDependsOnTaskId(input, scope);
   return {
     agentId: optionalString(input.agentId) ?? scope.agentId ?? undefined,
     spawnedByTaskId: scope.taskId ?? optionalString(input.spawnedByTaskId),
+    ...(dependsOnTaskId ? { dependsOnTaskId } : {}),
     conversationId: scope.conversationId ?? optionalString(input.conversationId),
   };
 }
@@ -798,6 +807,7 @@ function buildCreateTaskPayload(params: {
     ...resolveTaskLineageFields(input, scope),
     input: resolveTaskPromptInput(input, taskType),
     projectId: projectId ?? undefined,
+    ...(typeof input.useWorktree === 'boolean' ? { useWorktree: input.useWorktree } : {}),
     workspaceStrategy: input.workspaceStrategy as never,
     ...(context ? { context } : {}),
     autoStart,
@@ -918,7 +928,8 @@ export class DotAgentsTaskCapabilityService {
     const projectId = scope.projectId ?? optionalString(input.projectId) ?? null;
     const rawLineRef = firstNonEmptyString(input.agencyId, input.lineId, input.lineName, input.line);
     const taskType = resolveCreateTaskType(input, rawLineRef);
-    const shouldWait = input.wait !== false;
+    const resolvedDependsOn = resolveDependsOnTaskId(input, scope);
+    const shouldWait = input.wait !== false && !resolvedDependsOn;
 
     if (shouldWait && taskType === 'agency') {
       yield* this.executeBlockingLineTask(input, scope, projectId, abortSignal);
@@ -958,6 +969,7 @@ export class DotAgentsTaskCapabilityService {
       title: task?.title ?? firstNonEmptyString(input.title) ?? null,
       type: task?.type ?? taskType,
       lineId: agencyId ?? null,
+      dependsOnTaskId: task?.dependsOnTaskId ?? null,
       navigateTo: { panel: 'TASKS_DASHBOARD' },
       status: task?.status ?? result.cloudTask?.status,
       spawnedByTaskId: task?.spawnedByTaskId ?? null,

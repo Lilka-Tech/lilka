@@ -18,7 +18,7 @@ export const StepPreCheckConfigSchema = z
     command: z.string().min(1).optional(),
     toolName: z.string().min(1).optional(),
     args: z.record(z.string(), z.unknown()).optional(),
-    timeoutMs: z.number().int().min(1_000).max(300_000).optional(),
+    timeoutMs: z.number().int().min(1_000).max(1_800_000).optional(),
   })
   .strict()
   .refine((value) => value.mode === 'auto' || Boolean(value.command?.trim() || value.toolName?.trim()), {

@@ -73,6 +73,9 @@ export interface StepExecutionRecord {
   agentName?: string | null;
   input: string;
   output?: string | null;
+  observations?: string | null;
+  artifacts?: string[] | null;
+  verification?: string | null;
   status: StepExecutionStatus;
   attempt?: number;
   startedAt?: string;
@@ -93,11 +96,13 @@ export interface AgentIdentitySnapshot {
 export interface TaskLike {
   presentation?: { detailAvailable: boolean; originalBytes: number; taskId: string };
   id: string;
+  title?: string | null;
   status: TaskStatus;
   executionVenue?: 'cloud' | null;
   input: string | null;
   attachments?: Array<{ path: string; mimeType?: string }> | null;
   output?: string | null;
+  terminalOutcome?: Record<string, unknown> | null;
   agencyId?: string | null;
   projectId?: string | null;
   debugTraceId?: string | null;
@@ -146,6 +151,8 @@ export function toStartedLabel(createdAt: Date | string): string {
 }
 
 export function taskLabel(task: TaskLike, agencyName: string): string {
+  const title = task.title?.trim();
+  if (title) return title.length > 58 ? `${title.slice(0, 55)}...` : title;
   const input = task.input?.trim();
   if (!input) return agencyName;
   return input.length > 58 ? `${input.slice(0, 55)}...` : input;

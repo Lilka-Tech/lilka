@@ -10,6 +10,7 @@ import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-di
 import type { CliGlobalOptions, CliRuntimeHandle } from '../types';
 
 export const CLI_SERVER_ENDPOINT_FILENAME = '.cli-server.json';
+export const DESKTOP_RUNTIME_ENDPOINT_FILENAME = 'runtime-endpoint.json';
 const DEFAULT_HEALTH_TIMEOUT_MS = 500;
 
 export interface DaemonEndpointRecord {
@@ -154,10 +155,14 @@ function collectCandidateEndpointFiles(dataDir?: string, options: DiscoverDaemon
     return [resolve(options.endpointFile.trim())];
   }
   const env = options.env ?? process.env;
-  const desktopEndpoint = env.LILKA_DESKTOP_ENDPOINT_FILE?.trim() ? resolve(env.LILKA_DESKTOP_ENDPOINT_FILE.trim()) : null;
-  const cliEndpoint = resolveCliServerEndpointFile(dataDir ?? env.LILKA_DATA_DIR);
+  const resolvedDataDir = dataDir ? resolve(dataDir) : env.LILKA_DATA_DIR ? resolve(env.LILKA_DATA_DIR) : resolveLilkaDataDirectory();
+  const explicitDesktopEndpoint = env.LILKA_DESKTOP_ENDPOINT_FILE?.trim() ? resolve(env.LILKA_DESKTOP_ENDPOINT_FILE.trim()) : null;
+  const defaultDesktopEndpoint = join(resolvedDataDir, DESKTOP_RUNTIME_ENDPOINT_FILENAME);
+  const cliEndpoint = resolveCliServerEndpointFile(resolvedDataDir);
 
-  const ordered = dataDir ? [cliEndpoint, ...(desktopEndpoint ? [desktopEndpoint] : [])] : [...(desktopEndpoint ? [desktopEndpoint] : []), cliEndpoint];
+  const ordered = dataDir
+    ? [cliEndpoint, ...(explicitDesktopEndpoint ? [explicitDesktopEndpoint] : []), defaultDesktopEndpoint]
+    : [...(explicitDesktopEndpoint ? [explicitDesktopEndpoint] : []), defaultDesktopEndpoint, cliEndpoint];
   return [...new Set(ordered)];
 }
 

@@ -88,6 +88,8 @@ export type ToolSetBuildOptions = {
   actor?: import('@/shared/dotagents-sdk').DotAgentsActor | null;
   engineCapabilities?: import('./agent-harness-engine-capabilities').AgentHarnessEngineCapabilities;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
+  /** Reports dynamically loaded or proxied runtime tools (e.g. `.agents/tools/` or agency runtime helpers) so execution context reflects the true discovery catalog. */
+  onDiscoveryCatalogTools?: (tools: Array<{ name: string; group: string }>) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
   mcpUseMode?: AgentCapabilityMode;
@@ -113,8 +115,10 @@ export type ToolSetBuildOptions = {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
+    continuousLoop?: boolean;
     completionMode?: import('@/server/shared/types/agency-completion-mode').AgencyCompletionMode;
     stepVisitId?: string | null;
+    onSendTaskCaptured?: (handoff: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff) => void;
     finalStepId?: string | null;
     failStepId?: string | null;
     allowedNextStepIds?: string[];

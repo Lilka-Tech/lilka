@@ -7,8 +7,10 @@ export function toolExecutionFailureCode(output: unknown): string | null {
   const value = output as Record<string, unknown>;
   const nestedError = value.error && typeof value.error === 'object' ? (value.error as Record<string, unknown>) : null;
   const hasError = typeof value.error === 'string' && value.error.trim().length > 0;
+  const isBareErrorEnvelope = hasError && value.success !== true && value.ok !== true && !('tools' in value) && !('results' in value) && !('items' in value);
   const explicitFailure =
     value.isError === true ||
+    isBareErrorEnvelope ||
     (value.ok === false && (typeof value.errorCode === 'string' || (hasError && typeof value.code === 'string'))) ||
     (value.success === false && (hasError || typeof value.code === 'string' || typeof nestedError?.code === 'string')) ||
     (typeof value.exitCode === 'number' && value.exitCode !== 0);

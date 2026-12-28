@@ -252,7 +252,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
             ariaLabel={`${tool.slug}.ts`}
             filePath={tool.relativePath || `.agents/tools/${tool.packSlug}/${tool.slug}.ts`}
             language="typescript"
-            height={420}
+            height="clamp(540px, calc(100vh - 290px), 980px)"
             value={source}
             onChange={setSource}
             onSave={() => {
@@ -322,7 +322,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
               ariaLabel={`${tool.slug} input schema`}
               filePath={`${tool.slug}.schema.json`}
               language="json"
-              height={260}
+              height="clamp(340px, 44vh, 640px)"
               readOnly
               value={JSON.stringify(def.parameters ?? {}, null, 2)}
             />
@@ -369,7 +369,7 @@ export function DotAgentsToolEditor({ tool, projectId, toast, onSelectTool, onDe
                   ariaLabel={name}
                   filePath={`.agents/tools/${tool.packSlug}/${name}`}
                   language="typescript"
-                  height={220}
+                  height="clamp(320px, 40vh, 560px)"
                   value={content}
                   onChange={(nextValue) => setExtraFiles((current) => ({ ...current, [name]: nextValue }))}
                   onSave={() => {

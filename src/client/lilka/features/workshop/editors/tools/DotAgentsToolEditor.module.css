@@ -1,15 +1,22 @@
 .panel {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: auto;
-  padding: 24px;
+  padding: 18px 22px 24px;
   background: var(--lk-bg);
 }
 
+.embedded,
 .embeddedRoot {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
+  min-height: 0;
+  padding: 16px 20px 22px;
 }
 
 .header {
@@ -114,8 +121,9 @@
 
 .modeRow {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
+  flex-wrap: wrap;
   margin-bottom: 12px;
   gap: 8px;
 }

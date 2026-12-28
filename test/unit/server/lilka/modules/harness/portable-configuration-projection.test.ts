@@ -250,3 +250,45 @@ it('round-trips portable custom route definitions, leaves, key slots and ACP req
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('preserves tool_names discovery mode across projection and disk hydration', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-portable-tool-names-'));
+  try {
+    const snapshot = ProjectSnapshotSchema.parse({
+      ...EMPTY_PROJECT_SNAPSHOT,
+      harness: {
+        ...EMPTY_PROJECT_SNAPSHOT.harness,
+        builtinToolRequirements: [{ ref: 'tool:builtin/file_read', name: 'file_read' }],
+        agents: [
+          {
+            ref: 'agent:planner',
+            name: 'Planner',
+            description: 'Read-only planner',
+            type: 'internal',
+            systemPrompt: 'Plan carefully.',
+            toolUseMode: 'tool_names',
+            skillUseMode: 'progressive',
+            mcpUseMode: 'progressive',
+            toolExecutionMode: 'sync',
+            modelRef: null,
+            executionSequence: [],
+            toolPermissionRefs: ['tool:builtin/file_read'],
+            mcpRefs: [],
+            skillRefs: [],
+          },
+        ],
+      },
+    });
+    const fs = new PortableFilesystem();
+    const store = new PortableConfigurationStore(fs);
+    const importer = new PortableConfigurationImportService(fs);
+    await new PortableConfigurationProjectionService(store, fs, importer).project(root, snapshot);
+
+    const hydrated = await importer.buildSnapshotFromDisk(root, ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT));
+    expect(hydrated.snapshot.harness.agents[0]?.toolUseMode).toBe('tool_names');
+    expect(hydrated.snapshot.harness.agents[0]?.toolPermissionRefs).toEqual(['tool:builtin/file_read']);
+    expect(hydrated.snapshot.harness.builtinToolRequirements).toEqual([{ ref: 'tool:builtin/file_read', name: 'file_read' }]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

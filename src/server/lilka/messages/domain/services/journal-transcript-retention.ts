@@ -1,5 +1,6 @@
 import { StreamCapacityError, StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
 import { jsonEncodingAllowance, TransportCapacityError } from '@/server/shared/helpers/http/transport-owner';
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
 export function transcriptRetainedBytes(value: unknown): number {
   return Math.max(256, jsonEncodingAllowance(value, 8 * 1024 * 1024, 4) - 768);
@@ -29,9 +30,10 @@ const SEMANTIC_PART_TYPES = new Set([
   'a2ui-message',
   ...CODE_MODE_PART_TYPES,
 ]);
-const NARRATIVE_PART_TYPES = new Set(['text-delta', 'text', 'reasoning', 'reasoning-delta']);
+const RETAINED_TEXT_PART_TYPES = new Set(['text-delta', 'text']);
+const MAX_WORKING_SET_BYTES = 8 * 1024 * 1024;
 const isFailedToolResultOutput = (output: unknown): boolean =>
-  Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === false);
+  toolExecutionFailureCode(output) !== null || Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === false);
 const control = (part: StoredStreamPart) =>
   part.type === 'error' ||
   part.type === 'tool-error' ||
@@ -56,11 +58,13 @@ export class JournalTranscriptRetention {
     return this.successfulToolResult;
   }
   private check(bytes: number) {
-    if (this.payload.snapshot().retainedBytes + this.text.snapshot().retainedBytes + this.metadata.snapshot().retainedBytes + bytes > 8 * 1024 * 1024)
+    if (this.payload.snapshot().retainedBytes + this.text.snapshot().retainedBytes + this.metadata.snapshot().retainedBytes + bytes > MAX_WORKING_SET_BYTES)
       throw new StreamCapacityError('JOURNAL_TRANSCRIPT_WORKING_SET_CAPACITY');
   }
   retainNarrative(text: string): void {
-    const cost = transcriptRetainedBytes(text);
+    // Charge true incremental UTF-16/UTF-8 string memory instead of per-chunk JSON object framing,
+    // so thousands of small streaming text/reasoning deltas never blow the working-set ceiling.
+    const cost = Math.max(1, Buffer.byteLength(text, 'utf8') * 2);
     this.check(cost);
     this.text.retainBytes(cost);
   }
@@ -87,7 +91,9 @@ export class JournalTranscriptRetention {
     if (SEMANTIC_PART_TYPES.has(part.type)) this.semantic = true;
     if (part.type === 'tool-result' && !isFailedToolResultOutput(part.output)) this.successfulToolResult = true;
     const narrative = part.text ?? part.textDelta;
-    if (NARRATIVE_PART_TYPES.has(part.type) && typeof narrative === 'string' && !this.narratives.has(part)) {
+    // Only visible text deltas accumulate in generation.text; reasoning deltas are journaled to disk
+    // and dropped from the working set once externalized, so never bill reasoning deltas against text RAM.
+    if (RETAINED_TEXT_PART_TYPES.has(part.type) && typeof narrative === 'string' && !this.narratives.has(part)) {
       this.retainNarrative(narrative);
       this.narratives.add(part);
     }

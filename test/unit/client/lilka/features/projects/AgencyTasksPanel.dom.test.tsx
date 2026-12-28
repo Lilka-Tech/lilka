@@ -214,7 +214,7 @@ describe('AgencyTasksPanel', () => {
 
     const monitor = container.querySelector('[data-testid="mock-line-monitor"]');
     expect(monitor?.getAttribute('data-agency-id')).toBe('agency-two');
-    expect(monitor?.getAttribute('data-hide-create-button')).toBe('true');
+    expect(monitor?.getAttribute('data-hide-create-button')).toBe('false');
     // Main Chat URL remains completely untouched.
     expect(container.querySelector('output')?.textContent).toBe('/work?conversation=parent-thread');
 

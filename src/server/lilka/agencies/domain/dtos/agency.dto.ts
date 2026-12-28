@@ -14,6 +14,7 @@ export const AgencyBaseSchema = z
     projectId: UuidSchema.nullable().optional(),
     entryStepId: UuidSchema.nullable().optional(),
     cloudEnabled: z.boolean().optional(),
+    continuousLoop: z.boolean().optional(),
     conversationProcessing: ConversationProcessingPolicySchema.nullable().optional(),
   })
   .passthrough();

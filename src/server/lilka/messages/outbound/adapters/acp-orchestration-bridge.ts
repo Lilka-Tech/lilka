@@ -154,6 +154,7 @@ export class AcpOrchestrationBridge {
         });
       const validation = validateSendTaskRoute({
         completionMode,
+        continuousLoop: this.session.continuousLoop,
         finalStepId: this.session.finalStepId,
         failStepId: this.session.failStepId,
         allowedNextStepIds: this.session.allowedNextStepIds,

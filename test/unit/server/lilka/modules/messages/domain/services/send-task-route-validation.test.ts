@@ -298,4 +298,77 @@ describe('send-task-route-validation', () => {
       }),
     ).toEqual({ success: true, resolvedStepId: 'step-fail' });
   });
+
+  it('blocks routing to Completed when continuousLoop is enabled while still allowing loop handoffs and Failed', () => {
+    const blocked = validateSendTaskRoute({
+      completionMode: 'handoff',
+      continuousLoop: true,
+      finalStepId: 'step-final',
+      failStepId: 'step-fail',
+      allowedNextStepIds: ['step-impl', 'step-fail'],
+      targetStepId: 'Completed',
+      label: 'concluído',
+      walkthrough: 'Trying to finish a continuous loop line prematurely.',
+      catalog,
+    });
+    expect(blocked.success).toBe(false);
+    if (!blocked.success) {
+      expect(blocked.code).toBe('SEND_TASK_CONTINUOUS_LOOP_NO_COMPLETE');
+    }
+
+    const loopHandoff = validateSendTaskRoute({
+      completionMode: 'handoff',
+      continuousLoop: true,
+      finalStepId: 'step-final',
+      failStepId: 'step-fail',
+      allowedNextStepIds: ['step-review', 'step-fail'],
+      targetStepId: 'step-review',
+      catalog,
+    });
+    expect(loopHandoff).toEqual({ success: true, resolvedStepId: 'step-review' });
+
+    const failRoute = validateSendTaskRoute({
+      completionMode: 'handoff',
+      continuousLoop: true,
+      finalStepId: 'step-final',
+      failStepId: 'step-fail',
+      allowedNextStepIds: ['step-impl', 'step-fail'],
+      targetStepId: 'Failed',
+      label: 'falha',
+      catalog,
+    });
+    expect(failRoute).toEqual({ success: true, resolvedStepId: 'step-fail' });
+  });
+
+  it('resolves formatted "Name (uuid)" and "uuid (Name)" labels copied verbatim from line_context', () => {
+    const withParenthesizedId = validateSendTaskRoute({
+      completionMode: 'handoff',
+      finalStepId: 'step-final',
+      failStepId: 'step-fail',
+      allowedNextStepIds: ['step-review', 'step-fail'],
+      targetStepId: 'Review (step-review)',
+      catalog,
+    });
+    expect(withParenthesizedId).toEqual({ success: true, resolvedStepId: 'step-review' });
+
+    const withOwnerAnnotation = validateSendTaskRoute({
+      completionMode: 'handoff',
+      finalStepId: 'step-final',
+      failStepId: 'step-fail',
+      allowedNextStepIds: ['step-review', 'step-fail'],
+      targetStepId: 'Review (step-review) [owner: EngineReviewer]',
+      catalog,
+    });
+    expect(withOwnerAnnotation).toEqual({ success: true, resolvedStepId: 'step-review' });
+
+    const withIdFirst = validateSendTaskRoute({
+      completionMode: 'handoff',
+      finalStepId: 'step-final',
+      failStepId: 'step-fail',
+      allowedNextStepIds: ['step-review', 'step-fail'],
+      targetStepId: 'step-review (Review)',
+      catalog,
+    });
+    expect(withIdFirst).toEqual({ success: true, resolvedStepId: 'step-review' });
+  });
 });

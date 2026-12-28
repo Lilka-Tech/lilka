@@ -58,7 +58,6 @@ const CODE_MODE_BLOCKED_TOOL_NAMES = new Set([
   'execute_tools',
   'execute_tool',
   'create_task',
-  'send_task',
   'submit_result',
   'ask_parent',
   'wait_for_task',
@@ -209,6 +208,11 @@ function isCodeModeCall(input: ExecuteToolsInput | undefined): boolean {
   return resolveCodeModeInput(input) !== null;
 }
 
+export function isExecuteToolsCodeModeInput(input: unknown): boolean {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
+  return resolveCodeModeInput(input as ExecuteToolsInput) !== null;
+}
+
 function hasMultimodalMedia(output: unknown): boolean {
   if (!output || typeof output !== 'object' || Array.isArray(output)) return false;
   const media = (output as { __lilkaMedia?: unknown }).__lilkaMedia;
@@ -293,7 +297,7 @@ function buildStreamingDirectExecute(
     await ctx.refreshDynamicTools();
     const liveDef = ctx.resolveDef(name);
     if (!liveDef?.execute) {
-      yield { error: `Tool "${name}" not found` };
+      yield { success: false, isError: true, code: 'TOOL_NOT_FOUND', error: `Tool "${name}" not found` };
       return;
     }
     const liveResult = liveDef.execute(input, callOptions?.abortSignal, scoped(callOptions));
@@ -315,7 +319,7 @@ function buildAsyncDirectExecute(
     }
     await ctx.refreshDynamicTools();
     const liveDef = ctx.resolveDef(name);
-    if (!liveDef?.execute) return { error: `Tool "${name}" not found` };
+    if (!liveDef?.execute) return { success: false, isError: true, code: 'TOOL_NOT_FOUND', error: `Tool "${name}" not found` };
     return liveDef.execute(input, callOptions?.abortSignal, scoped(callOptions));
   };
 }
@@ -341,25 +345,34 @@ export function formatCodeModeBlockedMessage(name: string): string {
   if (DISCOVERY_TOP_LEVEL_TOOL_NAMES.has(name)) {
     return `Call ${name}(...) as a top-level tool directly, not inside code_mode.`;
   }
-  const hint =
-    name === 'send_task'
-      ? 'Call send_task({ instruction, targetStepId }) directly outside execute_tools.'
-      : `Call it via execute_tools({ name: "${name}", args: ... }) without code_mode: true.`;
+  const hint = `Call it via execute_tools({ name: "${name}", args: ... }) without code_mode: true.`;
   return `Tool "${name}" is not available inside code mode (control-flow and long-running wait tools cannot run in time-bounded Code Mode). ${hint}`;
 }
 
-function validateProxyToolTarget(name: string, explicitDirectNames: ReadonlySet<string>): string | null {
+function validateProxyToolTarget(name: string, explicitDirectNames: ReadonlySet<string>): { code: string; error: string } | null {
   if (!name) {
-    return 'Invalid execute_tools call: provide `name` (and `args`) for a single tool call, or `code_mode: true` with `code` for multi-tool orchestration.';
+    return {
+      code: 'INVALID_TOOL_CALL',
+      error: 'Invalid execute_tools call: provide `name` (and `args`) for a single tool call, or `code_mode: true` with `code` for multi-tool orchestration.',
+    };
   }
   if (PROXY_EXECUTE_WRAPPER_NAMES.has(name)) {
-    return 'Invalid execute_tools call: pass the target tool name (e.g. name: "file_write") in `name`, not "execute_tools".';
+    return {
+      code: 'INVALID_TOOL_CALL',
+      error: 'Invalid execute_tools call: pass the target tool name (e.g. name: "file_write") in `name`, not "execute_tools".',
+    };
   }
   if (DISCOVERY_TOP_LEVEL_TOOL_NAMES.has(name)) {
-    return `Call ${name}(...) as a top-level tool directly, not inside execute_tools.`;
+    return {
+      code: 'DIRECT_TOOL_CALL_REQUIRED',
+      error: `Call ${name}(...) as a top-level tool directly, not inside execute_tools.`,
+    };
   }
   if (explicitDirectNames.has(name)) {
-    return `Tool "${name}" is exposed directly; call it directly instead of via execute_tools.`;
+    return {
+      code: 'DIRECT_TOOL_CALL_REQUIRED',
+      error: `Tool "${name}" is exposed directly; call it directly instead of via execute_tools.`,
+    };
   }
   return null;
 }
@@ -672,12 +685,22 @@ export class DiscoveryToolSetBuilder {
     callOptions?: ToolCallOptions,
   ): AsyncGenerator<unknown, void, unknown> {
     if (!resolved.code.trim()) {
-      yield { error: 'Invalid execute_tools code_mode call: provide a non-empty `code` snippet calling authorized tools via await tools.<name>(args).' };
+      yield {
+        success: false,
+        isError: true,
+        code: 'INVALID_TOOL_CALL',
+        error: 'Invalid execute_tools code_mode call: provide a non-empty `code` snippet calling authorized tools via await tools.<name>(args).',
+      };
       return;
     }
     const dispatch = ctx.executionScope.codeMode?.dispatch;
     if (!dispatch) {
-      yield { error: 'Code mode dispatcher is unavailable for this turn.' };
+      yield {
+        success: false,
+        isError: true,
+        code: 'CODE_MODE_UNAVAILABLE',
+        error: 'Code mode dispatcher is unavailable for this turn.',
+      };
       return;
     }
     const { codeModeNames } = await ctx.refreshDynamicTools();
@@ -694,7 +717,7 @@ export class DiscoveryToolSetBuilder {
   private async executeProxyTool(input: ExecuteToolsInput, isAsync: boolean, ctx: DiscoveryBuildContext, callOptions?: ToolCallOptions): Promise<unknown> {
     const resolved = this.unwrapProxyExecuteInput(input);
     const targetError = validateProxyToolTarget(resolved.name, ctx.explicitDirectNames);
-    if (targetError) return { error: targetError };
+    if (targetError) return { success: false, isError: true, ...targetError };
     const { executePermittedNames, customTools } = await ctx.refreshDynamicTools();
     const callContext: ToolDiscoveryExecuteContext = { ...ctx.discoveryContext, customTools };
     const args = ctx.options.transformToolArgs ? ctx.options.transformToolArgs(resolved.name, resolved.rawArgs) : resolved.rawArgs;

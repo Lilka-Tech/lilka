@@ -28,6 +28,7 @@ export function updateConversationState(repository: Repository<ConversationEntit
     const portableMetadataUpdatedAt = new Date(sharedEdit ? Math.max(Date.now(), updatedAt.getTime(), priorMetadata + 1) : priorMetadata);
     return repository.update(id, {
       ...data,
+      ...(data.projectId === undefined && current.projectId ? { projectId: current.projectId } : {}),
       updatedAt,
       portableMetadataUpdatedAt,
       portableMetadataDirty: sharedEdit || current.portableMetadataDirty,

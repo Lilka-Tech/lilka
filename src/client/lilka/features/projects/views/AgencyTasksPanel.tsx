@@ -427,7 +427,6 @@ export function AgencyTasksPanel({ visible = true, listResetKey = 0, defaultAgen
                   initialCreateOpen={tab.initialCreateOpen}
                   createRequestKey={tab.createRequestKey}
                   active={visible && isTabVisible}
-                  hideCreateButton
                   onSelectTask={(taskId, card) => openTaskTab(tab.agencyId, taskId, card.taskLabel)}
                 />
               ) : (

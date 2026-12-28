@@ -1,0 +1,162 @@
+.workspace {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding: 16px 20px 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.filterRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.groupsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.packGroup {
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel);
+  overflow: hidden;
+  min-inline-size: 0;
+}
+
+.packHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: color-mix(in oklab, var(--lk-bg) 45%, var(--lk-panel));
+  min-inline-size: 0;
+}
+
+.packHeaderActive {
+  background: color-mix(in oklab, var(--lk-fg) 6%, var(--lk-panel));
+}
+
+.packToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.packToggle:hover {
+  background: color-mix(in oklab, var(--lk-fg) 4%, transparent);
+}
+
+.packToggle:focus-visible,
+.packOpenBtn:focus-visible {
+  outline: 2px solid var(--lk-fg-2);
+  outline-offset: -2px;
+}
+
+.packChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.packInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+}
+
+.packTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.packTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.packCount {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.packMeta {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.packHeaderRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline-end: 10px;
+  flex-shrink: 0;
+}
+
+.packOpenBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+}
+
+.packOpenBtn:hover {
+  border-color: var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+
+.packBody {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-block-start: 1px solid var(--lk-divider);
+  background: var(--lk-bg);
+}
+
+.toolCard {
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel);
+  min-inline-size: 0;
+  overflow: hidden;
+}

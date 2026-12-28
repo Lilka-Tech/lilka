@@ -714,6 +714,57 @@ describe('Track C — Mandatory walkthrough, rich create_task output & dynamic m
       });
       expect(persistedPayload.title).toBeNull();
     });
+
+    it('resolves dependsOnTaskId="current", forwards useWorktree=false, and skips blocking wait to prevent self-deadlock', async () => {
+      const createdPayloads: any[] = [];
+      const lineId = '3496005b-ce1a-4578-8adc-d911dc1de33d';
+      const createTaskMock = {
+        execute: mock(async (payload: any) => {
+          createdPayloads.push(payload);
+          return {
+            task: {
+              id: 'queued-task-1',
+              type: payload.type,
+              title: payload.title,
+              status: 'pending',
+              agencyId: payload.agencyId,
+              dependsOnTaskId: payload.dependsOnTaskId ?? null,
+            },
+          };
+        }),
+      };
+
+      const capability = new DotAgentsTaskCapabilityService(
+        { findById: mock(async () => null) } as any,
+        createTaskMock as any,
+        new WorkspaceToolsMappers(),
+      ).build({ projectId: 'proj-1' }) as any;
+
+      const yielded: any[] = [];
+      for await (const chunk of capability.create(
+        { lineId, title: 'I26: IDX_SPLITS=32', input: 'Test IDX_SPLITS=32', dependsOnTaskId: 'current', useWorktree: false },
+        { projectId: 'proj-1', agentId: 'ideator', conversationId: null, taskId: 'current-running-task-id' },
+      )) {
+        yielded.push(chunk);
+      }
+
+      expect(createdPayloads).toHaveLength(1);
+      expect(createdPayloads[0]).toMatchObject({
+        type: 'agency',
+        title: 'I26: IDX_SPLITS=32',
+        agencyId: lineId,
+        dependsOnTaskId: 'current-running-task-id',
+        spawnedByTaskId: 'current-running-task-id',
+        useWorktree: false,
+      });
+      expect(yielded).toHaveLength(1);
+      expect(yielded[0]).toMatchObject({
+        success: true,
+        id: 'queued-task-1',
+        status: 'pending',
+        dependsOnTaskId: 'current-running-task-id',
+      });
+    });
   });
 
   describe('5. GenerateTaskStepMessageUseCase dynamic model inheritance', () => {

@@ -96,7 +96,7 @@ export class BuildProjectSnapshotUseCase {
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     if (this.syncProjectGitOriginsUseCase) {
-      await this.syncProjectGitOriginsUseCase.execute(projectId);
+      await this.syncProjectGitOriginsUseCase.execute(projectId, { fresh: !options.automaticSharing });
     }
     const refreshedProject = (await this.projectRepository.findById(projectId)) ?? project;
     const linkedAgents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
@@ -381,6 +381,7 @@ export class BuildProjectSnapshotUseCase {
           name: detailed.name,
           description: detailed.description,
           outputFormat: detailed.outputFormat,
+          ...(detailed.continuousLoop ? { continuousLoop: true } : {}),
           ...(detailed.conversationProcessing !== undefined ? { conversationProcessing: await processingPolicy(detailed.conversationProcessing) } : {}),
           entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
           steps: (detailed.steps ?? []).map((s) => ({

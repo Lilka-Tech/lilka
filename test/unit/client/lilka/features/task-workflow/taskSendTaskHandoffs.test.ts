@@ -422,4 +422,74 @@ describe('extractSendTaskHandoffs', () => {
       }),
     ).toBe('Falha');
   });
+
+  it('matches multi-attempt station send_task handoffs by timestamp instead of assigning attempt 1 to the latest attempt, and supports proxied execute_tools send_task', () => {
+    const records = [
+      {
+        visitId: 'v-impl-1',
+        stepId: 'impl',
+        stepName: 'Implementador',
+        agentName: 'EngineImplementer',
+        input: 'Plan I20',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-12-27T18:06:43.000Z',
+        completedAt: '2026-12-27T18:09:22.000Z',
+      },
+      {
+        visitId: 'v-rev-1',
+        stepId: 'rev',
+        stepName: 'Reviewer',
+        agentName: 'EngineReviewer',
+        input: 'Check I20',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-12-27T18:11:00.000Z',
+        completedAt: '2026-12-27T18:12:03.000Z',
+      },
+      {
+        visitId: 'v-impl-2',
+        stepId: 'impl',
+        stepName: 'Implementador',
+        agentName: 'EngineImplementer',
+        input: 'Plan I25',
+        status: 'completed' as const,
+        attempt: 2,
+        startedAt: '2026-12-27T18:47:03.000Z',
+        completedAt: '2026-12-27T18:50:59.000Z',
+      },
+    ];
+    const messages = [
+      {
+        id: 'm-impl-1',
+        stepId: 'impl',
+        createdAt: '2026-12-27T18:09:22.000Z',
+        streamParts: [
+          { type: 'tool-call', toolCallId: 'call-i20', toolName: 'send_task', input: { instruction: 'Check I20', targetStepId: 'Reviewer' } },
+          { type: 'tool-result', toolCallId: 'call-i20', toolName: 'send_task', output: { success: true } },
+        ],
+      },
+      {
+        id: 'm-impl-2',
+        stepId: 'impl',
+        createdAt: '2026-12-27T18:50:59.000Z',
+        streamParts: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call-i25',
+            toolName: 'execute_tools',
+            input: { name: 'send_task', args: { instruction: 'Check I25', targetStepId: 'Reviewer' } },
+          },
+          { type: 'tool-result', toolCallId: 'call-i25', toolName: 'execute_tools', output: { success: true } },
+        ],
+      },
+    ];
+
+    const handoffs = extractSendTaskHandoffs(messages, records, null);
+    const i20 = handoffs.find((h) => h.instruction === 'Check I20');
+    const i25 = handoffs.find((h) => h.instruction === 'Check I25');
+
+    expect(i20).toMatchObject({ fromStepId: 'impl', targetStepId: 'rev', attempt: 1, toAgentName: 'EngineReviewer' });
+    expect(i25).toMatchObject({ fromStepId: 'impl', targetStepId: 'rev', attempt: 2, toAgentName: 'EngineReviewer' });
+  });
 });

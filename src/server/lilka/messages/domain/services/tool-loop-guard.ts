@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isExecuteToolsCodeModeInput } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 
 export const DEFAULT_LOOP_WARNING_THRESHOLD = 3;
@@ -161,7 +162,7 @@ function extractExecuteToolInnerArgs(args: Record<string, unknown>): Record<stri
 }
 
 function isCodeModeExecuteToolsArgs(args: Record<string, unknown>): boolean {
-  return args.code_mode === true || (typeof args.code === 'string' && !readNonEmptyString(args.name));
+  return isExecuteToolsCodeModeInput(args);
 }
 
 type NormalizedToolCall = { effectiveTool: string; displayTool: string; normalizedArgs: unknown };

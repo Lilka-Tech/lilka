@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type z } from 'zod';
-import { progressiveCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { progressiveCapabilityModes, resolveAgentToolUseMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, ProjectSnapshotSchema, SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
@@ -411,6 +411,7 @@ export class PortableConfigurationImportService {
         type: config.agentType ?? current?.type ?? 'internal',
         systemPrompt: value.document.systemPrompt,
         ...progressiveCapabilityModes(),
+        toolUseMode: resolveAgentToolUseMode(config.toolUseMode),
         toolExecutionMode: config.toolExecutionMode,
         injectSkillMarkdown: config.injectSkillMarkdown,
         generativeUiEnabled: config.generativeUiEnabled,
@@ -446,6 +447,7 @@ export class PortableConfigurationImportService {
         description: value.document.metadata.description,
         outputFormat: config.output.format,
         entryStepRef: config.entryStepId,
+        ...(config.continuousLoop !== undefined ? { continuousLoop: config.continuousLoop } : {}),
         conversationProcessing: config.conversationProcessing ?? null,
         steps: config.steps.map((step) => ({
           ref: step.id,

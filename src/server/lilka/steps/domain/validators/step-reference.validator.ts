@@ -32,7 +32,7 @@ export class StepReferenceValidator {
 
     if (data.allowedNextStepIds) {
       for (const nextStepId of data.allowedNextStepIds) {
-        await this.assertStepReference(nextStepId, data.agencyId, 'allowedNextStepIds');
+        await this.assertStepReference(nextStepId, data.agencyId, 'allowedNextStepIds', agency?.continuousLoop);
       }
     }
     if (data.stepKind === 'final' || data.stepKind === 'fail') {
@@ -75,7 +75,7 @@ export class StepReferenceValidator {
 
     if (data.allowedNextStepIds) {
       for (const nextStepId of data.allowedNextStepIds) {
-        await this.assertStepReference(nextStepId, existing.agencyId, 'allowedNextStepIds');
+        await this.assertStepReference(nextStepId, existing.agencyId, 'allowedNextStepIds', owningAgency?.continuousLoop);
       }
     }
     if (data.parallelAgentIds) {
@@ -149,7 +149,7 @@ export class StepReferenceValidator {
   private async assertAgencyExists(
     id: string | undefined | null,
     field: 'agencyId' | 'subAgencyId',
-  ): Promise<{ id: string; projectId?: string | null } | undefined> {
+  ): Promise<{ id: string; projectId?: string | null; continuousLoop?: boolean } | undefined> {
     if (!id) return undefined;
     this.logger.info(`validating ${field}=${id}`);
     return await this.agencyRepository.findById(id as UUID);
@@ -202,7 +202,12 @@ export class StepReferenceValidator {
     }
   }
 
-  private async assertStepReference(id: string | undefined | null, agencyId: string, field: 'parentId' | 'allowedNextStepIds' | 'returnStepId'): Promise<void> {
+  private async assertStepReference(
+    id: string | undefined | null,
+    agencyId: string,
+    field: 'parentId' | 'allowedNextStepIds' | 'returnStepId',
+    continuousLoop = false,
+  ): Promise<void> {
     if (!id) return;
     this.logger.info(`validating ${field}=${id}`);
     const step = await this.stepRepository.findById(id);
@@ -211,6 +216,9 @@ export class StepReferenceValidator {
     }
     if (step.agencyId !== agencyId) {
       throw new BadRequestException(`${field} "${id}" belongs to another line`);
+    }
+    if (continuousLoop && field === 'allowedNextStepIds' && step.stepKind === 'final') {
+      throw new BadRequestException('Cannot route to Completed on a continuous-loop line.');
     }
   }
 }

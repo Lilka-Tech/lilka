@@ -288,14 +288,21 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
     );
   }
 
+  const isFocusedLineEditor = section.id === 'lines' && Boolean(resourceRoute.resourceId);
+  const isToolsWorkspace = section.id === 'tools';
+  const hideSectionSelect = section.id === 'lines' || isToolsWorkspace;
+
   return (
     <HarnessContentShell
       section={section}
       category={category}
       description={description}
-      sectionOptions={sections}
-      onSectionSelect={onSectionSelect}
-      showSectionPicker={showSectionPicker}
+      flush={isFocusedLineEditor || isToolsWorkspace}
+      compactBreadcrumbOnly={isFocusedLineEditor}
+      onBreadcrumbSectionClick={isFocusedLineEditor ? () => resourceRoute.onSelectResource(null) : undefined}
+      sectionOptions={hideSectionSelect ? [] : sections}
+      onSectionSelect={hideSectionSelect ? undefined : onSectionSelect}
+      showSectionPicker={hideSectionSelect ? false : showSectionPicker}
     >
       {renderSectionContent(section.id, resourceRoute, projectId)}
     </HarnessContentShell>

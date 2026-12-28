@@ -563,5 +563,101 @@ describe('tool_names & progressive dual discovery mode', () => {
       expect(progressiveRun.executionBlock).not.toContain('Available tool names (inspect description');
       expect(progressiveRun.executionBlock).not.toContain('tool_00');
     });
+
+    it('omits cross-harness delegation tools inside Line stations and includes dynamic .agents/tools/ + agency-runtime tools in Available tool names', async () => {
+      const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 4, text: 4, reasoning: 0 } };
+      const logger = createPinoLoggerMock();
+      const model = new MockLanguageModelV3({
+        doStream: async () => ({
+          stream: new ReadableStream<LanguageModelV3StreamPart>({
+            start(controller) {
+              controller.enqueue({ type: 'stream-start', warnings: [] });
+              controller.enqueue({ type: 'text-start', id: 'response' });
+              controller.enqueue({ type: 'text-delta', id: 'response', delta: 'Done' });
+              controller.enqueue({ type: 'text-end', id: 'response' });
+              controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage });
+              controller.close();
+            },
+          }),
+        }),
+      });
+      const delegationBuildSpy = mock(async () => ({
+        list_execution_targets: { description: 'targets', inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) },
+        delegate_task: { description: 'delegate', inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) },
+      }));
+      const adapter = new AiAdapter(
+        logger as never,
+        { getModelInstance: () => model, getModelInstanceAsync: async () => model } as never,
+        {
+          buildToolSet: (_permissions: unknown, options: { onDiscoveryCatalogTools?: (entries: Array<{ name: string; group: string }>) => void }) => {
+            options.onDiscoveryCatalogTools?.([
+              { name: 'm5_status', group: 'm5-autotune' },
+              { name: 'm5_autotune_context', group: 'm5-autotune' },
+              { name: 'list_task_comments', group: 'agency-runtime' },
+              { name: 'post_task_comment', group: 'agency-runtime' },
+            ]);
+            return {
+              send_task: { description: 'Route', inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) },
+              list_tools: { description: 'List', inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) },
+              search_tools: { description: 'Search', inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) },
+              execute_tools: { description: 'Exec', inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) },
+            };
+          },
+        } as never,
+        {} as never,
+        {} as never,
+        new AiStreamMapper(),
+        new ConversationHistoryWindowService({ lilkaAiHistoryMaxMessages: 40, lilkaAiHistoryContextReserveTokens: 1024 } as never, logger as never),
+        new AiStreamLogRedactorService(),
+        {
+          resolve: async () => ({
+            skills: [],
+            mcpIds: [],
+            toolPermissions: [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', kind: 'system', group: { slug: 'filesystem' } } }],
+          }),
+        } as never,
+        {} as never,
+        new A2uiResponseStreamService(new A2uiMessageValidationService()),
+        { get: () => ({ buildDelegationTools: delegationBuildSpy }) } as never,
+      );
+
+      let snapshot: { modelInput?: { tools?: Array<{ name: string }>; instructionContexts?: Array<{ source: string; content: string }> } } | undefined;
+      const stream = adapter.generateStream({
+        agent: {
+          id: 'agent-planner',
+          name: 'EnginePlanner',
+          systemPrompt: 'Plan GPU edits.',
+          toolUseMode: AgentCapabilityMode.TOOL_NAMES,
+          skillUseMode: AgentCapabilityMode.DISCOVERY,
+          mcpUseMode: AgentCapabilityMode.DISCOVERY,
+        },
+        userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'Plan I20' }],
+        history: [],
+        model: { id: 'model-1', name: 'llm-inner/Qwen4-35B-A3B' },
+        taskContext: { taskId: 'task-1', stepId: 'step-1', agencyId: 'agency-1' },
+        onContextReady: (value: unknown) => {
+          snapshot = value as typeof snapshot;
+        },
+      } as unknown as GenerateStreamParams);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(delegationBuildSpy).not.toHaveBeenCalled();
+      const toolNamesSent = (snapshot?.modelInput?.tools ?? []).map((t) => t.name).sort();
+      expect(toolNamesSent).toEqual(['execute_tools', 'list_tools', 'search_tools', 'send_task']);
+      const executionBlock = snapshot?.modelInput?.instructionContexts?.find((block) => block.source === 'lilka:execution')?.content ?? '';
+      expect(executionBlock).toContain('group:agency-runtime');
+      expect(executionBlock).toContain('group:m5-autotune');
+      expect(executionBlock).toContain(
+        `Available tool names (inspect description and parameters via search_tools({ names: [...] }) before calling with execute_tools): ${JSON.stringify([
+          'file_read',
+          'list_task_comments',
+          'm5_autotune_context',
+          'm5_status',
+          'post_task_comment',
+        ])}`,
+      );
+    });
   });
 });

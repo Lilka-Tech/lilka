@@ -15,7 +15,7 @@ import {
   retryCloudTask,
 } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { boundTaskCacheRow, boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
-import { useAgencyCloudTaskLiveSync, useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
+import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -103,7 +103,6 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const liveSyncEnabled = cacheAdmitted && (options.subscribeToVisibleTasks ?? false);
   useAgencyTaskLiveSync(agencyId, liveSyncEnabled);
-  useAgencyCloudTaskLiveSync(agencyId, liveSyncEnabled);
 
   // --- Derived data ---
   const agentMap = useMemo(() => {
@@ -117,9 +116,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort(compareAgencySteps), [stepsQuery.data]);
 
-  const agency = (agencyQuery.data ?? null) as { name?: string; entryStepId?: string | null; cloudEnabled?: boolean } | null;
+  const agency = (agencyQuery.data ?? null) as { name?: string; entryStepId?: string | null } | null;
   const agencyName = agency?.name ?? '';
-  const cloudEnabled = agency?.cloudEnabled ?? true;
+  const cloudEnabled = false;
   const entryStepId = agency?.entryStepId ?? null;
 
   const currentVersionLabel = 'git';

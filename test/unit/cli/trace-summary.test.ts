@@ -261,6 +261,16 @@ describe('CLI trace diagnostics', () => {
     expect(classifyToolFailureCategory({})).toBe('other');
 
     expect(toolExecutionFailureCode({ exitCode: 1, stderr: 'AssertionError' })).toBe('TOOL_EXECUTION_FAILED');
+    expect(toolExecutionFailureCode({ error: 'Permission denied for tool "list_task_comments"' })).toBe('TOOL_EXECUTION_FAILED');
+    expect(toolExecutionFailureCode({ success: false, isError: true, code: 'TOOL_PERMISSION_DENIED', error: 'Permission denied' })).toBe(
+      'TOOL_PERMISSION_DENIED',
+    );
+    expect(toolExecutionFailureCode({ success: false, isError: true, code: 'INVALID_TOOL_CALL', error: 'Invalid execute_tools call' })).toBe(
+      'INVALID_TOOL_CALL',
+    );
+    expect(toolExecutionFailureCode({ success: false })).toBeNull();
+    expect(toolExecutionFailureCode({ ok: false })).toBeNull();
+    expect(toolExecutionFailureCode({ tools: [], total: 0, error: 'Invalid regex' })).toBeNull();
     expect(isNonZeroCommandExitPayload({ exitCode: 1, stderr: 'AssertionError' })).toBe(true);
     expect(isNonZeroCommandExitPayload({ output: { exitCode: 1, stderr: '1 fail' }, errorCode: 'TOOL_EXECUTION_FAILED' })).toBe(true);
     expect(isNonZeroCommandExitPayload({ result: { exitCode: 2 } })).toBe(true);

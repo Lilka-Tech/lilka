@@ -23,6 +23,7 @@ export type AcpOrchestrationIntent =
 export type AcpOrchestrationSession = {
   collaborationProtocolVersion?: number;
   terminalStep: boolean;
+  continuousLoop?: boolean;
   completionMode?: AgencyCompletionMode;
   finalStepId?: string | null;
   failStepId?: string | null;

@@ -16,8 +16,8 @@ export function diagnosticStorageLimits(env: Record<string, string | undefined> 
     return value;
   };
   return {
-    bytes: read('LILKA_DIAGNOSTIC_MAX_BYTES', 256 * 1024 * 1024),
-    rows: read('LILKA_DIAGNOSTIC_MAX_ROWS', 1000000),
+    bytes: read('LILKA_DIAGNOSTIC_MAX_BYTES', 1024 * 1024 * 1024),
+    rows: read('LILKA_DIAGNOSTIC_MAX_ROWS', 4_000_000),
   };
 }
 const requiredTables = {

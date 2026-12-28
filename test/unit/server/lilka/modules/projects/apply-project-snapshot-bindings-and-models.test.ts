@@ -570,4 +570,133 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
     expect(router.synthesisModel).toEqual(router.candidates[0]);
     expect(localProvider.credentials[0].apiKey).toBe('');
   });
+
+  it('resolves imported task comment stepRef against agency step mappings', async () => {
+    const mappings = new Map<string, string>();
+    const savedComments: any[] = [];
+    const createdSteps = new Map<string, any>();
+    const project = { id: projectId, name: 'Destination' };
+    const useCase = Object.assign(Object.create(ApplyProjectSnapshotUseCase.prototype), {
+      _logger: { warn() {}, info() {} },
+      projects: { findById: async () => project, findAll: async () => [project], update: async () => undefined },
+      refs: {
+        resolveMappedLocalId: async (_: string, ref: string) => mappings.get(ref) ?? null,
+        registerMapping: async (value: any) => {
+          mappings.set(value.harnessRef, value.localId);
+        },
+      },
+      skills: { find: async () => [], findOne: async () => null, create: (value: unknown) => value },
+      agents: {
+        findAgentById: async () => null,
+        createAgent: async (data: any) => ({ ...data, id: 'agent-local-1' }),
+        updateAgent: async (id: string, data: any) => ({ ...data, id }),
+      },
+      agencies: {
+        create: async (data: any) => ({ ...data, id: 'agency-local-1' }),
+        update: async (id: string, data: any) => ({ ...data, id }),
+      },
+      agencyFinalStepService: {
+        ensureTerminalSteps: async () => ({
+          finalStep: { id: 'step-final-local' },
+          failStep: { id: 'step-fail-local' },
+        }),
+        classifyTerminalStep: (step: { stepKind?: string }) => (step.stepKind === 'final' ? 'final' : step.stepKind === 'fail' ? 'fail' : null),
+      },
+      steps: {
+        create: async (data: any) => {
+          const row = { ...data, id: 'step-planner-local' };
+          createdSteps.set(row.id, row);
+          return row;
+        },
+        update: async (data: any) => {
+          const row = { ...(createdSteps.get(data.id) ?? {}), ...data };
+          createdSteps.set(row.id, row);
+          return row;
+        },
+        findByAgency: async () => [...createdSteps.values()],
+        delete: async () => undefined,
+      },
+      tasks: {
+        findOne: async () => null,
+        create: (data: any) => data,
+        save: async (data: any) => ({ ...data, id: 'task-local-1' }),
+      },
+      comments: {
+        findOne: async () => null,
+        create: (data: any) => data,
+        save: async (data: any) => {
+          const row = { ...data, id: 'comment-local-1' };
+          savedComments.push(row);
+          return row;
+        },
+      },
+    });
+
+    const snapshot: any = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.meta.name = 'Portable';
+    snapshot.meta.linkedAgentRefs = ['agent:planner'];
+    snapshot.meta.linkedAgencyRefs = ['agency:line'];
+    snapshot.harness.agents = [
+      {
+        ref: 'agent:planner',
+        name: 'Planner',
+        type: 'internal',
+        toolPermissionRefs: [],
+        mcpRefs: [],
+        skillRefs: [],
+      },
+    ];
+    snapshot.harness.agencies = [
+      {
+        ref: 'agency:line',
+        name: 'Line',
+        description: 'Loop',
+        outputFormat: 'md',
+        entryStepRef: 'step:planner',
+        steps: [
+          {
+            ref: 'step:planner',
+            name: 'Planejador',
+            stepKind: 'normal',
+            agentRef: 'agent:planner',
+            allowedNextStepRefs: [],
+            maxRetries: 3,
+          },
+        ],
+      },
+    ];
+    snapshot.tasks.items = [
+      {
+        ref: 'task:1',
+        type: 'agency',
+        status: 'completed',
+        input: 'go',
+        agencyRef: 'agency:line',
+        createdAt: '2026-12-27T18:00:00.000Z',
+        updatedAt: '2026-12-27T18:00:00.000Z',
+      },
+    ];
+    snapshot.tasks.comments = [
+      {
+        ref: 'comment:1',
+        taskRef: 'task:1',
+        stepRef: 'step:planner',
+        attempt: 1,
+        authorType: 'agent',
+        body: 'Verified root cause.',
+        evidence: [],
+        executionScope: null,
+        createdAt: '2026-12-27T18:00:00.000Z',
+      },
+    ];
+
+    await useCase.execute(projectId, snapshot);
+
+    expect(savedComments).toHaveLength(1);
+    expect(savedComments[0]).toMatchObject({
+      taskId: 'task-local-1',
+      stepId: 'step-planner-local',
+      body: 'Verified root cause.',
+    });
+  });
 });

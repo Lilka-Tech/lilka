@@ -38,6 +38,7 @@ export type LineContextBlockInput = {
   currentStepDescription?: string | null;
   stepKind?: StepKind;
   completionMode: AgencyCompletionMode;
+  continuousLoop?: boolean;
   parallelBranch?: boolean;
   attempt?: number;
   maxAttempts?: number;
@@ -150,8 +151,9 @@ function buildTopologyLine(input: LineContextBlockInput): string | null {
   if (ordered.length === 0) return null;
   const byId = new Map(ordered.map((step) => [step.id, step]));
   const nodes = ordered.map((step, index) => formatTopologyNode(step, index, input.currentStepId, input.currentStepName, byId));
-  const hasTerminal = Boolean(input.finalStepId) || input.topologySteps.some((step) => isFinalStepKind(step.stepKind));
+  const hasTerminal = !input.continuousLoop && (Boolean(input.finalStepId) || input.topologySteps.some((step) => isFinalStepKind(step.stepKind)));
   if (hasTerminal) nodes.push('Completed');
+  else if (input.continuousLoop) nodes.push('(continuous loop)');
   return `Topology: ${nodes.join(' -> ')}`;
 }
 
@@ -241,13 +243,23 @@ function resolveConfiguredDestinations(input: LineContextBlockInput): string[] {
   const expose =
     (input.completionMode === 'handoff' || input.completionMode === 'task_terminal' || input.completionMode === 'subagency_terminal') && !input.parallelBranch;
   if (!expose) return [];
-  if (input.allowedNextStepIds?.length) return input.allowedNextStepIds;
+  const filterContinuousLoop = (ids: string[]): string[] => {
+    if (!input.continuousLoop) return ids;
+    const finalIds = new Set<string>([
+      ...(input.finalStepId ? [input.finalStepId] : []),
+      ...input.topologySteps.filter((step) => isFinalStepKind(step.stepKind)).map((step) => step.id),
+    ]);
+    return ids.filter((id) => !finalIds.has(id));
+  };
+  if (input.allowedNextStepIds?.length) return filterContinuousLoop(input.allowedNextStepIds);
   if (input.completionMode === 'task_terminal' || input.completionMode === 'subagency_terminal') {
-    return [input.finalStepId, input.failStepId].filter((id): id is string => Boolean(id));
+    return filterContinuousLoop([input.finalStepId, input.failStepId].filter((id): id is string => Boolean(id)));
   }
-  return input.topologySteps
-    .filter((step) => !isTerminalStepKind(step.stepKind) && step.id !== input.finalStepId && step.id !== input.failStepId)
-    .map((step) => step.id);
+  return filterContinuousLoop(
+    input.topologySteps
+      .filter((step) => !isTerminalStepKind(step.stepKind) && step.id !== input.finalStepId && step.id !== input.failStepId)
+      .map((step) => step.id),
+  );
 }
 
 function buildDestinationsSection(input: LineContextBlockInput): string | null {
@@ -267,6 +279,11 @@ export function buildLineContextBlock(input: LineContextBlockInput): string {
   lines.push(LINE_EXPLANATION);
   if (taskTitle) lines.push(`Task: ${taskTitle}`);
   if (lineGoal) lines.push(`Goal: ${lineGoal}`);
+  if (input.continuousLoop) {
+    lines.push(
+      'Mode: continuous loop — routing to Completed is disabled; always hand off to the next station in the loop via send_task until cancelled or Failed.',
+    );
+  }
   const topology = buildTopologyLine(input);
   if (topology) lines.push(topology);
   const participants = buildParticipantsSection(input);
@@ -341,11 +358,23 @@ export function buildAgencyOrchestrationOperationalBlock(input: AgencyOrchestrat
   return sections.join('\n\n');
 }
 
-export function buildProtocolNudgeUserMessage(input: { completionMode: AgencyCompletionMode; workOutput: string; allowedDestinations?: string[] }): string {
+export function buildProtocolNudgeUserMessage(input: {
+  completionMode: AgencyCompletionMode;
+  workOutput: string;
+  allowedDestinations?: string[];
+  destinationLabels?: Array<{ id: string; name: string }>;
+  reminderAttempt?: number;
+}): string {
   const preview = input.workOutput.slice(0, 2000);
+  const isFinalReminder = (input.reminderAttempt ?? 1) >= 2;
+  const toolCallingConstraint =
+    'ONLY the send_task tool is available right now. Invoke send_task via native tool-calling NOW (do NOT call execute_tools, do NOT repeat previous work, and do NOT output raw XML tags or prose).';
   if (input.completionMode === 'task_terminal') {
     return [
-      'Your work is complete. You must perform the handoff via send_task NOW to finalize the task.',
+      isFinalReminder
+        ? 'FINAL REMINDER: Invoke the send_task tool via native tool-calling NOW to finalize this task.'
+        : 'Your work is complete. You must perform the handoff via send_task NOW to finalize the task.',
+      toolCallingConstraint,
       '',
       `Work output to route:\n${preview}`,
       '',
@@ -358,7 +387,10 @@ export function buildProtocolNudgeUserMessage(input: { completionMode: AgencyCom
   }
   if (input.completionMode === 'subagency_terminal') {
     return [
-      'Your work is complete. You must perform the handoff via send_task NOW to finalize the sub-line.',
+      isFinalReminder
+        ? 'FINAL REMINDER: Invoke the send_task tool via native tool-calling NOW to finalize this sub-line.'
+        : 'Your work is complete. You must perform the handoff via send_task NOW to finalize the sub-line.',
+      toolCallingConstraint,
       '',
       `Work output to route:\n${preview}`,
       '',
@@ -368,16 +400,21 @@ export function buildProtocolNudgeUserMessage(input: { completionMode: AgencyCom
       `- label: one of ${AGENCY_OUTCOME_LABELS.join(', ')}`,
     ].join('\n');
   }
-  const destinations = input.allowedDestinations?.length
-    ? input.allowedDestinations.map((id) => `- ${id}`).join('\n')
-    : '- one of your allowed destinations from line_context';
+  const destinations = input.destinationLabels?.length
+    ? input.destinationLabels.map((dest) => `- ${dest.name} (${dest.id})`).join('\n')
+    : input.allowedDestinations?.length
+      ? input.allowedDestinations.map((id) => `- ${id}`).join('\n')
+      : '- one of your allowed destinations from line_context';
   return [
-    'Your work is complete. You must perform the handoff via send_task NOW.',
+    isFinalReminder
+      ? 'FINAL REMINDER: Invoke the send_task tool via native tool-calling NOW to route the work to the next station.'
+      : 'Your work is complete. You must perform the handoff via send_task NOW.',
+    toolCallingConstraint,
     '',
     `Work output to route:\n${preview}`,
     '',
     'Required send_task fields:',
     '- instruction: summary of your work output above',
-    `- targetStepId: ${destinations}`,
+    `- targetStepId (choose one exact name or UUID):\n${destinations}`,
   ].join('\n');
 }

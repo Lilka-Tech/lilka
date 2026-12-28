@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -209,6 +209,16 @@ export async function runServeCommand(args: string[], global: CliGlobalOptions, 
 
   const startedAtMs = performance.now();
   const startedAtIso = new Date().toISOString();
+  const previousAppVersion = process.env.LILKA_APP_VERSION;
+  if (!process.env.LILKA_APP_VERSION?.trim()) {
+    try {
+      const pkgPath = resolve(__dirname, '../../../package.json');
+      const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as { version?: string };
+      if (pkg.version?.trim()) process.env.LILKA_APP_VERSION = pkg.version.trim();
+    } catch {
+      // Keep default version when package.json cannot be read.
+    }
+  }
   const envHandle = await applyCliRuntimeEnvIsolation(parsed.global, {
     headless: false,
     defaultLogLevel: 'warn',
@@ -332,6 +342,8 @@ export async function runServeCommand(args: string[], global: CliGlobalOptions, 
     if (envHandle.ephemeralDir) {
       await rm(envHandle.ephemeralDir, { recursive: true, force: true }).catch(() => undefined);
     }
+    if (previousAppVersion === undefined) delete process.env.LILKA_APP_VERSION;
+    else process.env.LILKA_APP_VERSION = previousAppVersion;
     envHandle.restoreEnv();
   }
 }

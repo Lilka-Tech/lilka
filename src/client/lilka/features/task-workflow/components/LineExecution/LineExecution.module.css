@@ -572,6 +572,24 @@
   border-top: 1px dashed var(--lk-divider);
 }
 
+.taskCommentsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.stationCommentCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  font-size: 11px;
+  color: var(--lk-fg-2);
+}
+
 .stationCommentNote {
   padding: 10px 12px;
   border: 1px solid var(--lk-border);

@@ -13,7 +13,7 @@ export const PRECHECK_OUTPUT_MAX_BYTES = 12 * 1024;
 export const DEFAULT_PRECHECK_TIMEOUT_MS = 60_000;
 export const DEFAULT_AUTO_PRECHECK_TIMEOUT_MS = 90_000;
 export const MIN_PRECHECK_TIMEOUT_MS = 1_000;
-export const MAX_PRECHECK_TIMEOUT_MS = 300_000;
+export const MAX_PRECHECK_TIMEOUT_MS = 1_800_000;
 
 const MAX_AUTO_PRECHECK_COMMANDS = 2;
 const COMMAND_CHECK_TIMEOUT_MS = 3_000;
@@ -23,7 +23,7 @@ const MAKEFILE_TEST_TARGET_RE = /^test\s*:/m;
 const GIT_EVIDENCE_TIMEOUT_MS = 8_000;
 const SUBPROCESS_MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 const MAX_ARTIFACTS_COUNT = 50;
-const MAX_BASELINE_SNAPSHOT_FILES = 500;
+const MAX_BASELINE_SNAPSHOT_FILES = 2_000;
 const MAX_UNTRACKED_LIST_ENTRIES = 20;
 const MAX_UNTRACKED_AUTO_PREVIEW_COUNT = 20;
 const MAX_UNTRACKED_AUTO_PREVIEW_FILES = 6;
@@ -192,10 +192,20 @@ export function formatPreviousStationHandoff(input: PreviousStationHandoffInput)
   return `<previous_station_handoff>\n${sections.join('\n\n')}\n</previous_station_handoff>`;
 }
 
+const EVIDENCE_ENVELOPE_RE = /\n*<(workspace_evidence|station_precheck_evidence)>[\s\S]*?<\/\1>\n*/g;
+
+export function stripEvidenceBlocks(input: string): string {
+  return input
+    .replace(EVIDENCE_ENVELOPE_RE, '\n\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export function appendEvidenceBlocks(baseInput: string, blocks: ReadonlyArray<string | null | undefined>): string {
   const validBlocks = blocks.filter((block): block is string => Boolean(block?.trim()));
-  if (validBlocks.length === 0) return baseInput;
-  const trimmedBase = baseInput.trim();
+  const cleanedBase = validBlocks.length > 0 ? stripEvidenceBlocks(baseInput) : baseInput;
+  if (validBlocks.length === 0) return cleanedBase;
+  const trimmedBase = cleanedBase.trim();
   return trimmedBase ? [trimmedBase, ...validBlocks].join('\n\n') : validBlocks.join('\n\n');
 }
 
@@ -422,14 +432,18 @@ async function listWorkspaceDirtyPaths(cwd: string, abortSignal?: AbortSignal): 
     runGitCommand(cwd, ['diff', '--cached', '--name-only', '-z', '--relative', '--no-renames'], abortSignal),
     runGitCommand(cwd, ['ls-files', '--others', '--exclude-standard', '-z'], abortSignal),
   ]);
-  const paths = new Set<string>();
-  for (const result of [unstaged, staged, untracked]) {
+  const tracked = new Set<string>();
+  for (const result of [unstaged, staged]) {
     if (!result.ok) continue;
-    for (const relPath of parseNullDelimitedPaths(result.stdout)) {
-      paths.add(relPath);
+    for (const relPath of parseNullDelimitedPaths(result.stdout)) tracked.add(relPath);
+  }
+  const untrackedOnly = new Set<string>();
+  if (untracked.ok) {
+    for (const relPath of parseNullDelimitedPaths(untracked.stdout)) {
+      if (!tracked.has(relPath)) untrackedOnly.add(relPath);
     }
   }
-  return [...paths].sort((left, right) => left.localeCompare(right));
+  return [...[...tracked].sort((left, right) => left.localeCompare(right)), ...[...untrackedOnly].sort((left, right) => left.localeCompare(right))];
 }
 
 export async function captureWorkspaceDirtySnapshot(workspaceRoot: string | null | undefined, abortSignal?: AbortSignal): Promise<ReadonlyMap<string, string>> {

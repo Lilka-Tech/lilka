@@ -266,10 +266,11 @@ it('persists a failed task message when capability validation fails before gener
   expect(knowledgeSignal).toBe(controller.signal);
 });
 
-it('skips interactive prompt directive parsing on previous-step-output station handoffs containing @ts-ignore', async () => {
+it('skips interactive prompt directive and inline-file parsing on previous-step-output station handoffs containing @ts-ignore and relative paths', async () => {
   let resolverCalled = false;
-  const parsedTexts: string[] = [];
-  const stopAfterParse = new Error('STOP_AFTER_PARSE');
+  let parserCalled = false;
+  let capturedPromptParts: unknown[] = [];
+  const stopAfterPersist = new Error('STOP_AFTER_PERSIST');
   const useCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
     logger: { info() {}, warn() {}, error() {} },
     fallbackContinuation: new FallbackContinuationService(),
@@ -284,14 +285,20 @@ it('skips interactive prompt directive parsing on previous-step-output station h
     localAttachmentResolver: { resolve: async () => [] },
     userSettingsService: { getOrCreateDefault: async () => ({}) },
     userPromptParser: {
-      parse: (text: string) => {
-        parsedTexts.push(text);
-        throw stopAfterParse;
+      parse: () => {
+        parserCalled = true;
+        return [];
+      },
+    },
+    messagesRepository: {
+      createUserTaskMessage: async (_taskId: string, _stepId: string | null, parts: unknown[]) => {
+        capturedPromptParts = parts;
+        throw stopAfterPersist;
       },
     },
   }) as GenerateTaskStepMessageUseCase;
 
-  const handoff = '<workspace_evidence>\n// @ts-ignore\n@Injectable()\n</workspace_evidence>';
+  const handoff = '<workspace_evidence>\n// @ts-ignore\n@Injectable()\nimport "../ir/backend.dto";\n</workspace_evidence>';
   await expect(
     useCase.execute({
       taskId: 'task-1',
@@ -299,8 +306,16 @@ it('skips interactive prompt directive parsing on previous-step-output station h
       input: handoff,
       inputSource: 'previous-step-output',
     }),
-  ).rejects.toBe(stopAfterParse);
+  ).rejects.toBe(stopAfterPersist);
 
   expect(resolverCalled).toBe(false);
-  expect(parsedTexts.some((text) => text.includes('@ts-ignore') && text.includes('@Injectable()'))).toBe(true);
+  expect(parserCalled).toBe(false);
+  expect(capturedPromptParts).toEqual([
+    {
+      type: 'text',
+      text: expect.stringContaining('import "../ir/backend.dto";'),
+    },
+  ]);
+  expect((capturedPromptParts[0] as { text: string }).text).toContain('@ts-ignore');
+  expect((capturedPromptParts[0] as { text: string }).text).toContain('@Injectable()');
 });

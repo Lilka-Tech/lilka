@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
 import {
+  appendEvidenceBlocks,
   collectWorkspaceEvidence,
   executeStationPreCheck,
   formatPreviousStationHandoff,
@@ -37,6 +38,24 @@ afterEach(async () => {
 });
 
 describe('station-handoff-evidence.helper', () => {
+  it('replaces prior evidence envelopes idempotently when resuming a step instead of duplicating them', () => {
+    const first = appendEvidenceBlocks('Original handoff', [
+      '<workspace_evidence>\nOLD WORKSPACE\n</workspace_evidence>',
+      '<station_precheck_evidence>\nOLD PRECHECK\n</station_precheck_evidence>',
+    ]);
+    const resumed = appendEvidenceBlocks(first, [
+      '<workspace_evidence>\nFRESH WORKSPACE\n</workspace_evidence>',
+      '<station_precheck_evidence>\nFRESH PRECHECK\n</station_precheck_evidence>',
+    ]);
+    expect(resumed).toContain('Original handoff');
+    expect(resumed).toContain('FRESH WORKSPACE');
+    expect(resumed).toContain('FRESH PRECHECK');
+    expect(resumed).not.toContain('OLD WORKSPACE');
+    expect(resumed).not.toContain('OLD PRECHECK');
+    expect(resumed.match(/<workspace_evidence>/g)).toHaveLength(1);
+    expect(resumed.match(/<station_precheck_evidence>/g)).toHaveLength(1);
+  });
+
   it('formats <previous_station_handoff> with optional fields and caps each field at 6 KiB', () => {
     const hugeObservations = `${'HEAD-MARKER-'.repeat(400)}${'TAIL-MARKER-'.repeat(400)}`;
     const envelope = formatPreviousStationHandoff({

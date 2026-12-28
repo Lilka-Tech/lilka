@@ -146,6 +146,7 @@ export const PortableAgencyConfigSchema = z
       )
       .optional(),
     entryStepId: PortableIdSchema.nullable().default(null),
+    continuousLoop: z.boolean().optional(),
     conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
     output: z
       .object({ path: z.string().nullable().default(null), format: z.string().min(1).default('md') })

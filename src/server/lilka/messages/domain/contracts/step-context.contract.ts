@@ -9,6 +9,7 @@ export type TaskStepMessageContext = {
   allowedNextStepIds: string[];
   finalStepId?: string | null;
   failStepId?: string | null;
+  continuousLoop?: boolean;
   agencyWorkflow?: {
     name: string;
     description: string;

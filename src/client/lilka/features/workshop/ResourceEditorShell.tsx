@@ -114,6 +114,7 @@ export interface ResourceEditorShellProps {
   onSectionChange: (section: string) => void;
   saveStatus?: SaveStatus;
   headerActions?: ReactNode;
+  headerMeta?: ReactNode;
   readOnly?: boolean;
   readOnlyLabel?: string;
   hideBreadcrumb?: boolean;
@@ -131,6 +132,7 @@ export function ResourceEditorShell({
   onSectionChange,
   saveStatus,
   headerActions,
+  headerMeta,
   readOnly,
   readOnlyLabel = uiText('components.read.only.355af7'),
   hideBreadcrumb = true,
@@ -163,7 +165,9 @@ export function ResourceEditorShell({
             {headerActions}
           </>
         }
-      />
+      >
+        {headerMeta}
+      </PageHeader>
 
       {layout === 'tabs' ? (
         <>

@@ -46,6 +46,10 @@ export class AgencyEntity {
   @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
   cloudEnabled!: boolean;
 
+  /** When true, stations cannot route to Completed and the Line loops continuously until cancelled or Failed. */
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  continuousLoop!: boolean;
+
   @ManyToOne(() => ProjectEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'projectId' })
   project?: Relation<ProjectEntity> | null;

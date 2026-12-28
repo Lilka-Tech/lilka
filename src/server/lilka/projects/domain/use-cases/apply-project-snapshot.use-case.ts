@@ -731,6 +731,7 @@ export class ApplyProjectSnapshotUseCase {
         if (terminalKind) {
           const terminalId = terminalKind === 'final' ? terminals.finalStep.id : terminals.failStep.id;
           stepIds.set(step.ref, terminalId);
+          ids.set(step.ref, terminalId);
           await this.refs.registerMapping({
             projectId,
             entityType: 'step',
@@ -753,6 +754,7 @@ export class ApplyProjectSnapshotUseCase {
         const created = existingStepId ? await this.steps.update({ id: existingStepId, ...stepPayload }) : await this.steps.create(stepPayload);
         if (!created) throw new NotFoundException(`Imported step could not be reconciled: ${step.ref}`);
         stepIds.set(step.ref, created.id);
+        ids.set(step.ref, created.id);
         await this.refs.registerMapping({
           projectId,
           entityType: 'step',
@@ -783,6 +785,7 @@ export class ApplyProjectSnapshotUseCase {
         if (!retainedStepIds.has(stale.id)) await this.steps.delete(stale.id);
       }
       await this.agencies.update(agencyId as UUID, {
+        ...(agency.continuousLoop !== undefined ? { continuousLoop: agency.continuousLoop } : {}),
         ...(agency.conversationProcessing !== undefined ? { conversationProcessing: await processingPolicy(agency.conversationProcessing) } : {}),
         entryStepId: agency.entryStepRef ? (this.requiredMapping(stepIds, agency.entryStepRef, 'agency entry step') as UUID) : null,
       });

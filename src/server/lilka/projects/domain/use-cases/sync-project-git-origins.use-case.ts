@@ -9,15 +9,20 @@ import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.
 import { ProjectRepository } from '../repositories/project.repository';
 import { buildAutoGitOrigin, mergeProjectGitOrigins } from '../services/project-git-origins.service';
 
+const AUTO_SYNC_TTL_MS = 5 * 60_000;
+
 @Injectable()
 export class SyncProjectGitOriginsUseCase {
+  private readonly lastSyncedAt = new Map<string, { root: string; syncedAt: number }>();
+
   constructor(
     @InjectPinoLogger(SyncProjectGitOriginsUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
   ) {}
 
-  async execute(projectId: string): Promise<ProjectGitOrigin[]> {
+  async execute(projectId: string, options?: { fresh?: boolean }): Promise<ProjectGitOrigin[]> {
+    const fresh = options?.fresh ?? true;
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     if (!project.localFolderPath?.trim()) {
@@ -35,8 +40,14 @@ export class SyncProjectGitOriginsUseCase {
       return project.gitOrigins ?? [];
     }
 
-    const inspection = await inspectGitWorkspace(projectRoot, { fresh: true });
+    const cached = this.lastSyncedAt.get(projectId);
+    if (!fresh && cached && cached.root === projectRoot && Date.now() - cached.syncedAt < AUTO_SYNC_TTL_MS) {
+      return project.gitOrigins ?? [];
+    }
+
+    const inspection = await inspectGitWorkspace(projectRoot, { fresh });
     if (inspection.kind === GitWorkspaceKind.Home || inspection.repositories.length === 0) {
+      this.lastSyncedAt.set(projectId, { root: projectRoot, syncedAt: Date.now() });
       return project.gitOrigins ?? [];
     }
 
@@ -74,6 +85,7 @@ export class SyncProjectGitOriginsUseCase {
       await this.projectRepository.update(projectId, { gitOrigins: merged });
       this.logger.info(`Synced ${merged.length} git origin(s) for project ${projectId}`);
     }
+    this.lastSyncedAt.set(projectId, { root: projectRoot, syncedAt: Date.now() });
     return merged;
   }
 }

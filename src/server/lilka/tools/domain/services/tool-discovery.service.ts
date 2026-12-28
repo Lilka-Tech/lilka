@@ -178,11 +178,11 @@ export class ToolDiscoveryService {
     if (isStreamInterceptedToolName(name) && !tool?.execute) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
-        return { error: `Permission denied for tool "${name}"` };
+        return structuredToolError('TOOL_PERMISSION_DENIED', `Permission denied for tool "${name}"`);
       }
       if (!context?.subagentDiscovery) {
         this.logger.debug(`completed`);
-        return { error: `Subagent tool "${name}" requires discovery execution context` };
+        return structuredToolError('SUBAGENT_CONTEXT_REQUIRED', `Subagent tool "${name}" requires discovery execution context`);
       }
       try {
         const result = await context.subagentDiscovery.executeSubagent(name, args);
@@ -198,11 +198,11 @@ export class ToolDiscoveryService {
     if (name === 'search_skills') {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
-        return { error: `Permission denied for tool "${name}"` };
+        return structuredToolError('TOOL_PERMISSION_DENIED', `Permission denied for tool "${name}"`);
       }
       if (!context?.attachedSkills?.length) {
         this.logger.debug(`completed`);
-        return { error: 'No skills are attached to this agent' };
+        return structuredToolError('SKILLS_NOT_ATTACHED', 'No skills are attached to this agent');
       }
       const result = this.searchAttachedSkills(String(args.query ?? ''), context.attachedSkills);
       this.logger.debug(`completed`);
@@ -213,7 +213,7 @@ export class ToolDiscoveryService {
     if (shouldLimitListSkillsToAttached(name, args, permissions, context, hasExecutableWorkspaceLister)) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
-        return { error: `Permission denied for tool "${name}"` };
+        return structuredToolError('TOOL_PERMISSION_DENIED', `Permission denied for tool "${name}"`);
       }
       const result = this.formatAttachedSkills(context!.attachedSkills!);
       this.logger.debug(`completed`);
@@ -223,16 +223,16 @@ export class ToolDiscoveryService {
     if (tool && tool.group !== MCP_TOOL_GROUP) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
-        return { error: `Permission denied for tool "${name}"` };
+        return structuredToolError('TOOL_PERMISSION_DENIED', `Permission denied for tool "${name}"`);
       }
 
-      const effectiveArgs = this.normalizeSkillToolArgs(name, args);
+      const effectiveArgs = this.normalizeKnownToolArgs(name, args);
 
       // DB custom runtimes validate the approved revision and record rejected attempts.
       // Rejecting here would omit that revision's execution trace.
-      // DotAgents `.agents/tools/` definitions (`dotAgentsManaged`) are validated here
-      // just like global DotAgents tools in the registry.
-      if (!context?.customTools?.has(name) || tool.dotAgentsManaged === true) {
+      // DotAgents `.agents/tools/` definitions (`dotAgentsManaged`) and agency runtime tools
+      // are validated here just like global DotAgents tools in the registry.
+      if (!context?.customTools?.has(name) || tool.dotAgentsManaged === true || tool.group === 'agency-runtime') {
         const validation = await this.validate(tool.parametersSchema, stripInternalScopeArgs(effectiveArgs));
         if (!validation.valid) {
           this.logger.debug(`completed`);
@@ -242,7 +242,7 @@ export class ToolDiscoveryService {
 
       if (this.isSkillAccessTool(name) && permittedSkillRefs.length === 0) {
         this.logger.debug(`completed`);
-        return { error: `Permission denied for skill tool "${name}"` };
+        return structuredToolError('SKILL_PERMISSION_DENIED', `Permission denied for skill tool "${name}"`);
       }
 
       if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(effectiveArgs.ref, permittedSkillRefs)) {
@@ -252,7 +252,11 @@ export class ToolDiscoveryService {
 
       try {
         let result: unknown;
-        if (this.workspaceDispatcher.has(name)) {
+        if (context?.customTools?.has(name) && tool.execute) {
+          const executionArgs = { ...effectiveArgs };
+          if (tool.group === WORK_BROWSER_TOOL_GROUP) delete executionArgs.__activeProjectId;
+          result = await tool.execute(executionArgs, abortSignal, context?.executionScope);
+        } else if (this.workspaceDispatcher.has(name)) {
           result = await this.workspaceDispatcher.execute(name, effectiveArgs, abortSignal, context?.executionScope);
         } else if (tool.execute) {
           // Browser ownership comes from the captured execution scope, never
@@ -261,7 +265,7 @@ export class ToolDiscoveryService {
           if (tool.group === WORK_BROWSER_TOOL_GROUP) delete executionArgs.__activeProjectId;
           result = await tool.execute(executionArgs, abortSignal, context?.executionScope);
         } else {
-          result = { error: `Tool "${name}" has no execute handler` };
+          result = structuredToolError('TOOL_UNAVAILABLE', `Tool "${name}" has no execute handler`);
         }
         this.logger.debug(`completed`);
         return result;
@@ -284,7 +288,7 @@ export class ToolDiscoveryService {
 
     if (tool) {
       this.logger.debug(`completed`);
-      return { error: `MCP tool "${name}" is not available from the attached MCP servers` };
+      return structuredToolError('MCP_TOOL_UNAVAILABLE', `MCP tool "${name}" is not available from the attached MCP servers`);
     }
 
     const result = await this.buildUnknownToolError(name, permissions, context);
@@ -307,7 +311,7 @@ export class ToolDiscoveryService {
     const tool = await this.resolvePermittedMcpTool(name, permittedMcpNames);
     if (!tool) {
       this.logger.debug(`completed`);
-      return { error: `MCP tool "${name}" not found` };
+      return structuredToolError('MCP_TOOL_NOT_FOUND', `MCP tool "${name}" not found`);
     }
     const result = await this.runMcpTool(tool, args, abortSignal);
     this.logger.debug(`completed`);
@@ -339,6 +343,19 @@ export class ToolDiscoveryService {
     return name === 'read_skill' || name === 'execute_skill_script';
   }
 
+  private normalizeKnownToolArgs(name: string, args: Record<string, unknown>): Record<string, unknown> {
+    if (name === 'post_task_comment') {
+      if (typeof args.body === 'string' && args.body.trim()) return args;
+      const alias = [args.comment, args.content, args.text, args.message].find(
+        (value): value is string => typeof value === 'string' && value.trim().length > 0,
+      );
+      if (!alias) return args;
+      const { comment: _comment, content: _content, text: _text, message: _message, ...rest } = args;
+      return { ...rest, body: alias.trim() };
+    }
+    return this.normalizeSkillToolArgs(name, args);
+  }
+
   private normalizeSkillToolArgs(name: string, args: Record<string, unknown>): Record<string, unknown> {
     if (!this.requiresSkillRef(name)) return args;
     if (typeof args.ref === 'string' && args.ref.trim()) return args;
@@ -348,11 +365,15 @@ export class ToolDiscoveryService {
     return { ...rest, ref: alias.trim() };
   }
 
-  private buildSkillPermissionDeniedError(ref: unknown, permittedSkillRefs: string[], attachedSkills?: AttachedSkillMetadata[]): { error: string } {
+  private buildSkillPermissionDeniedError(
+    ref: unknown,
+    permittedSkillRefs: string[],
+    attachedSkills?: AttachedSkillMetadata[],
+  ): { success: false; isError: true; code: string; error: string } {
     const names = attachedSkills?.length ? attachedSkills.map((skill) => skill.name) : permittedSkillRefs;
     const uniqueNames = [...new Set(names.filter(Boolean))];
     const hint = uniqueNames.length > 0 ? `. Permitted skills: ${uniqueNames.join(', ')}` : '';
-    return { error: `Permission denied for skill "${String(ref ?? '')}"${hint}` };
+    return structuredToolError('SKILL_PERMISSION_DENIED', `Permission denied for skill "${String(ref ?? '')}"${hint}`);
   }
 
   private isSkillRefPermitted(ref: unknown, permittedSkillRefs: string[]): boolean {
@@ -381,6 +402,7 @@ export class ToolDiscoveryService {
     const expectedSignature = renderCompactTypeScriptSignature(name, schema);
     return {
       success: false,
+      isError: true,
       code: 'TOOL_VALIDATION_ERROR',
       error: `Validation error: ${message}`,
       expectedSignature,
@@ -447,6 +469,7 @@ export class ToolDiscoveryService {
     }
     return {
       success: false,
+      isError: true,
       error: errorMessage,
       code,
       cause,
@@ -557,10 +580,12 @@ export class ToolDiscoveryService {
     name: string,
     permissions: string[],
     context?: ToolDiscoveryExecuteContext,
-  ): Promise<{ error: string; similarTools?: string[] }> {
+  ): Promise<{ success: false; isError: true; code: string; error: string; similarTools?: string[] }> {
     const candidates = await this.collectPermittedCandidates(permissions, context);
     const similarTools = suggestSimilarTools(candidates, name, 5);
-    return similarTools.length > 0 ? { error: `Tool "${name}" not found`, similarTools } : { error: `Tool "${name}" not found` };
+    return similarTools.length > 0
+      ? { ...structuredToolError('TOOL_NOT_FOUND', `Tool "${name}" not found`), similarTools }
+      : structuredToolError('TOOL_NOT_FOUND', `Tool "${name}" not found`);
   }
 
   private async collectPermittedCandidates(permissions: string[], context?: ToolDiscoveryExecuteContext): Promise<SearchableToolCandidate[]> {
@@ -629,6 +654,10 @@ export class ToolDiscoveryService {
 }
 
 const INTERNAL_SCOPE_ARG_KEYS = new Set(['__activeProjectId', '__activeAgentId', '__activeConversationId', '__activeTaskId', '__activeMemoryPrincipal']);
+
+function structuredToolError(code: string, error: string): { success: false; isError: true; code: string; error: string } {
+  return { success: false, isError: true, code, error };
+}
 
 function stripInternalScopeArgs(args: Record<string, unknown>): Record<string, unknown> {
   const cleaned: Record<string, unknown> = {};

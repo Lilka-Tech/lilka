@@ -297,7 +297,7 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
 
   it('blocks control-flow, wrapper, and long-running tools inside code mode with actionable execute_tools hints', async () => {
     const { builder } = buildBuilder();
-    const tools = (await builder.build(['file_read', 'create_task', 'wait_for_task', 'await_process', 'send_task'], [])) as any;
+    const tools = (await builder.build(['file_read', 'create_task', 'wait_for_task', 'await_process'], [])) as any;
 
     const { final } = await collectCodeModeStream(
       tools.execute_tools.execute(
@@ -305,7 +305,7 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
           code_mode: true,
           code: [
             'const results = {};',
-            'for (const name of ["execute", "execute_tools", "execute_tool", "create_task", "wait_for_task", "await_process", "send_task", "spawn_subagent", "spawn_subagent_team"]) {',
+            'for (const name of ["execute", "execute_tools", "execute_tool", "create_task", "wait_for_task", "await_process", "spawn_subagent", "spawn_subagent_team"]) {',
             '  try {',
             '    await tools[name]({});',
             '    results[name] = "ALLOWED";',
@@ -331,15 +331,21 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
     expect(out.results.execute_tool).toBe(expectedWrapperHint);
     expect(out.results.execute).toBe(expectedWrapperHint);
     expect(out.results.execute_tools).not.toContain('name: "execute_tools"');
-    expect(out.results.send_task).toContain('Call send_task({ instruction, targetStepId }) directly outside execute_tools.');
+    expect(out.results.send_task).toBeUndefined();
 
     expect(formatCodeModeBlockedMessage('list_tools')).toBe('Call list_tools(...) as a top-level tool directly, not inside code_mode.');
     expect(formatCodeModeBlockedMessage('search_tools')).toBe('Call search_tools(...) as a top-level tool directly, not inside code_mode.');
 
     expect(await tools.execute_tools.execute({ name: 'list_tools', args: {} })).toEqual({
+      success: false,
+      isError: true,
+      code: 'DIRECT_TOOL_CALL_REQUIRED',
       error: 'Call list_tools(...) as a top-level tool directly, not inside execute_tools.',
     });
     expect(await tools.execute_tools.execute({ name: 'search_tools', args: { query: 'file' } })).toEqual({
+      success: false,
+      isError: true,
+      code: 'DIRECT_TOOL_CALL_REQUIRED',
       error: 'Call search_tools(...) as a top-level tool directly, not inside execute_tools.',
     });
   });
@@ -350,6 +356,9 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
 
     const { final } = await collectCodeModeStream(tools.execute_tools.execute({ code_mode: true, code: '   ' }));
     expect(final).toEqual({
+      success: false,
+      isError: true,
+      code: 'INVALID_TOOL_CALL',
       error: 'Invalid execute_tools code_mode call: provide a non-empty `code` snippet calling authorized tools via await tools.<name>(args).',
     });
 
@@ -522,6 +531,9 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
 
     const directHint = await tools.execute_tools.execute({ name: 'custom_direct', args: {} });
     expect(directHint).toEqual({
+      success: false,
+      isError: true,
+      code: 'DIRECT_TOOL_CALL_REQUIRED',
       error: 'Tool "custom_direct" is exposed directly; call it directly instead of via execute_tools.',
     });
   });
@@ -561,6 +573,9 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
 
     // Empty wrapper args without code still fails validation cleanly
     expect(await tools.execute_tools.execute({ name: 'execute_tools', args: {} })).toEqual({
+      success: false,
+      isError: true,
+      code: 'INVALID_TOOL_CALL',
       error: 'Invalid execute_tools call: pass the target tool name (e.g. name: "file_write") in `name`, not "execute_tools".',
     });
     // Non-wrapper tool with a `code` parameter stays in single-tool mode
@@ -710,5 +725,50 @@ describe('DiscoveryToolSetBuilder (3-tool progressive discovery + unified execut
       read: { executed: 'file_read', args: { path: 'nested.ts', injected: true } },
       shellErr: '[HOOK_BLOCKED] blocked by nested wrapper',
     });
+  });
+
+  it('executes send_task cleanly through both execute_tools single-tool mode and code_mode when registered as a custom runtime tool', async () => {
+    const captured: Array<Record<string, unknown>> = [];
+    const sendTaskDef = {
+      name: 'send_task',
+      description: 'Route work to the next station',
+      group: 'agency-runtime',
+      parametersSchema: {
+        type: 'object',
+        properties: { instruction: { type: 'string' }, targetStepId: { type: 'string' } },
+        required: ['instruction', 'targetStepId'],
+      },
+      execute: async (args: Record<string, unknown>) => {
+        captured.push(args);
+        return { success: true, targetStepId: args.targetStepId };
+      },
+    };
+    const { builder, discoveryService } = buildBuilder({ send_task: sendTaskDef });
+    discoveryService.execute = mock(async (name: string, args: Record<string, unknown>, _p: any, _s: any, _r: any, ctx: any) => {
+      const def = ctx?.customTools?.get(name);
+      return def ? def.execute(args) : { success: false, error: `Tool "${name}" not found` };
+    });
+
+    const tools = (await builder.build(['file_read', 'send_task'], [], {
+      customTools: new Map([['send_task', sendTaskDef as any]]),
+    })) as any;
+
+    const single = await tools.execute_tools.execute({
+      name: 'send_task',
+      args: { instruction: 'Next via single-tool', targetStepId: 'Implementador' },
+    });
+    expect(single).toEqual({ success: true, targetStepId: 'Implementador' });
+
+    const { final } = await collectCodeModeStream(
+      tools.execute_tools.execute({
+        code_mode: true,
+        code: 'return await tools.send_task({ instruction: "Next via code_mode", targetStepId: "Reviewer" });',
+      }),
+    );
+    expect(final).toEqual({ success: true, targetStepId: 'Reviewer' });
+    expect(captured).toEqual([
+      { instruction: 'Next via single-tool', targetStepId: 'Implementador' },
+      { instruction: 'Next via code_mode', targetStepId: 'Reviewer' },
+    ]);
   });
 });

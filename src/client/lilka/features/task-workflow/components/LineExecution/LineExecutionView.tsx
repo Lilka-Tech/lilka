@@ -69,6 +69,23 @@ export function LineExecutionView({
     element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
+  const unattachedComments = useMemo(() => {
+    if (comments.length === 0) return [];
+    const attachedIds = new Set<string>();
+    const collectFromEntries = (entries: typeof model.entries) => {
+      for (const entry of entries) {
+        if (entry.kind !== 'station') continue;
+        for (const comment of entry.visit.comments) attachedIds.add(comment.id);
+        for (const track of entry.visit.parallelTracks) {
+          for (const comment of track.comments) attachedIds.add(comment.id);
+        }
+        if (entry.visit.subLine?.entries.length) collectFromEntries(entry.visit.subLine.entries);
+      }
+    };
+    collectFromEntries(model.entries);
+    return comments.filter((comment) => !attachedIds.has(comment.id));
+  }, [comments, model.entries]);
+
   const promptText = originalTaskInput?.trim() || task?.input?.trim() || '';
   const outputText = typeof task?.output === 'string' ? task.output.trim() : '';
   const attachments = task?.attachments ?? [];
@@ -157,6 +174,40 @@ export function LineExecutionView({
           })}
         </div>
       )}
+
+      {unattachedComments.length > 0 ? (
+        <section className={styles.ioCard} data-testid="line-task-comments" aria-label="Comentários da task">
+          <header className={styles.ioCardHeader}>
+            <span className={styles.ioCardTitle}>
+              <Icon name="Chat" size="sm" aria-hidden="true" />
+              <span>Comentários ({unattachedComments.length})</span>
+            </span>
+          </header>
+          <div className={styles.taskCommentsList}>
+            {unattachedComments.map((comment) => {
+              const stationName = comment.stepId
+                ? (stationDefinitions.find((def) => def.id === comment.stepId)?.name ?? records.find((rec) => rec.stepId === comment.stepId)?.stepName ?? null)
+                : null;
+              const authorLabel = comment.authorName?.trim() || (comment.authorType === 'user' ? 'Você' : stationName || 'Agente');
+              const parsedDate = new Date(comment.createdAt);
+              const timeLabel = Number.isNaN(parsedDate.getTime())
+                ? ''
+                : parsedDate.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+              return (
+                <article key={comment.id} className={styles.stationCommentNote}>
+                  <div className={styles.stationCommentHeader}>
+                    <strong>{authorLabel}</strong>
+                    {stationName && stationName !== authorLabel ? <span>· {stationName}</span> : null}
+                    {comment.attempt != null ? <span>· #{comment.attempt}</span> : null}
+                    {timeLabel ? <span>· {timeLabel}</span> : null}
+                  </div>
+                  <MessageResponse>{comment.body}</MessageResponse>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {outputText ? (
         <section

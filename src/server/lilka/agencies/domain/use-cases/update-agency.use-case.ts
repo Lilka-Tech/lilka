@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
 import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -45,6 +46,19 @@ export class UpdateAgencyUseCase {
     }
 
     const agency = await this.agencyRepository.update(id, agencyData);
+
+    if (data.continuousLoop === true && this.database) {
+      const steps = agency.steps ?? [];
+      const finalIds = new Set<string>(steps.filter((step) => step.stepKind === 'final').map((step) => step.id));
+      if (finalIds.size > 0) {
+        const stepRepo = this.database.getRepository(StepEntity);
+        for (const step of steps) {
+          const next = step.allowedNextStepIds ?? [];
+          if (!next.some((targetId) => finalIds.has(targetId))) continue;
+          await stepRepo.update(step.id, { allowedNextStepIds: next.filter((targetId) => !finalIds.has(targetId)) });
+        }
+      }
+    }
 
     this.logger.info(`Agency with id ${id} updated`);
 

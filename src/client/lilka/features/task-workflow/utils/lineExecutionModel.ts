@@ -167,9 +167,17 @@ function resolveStationParts(messages: TaskExecutionMessageLike[], suppressSendT
   return allParts;
 }
 
-function extractPreview(parts: AgentMsgPart[], fallbackOutput: string | null): string | null {
+function extractPreview(
+  parts: AgentMsgPart[],
+  fallbackOutput: string | null,
+  record?: StepExecutionRecord,
+  outgoingInstruction?: string | null,
+): string | null {
+  const structuredCandidates = [record?.validation?.feedback?.trim(), record?.observations?.trim(), outgoingInstruction?.trim()].filter(
+    (value): value is string => Boolean(value),
+  );
   const lastText = [...parts].reverse().find((part): part is Extract<AgentMsgPart, { type: 'text' }> => part.type === 'text' && part.text.trim().length > 0);
-  const candidate = lastText?.text.trim() ?? fallbackOutput?.trim() ?? null;
+  const candidate = structuredCandidates[0] ?? fallbackOutput?.trim() ?? lastText?.text.trim() ?? null;
   if (!candidate) return null;
   const singleLine = candidate.replace(/\s+/g, ' ').trim();
   return singleLine.length > 220 ? `${singleLine.slice(0, 217)}…` : singleLine;
@@ -217,12 +225,15 @@ function matchMessagesToRecord(
   return idx === sameStep.length - 1 ? candidates : [];
 }
 
-function matchCommentsToRecord(record: StepExecutionRecord, comments: LineCommentLike[]): LineCommentLike[] {
+function matchCommentsToRecord(record: StepExecutionRecord, allRecords: StepExecutionRecord[], comments: LineCommentLike[]): LineCommentLike[] {
   const attempt = record.attempt ?? 1;
+  const knownVisitIds = new Set(allRecords.map((item) => item.visitId).filter((id): id is string => Boolean(id && !id.startsWith('imported:'))));
+  const hasRealVisitId = Boolean(record.visitId && !record.visitId.startsWith('imported:'));
   return comments.filter((comment) => {
     if (comment.stepId !== record.stepId) return false;
     if (comment.attempt != null && comment.attempt !== attempt) return false;
-    if (comment.executionScope?.stepVisitId && record.visitId && comment.executionScope.stepVisitId !== record.visitId) return false;
+    const commentVisitId = comment.executionScope?.stepVisitId;
+    if (hasRealVisitId && commentVisitId && knownVisitIds.has(commentVisitId) && commentVisitId !== record.visitId) return false;
     return true;
   });
 }
@@ -303,11 +314,12 @@ function buildStationOrderMap(definitions: LineStationDefinition[], sortedRecord
 
 function resolveStationName(stepId: string | null | undefined, definitions: LineStationDefinition[], records: StepExecutionRecord[], fallback: string): string {
   if (!stepId) return fallback;
-  const def = definitions.find((item) => item.id === stepId);
+  const normalized = stepId.trim().toLocaleLowerCase();
+  const def = definitions.find((item) => item.id === stepId || item.name.trim().toLocaleLowerCase() === normalized);
   if (def?.stepKind === 'final') return 'Concluído';
   if (def?.stepKind === 'fail') return 'Falha';
   if (def?.name.trim()) return def.name.trim();
-  const rec = [...records].reverse().find((item) => item.stepId === stepId);
+  const rec = [...records].reverse().find((item) => item.stepId === stepId || item.stepName?.trim().toLocaleLowerCase() === normalized);
   if (rec?.stepName?.trim()) return rec.stepName.trim();
   return fallback;
 }
@@ -380,7 +392,7 @@ function synthesizeRecordsFromMessages(
   } | null = null;
   let fallbackIndex = 0;
 
-  const flushGroup = () => {
+  const flushGroup = (isFinalGroup = false) => {
     if (!currentGroup || currentGroup.messages.length === 0) return;
     const attempt = (attemptByStep.get(currentGroup.stepId) ?? 0) + 1;
     attemptByStep.set(currentGroup.stepId, attempt);
@@ -395,7 +407,7 @@ function synthesizeRecordsFromMessages(
       agentName: currentGroup.agentName ?? undefined,
       input: '',
       output: lastText,
-      status: task?.status === 'failed' ? 'failed' : task?.status === 'running' ? 'running' : 'completed',
+      status: isFinalGroup ? (task?.status === 'failed' ? 'failed' : task?.status === 'running' ? 'running' : 'completed') : 'completed',
       attempt,
       startedAt: first.createdAt ? new Date(first.createdAt).toISOString() : undefined,
       completedAt: last.createdAt ? new Date(last.createdAt).toISOString() : undefined,
@@ -418,7 +430,7 @@ function synthesizeRecordsFromMessages(
       (explicitStepId === null && Boolean(ext.authorName?.trim()) && currentGroup.agentName !== ext.authorName?.trim());
 
     if (startsNewGroup) {
-      flushGroup();
+      flushGroup(false);
       if (!explicitStepId) fallbackIndex += 1;
       currentGroup = {
         stepId,
@@ -431,7 +443,7 @@ function synthesizeRecordsFromMessages(
       currentGroup.messages.push(msg);
     }
   }
-  flushGroup();
+  flushGroup(true);
 
   // If parallel child records were synthesized without their parent container, synthesize the container too.
   const parentIds = [...new Set(synthetic.map((rec) => rec.parentStepId).filter((id): id is string => Boolean(id)))];
@@ -580,7 +592,7 @@ export function buildLineExecutionModel({
 
     const matchedMessages = matchMessagesToRecord(record, sorted, messages);
     const parts = resolveStationParts(matchedMessages, suppressSendTask);
-    const matchedComments = matchCommentsToRecord(record, comments);
+    const matchedComments = matchCommentsToRecord(record, sorted, comments);
 
     const parentKey = `${record.stepId}:${record.attempt ?? 1}`;
     const childRecords = countTopLevel ? (childrenByParentKey.get(parentKey) ?? []) : [];
@@ -660,7 +672,7 @@ export function buildLineExecutionModel({
           : subLine
             ? `Sub-Line ${subLine.lineName} · ${subLine.stationCount} ${subLine.stationCount === 1 ? 'station' : 'stations'}`
             : null
-        : extractPreview(parts, fallbackOutput),
+        : extractPreview(parts, fallbackOutput, record),
       comments: matchedComments,
       usage: latestMsgWithUsage?.usage ?? null,
       generationMetrics: latestMsgWithUsage?.generationMetrics,
@@ -739,6 +751,10 @@ export function buildLineExecutionModel({
 
     const matchedHandoff = handoffIdx >= 0 ? remainingHandoffs.splice(handoffIdx, 1)[0] : undefined;
     if (matchedHandoff) {
+      if (!record.observations && !record.validation?.feedback && !visit.parallelTracks.length && !visit.subLine) {
+        const handoffPreview = extractPreview(visit.parts, visit.fallbackOutput, record, matchedHandoff.instruction);
+        if (handoffPreview) visit.previewText = handoffPreview;
+      }
       const direction = classifyHandoffDirection(matchedHandoff, orderMap, seenSteps, stationDefinitions);
       const returnIdx = direction === 'return' ? (returnCountByStepId.get(matchedHandoff.targetStepId ?? '') ?? 0) + 1 : 0;
       const parallelAgents =

@@ -12,6 +12,7 @@ export const MIN_TERMINAL_WALKTHROUGH_CHARS = 20;
 
 export type ValidateSendTaskRouteInput = {
   completionMode: AgencyCompletionMode;
+  continuousLoop?: boolean;
   finalStepId?: string | null;
   failStepId?: string | null;
   allowedNextStepIds?: string[];
@@ -79,7 +80,36 @@ export function resolveSendTaskTargetStepId(
   const allowedSet = allowedStepIds?.length ? new Set(allowedStepIds) : undefined;
   const byName = findCatalogMatchByName(catalog, lowered, allowedSet);
   if (byName) return byName.id;
-  return resolveTerminalAlias(catalog, lowered);
+  const terminalAlias = resolveTerminalAlias(catalog, lowered);
+  if (terminalAlias) return terminalAlias;
+
+  // Accept formatted labels copied verbatim from <line_context> or route hints:
+  // e.g. "Gerador de Ideias (9c3f1a82-6e41-4b28-b7d5-1a9e4c62f810)",
+  // "9c3f1a82-6e41-4b28-b7d5-1a9e4c62f810 (Gerador de Ideias)", or with trailing "[owner: ...]".
+  const withoutTrailingMeta = normalized
+    .replace(/\s+\[owner:.*$/i, '')
+    .replace(/\s+[—–-]\s+.*$/, '')
+    .trim();
+  const parenMatch = withoutTrailingMeta.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  if (parenMatch) {
+    const outer = parenMatch[1]?.trim() ?? '';
+    const inner = parenMatch[2]?.trim() ?? '';
+    if (inner && catalog.some((entry) => entry.id === inner)) return inner;
+    if (outer && catalog.some((entry) => entry.id === outer)) return outer;
+    if (outer) {
+      const outerName = findCatalogMatchByName(catalog, outer.toLowerCase(), allowedSet);
+      if (outerName) return outerName.id;
+      const outerTerminal = resolveTerminalAlias(catalog, outer.toLowerCase());
+      if (outerTerminal) return outerTerminal;
+    }
+    if (inner) {
+      const innerName = findCatalogMatchByName(catalog, inner.toLowerCase(), allowedSet);
+      if (innerName) return innerName.id;
+      const innerTerminal = resolveTerminalAlias(catalog, inner.toLowerCase());
+      if (innerTerminal) return innerTerminal;
+    }
+  }
+  return null;
 }
 
 function checkHandoffTerminalTarget(
@@ -148,6 +178,16 @@ function validateTerminalRouteRules(
 ): Extract<SendTaskRouteValidationResult, { success: false }> | null {
   const targetsFinal = Boolean(input.finalStepId && resolvedStepId === input.finalStepId);
   const targetsFail = Boolean(input.failStepId && resolvedStepId === input.failStepId);
+  if (input.continuousLoop && targetsFinal) {
+    return {
+      success: false,
+      code: 'SEND_TASK_CONTINUOUS_LOOP_NO_COMPLETE',
+      error: 'This Line runs in continuous loop mode and cannot route to Completed.',
+      nextStep: formatAllowedDestinations(input)
+        ? `Route to one of the loop stations instead: ${formatAllowedDestinations(input)}`
+        : 'Route to the next station in the loop instead of Completed.',
+    };
+  }
   return checkHandoffTerminalTarget(input, resolvedStepId, targetsFinal, targetsFail) ?? checkTerminalStepRequirement(input, targetsFinal, targetsFail);
 }
 

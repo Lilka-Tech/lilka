@@ -15,7 +15,7 @@ export interface MonacoCodeEditorProps {
   filePath?: string;
   ariaLabel?: string;
   readOnly?: boolean;
-  height?: number;
+  height?: number | string;
 }
 
 function isHeadlessDomTest(): boolean {

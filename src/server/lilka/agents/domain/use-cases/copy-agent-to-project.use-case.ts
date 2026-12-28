@@ -18,7 +18,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-import { progressiveCapabilityModes } from '../services/agent-capability-mode.policy';
+import { progressiveCapabilityModes, resolveAgentToolUseMode } from '../services/agent-capability-mode.policy';
 import { CreateAgentUseCase } from './create-agent.use-case';
 
 @Injectable()
@@ -245,6 +245,7 @@ export class CopyAgentToProjectUseCase {
         acpEnv: null,
         acpOptions,
         ...progressiveCapabilityModes(),
+        toolUseMode: resolveAgentToolUseMode(source.toolUseMode),
         toolExecutionMode: source.toolExecutionMode,
         injectSkillMarkdown: source.injectSkillMarkdown,
         generativeUiEnabled: source.generativeUiEnabled,

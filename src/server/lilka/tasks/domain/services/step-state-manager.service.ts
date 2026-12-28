@@ -80,6 +80,13 @@ export class StepStateManager {
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
   }
 
+  async updateRunningStepInput(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    if (!existing || existing.status !== 'running') return;
+    existing.input = input;
+    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+  }
+
   async markStepWaitingHuman(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
     this.upsertStepExecution(runtime.stepExecutions, {

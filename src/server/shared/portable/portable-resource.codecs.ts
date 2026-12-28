@@ -229,7 +229,8 @@ export const PortableAgencyCodec = {
     const config = PortableAgencyConfigSchema.parse(
       pruneUndefined({
         versions: attributes.versions,
-        entryStepId: attributes.entry ?? null,
+        entryStepId: attributes.entry ?? attributes.entry_station ?? null,
+        continuousLoop: typeof attributes.continuous_loop === 'boolean' ? attributes.continuous_loop : undefined,
         conversationProcessing: attributes.conversation_processing,
         output: {
           path: (rawOutput?.path as string | null | undefined) ?? null,
@@ -290,6 +291,7 @@ export const PortableAgencyCodec = {
       name: metadata.name,
       version: metadata.version !== 1 ? metadata.version : undefined,
       entry: config.entryStepId ?? undefined,
+      continuous_loop: config.continuousLoop ? true : undefined,
       output,
       conversation_processing: config.conversationProcessing ?? undefined,
       versions: config.versions?.length ? config.versions : undefined,

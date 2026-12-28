@@ -892,6 +892,7 @@ export function buildDshInspectorTimeline({
     if (type === 'message.persisted' || type === 'message.accepted') continue;
 
     const isError = type.includes('error') || type.includes('fail');
+    const payloadStepId = typeof payload.stepId === 'string' && payload.stepId.trim() ? payload.stepId.trim() : null;
     standaloneNodes.push({
       id: `evt:${event.id}`,
       kind: 'event',
@@ -901,7 +902,7 @@ export function buildDshInspectorTimeline({
       endMs: timeMs,
       durationMs: 0,
       sequence: event.sequence,
-      stepId: event.stepId ?? null,
+      stepId: event.stepId ?? payloadStepId,
       inputPreview: redactPresentationValue(payload, secrets),
       rawEvents: [redactPresentationValue(event, secrets)],
     });
@@ -1029,24 +1030,93 @@ export function buildDshInspectorTimeline({
 
   let topNodes: DshTimelineNode[];
   if (records.length > 0) {
-    const stationNodes: DshTimelineNode[] = records.map((record, idx) => {
+    const recordStepIds = new Set(records.map((record) => record.stepId));
+    const stepChildrenByRecordKey = new Map<string, DshTimelineNode[]>();
+    const recordKeyFor = (record: StepExecutionRecord, idx: number) => `station:${record.visitId ?? record.stepId}:${record.attempt ?? idx}`;
+    const recordKeysByStep = new Map<string, Array<{ key: string; record: StepExecutionRecord; startMs: number; endMs: number }>>();
+    records.forEach((record, idx) => {
+      const key = recordKeyFor(record, idx);
+      stepChildrenByRecordKey.set(key, []);
+      const list = recordKeysByStep.get(record.stepId) ?? [];
       const startMs = toMs(record.startedAt ?? record.completedAt);
       const endMs = toMs(record.completedAt ?? record.startedAt, startMs);
-      const children = [
-        ...hookNodes.filter((n) => n.stepId === record.stepId),
-        ...(llmNodesByStep.get(record.stepId) ?? []),
-        ...standaloneNodes.filter((n) => n.stepId === record.stepId),
-      ].sort((a, b) => a.startMs - b.startMs || a.sequence - b.sequence);
+      list.push({ key, record, startMs, endMs });
+      recordKeysByStep.set(record.stepId, list);
+    });
+
+    const assignChildToStation = (node: DshTimelineNode): boolean => {
+      if (!node.stepId || !recordStepIds.has(node.stepId)) return false;
+      const candidates = recordKeysByStep.get(node.stepId) ?? [];
+      const first = candidates[0];
+      if (!first) return false;
+      if (candidates.length === 1) {
+        stepChildrenByRecordKey.get(first.key)?.push(node);
+        return true;
+      }
+      const rawAttempt = isRecord(node.inputPreview) && typeof node.inputPreview.attempt === 'number' ? node.inputPreview.attempt : null;
+      if (rawAttempt !== null) {
+        const byAttempt = candidates.find((c) => (c.record.attempt ?? 1) === rawAttempt);
+        if (byAttempt) {
+          stepChildrenByRecordKey.get(byAttempt.key)?.push(node);
+          return true;
+        }
+      }
+      const inWindow = candidates.find((c) => c.startMs > 0 && node.startMs >= c.startMs - 5_000 && node.startMs <= Math.max(c.endMs, c.startMs) + 5_000);
+      if (inWindow) {
+        stepChildrenByRecordKey.get(inWindow.key)?.push(node);
+        return true;
+      }
+      let best = first;
+      let bestDist = Math.abs(node.startMs - best.startMs);
+      for (const candidate of candidates.slice(1)) {
+        const dist = Math.abs(node.startMs - candidate.startMs);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = candidate;
+        }
+      }
+      stepChildrenByRecordKey.get(best.key)?.push(node);
+      return true;
+    };
+
+    const unattachedHooks: DshTimelineNode[] = [];
+    for (const node of hookNodes) {
+      if (!assignChildToStation(node)) unattachedHooks.push(node);
+    }
+    const unattachedLlms: DshTimelineNode[] = [];
+    for (const list of llmNodesByStep.values()) {
+      for (const node of list) {
+        if (!assignChildToStation(node)) unattachedLlms.push(node);
+      }
+    }
+    const unattachedStandalone: DshTimelineNode[] = [];
+    for (const node of standaloneNodes) {
+      if (!assignChildToStation(node)) unattachedStandalone.push(node);
+    }
+
+    const stationNodes: DshTimelineNode[] = records.map((record, idx) => {
+      const key = recordKeyFor(record, idx);
+      const children = (stepChildrenByRecordKey.get(key) ?? []).sort((a, b) => a.sequence - b.sequence || a.startMs - b.startMs);
+      const recordStartMs = toMs(record.startedAt ?? record.completedAt);
+      const recordEndMs = toMs(record.completedAt ?? record.startedAt, recordStartMs);
+      const childStarts = children.map((child) => child.startMs).filter((ms) => ms > 0);
+      const childEnds = children.map((child) => child.endMs).filter((ms) => ms > 0);
+      // Anchor station span to actual trace children when present so station bars never precede or
+      // clip their own step.started / LLM / tool / step.completed events due to stale record timestamps.
+      const startMs = childStarts.length > 0 ? Math.min(...childStarts) : recordStartMs;
+      const endMs = childEnds.length > 0 ? Math.max(...childEnds, startMs) : Math.max(recordEndMs, startMs);
+      const childSequences = children.map((child) => child.sequence).filter((seq) => seq > 0);
+      const sequence = childSequences.length > 0 ? Math.min(...childSequences) : idx;
       const label = record.agentName ? `${record.stepName} (${record.agentName})` : record.stepName;
       return {
-        id: `station:${record.visitId ?? record.stepId}:${record.attempt ?? idx}`,
+        id: key,
         kind: 'station',
         title: (record.attempt ?? 1) > 1 ? `${label} · Retorno #${record.attempt}` : label,
         status: record.status === 'failed' ? 'error' : record.status === 'running' ? 'pending' : 'success',
         startMs,
         endMs,
         durationMs: Math.max(0, endMs - startMs),
-        sequence: idx,
+        sequence,
         stepId: record.stepId,
         inputPreview: record.input ? redactPresentationText(record.input, secrets) : undefined,
         outputPreview: record.output ? redactPresentationText(record.output, secrets) : undefined,
@@ -1054,13 +1124,9 @@ export function buildDshInspectorTimeline({
         children: children.length > 0 ? children : undefined,
       };
     });
-    topNodes = [
-      ...stationNodes,
-      ...hookNodes.filter((n) => !n.stepId),
-      ...rootLlmNodes,
-      ...orphanTools.values(),
-      ...standaloneNodes.filter((n) => !n.stepId),
-    ].sort((a, b) => a.startMs - b.startMs || a.sequence - b.sequence);
+    topNodes = [...stationNodes, ...unattachedHooks, ...rootLlmNodes, ...unattachedLlms, ...orphanTools.values(), ...unattachedStandalone].sort(
+      (a, b) => a.startMs - b.startMs || a.sequence - b.sequence,
+    );
   } else {
     const ungroupedLlm = [...llmNodesByStep.values()].flat();
     topNodes = [...hookNodes, ...rootLlmNodes, ...ungroupedLlm, ...orphanTools.values(), ...standaloneNodes].sort(

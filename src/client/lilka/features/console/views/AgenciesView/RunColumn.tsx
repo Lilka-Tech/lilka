@@ -93,15 +93,6 @@ function buildAgentStepTooltip(agentName: string | null, agentDescription: strin
   return uiText('console.no.agent.assigned.to.this.step.639839');
 }
 
-function CloudExecutionBadge() {
-  return (
-    <Text as="span" weight={700} tone="accent" className={styles.cloudBadge} title="Lilka Cloud">
-      <Icon name="Web" size="sm" className={styles.cloudBadgeIcon} />
-      Cloud
-    </Text>
-  );
-}
-
 function AgentStepInfoButton({ agentName, agentDescription }: { agentName: string | null; agentDescription: string | null }) {
   if (!agentName && !agentDescription?.trim()) return null;
 
@@ -303,7 +294,6 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
             {data.taskLabel}
             {data.presentationDeferred && <small className={styles.deferredHint}>{uiText('chat.history.detail.open')}</small>}
           </span>
-          {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
         </button>
         {data.groupMembers && data.groupMembers.length > 0 && <GroupMembersSection members={data.groupMembers} onOpenMember={onOpenMember} parent={data} />}
       </div>
@@ -341,7 +331,6 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
               {data.attempt && data.attempt > 1 ? uiText('console.attempt.2863a4', { value0: data.attempt }) : ''}
             </Text>
           </div>
-          {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
           <StatusChip status={data.status} />
         </Inline>
 

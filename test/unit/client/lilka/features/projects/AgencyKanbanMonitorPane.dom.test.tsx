@@ -243,6 +243,12 @@ describe('AgencyKanbanMonitorPane', () => {
     expect(stationNodes[3]?.textContent).toContain('04');
     expect(stationNodes[3]?.textContent).toContain('Completed');
     expect(stationNodes[3]?.textContent).not.toContain('Failed');
+
+    // Clicking + New task while on Stations switches to Tasks and opens the inline form
+    const stationsNewTaskBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => /new task/i.test(btn.textContent ?? ''));
+    expect(stationsNewTaskBtn).toBeDefined();
+    await act(async () => stationsNewTaskBtn!.click());
+    expect(container.querySelector('[data-testid="mock-task-create-form"]')).not.toBeNull();
   });
 
   it('switches to the Tasks tab via click or arrow keys, filters by status, supports creating a new task, and opens task details on click', async () => {

@@ -26,6 +26,7 @@ import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/adviso
 import { RuntimeCatalogPolicy } from '@/server/lilka/tools/domain/services/runtime-catalog-policy.service';
 import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
+import { isExecuteToolsCodeModeInput } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -34,6 +35,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { isLilkaHeadless } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { isGenerationBlocked } from '@/server/shared/modules/ai/generation-execution-policy';
@@ -127,8 +129,7 @@ function asInputRecord(input: unknown): Record<string, unknown> | null {
 }
 
 function isExecuteToolsCodeMode(record: Record<string, unknown> | null): boolean {
-  if (!record) return false;
-  return record.code_mode === true || (typeof record.code === 'string' && !record.name);
+  return isExecuteToolsCodeModeInput(record);
 }
 
 function isCodeModeToolCall(toolName: string, input: unknown): boolean {
@@ -313,6 +314,7 @@ export class AiAdapter implements AiContract {
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
     const customToolResolutions = new Map<string, CustomToolResolution>();
+    const discoveredCatalogTools = new Map<string, string>();
     // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
     const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
@@ -349,6 +351,11 @@ export class AiAdapter implements AiContract {
               supportsStructuredToolResults: models[0]?.supportsTools ?? false,
             },
             onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
+            onDiscoveryCatalogTools: (entries) => {
+              for (const entry of entries) {
+                if (entry.name) discoveredCatalogTools.set(entry.name, entry.group);
+              }
+            },
             toolUseMode: resolveAgentToolUseMode(agent.toolUseMode),
             skillUseMode: resolveAgentCapabilityMode(agent.skillUseMode),
             mcpUseMode: resolveAgentCapabilityMode(agent.mcpUseMode),
@@ -381,7 +388,13 @@ export class AiAdapter implements AiContract {
             generationRunId: params.generationRunId,
           })) as ToolSet);
 
-      if (!child && models[0]?.interactionKind !== 'choice' && models[0]?.provider?.name !== 'github-copilot-account' && this.moduleRef) {
+      if (
+        !child &&
+        !params.taskContext?.agencyId &&
+        models[0]?.interactionKind !== 'choice' &&
+        models[0]?.provider?.name !== 'github-copilot-account' &&
+        this.moduleRef
+      ) {
         let crossHarness: CrossHarnessDelegationService | undefined;
         try {
           crossHarness = this.moduleRef.get(CrossHarnessDelegationService, { strict: false });
@@ -437,6 +450,7 @@ export class AiAdapter implements AiContract {
       resolvedCapabilities,
       preBuiltTools,
       customToolResolutions,
+      discoveredCatalogTools,
       curationAllowed,
       isCopilotProvider: models[0]?.provider?.name === 'github-copilot-account',
       subagentContext: {
@@ -605,6 +619,7 @@ export class AiAdapter implements AiContract {
           providerKind: model.provider?.name ?? null,
           toolChoice: effectiveToolChoice,
           activeTools: effectiveActiveTools,
+          hasCapturedSendTask: params.streamControls?.hasCapturedSendTask,
           initialToolChoiceOnly: false,
           onProviderRequest: async () => {
             await params.onProviderRequest?.();
@@ -1097,6 +1112,7 @@ export class AiAdapter implements AiContract {
       preflightPrompt?: string;
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      hasCapturedSendTask?: () => boolean;
       initialToolChoiceOnly?: boolean;
       onProviderRequest?: () => Promise<void> | void;
       onStepRequestCaptured?: (payload: { stepIndex: number; requestBody: unknown; capturedAt: string }) => Promise<void> | void;
@@ -1153,6 +1169,7 @@ export class AiAdapter implements AiContract {
       contextWindow: options?.contextWindow,
       toolChoice: options?.toolChoice,
       activeTools: options?.activeTools,
+      hasCapturedSendTask: options?.hasCapturedSendTask,
       initialToolChoiceOnly: options?.initialToolChoiceOnly,
       maxToolSteps: options?.maxToolSteps,
       stopAfterAcceptedSubmit: options?.stopAfterAcceptedSubmit,
@@ -1274,19 +1291,38 @@ export class AiAdapter implements AiContract {
     this.applyGoogleThinkingOptions(existing, providerName, model.name, agent?.reasoningEffort);
 
     if (agent?.reasoningEffort != null) {
+      const effortLevel = this.resolveOpenAiCompatibleReasoningEffort(agent.reasoningEffort);
       existing.openai = {
         ...((existing.openai as Record<string, unknown>) ?? {}),
-        reasoningEffort: agent.reasoningEffort,
+        reasoningEffort: effortLevel,
       };
       existing.anthropic = {
         ...((existing.anthropic as Record<string, unknown>) ?? {}),
         reasoningEffort: agent.reasoningEffort,
       };
+      existing.openaiCompatible = {
+        ...((existing.openaiCompatible as Record<string, unknown>) ?? {}),
+        reasoningEffort: effortLevel,
+      };
+      if (providerName && !['openai', 'anthropic', 'google', 'openrouter'].includes(providerName)) {
+        existing[providerName] = {
+          ...((existing[providerName] as Record<string, unknown>) ?? {}),
+          reasoningEffort: effortLevel,
+        };
+      }
     }
 
     if (Object.keys(existing).length > 0) options.providerOptions = existing;
 
     return options;
+  }
+
+  private resolveOpenAiCompatibleReasoningEffort(effort: number): 'off' | 'low' | 'medium' | 'high' | 'xhigh' {
+    if (!Number.isFinite(effort) || effort <= 0) return 'off';
+    if (effort <= 0.35) return 'low';
+    if (effort <= 0.65) return 'medium';
+    if (effort < 0.9) return 'high';
+    return 'xhigh';
   }
 
   private resolveGoogleThinkingLevel(modelName: string, effort: number): 'minimal' | 'low' | 'medium' | 'high' {
@@ -1988,6 +2024,7 @@ function hasCallerDelegationControlCall(parts: StoredStreamPart[]): boolean {
 }
 
 function isFailedToolOutput(output: unknown): boolean {
+  if (toolExecutionFailureCode(output) !== null) return true;
   return Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === false);
 }
 
@@ -2100,6 +2137,7 @@ type EffectiveDiscoveryCatalogInput = {
   resolvedCapabilities: ResolvedAgentCapabilities;
   preBuiltTools: ToolSet;
   customToolResolutions: ReadonlyMap<string, CustomToolResolution>;
+  discoveredCatalogTools?: ReadonlyMap<string, string>;
   curationAllowed: ReadonlySet<string> | null;
   isCopilotProvider: boolean;
   subagentContext: {
@@ -2209,6 +2247,13 @@ function resolveEffectiveDiscoveryCatalog(input: EffectiveDiscoveryCatalogInput)
 
   for (const permission of input.resolvedCapabilities.toolPermissions) {
     collectPermissionIntoDiscoveryCatalog(permission, input, directToolNames, activeRegistry, permittedToolNames, discoverableGroups);
+  }
+
+  for (const [toolName, group] of input.discoveredCatalogTools ?? []) {
+    if (directToolNames.has(toolName) || PROGRESSIVE_DISCOVERY_TOOL_NAMES.has(toolName)) continue;
+    permittedToolNames.add(toolName);
+    const slug = resolveToolGroupSlug(group);
+    if (slug) discoverableGroups.add(slug);
   }
 
   if (!input.curationAllowed && input.resolvedCapabilities.skills.length > 0) {

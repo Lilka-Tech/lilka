@@ -118,33 +118,31 @@ export function HarnessAgenciesContent({
       density="fill"
     />
   ) : (
-    <>
-      {agencies.map((agency) => {
-        const scopedProjectId = (agency as { projectId?: string | null }).projectId;
-        return (
-          <div key={agency.id} className={editorialStyles.listRowWithAction}>
-            <EditorialListItem
-              active={activeId === agency.id}
-              title={agency.name}
-              meta={agency.description || uiText('console.no.description.583d8a')}
-              right={<Chip tone={scopedProjectId ? 'ok' : 'default'}>{scopedProjectId ? 'Projeto' : 'Global'}</Chip>}
-              onClick={() => selectAgency(agency.id)}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              className={editorialStyles.listRowIconAction}
-              aria-label={`${uiText('components.delete.ee4f5a')} ${agency.name}`}
-              title={uiText('components.delete.ee4f5a')}
-              onClick={() => setPendingDelete({ id: agency.id, name: agency.name })}
-            >
-              <Icon name="Trash" size="sm" />
-            </Button>
-          </div>
-        );
-      })}
-    </>
+    agencies.map((agency) => {
+      const scopedProjectId = (agency as { projectId?: string | null }).projectId;
+      return (
+        <div key={agency.id} className={editorialStyles.listRowWithAction}>
+          <EditorialListItem
+            active={activeId === agency.id}
+            title={agency.name}
+            meta={agency.description || uiText('console.no.description.583d8a')}
+            right={<Chip tone={scopedProjectId ? 'ok' : 'default'}>{scopedProjectId ? 'Projeto' : 'Global'}</Chip>}
+            onClick={() => selectAgency(agency.id)}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            className={editorialStyles.listRowIconAction}
+            aria-label={`${uiText('components.delete.ee4f5a')} ${agency.name}`}
+            title={uiText('components.delete.ee4f5a')}
+            onClick={() => setPendingDelete({ id: agency.id, name: agency.name })}
+          >
+            <Icon name="Trash" size="sm" />
+          </Button>
+        </div>
+      );
+    })
   );
 
   const detailContent = activeId ? (
@@ -165,6 +163,24 @@ export function HarnessAgenciesContent({
       ]}
     />
   );
+
+  if (activeId) {
+    return (
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+        data-harness-line-editor
+      >
+        <AgencyEditorShell agencyId={activeId} section={activeSection} onSectionChange={changeSection} projectId={projectId} toast={toast} />
+      </div>
+    );
+  }
 
   return (
     <>
@@ -195,11 +211,7 @@ export function HarnessAgenciesContent({
         listAriaLabel={uiText('workshop.agency.list.6321aa')}
         listContent={listContent}
         detailContent={detailContent}
-        hasSelection={Boolean(activeId)}
-        selectedId={activeId}
-        onClearSelection={() => selectAgency(null)}
-        switcherOptions={agencies.map((agency) => ({ id: agency.id, label: agency.name }))}
-        onSwitchSelection={(id) => selectAgency(id)}
+        hasSelection={false}
       />
 
       {showImportDialog ? (

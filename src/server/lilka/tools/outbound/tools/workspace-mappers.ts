@@ -93,9 +93,11 @@ export interface WorkspaceTriggerSummary {
 
 export interface WorkspaceTaskSummary {
   id: string;
+  title: string | null;
   type: string;
   status: string;
   agencyId: string | null;
+  dependsOnTaskId: string | null;
   input: string | null;
   output: string | null;
   createdAt: Date;
@@ -240,13 +242,21 @@ export class WorkspaceToolsMappers {
   }
 
   mapTaskSummary(task: TaskEntity): WorkspaceTaskSummary {
+    const clip = (value: string | null | undefined, max = 240): string | null => {
+      if (!value) return null;
+      const compact = value.replace(/\s+/g, ' ').trim();
+      if (!compact) return null;
+      return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
+    };
     return {
       id: task.id,
+      title: task.title ?? null,
       type: task.type,
       status: task.status,
       agencyId: task.agencyId ?? null,
-      input: task.input ?? null,
-      output: task.output ?? null,
+      dependsOnTaskId: task.dependsOnTaskId ?? null,
+      input: clip(task.input),
+      output: clip(task.output),
       createdAt: task.createdAt,
     };
   }

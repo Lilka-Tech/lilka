@@ -4485,7 +4485,7 @@ export default async function execute(_input: Record<string, unknown>, context: 
       description:
         'Create a task and automatically start its execution. Blocks until completion by default (wait=true), streaming live station progress updates for Line workflows and returning a compact structured result including title, walkthrough, artifacts, verifications, verification, steps, terminalOutcome, qualityGateBypasses, and comments. Set wait=false to run in the background and track later via wait_for_task or get_task. Supports Line workflows (type="agency", inferred automatically when lineId/agencyId is provided), direct agent tasks (type="agent"), and commands (type="command"). Accepts lineId (or alias agencyId) as either a UUID or Line name (resolves project Lines first, then global ~/.agents/lines/). Propagates cancellation automatically. Call via execute_tools({ name: "create_task", args: { lineId, title, input } }) (single-tool mode, without code_mode: true).',
       tags: ['workspace', 'tasks', 'line'],
-      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'create_task.ts', capabilities: ['tasks'], direct: false, seed_version: 7 },
+      executor: { type: 'bridge', runtime: 'typescript', entrypoint: 'create_task.ts', capabilities: ['tasks'], direct: false, seed_version: 8 },
       parameters: {
         type: 'object',
         properties: {
@@ -4554,6 +4554,15 @@ export default async function execute(_input: Record<string, unknown>, context: 
           includeComments: {
             type: 'boolean',
             description: 'Whether to include recent task comments in the terminal result (default: true).',
+          },
+          dependsOnTaskId: {
+            type: 'string',
+            description:
+              'Optional task UUID that must reach COMPLETED before this task starts (enables strict serial queuing on shared GPUs/workspaces). Pass "current" to depend on the currently running task automatically.',
+          },
+          useWorktree: {
+            type: 'boolean',
+            description: 'Optional: set false to execute directly in the active workspace checkout instead of provisioning an isolated git worktree.',
           },
           spawnedByTaskId: {
             type: 'string',

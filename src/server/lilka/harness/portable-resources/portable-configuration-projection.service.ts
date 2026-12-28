@@ -213,6 +213,7 @@ export class PortableConfigurationProjectionService {
           },
           config: {
             entryStepId: agency.entryStepRef,
+            ...(agency.continuousLoop ? { continuousLoop: true } : {}),
             conversationProcessing: agency.conversationProcessing ?? null,
             output: { path: null, format: agency.outputFormat ?? 'md' },
             steps: agency.steps.map((step) => ({

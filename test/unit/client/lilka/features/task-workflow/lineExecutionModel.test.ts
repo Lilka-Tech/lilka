@@ -449,4 +449,112 @@ describe('lineExecutionModel', () => {
       expect(finalHandoff.handoff.direction).toBe('terminal');
     }
   });
+
+  it('keeps prior stations done when synthesizing failed tasks, preserves comments on imported visits, and prefers structured observations over mid-turn narration', () => {
+    const defs: LineStationDefinition[] = [
+      { id: 'plan', name: 'Planejador', agentName: 'EnginePlanner', allowedNextStepIds: ['impl'] },
+      { id: 'impl', name: 'Implementador', agentName: 'EngineImplementer', allowedNextStepIds: ['eval'] },
+      { id: 'eval', name: 'Avaliador', agentName: 'EngineEvaluator', allowedNextStepIds: [] },
+    ];
+    const messages: TaskExecutionMessageLike[] = [
+      { id: 'm1', role: 'assistant', stepId: 'plan', createdAt: '2026-12-27T18:02:00.000Z', content: 'Plan I20 ready' },
+      { id: 'm2', role: 'assistant', stepId: 'impl', createdAt: '2026-12-27T18:06:00.000Z', content: 'Edit applied' },
+      { id: 'm3', role: 'assistant', stepId: 'eval', createdAt: '2026-12-27T18:12:00.000Z', content: 'Failed to route' },
+    ];
+    const comments = [
+      {
+        id: 'c1',
+        stepId: 'eval',
+        attempt: 1,
+        authorType: 'agent',
+        body: 'I20 verdict: REJECTED',
+        createdAt: '2026-12-27T18:15:00.000Z',
+        executionScope: { agencyId: null, stepVisitId: 'real-visit-id', invocationPath: [] },
+      },
+    ];
+
+    const model = buildLineExecutionModel({
+      task: { id: 't1', status: 'failed' } as any,
+      records: [],
+      messages,
+      comments,
+      stationDefinitions: defs,
+      entryStepId: 'plan',
+    });
+
+    const visits = model.entries.filter((e) => e.kind === 'station').map((e) => e.visit);
+    expect(visits.map((v) => v.status)).toEqual(['done', 'done', 'error']);
+    expect(visits[2]?.comments.map((c) => c.id)).toEqual(['c1']);
+
+    // Structured observations / validation feedback beat raw intermediate narration in previewText
+    const withRealRecords = buildLineExecutionModel({
+      records: [
+        {
+          visitId: 'v1',
+          stepId: 'impl',
+          stepName: 'Implementador',
+          agentName: 'EngineImplementer',
+          input: 'Plan I20',
+          output: 'Let me call send_task directly:',
+          observations: 'Applied decodeSpin gating in q4_serve (qwen4_moe.m:237-251)',
+          status: 'completed',
+          attempt: 1,
+          startedAt: '2026-12-27T18:06:00.000Z',
+          completedAt: '2026-12-27T18:09:00.000Z',
+        },
+      ],
+      messages: [
+        {
+          id: 'm-impl',
+          role: 'assistant',
+          stepId: 'impl',
+          createdAt: '2026-12-27T18:09:00.000Z',
+          streamParts: [{ type: 'text', text: 'The send_task tool is not available inside execute_tools. Let me call it directly:' }],
+        },
+      ],
+      stationDefinitions: defs,
+    });
+    const implVisit = withRealRecords.entries[0];
+    expect(implVisit?.kind).toBe('station');
+    if (implVisit?.kind === 'station') {
+      expect(implVisit.visit.previewText).toContain('Applied decodeSpin gating in q4_serve');
+    }
+
+    // Comments whose executionScope.stepVisitId does not match any known visitId still attach inline by stepId + attempt
+    const withMismatchedVisitComment = buildLineExecutionModel({
+      records: [
+        {
+          visitId: 'visit-record-1',
+          stepId: 'eval',
+          stepName: 'Avaliador',
+          agentName: 'EngineEvaluator',
+          input: '',
+          output: 'Verdict: REJECTED',
+          status: 'completed',
+          attempt: 1,
+          startedAt: '2026-12-27T23:24:30.000Z',
+          completedAt: '2026-12-27T23:25:23.000Z',
+        },
+      ],
+      messages: [],
+      comments: [
+        {
+          id: 'c-eval',
+          stepId: 'eval',
+          attempt: 1,
+          authorType: 'agent',
+          authorName: 'agent',
+          body: 'I26 REJECTED (-0.42%)',
+          createdAt: '2026-12-27T23:27:15.000Z',
+          executionScope: { agencyId: null, stepVisitId: 'different-visit-id', invocationPath: [] },
+        },
+      ],
+      stationDefinitions: defs,
+    });
+    const evalEntry = withMismatchedVisitComment.entries[0];
+    expect(evalEntry?.kind).toBe('station');
+    if (evalEntry?.kind === 'station') {
+      expect(evalEntry.visit.comments.map((c) => c.id)).toEqual(['c-eval']);
+    }
+  });
 });

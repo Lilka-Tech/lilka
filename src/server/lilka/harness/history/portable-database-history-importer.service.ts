@@ -181,8 +181,16 @@ export class PortableDatabaseHistoryImporter {
       const taskId = parsed.metadata.id;
       const localAgencyId = localReference('agency', entry.agencyRef);
 
+      let skippedLiveTask = false;
       await runSerializedTransaction(this.dataSource, async (manager) => {
         await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
+        const [existingTask] = (await manager.query('SELECT status FROM task_entity WHERE id = ? LIMIT 1', [taskId])) as Array<{
+          status?: string | null;
+        }>;
+        if (existingTask && (existingTask.status === 'pending' || existingTask.status === 'running' || existingTask.status === 'waiting_human')) {
+          skippedLiveTask = true;
+          return;
+        }
         await manager.query(
           `INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, spawnedByTaskId, createdAt, updatedAt)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -192,7 +200,8 @@ export class PortableDatabaseHistoryImporter {
              output = excluded.output,
              agencyId = excluded.agencyId,
              updatedAt = excluded.updatedAt
-           WHERE task_entity.projectId = excluded.projectId`,
+           WHERE task_entity.projectId = excluded.projectId
+             AND task_entity.status NOT IN ('pending', 'running', 'waiting_human')`,
           [
             taskId,
             'agency',
@@ -555,7 +564,7 @@ export class PortableDatabaseHistoryImporter {
           }
         }
       });
-      tasks += 1;
+      if (!skippedLiveTask) tasks += 1;
     }
 
     return { conversations, tasks, records };

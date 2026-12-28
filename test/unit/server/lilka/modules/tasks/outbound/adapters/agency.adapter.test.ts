@@ -161,4 +161,24 @@ describe('AgencyAdapter', () => {
     expect(calls.map((call) => call.stepId)).toEqual(['impl', 'gate', 'impl', 'gate']);
     expect(calls[2].input).toContain('Fix missing edge case');
   });
+
+  it('preserves continuousLoop on SharedAgency returned by queryAgencyById', async () => {
+    const adapter = new AgencyAdapter(logger, {
+      execute: async () => ({
+        id: 'line-loop',
+        name: 'engine-autotune',
+        description: 'Continuous optimization loop',
+        outputPath: null,
+        outputFormat: null,
+        parentAgencyId: null,
+        entryStepId: 'plan',
+        cloudEnabled: false,
+        continuousLoop: true,
+        steps: [],
+      }),
+    } as any);
+
+    const shared = await adapter.queryAgencyById('line-loop');
+    expect(shared?.continuousLoop).toBe(true);
+  });
 });

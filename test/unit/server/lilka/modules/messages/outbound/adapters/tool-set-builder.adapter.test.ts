@@ -1278,6 +1278,9 @@ export default defineTool({
         const initialSearch = await tools.search_tools.execute({ query: 'dynamic_calc', include_schema: true });
         expect(Array.isArray(initialSearch) ? initialSearch : initialSearch.tools).toEqual([]);
         expect(await tools.execute_tools.execute({ name: 'dynamic_calc', args: { a: 2, b: 3 } })).toEqual({
+          success: false,
+          isError: true,
+          code: 'TOOL_NOT_FOUND',
           error: 'Tool "dynamic_calc" not found',
         });
 
@@ -1386,6 +1389,9 @@ export default defineTool({
         const afterDeleteSearch = await tools.search_tools.execute({ query: 'dynamic_calc', include_schema: false });
         expect(Array.isArray(afterDeleteSearch) ? afterDeleteSearch : afterDeleteSearch.tools).toEqual([]);
         expect(await tools.execute_tools.execute({ name: 'dynamic_calc', args: { a: 1, b: 2, op: 'add' } })).toEqual({
+          success: false,
+          isError: true,
+          code: 'TOOL_NOT_FOUND',
           error: 'Tool "dynamic_calc" not found',
         });
         const afterDeleteCodeMode = await runCodeMode(
@@ -1575,6 +1581,9 @@ export default defineTool({
         const found = Array.isArray(foundRaw) ? foundRaw : foundRaw.tools;
         expect(found).toEqual([]);
         expect(await tools.execute_tools.execute({ name: 'mutating_script', args: {} })).toEqual({
+          success: false,
+          isError: true,
+          code: 'TOOL_NOT_FOUND',
           error: 'Tool "mutating_script" not found',
         });
       } finally {
@@ -1687,5 +1696,106 @@ export default defineTool({
         await rm(repo, { recursive: true, force: true });
       }
     }, 15_000);
+
+    it('proxies line collaboration/history helpers behind discovery (including code_mode) and reports them via onDiscoveryCatalogTools', async () => {
+      const logger = createPinoLoggerMock() as any;
+      const fileReadDef = {
+        name: 'file_read',
+        description: 'Read a file',
+        group: 'filesystem',
+        readOnly: true,
+        parametersSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+        execute: async ({ path }: { path: string }) => ({ path }),
+      };
+      const workspaceListTaskCommentsStub = {
+        name: 'list_task_comments',
+        description: 'Global stub that should be overridden by per-turn line runtime helper',
+        group: 'workspace',
+        parametersSchema: { type: 'object', properties: {} },
+      };
+      const registry = {
+        get: (name: string) => (name === 'file_read' ? fileReadDef : name === 'list_task_comments' ? workspaceListTaskCommentsStub : undefined),
+        values: () => [fileReadDef, workspaceListTaskCommentsStub],
+      };
+      const workspaceDispatcher = {
+        has: (name: string) => name === 'list_task_comments',
+        getSchema: (name: string) => (name === 'list_task_comments' ? workspaceListTaskCommentsStub : null),
+        execute: async () => {
+          throw new Error('Global workspace dispatcher must not intercept per-turn line helper');
+        },
+        listAll: () => [workspaceListTaskCommentsStub],
+      };
+      const discoveryService = new ToolDiscoveryService(logger, registry as any, workspaceDispatcher as any, { listTools: async () => [] } as any);
+      const discoveryBuilder = new DiscoveryToolSetBuilder(logger, discoveryService, new BackgroundProcessRegistry(logger));
+      const comments = [
+        {
+          id: 'comment-1',
+          taskId: 'task-line-1',
+          stepId: 'step-1',
+          attempt: 1,
+          authorType: 'agent',
+          authorName: 'EngineEvaluator',
+          body: 'I20 pending next cycle',
+          evidence: [],
+          executionScope: null,
+          createdAt: new Date('2026-12-27T12:00:00Z'),
+        },
+      ];
+      const taskCommentsService = {
+        list: async () => ({ comments, nextCursor: null }),
+        append: async ({ body }: { body: string }) => ({ id: 'comment-2', body, createdAt: new Date('2026-12-27T12:05:00Z') }),
+      };
+      const adapter = new ToolSetBuilderAdapter(logger, new ToolSetBuilderService(logger), discoveryBuilder, taskCommentsService as any);
+
+      const reportedCatalog: Array<{ name: string; group: string }> = [];
+      const tools = (await adapter.buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', kind: 'builtin' } }] as any, {
+        agentId: 'agent-planner',
+        toolUseMode: AgentCapabilityMode.TOOL_NAMES,
+        onDiscoveryCatalogTools: (entries) => reportedCatalog.push(...entries),
+        taskContext: {
+          taskId: 'task-line-1',
+          stepId: 'step-1',
+          agencyId: 'agency-1',
+          completionMode: 'handoff',
+          allowedNextStepIds: ['step-2'],
+          resolveStepExecutions: async () => [
+            { stepId: 'step-0', stepName: 'Previous', agentName: 'PrevAgent', status: 'completed', attempt: 1, input: 'in', output: 'out' },
+          ],
+        },
+      })) as Record<string, any>;
+
+      // Only minimal top-level schemas are exposed to the provider
+      expect(Object.keys(tools).sort()).toEqual(['execute_tools', 'list_tools', 'search_tools', 'send_task']);
+
+      // Discovery catalog callback received all 4 line helpers under agency-runtime
+      expect(reportedCatalog).toEqual(
+        expect.arrayContaining([
+          { name: 'post_task_comment', group: 'agency-runtime' },
+          { name: 'list_task_comments', group: 'agency-runtime' },
+          { name: 'list_past_steps', group: 'agency-runtime' },
+          { name: 'read_past_steps', group: 'agency-runtime' },
+        ]),
+      );
+
+      // Single-tool execute_tools works for list_task_comments and list_past_steps
+      const listed = await tools.execute_tools.execute({ name: 'list_task_comments', args: {} });
+      expect(listed.comments).toHaveLength(1);
+      expect(listed.comments[0].body).toBe('I20 pending next cycle');
+
+      const past = await tools.execute_tools.execute({ name: 'list_past_steps', args: {} });
+      expect(past.executions).toHaveLength(1);
+      expect(past.executions[0].stepName).toBe('Previous');
+
+      // Code mode also executes list_task_comments and post_task_comment cleanly
+      const cmStream = tools.execute_tools.execute({
+        code_mode: true,
+        code: 'const c = await tools.list_task_comments({}); const p = await tools.post_task_comment({ body: "note" }); return { count: c.comments.length, posted: p.success };',
+      });
+      let cmFinal: any;
+      for await (const item of cmStream as AsyncIterable<unknown>) {
+        if (!(item && typeof item === 'object' && 'codeModeEvent' in item)) cmFinal = item;
+      }
+      expect(cmFinal).toEqual({ count: 1, posted: true });
+    });
   });
 });

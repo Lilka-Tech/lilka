@@ -67,10 +67,13 @@ export function resolveHandoffTargetName(task: TaskLike | null | undefined, targ
 
 function findRecord(records: StepExecutionRecord[], stepId?: string | null, attempt?: number | null): StepExecutionRecord | undefined {
   if (!stepId) return undefined;
+  const normalized = stepId.trim().toLocaleLowerCase();
+  const matches = (record: StepExecutionRecord) =>
+    record.stepId === stepId || (Boolean(record.stepName) && record.stepName?.trim().toLocaleLowerCase() === normalized);
   if (attempt != null) {
-    return [...records].reverse().find((record) => record.stepId === stepId && (record.attempt ?? 1) === attempt);
+    return [...records].reverse().find((record) => matches(record) && (record.attempt ?? 1) === attempt);
   }
-  return [...records].reverse().find((record) => record.stepId === stepId);
+  return [...records].reverse().find(matches);
 }
 
 function toExecutionScope(record?: StepExecutionRecord): SendTaskHandoffItem['executionScope'] {
@@ -199,11 +202,48 @@ function extractParallelContinuationHandoffs(records: StepExecutionRecord[], tas
 }
 
 function inferSourceRecordForMessage(message: TaskExecutionMessageLike, records: StepExecutionRecord[]): StepExecutionRecord | undefined {
-  if (message.stepId) {
-    const byId = findRecord(records, message.stepId);
-    if (byId) return byId;
-  }
   const msgTime = message.createdAt ? new Date(message.createdAt).getTime() : Number.NaN;
+  const stepScoped = message.stepId ? records.filter((record) => record.stepId === message.stepId) : [];
+
+  const matchByTimestamp = (candidates: StepExecutionRecord[]): StepExecutionRecord | undefined => {
+    if (candidates.length === 0) return undefined;
+    if (candidates.length === 1) return candidates[0];
+    if (!Number.isFinite(msgTime)) return candidates.at(-1);
+
+    const ordered = sortStepExecutions(candidates);
+    for (let i = 0; i < ordered.length; i += 1) {
+      const record = ordered[i];
+      if (!record) continue;
+      const start = record.startedAt ? new Date(record.startedAt).getTime() : Number.NaN;
+      const end = record.completedAt ? new Date(record.completedAt).getTime() : Number.NaN;
+      const nextStartedAt = ordered[i + 1]?.startedAt;
+      const nextStart = nextStartedAt ? new Date(nextStartedAt).getTime() : Number.NaN;
+      if (Number.isFinite(start) && Number.isFinite(end)) {
+        if (msgTime >= start - 2_000 && msgTime <= end + 2_000) return record;
+      } else if (Number.isFinite(start)) {
+        const withinNext = !Number.isFinite(nextStart) || msgTime < nextStart - 500;
+        if (msgTime >= start - 2_000 && withinNext) return record;
+      }
+    }
+
+    // Nearest interval fallback when timestamps drifted slightly outside the exact window
+    let best: StepExecutionRecord | undefined;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const record of ordered) {
+      const anchor = record.completedAt ? new Date(record.completedAt).getTime() : record.startedAt ? new Date(record.startedAt).getTime() : Number.NaN;
+      if (!Number.isFinite(anchor)) continue;
+      const dist = Math.abs(msgTime - anchor);
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        best = record;
+      }
+    }
+    return best ?? ordered.at(-1);
+  };
+
+  if (stepScoped.length > 0) {
+    return matchByTimestamp(stepScoped);
+  }
   if (Number.isFinite(msgTime)) {
     const byWindow = records.find((record) => {
       const start = record.startedAt ? new Date(record.startedAt).getTime() : Number.NaN;
@@ -217,9 +257,23 @@ function inferSourceRecordForMessage(message: TaskExecutionMessageLike, records:
   }
   const authorName = (message as TaskExecutionMessageLike & { authorName?: string | null }).authorName?.trim();
   if (authorName) {
-    return [...records].reverse().find((record) => record.agentName?.trim() === authorName);
+    const authorScoped = records.filter((record) => record.agentName?.trim() === authorName);
+    if (authorScoped.length > 0) return matchByTimestamp(authorScoped);
   }
   return undefined;
+}
+
+function extractSendTaskPayloadFromToolPart(part: StreamPartLike): Record<string, unknown> | null {
+  if (part.type !== 'tool-call' || !part.input || typeof part.input !== 'object') return null;
+  if (part.toolName === 'send_task') return part.input as Record<string, unknown>;
+  if (part.toolName === 'execute_tools') {
+    const input = part.input as Record<string, unknown>;
+    if (input.name === 'send_task') {
+      const args = input.args ?? input.arguments;
+      if (args && typeof args === 'object' && !Array.isArray(args)) return args as Record<string, unknown>;
+    }
+  }
+  return null;
 }
 
 function extractSendTaskHandoffsFromMessages(
@@ -233,18 +287,19 @@ function extractSendTaskHandoffsFromMessages(
     const parts = (message.streamParts ?? []).filter((part): part is StreamPartLike => Boolean(part && typeof part === 'object'));
     for (let index = 0; index < parts.length; index += 1) {
       const part = parts[index];
-      if (part.type !== 'tool-call' || part.toolName !== 'send_task' || !part.input || typeof part.input !== 'object') continue;
-      if (!hasSuccessfulCorrelatedToolResult(parts, part, 'send_task')) continue;
+      const input = extractSendTaskPayloadFromToolPart(part);
+      if (!input || typeof part.toolName !== 'string') continue;
+      if (!hasSuccessfulCorrelatedToolResult(parts, part, part.toolName)) continue;
       const toolCallId = typeof part.toolCallId === 'string' && part.toolCallId ? part.toolCallId : `${message.id ?? 'message'}-${index}`;
       if (seenToolCallIds.has(toolCallId)) continue;
       seenToolCallIds.add(toolCallId);
-      const input = part.input as Record<string, unknown>;
       const instruction = typeof input.instruction === 'string' ? input.instruction.trim() : '';
-      const targetStepId = typeof input.targetStepId === 'string' ? input.targetStepId : null;
+      const rawTargetStepId = typeof input.targetStepId === 'string' ? input.targetStepId : null;
       if (!instruction) continue;
       const sourceRecord = inferSourceRecordForMessage(message, records);
       const sourceStepId = message.stepId ?? sourceRecord?.stepId ?? null;
-      const targetRecord = findRecord(records, targetStepId);
+      const targetRecord = findRecord(records, rawTargetStepId);
+      const targetStepId = targetRecord?.stepId ?? rawTargetStepId;
       const authorFallback = (message as TaskExecutionMessageLike & { authorName?: string | null }).authorName?.trim() || null;
       handoffs.push({
         id: `send_task:${toolCallId}`,

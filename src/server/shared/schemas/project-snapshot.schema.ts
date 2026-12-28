@@ -449,6 +449,7 @@ export const AgencySnapshotSchema = z
     description: z.string().max(20_000),
     outputFormat: z.string().max(64).nullable().optional(),
     entryStepRef: RefSchema.nullable(),
+    continuousLoop: z.boolean().optional(),
     conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
     steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
   })
