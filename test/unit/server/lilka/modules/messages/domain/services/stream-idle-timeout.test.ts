@@ -136,6 +136,9 @@ describe('withStreamIdleTimeout', () => {
     expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'lmstudio' })).toBe(300_000);
     expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'ollama' })).toBe(300_000);
     expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'acp' })).toBe(300_000);
+    expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'm5-hub' })).toBe(300_000);
+    expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'custom-gateway', baseUrl: 'http://127.0.0.1:18080/v1' })).toBe(300_000);
+    expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'custom-gateway', baseUrl: 'http://localhost:11434/v1' })).toBe(300_000);
     expect(resolveFirstChunkTimeoutMs(300_000, { providerName: 'google', preferNonStreaming: true })).toBe(300_000);
     expect(
       resolveFirstChunkTimeoutMs(300_000, {

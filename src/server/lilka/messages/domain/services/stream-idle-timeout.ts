@@ -4,7 +4,17 @@ import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/sha
 /** Faster stall detection before the first SSE chunk arrives on cloud providers while allowing deep reasoning bursts. */
 export const DEFAULT_CLOUD_FIRST_CHUNK_TIMEOUT_MS = 120_000;
 
-const LOCAL_OR_BUFFERED_PROVIDER_RE = /(?:^|[-_\s])(?:lmstudio|ollama|local|llamacpp|llama\.cpp|vllm|acp)(?:$|[-_\s])/i;
+const LOCAL_OR_BUFFERED_PROVIDER_RE = /(?:^|[-_\s])(?:lmstudio|ollama|local|llamacpp|llama\.cpp|vllm|mlx|m5-?hub|acp)(?:$|[-_\s])/i;
+
+function isLoopbackBaseUrl(baseUrl: string | null | undefined): boolean {
+  if (!baseUrl?.trim()) return false;
+  try {
+    const host = new URL(baseUrl.trim()).hostname.toLowerCase();
+    return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]' || host.endsWith('.local');
+  } catch {
+    return false;
+  }
+}
 
 /** Buffered router rounds may legitimately be quiet until candidate evaluation completes. */
 export function routerStreamIdleTimeout(defaultTimeoutMs: number, config?: CustomModelRouterConfig | null): number {
@@ -21,10 +31,11 @@ export function routerStreamIdleTimeout(defaultTimeoutMs: number, config?: Custo
  */
 export function resolveFirstChunkTimeoutMs(
   defaultTimeoutMs: number,
-  options?: { providerName?: string | null; routerConfig?: CustomModelRouterConfig | null; preferNonStreaming?: boolean },
+  options?: { providerName?: string | null; baseUrl?: string | null; routerConfig?: CustomModelRouterConfig | null; preferNonStreaming?: boolean },
 ): number {
   if (!Number.isFinite(defaultTimeoutMs) || defaultTimeoutMs <= 0) return defaultTimeoutMs;
   if (options?.preferNonStreaming || options?.routerConfig) return defaultTimeoutMs;
+  if (isLoopbackBaseUrl(options?.baseUrl)) return defaultTimeoutMs;
   const providerName = options?.providerName?.trim();
   if (providerName && LOCAL_OR_BUFFERED_PROVIDER_RE.test(providerName)) return defaultTimeoutMs;
   return Math.min(defaultTimeoutMs, DEFAULT_CLOUD_FIRST_CHUNK_TIMEOUT_MS);

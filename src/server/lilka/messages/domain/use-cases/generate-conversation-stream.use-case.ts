@@ -1184,6 +1184,7 @@ export class GenerateConversationStreamUseCase {
               timeoutMs: idleTimeoutMs,
               firstChunkTimeoutMs: resolveFirstChunkTimeoutMs(idleTimeoutMs, {
                 providerName: entry.type === 'model' ? entry.entity.provider?.name : 'acp',
+                baseUrl: entry.type === 'model' ? entry.entity.provider?.baseUrl : undefined,
                 routerConfig: entry.type === 'model' ? entry.entity.routerConfig : undefined,
                 preferNonStreaming: sameModelRetry > 0,
               }),

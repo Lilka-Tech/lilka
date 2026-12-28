@@ -445,7 +445,14 @@ export class AiStreamMapper {
         emptyStopRetries += 1;
         this.logger?.warn(`Empty stop after tool result detected; retrying continuation (${emptyStopRetries}/${MAX_EMPTY_POST_TOOL_STOP_RETRIES})`);
         const priorMessages = await extractPostToolContinuationMessages(result);
-        currentMessages = [...currentMessages, ...priorMessages, { role: 'user', content: EMPTY_POST_TOOL_STOP_NUDGE }];
+        const nextMessages = [...currentMessages, ...priorMessages, { role: 'user' as const, content: EMPTY_POST_TOOL_STOP_NUDGE }];
+        const nextCandidate = {
+          ...currentInput,
+          messages: nextMessages,
+          systemPrompt: currentSystemPrompt,
+          recoverFromContextBudget: undefined,
+        };
+        currentMessages = this.isWithinPreflightBudget(nextCandidate) ? nextMessages : this.fitRecoveredInput(nextCandidate).messages;
         if (currentInput.initialToolChoiceOnly) {
           currentInput = { ...currentInput, initialToolChoiceOnly: false, toolChoice: 'auto', activeTools: Object.keys(currentInput.tools) };
         }
@@ -508,12 +515,16 @@ export class AiStreamMapper {
       if (currentInput.initialToolChoiceOnly) {
         currentInput = { ...currentInput, initialToolChoiceOnly: false, toolChoice: 'auto', activeTools: Object.keys(currentInput.tools) };
       }
-      currentMessages = await this.fitCompactedResumeMessages({
+      const fittedResume = await this.fitCompactedResumeMessages({
         baseInput: { ...currentInput, systemPrompt: currentSystemPrompt, recoverFromContextBudget: undefined },
         userPrompt,
         summary: compactionResult.summary,
         retainedSteps: compactionResult.retainedSteps,
       });
+      currentMessages = fittedResume.messages;
+      if (fittedResume.instructionBlocks) {
+        currentInput = { ...currentInput, instructionBlocks: fittedResume.instructionBlocks };
+      }
     }
   }
 
@@ -543,30 +554,54 @@ export class AiStreamMapper {
     userPrompt: string;
     summary: string;
     retainedSteps: StoredStreamPart[];
-  }): Promise<ModelMessage[]> {
+  }): Promise<{ messages: ModelMessage[]; instructionBlocks?: InstructionBlock[] }> {
     const { baseInput, userPrompt, summary, retainedSteps } = params;
     const direct = await this.tryCompactedResumeCandidate(baseInput, userPrompt, summary, retainedSteps);
-    if (direct) return direct;
+    if (direct) return { messages: direct };
 
     let workingSteps = retainedSteps;
     for (const byteCap of [16 * 1024, 4 * 1024, 1024]) {
       if (workingSteps.length === 0) break;
       workingSteps = workingSteps.map((step) => pruneStreamChunk(step, byteCap));
       const pruned = await this.tryCompactedResumeCandidate(baseInput, userPrompt, summary, workingSteps);
-      if (pruned) return pruned;
+      if (pruned) return { messages: pruned };
     }
 
     while (workingSteps.length > 0) {
       const dropCount = Math.max(1, Math.ceil(workingSteps.length / 2));
       workingSteps = workingSteps.slice(dropCount);
       const shrunk = await this.tryCompactedResumeCandidate(baseInput, userPrompt, summary, workingSteps);
-      if (shrunk) return shrunk;
+      if (shrunk) return { messages: shrunk };
     }
 
     return this.fitSummaryOnlyResumeMessages(baseInput, userPrompt, summary);
   }
 
-  private async fitSummaryOnlyResumeMessages(baseInput: BuildStreamResultInput, userPrompt: string, summary: string): Promise<ModelMessage[]> {
+  private trimLargestInstructionBlock(blocks: InstructionBlock[] | undefined): InstructionBlock[] | null {
+    if (!blocks?.length) return null;
+    let maxIdx = -1;
+    let maxLen = 1024;
+    for (let i = 0; i < blocks.length; i += 1) {
+      const len = blocks[i]?.content?.length ?? 0;
+      if (len > maxLen) {
+        maxLen = len;
+        maxIdx = i;
+      }
+    }
+    if (maxIdx < 0) return null;
+    const targetBlock = blocks[maxIdx];
+    const targetLen = Math.max(1024, Math.floor(targetBlock.content.length * 0.55));
+    const headLen = Math.floor(targetLen * 0.45);
+    const tailLen = targetLen - headLen;
+    const trimmedContent = `${targetBlock.content.slice(0, headLen)}\n[… instruction context truncated to fit context window …]\n${targetBlock.content.slice(-tailLen)}`;
+    return blocks.map((block, index) => (index === maxIdx ? { ...block, content: trimmedContent } : block));
+  }
+
+  private async fitSummaryOnlyResumeMessages(
+    baseInput: BuildStreamResultInput,
+    userPrompt: string,
+    summary: string,
+  ): Promise<{ messages: ModelMessage[]; instructionBlocks?: InstructionBlock[] }> {
     let candidateSummary = summary;
     for (let attempt = 0; attempt < 8; attempt += 1) {
       if (candidateSummary.length <= 256) break;
@@ -575,10 +610,39 @@ export class AiStreamMapper {
       const tailLength = target - headLength;
       candidateSummary = `${candidateSummary.slice(0, headLength)}\n[… compaction summary truncated to fit context window …]\n${candidateSummary.slice(-tailLength)}`;
       const fitted = await this.tryCompactedResumeCandidate(baseInput, userPrompt, candidateSummary, []);
-      if (fitted) return fitted;
+      if (fitted) return { messages: fitted };
     }
+
+    let candidatePrompt = userPrompt;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (candidatePrompt.length <= 512) break;
+      const target = Math.max(512, Math.floor(candidatePrompt.length * 0.5));
+      const headLength = Math.floor(target * 0.6);
+      const tailLength = target - headLength;
+      candidatePrompt = `${candidatePrompt.slice(0, headLength)}\n[… prompt truncated during compaction to fit context window …]\n${candidatePrompt.slice(-tailLength)}`;
+      const fitted = await this.tryCompactedResumeCandidate(baseInput, candidatePrompt, candidateSummary, []);
+      if (fitted) return { messages: fitted };
+    }
+
+    const emptyPromptFit = await this.tryCompactedResumeCandidate(baseInput, '', candidateSummary, []);
+    if (emptyPromptFit) return { messages: emptyPromptFit };
+
+    let workingBlocks = baseInput.instructionBlocks;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const nextBlocks = this.trimLargestInstructionBlock(workingBlocks);
+      if (!nextBlocks) break;
+      workingBlocks = nextBlocks;
+      const fitted = await this.tryCompactedResumeCandidate({ ...baseInput, instructionBlocks: workingBlocks }, candidatePrompt, candidateSummary, []);
+      if (fitted) return { messages: fitted, instructionBlocks: workingBlocks };
+      const fittedNoPrompt = await this.tryCompactedResumeCandidate({ ...baseInput, instructionBlocks: workingBlocks }, '', candidateSummary, []);
+      if (fittedNoPrompt) return { messages: fittedNoPrompt, instructionBlocks: workingBlocks };
+    }
+
     const compacted = await this.buildCompactedMessages(candidateSummary, []);
-    return buildResumedCompactedMessages(userPrompt, compacted);
+    return {
+      messages: buildResumedCompactedMessages(candidatePrompt, compacted),
+      ...(workingBlocks !== baseInput.instructionBlocks ? { instructionBlocks: workingBlocks } : {}),
+    };
   }
 
   private fitRecoveredInput(input: BuildStreamResultInput): BuildStreamResultInput {
