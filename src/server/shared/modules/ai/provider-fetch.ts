@@ -11,11 +11,22 @@ function extractRequestUrl(input: Parameters<typeof globalThis.fetch>[0]): strin
   return typeof input.url === 'string' ? input.url : '';
 }
 
-function isLoopbackHttpUrl(url: string): boolean {
+const PRIVATE_IPV4_RE = /^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+
+export function isLocalHttpUrl(url: string): boolean {
   if (!url.toLowerCase().startsWith('http://')) return false;
   try {
     const host = new URL(url).hostname.toLowerCase();
-    return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]' || host.endsWith('.local');
+    if (!host) return false;
+    return (
+      host === '127.0.0.1' ||
+      host === 'localhost' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      PRIVATE_IPV4_RE.test(host) ||
+      !host.includes('.')
+    );
   } catch {
     return false;
   }
@@ -35,12 +46,12 @@ function getDefaultProviderDispatcher(): Agent {
     keepAliveMaxTimeout: 1,
     keepAliveTimeoutThreshold: 1_000,
     connectTimeout: 15_000,
-    headersTimeout: 60_000,
+    headersTimeout: 300_000,
   });
   return defaultProviderDispatcher;
 }
 
-/** Local loopback servers (MLX / llm-inner / Ollama) may legitimately prefill or think >60s before headers/chunks; let Lilka's AbortSignal and stream idle timeout govern deadlines. */
+/** Local/LAN inference servers (MLX / llm-inner / Ollama) may legitimately prefill or think >60s before headers/chunks; let Lilka's AbortSignal and stream idle timeout govern deadlines. */
 function getLoopbackProviderDispatcher(): Agent {
   loopbackProviderDispatcher ??= new Agent({
     pipelining: 0,
@@ -149,7 +160,7 @@ export const providerFetch = (async (input: Parameters<typeof globalThis.fetch>[
   const { request, options, signal } = await normalizeUndiciRequest(input, init);
   let transportError: Error | undefined;
   let rejectBody: ((error: Error) => void) | undefined;
-  const defaultDispatcher = isLoopbackHttpUrl(extractRequestUrl(input)) ? getLoopbackProviderDispatcher() : getDefaultProviderDispatcher();
+  const defaultDispatcher = isLocalHttpUrl(extractRequestUrl(input)) ? getLoopbackProviderDispatcher() : getDefaultProviderDispatcher();
   const dispatcher = new ErrorObservingDispatcher(options?.dispatcher ?? defaultDispatcher, (error) => {
     transportError = error;
     rejectBody?.(error);

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { Dispatcher, getGlobalDispatcher, setGlobalDispatcher, Request as UndiciRequest } from 'undici/index.js';
-import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';
+import { isLocalHttpUrl, providerFetch } from '@/server/shared/modules/ai/provider-fetch';
 
 test('provider transport bypasses native fetch, preserves native Requests and local responses, streams SSE and handles cancellation', async () => {
   let nativeCalls = 0;
@@ -272,4 +272,17 @@ test('HTTPS requests route through native fetch without injecting HTTP/1.1 conne
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('isLocalHttpUrl matches loopback, private LAN IPs, .local, and bare local hostnames while rejecting public/HTTPS endpoints', () => {
+  assert.equal(isLocalHttpUrl('http://127.0.0.1:18080/v1/chat/completions'), true);
+  assert.equal(isLocalHttpUrl('http://localhost:11434/v1/chat/completions'), true);
+  assert.equal(isLocalHttpUrl('http://[::1]:18080/v1'), true);
+  assert.equal(isLocalHttpUrl('http://192.168.250.2:18080/v1'), true);
+  assert.equal(isLocalHttpUrl('http://10.0.0.12:8080/v1'), true);
+  assert.equal(isLocalHttpUrl('http://172.16.4.2:8080/v1'), true);
+  assert.equal(isLocalHttpUrl('http://mac-ia.local:18080/v1'), true);
+  assert.equal(isLocalHttpUrl('http://mac-ia:18080/v1'), true);
+  assert.equal(isLocalHttpUrl('http://api.openai.com/v1'), false);
+  assert.equal(isLocalHttpUrl('https://127.0.0.1:18080/v1'), false);
 });

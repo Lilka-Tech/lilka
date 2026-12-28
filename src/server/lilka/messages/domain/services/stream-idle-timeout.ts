@@ -6,11 +6,21 @@ export const DEFAULT_CLOUD_FIRST_CHUNK_TIMEOUT_MS = 120_000;
 
 const LOCAL_OR_BUFFERED_PROVIDER_RE = /(?:^|[-_\s])(?:lmstudio|ollama|local|llamacpp|llama\.cpp|vllm|mlx|m5-?hub|acp)(?:$|[-_\s])/i;
 
+const PRIVATE_IPV4_RE = /^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+
 function isLoopbackBaseUrl(baseUrl: string | null | undefined): boolean {
   if (!baseUrl?.trim()) return false;
   try {
     const host = new URL(baseUrl.trim()).hostname.toLowerCase();
-    return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]' || host.endsWith('.local');
+    return (
+      host === '127.0.0.1' ||
+      host === 'localhost' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      PRIVATE_IPV4_RE.test(host) ||
+      !host.includes('.')
+    );
   } catch {
     return false;
   }
