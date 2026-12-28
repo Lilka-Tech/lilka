@@ -95,7 +95,13 @@ import { ObservedGenerationMetrics } from '../services/observed-generation-metri
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
-import { resolveFirstChunkTimeoutMs, routerStreamIdleTimeout, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
+import {
+  isLocalOrLoopbackProvider,
+  resolveFirstChunkTimeoutMs,
+  routerStreamIdleTimeout,
+  StreamIdleTimeoutError,
+  withStreamIdleTimeout,
+} from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import {
@@ -1155,7 +1161,8 @@ export class GenerateConversationStreamUseCase {
                   parentConversationId: conversation.parentConversationId ?? null,
                   agentId: input.agentId,
                   traceId: conversationTrace?.id,
-                  preferNonStreaming: sameModelRetry > 0,
+                  preferNonStreaming:
+                    sameModelRetry > 0 && !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl }),
                   onContextReady: (contextSnapshot) =>
                     this.captureConversationTraceContext(
                       conversationTrace?.id,
@@ -1186,7 +1193,10 @@ export class GenerateConversationStreamUseCase {
                 providerName: entry.type === 'model' ? entry.entity.provider?.name : 'acp',
                 baseUrl: entry.type === 'model' ? entry.entity.provider?.baseUrl : undefined,
                 routerConfig: entry.type === 'model' ? entry.entity.routerConfig : undefined,
-                preferNonStreaming: sameModelRetry > 0,
+                preferNonStreaming:
+                  sameModelRetry > 0 &&
+                  (entry.type !== 'model' ||
+                    !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl })),
               }),
               onTimeout: () => attemptController.abort(),
               isPaused: () =>

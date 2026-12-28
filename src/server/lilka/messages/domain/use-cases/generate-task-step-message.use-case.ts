@@ -66,7 +66,7 @@ import {
   validateSendTaskRoute,
 } from '../services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
-import { resolveFirstChunkTimeoutMs, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
+import { isLocalOrLoopbackProvider, resolveFirstChunkTimeoutMs, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { findLastBlockedSendTaskReason, hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
@@ -729,7 +729,8 @@ export class GenerateTaskStepMessageUseCase {
                 },
                 abortSignal: attemptSignal,
                 modelCallId: journalState.call?.id,
-                preferNonStreaming: sameModelRetry > 0,
+                preferNonStreaming:
+                  sameModelRetry > 0 && !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl }),
                 onProviderRequest: markJournalCallSent,
                 streamControls: forceSendTaskOnly
                   ? {
@@ -760,7 +761,10 @@ export class GenerateTaskStepMessageUseCase {
                 providerName: entry.type === 'model' ? entry.entity.provider?.name : 'acp',
                 baseUrl: entry.type === 'model' ? entry.entity.provider?.baseUrl : undefined,
                 routerConfig: entry.type === 'model' ? entry.entity.routerConfig : undefined,
-                preferNonStreaming: sameModelRetry > 0,
+                preferNonStreaming:
+                  sameModelRetry > 0 &&
+                  (entry.type !== 'model' ||
+                    !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl })),
               }),
               onTimeout: () => attemptController.abort(),
               isPaused: () =>

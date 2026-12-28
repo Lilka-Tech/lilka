@@ -3,11 +3,22 @@ import { Agent, Dispatcher, Request as UndiciRequest, fetch as undiciFetch } fro
 import { assertModelInvocationAllowed } from './closed-model-selection';
 
 let defaultProviderDispatcher: Agent | undefined;
+let loopbackProviderDispatcher: Agent | undefined;
 
 function extractRequestUrl(input: Parameters<typeof globalThis.fetch>[0]): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
   return typeof input.url === 'string' ? input.url : '';
+}
+
+function isLoopbackHttpUrl(url: string): boolean {
+  if (!url.toLowerCase().startsWith('http://')) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]' || host.endsWith('.local');
+  } catch {
+    return false;
+  }
 }
 
 function shouldUseNativeHttpsTransport(input: Parameters<typeof globalThis.fetch>[0], init?: Parameters<typeof globalThis.fetch>[1]): boolean {
@@ -27,6 +38,20 @@ function getDefaultProviderDispatcher(): Agent {
     headersTimeout: 60_000,
   });
   return defaultProviderDispatcher;
+}
+
+/** Local loopback servers (MLX / llm-inner / Ollama) may legitimately prefill or think >60s before headers/chunks; let Lilka's AbortSignal and stream idle timeout govern deadlines. */
+function getLoopbackProviderDispatcher(): Agent {
+  loopbackProviderDispatcher ??= new Agent({
+    pipelining: 0,
+    keepAliveTimeout: 1,
+    keepAliveMaxTimeout: 1,
+    keepAliveTimeoutThreshold: 1_000,
+    connectTimeout: 15_000,
+    headersTimeout: 0,
+    bodyTimeout: 0,
+  });
+  return loopbackProviderDispatcher;
 }
 
 /** Observe this fetch's transport errors without replacing the shared pool or replaying a request. */
@@ -124,7 +149,8 @@ export const providerFetch = (async (input: Parameters<typeof globalThis.fetch>[
   const { request, options, signal } = await normalizeUndiciRequest(input, init);
   let transportError: Error | undefined;
   let rejectBody: ((error: Error) => void) | undefined;
-  const dispatcher = new ErrorObservingDispatcher(options?.dispatcher ?? getDefaultProviderDispatcher(), (error) => {
+  const defaultDispatcher = isLoopbackHttpUrl(extractRequestUrl(input)) ? getLoopbackProviderDispatcher() : getDefaultProviderDispatcher();
+  const dispatcher = new ErrorObservingDispatcher(options?.dispatcher ?? defaultDispatcher, (error) => {
     transportError = error;
     rejectBody?.(error);
   });

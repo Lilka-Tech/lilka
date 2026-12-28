@@ -29,15 +29,19 @@ export function routerStreamIdleTimeout(defaultTimeoutMs: number, config?: Custo
  * retry/fallback can recover, whereas local models, buffered routers, and
  * non-streaming fallbacks keep the full timeout window.
  */
+export function isLocalOrLoopbackProvider(options?: { providerName?: string | null; baseUrl?: string | null }): boolean {
+  if (isLoopbackBaseUrl(options?.baseUrl)) return true;
+  const providerName = options?.providerName?.trim();
+  return Boolean(providerName && LOCAL_OR_BUFFERED_PROVIDER_RE.test(providerName));
+}
+
 export function resolveFirstChunkTimeoutMs(
   defaultTimeoutMs: number,
   options?: { providerName?: string | null; baseUrl?: string | null; routerConfig?: CustomModelRouterConfig | null; preferNonStreaming?: boolean },
 ): number {
   if (!Number.isFinite(defaultTimeoutMs) || defaultTimeoutMs <= 0) return defaultTimeoutMs;
   if (options?.preferNonStreaming || options?.routerConfig) return defaultTimeoutMs;
-  if (isLoopbackBaseUrl(options?.baseUrl)) return defaultTimeoutMs;
-  const providerName = options?.providerName?.trim();
-  if (providerName && LOCAL_OR_BUFFERED_PROVIDER_RE.test(providerName)) return defaultTimeoutMs;
+  if (isLocalOrLoopbackProvider(options)) return defaultTimeoutMs;
   return Math.min(defaultTimeoutMs, DEFAULT_CLOUD_FIRST_CHUNK_TIMEOUT_MS);
 }
 
