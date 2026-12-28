@@ -49,6 +49,7 @@ type StepOrientationMetadata = {
   entryStepId?: string | null;
   lineTopologySteps?: LineTopologyStepSummary[];
   handoffArtifacts?: readonly string[] | null;
+  continuousLoop?: boolean;
 };
 
 type HumanGateExecutionContext = {
@@ -56,6 +57,7 @@ type HumanGateExecutionContext = {
   stepDistances: Map<string, number>;
   finalStepId: string | null;
   failStepId: string | null;
+  continuousLoop?: boolean;
   incomingHandoff: Omit<PendingHumanGateHandoff, 'rawInput'> | null;
 };
 
@@ -69,6 +71,19 @@ type QualityGateFailureResolution =
   | { action: 'fail_step'; nextStepIndex: number; nextInput: string };
 
 const MAX_SYNTHESIZED_HIGHLIGHT_CHARS = 240;
+
+const RAW_TOOL_MARKUP_RE =
+  /<\s*(?:tool[\s_]*calls?|function[\s_]*calls?|execute_tools|send_task|create_task|function_results|invoke|｜DSML｜invoke|result)\b|<\s*function\s*=|<\s*parameter(?:\s*=|\s+name\s*=)/i;
+
+const HOOK_BLOCKED_ERROR_RE = /HOOK_BLOCKED|LOOP GUARD BLOCKED|blocked by (?:a |lifecycle )?hook/i;
+
+function containsRawToolMarkup(text: string): boolean {
+  return RAW_TOOL_MARKUP_RE.test(text);
+}
+
+function isHookBlockedMessage(value: string | null | undefined): boolean {
+  return typeof value === 'string' && HOOK_BLOCKED_ERROR_RE.test(value);
+}
 
 function buildTerminalQualityGateWalkthroughNudge(feedback: string): string {
   const preview = feedback.trim().slice(0, 600);
@@ -226,7 +241,7 @@ export class TaskStepTraversalService {
 
     const steps = context?.steps ?? [];
     const stepDistances = context?.stepDistances ?? new Map<string, number>();
-    const finalStepId = context?.finalStepId ?? null;
+    const finalStepId = context?.continuousLoop ? null : (context?.finalStepId ?? null);
     const failStepId = context?.failStepId ?? null;
     const destinations = this.buildHumanGateDestinations(step, steps, stepDistances, finalStepId, failStepId);
     const canApproveTerminal = Boolean(finalStepId && !this.isInsideSubAgency(runtime) && destinations.some((dest) => dest.id === finalStepId));
@@ -583,6 +598,7 @@ export class TaskStepTraversalService {
     let lastAttempt = 0;
     let lastAttemptId: string | undefined;
     let sendTasks: SendTaskHandoff[] | undefined;
+    let blockedSendTaskReason: string | null | undefined;
     let subagencyExit: { output: string; targetStepId?: string | null } | null = null;
 
     for (let repeat = 0; repeat < repeatCount; repeat += 1) {
@@ -592,12 +608,21 @@ export class TaskStepTraversalService {
       lastAttempt = attempt;
       lastAttemptId = attemptId;
       const isDownstream = runtime.completedStepIds.size > 0 && repeat === 0;
-      const stepInput =
-        repeat === 0 ? await this.prepareStationEvidenceInput(runtime, step, currentInput, isDownstream, orientation?.handoffArtifacts) : currentInput;
-      await this.state.markStepRunning(runtime, step, stepInput, attempt, visitId);
+      await this.state.markStepRunning(runtime, step, currentInput, attempt, visitId);
       await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
-      if (step.agent?.id) await runtime.onAgentStepStart?.(step, attemptId);
+      let stepInput = currentInput;
+      let agentStepStarted = false;
       try {
+        if (repeat === 0) {
+          stepInput = await this.prepareStationEvidenceInput(runtime, step, currentInput, isDownstream, orientation?.handoffArtifacts);
+          if (stepInput !== currentInput) {
+            await this.state.updateRunningStepInput(runtime, step, stepInput, attempt);
+          }
+        }
+        if (step.agent?.id) {
+          await runtime.onAgentStepStart?.(step, attemptId);
+          agentStepStarted = true;
+        }
         const result = await this.executeAgentStep(
           runtime.task.id,
           stepInput,
@@ -624,6 +649,7 @@ export class TaskStepTraversalService {
         }
         currentInput = result.output;
         sendTasks = result.sendTasks;
+        blockedSendTaskReason = result.blockedSendTaskReason;
         subagencyExit = result.subagencyExit ?? null;
         if (subagencyExit) {
           currentInput = subagencyExit.output;
@@ -634,11 +660,11 @@ export class TaskStepTraversalService {
         await this.state.failStep(runtime, step, stepInput, attempt, error);
         throw error;
       } finally {
-        if (step.agent?.id) await runtime.onAgentStepEnd?.(step, attemptId);
+        if (agentStepStarted && step.agent?.id) await runtime.onAgentStepEnd?.(step, attemptId);
       }
     }
 
-    return { output: currentInput, attempt: lastAttempt, attemptId: lastAttemptId, stepVisitId: visitId, sendTasks, subagencyExit };
+    return { output: currentInput, attempt: lastAttempt, attemptId: lastAttemptId, stepVisitId: visitId, sendTasks, blockedSendTaskReason, subagencyExit };
   }
 
   async executeAgentStep(
@@ -664,6 +690,7 @@ export class TaskStepTraversalService {
   ): Promise<{
     output: string;
     sendTasks?: SendTaskHandoff[];
+    blockedSendTaskReason?: string | null;
     subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
   }> {
     if (!step.agent?.id) throw new Error(`Station "${step.name}" has no agent configured.`);
@@ -685,6 +712,7 @@ export class TaskStepTraversalService {
       abortSignal,
       canExitSubagency: completionMode === 'subagency_terminal',
       terminalStep: completionMode === 'task_terminal',
+      continuousLoop: orientation?.continuousLoop,
       completionMode,
       resolveStepExecutions: stepExecutions ? async () => [...stepExecutions] : undefined,
       forceSendTaskHandoff,
@@ -692,7 +720,12 @@ export class TaskStepTraversalService {
     const result = await this.cancellationHandler.promiseWithAbort(this.messageService.generateStepMessage(messageInput), taskId, abortSignal);
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     accumulateStepUsage(result.usage, usage);
-    return { output: result.output, sendTasks: result.sendTasks, subagencyExit: result.subagencyExit };
+    return {
+      output: result.output,
+      sendTasks: result.sendTasks,
+      blockedSendTaskReason: result.blockedSendTaskReason,
+      subagencyExit: result.subagencyExit,
+    };
   }
 
   private buildOrientationMessageFields(
@@ -725,6 +758,7 @@ export class TaskStepTraversalService {
     options?: {
       finalStepId?: string | null;
       failStepId?: string | null;
+      continuousLoop?: boolean;
       initialStepIndex?: number;
       initialStepId?: string;
       initialPendingFinalLabel?: AgencyOutcomeLabel;
@@ -742,6 +776,7 @@ export class TaskStepTraversalService {
   }> {
     const finalStepId = options?.finalStepId ?? null;
     const failStepId = options?.failStepId ?? null;
+    const continuousLoop = options?.continuousLoop === true;
     const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
     let currentInput = initialInput;
     let stepIndex = options?.initialStepIndex ?? this.resolveInitialStepIndex(steps, options?.initialStepId);
@@ -752,6 +787,7 @@ export class TaskStepTraversalService {
       ...(taskTitle ? { taskTitle } : {}),
       entryStepId,
       lineTopologySteps: this.buildLineTopologySummaries(steps),
+      continuousLoop,
     };
     let routedToChildTasks = false;
     const pendingRoutes: PendingStepRoute[] = [];
@@ -774,6 +810,7 @@ export class TaskStepTraversalService {
       await runtime.persist({ pendingResumeRoute: null });
     }
     const visitCounts = new Map<string, number>();
+    const consecutiveGateFailures = new Map<string, number>();
     const nudgedAttempts = new Set<string>();
     const maxConfiguredRetries = this.resolveMaxConfiguredRetries(steps);
 
@@ -785,7 +822,7 @@ export class TaskStepTraversalService {
       const maxVisitsPerStep = this.resolveMaxVisitsPerStep(step, maxConfiguredRetries);
       const visits = (visitCounts.get(step.id) ?? 0) + 1;
       visitCounts.set(step.id, visits);
-      if (visits > maxVisitsPerStep && !isTerminalStepKind(step.stepKind)) {
+      if (!continuousLoop && visits > maxVisitsPerStep && !isTerminalStepKind(step.stepKind)) {
         this.logger.error(`Step "${step.name}" visited ${visits} times (max ${maxVisitsPerStep}). Routing to fail step.`);
         if (failStepId) {
           const failIndex = steps.findIndex((candidate) => candidate.id === failStepId);
@@ -806,8 +843,8 @@ export class TaskStepTraversalService {
       pendingTerminalWalkthrough = undefined;
       const stepOrientation = withStepHandoffArtifacts(orientation, pendingHandoffArtifacts);
       pendingHandoffArtifacts = undefined;
-      const destinations = step.allowedNextStepIds ?? [];
-      const resolvedMode = this.resolveStepCompletionMode(step, runtime, finalStepId, failStepId);
+      const destinations = continuousLoop && finalStepId ? (step.allowedNextStepIds ?? []).filter((id) => id !== finalStepId) : (step.allowedNextStepIds ?? []);
+      const resolvedMode = this.resolveStepCompletionMode(step, runtime, finalStepId, failStepId, continuousLoop);
       step.terminalCapable = resolvedMode.terminalCapable;
       step.completionMode = resolvedMode.completionMode;
       const result = await this.executePlannedStep(runtime, currentInput, step, routeLabel, stepOrientation, routeWalkthrough, {
@@ -815,6 +852,7 @@ export class TaskStepTraversalService {
         stepDistances,
         finalStepId,
         failStepId,
+        continuousLoop,
         incomingHandoff: lastIncomingHandoff,
       });
       currentInput = result.output;
@@ -884,18 +922,21 @@ export class TaskStepTraversalService {
         );
 
         if (gateResult.passed) {
+          consecutiveGateFailures.set(step.id, 0);
           pendingTerminalWalkthrough = resolvedWalkthrough;
           if (terminalApproval && resolvedWalkthrough) {
             currentInput = resolvedWalkthrough;
           }
         } else {
           pendingTerminalWalkthrough = undefined;
+          const gateFailureCount = (consecutiveGateFailures.get(step.id) ?? 0) + 1;
+          consecutiveGateFailures.set(step.id, gateFailureCount);
           const resolution = await this.resolveFailedQualityGate({
             runtime,
             steps,
             step,
             stepIndex,
-            result,
+            result: continuousLoop ? { ...result, attempt: gateFailureCount } : result,
             gateFeedback: gateResult.feedback,
             failStepId,
             stepDistances,
@@ -922,6 +963,7 @@ export class TaskStepTraversalService {
           step,
           finalStepId,
           failStepId,
+          continuousLoop,
           protocolVersion: runtime.task.collaborationProtocolVersion ?? 1,
           strict: true,
         });
@@ -983,6 +1025,7 @@ export class TaskStepTraversalService {
                 result.stepVisitId,
                 step.completionMode ?? 'handoff',
                 runtime.task.collaborationProtocolVersion ?? 1,
+                { ...stepOrientation, attempt, maxAttempts: step.maxRetries ?? 1 },
               );
               if (nudgeResult.sendTasks?.length) {
                 const nudgeValidRoutes = this.collectValidSendTaskRoutes({
@@ -991,6 +1034,7 @@ export class TaskStepTraversalService {
                   step,
                   finalStepId,
                   failStepId,
+                  continuousLoop,
                   protocolVersion: runtime.task.collaborationProtocolVersion ?? 1,
                   strict: false,
                 });
@@ -1094,24 +1138,91 @@ export class TaskStepTraversalService {
       // Legacy parentId parallel containers are server-owned aggregation nodes,
       // not model actors. Their child outputs advance deterministically and
       // must never be subjected to the agent handoff protocol.
-      // NO send_task was returned by the agent — nudge with a retry message before failing.
+      // NO send_task was returned by the agent — nudge with explicit tool-calling reminders,
+      // then deterministically auto-forward when a unique non-fail destination exists.
       if (!isTerminalStepKind(step.stepKind) && !isQualityGateStepKind(step.stepKind)) {
         const nudgeKey = result.attemptId ?? `${result.stepVisitId ?? step.id}:${result.attempt}`;
+        const originalWorkOutput = currentInput;
+        const attempt = runtime.attemptsByStep.get(step.id) ?? 1;
+        const completionMode = step.completionMode ?? 'handoff';
+        const destinationIds = step.allowedNextStepIds?.length
+          ? step.allowedNextStepIds
+          : completionMode === 'task_terminal' && finalStepId && !continuousLoop
+            ? [finalStepId]
+            : [];
+        const destinationLabels = destinationIds
+          .map((id) => steps.find((candidate) => candidate.id === id))
+          .filter((candidate): candidate is ExecutableAgencyStep => Boolean(candidate))
+          .filter((candidate) => !(continuousLoop && (candidate.id === finalStepId || isFinalStepKind(candidate.stepKind))))
+          .map((candidate) => ({ id: candidate.id, name: candidate.name }));
 
-        if (!nudgedAttempts.has(nudgeKey)) {
-          nudgedAttempts.add(nudgeKey);
-          // First time: give the agent a second chance with an explicit nudge
-          const completionMode = step.completionMode ?? 'handoff';
-          this.logger.warn(`Step "${step.name}" completed without calling send_task. Sending protocol nudge in the current attempt.`);
-          const attempt = runtime.attemptsByStep.get(step.id) ?? 1;
+        let routedViaNudge = false;
+        let effectiveWorkOutput = originalWorkOutput;
+        let hookBlockedReason: string | undefined =
+          trimOptionalText(result.blockedSendTaskReason) ?? (isHookBlockedMessage(originalWorkOutput) ? originalWorkOutput.trim() : undefined);
+        let hookBlockRecoveryAttempted = false;
+
+        const applyRecoveredSendTasks = async (
+          recoveredSendTasks: SendTaskHandoff[] | undefined,
+          recoveredOutput: string,
+          fallbackInput: string,
+        ): Promise<boolean> => {
+          if (!recoveredSendTasks?.length) return false;
+          const validRoutes = this.collectValidSendTaskRoutes({
+            sendTasks: recoveredSendTasks,
+            steps,
+            step,
+            finalStepId,
+            failStepId,
+            continuousLoop,
+            protocolVersion: runtime.task.collaborationProtocolVersion ?? 1,
+            strict: false,
+          });
+          if (validRoutes.length === 0) return false;
+          pendingRoutes.unshift(...validRoutes.slice(1));
+          const nextRoute = validRoutes[0];
+          const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
+          if (targetIndex < 0) return false;
+          this.attachSendTaskMetadata(runtime, step.id, attempt, nextRoute);
+          await this.state.completeStep(
+            runtime,
+            step,
+            this.state.findStepExecution(runtime.stepExecutions, step.id, attempt)?.input ?? fallbackInput,
+            this.resolveCompletedSendTaskOutput(recoveredOutput, nextRoute),
+            attempt,
+          );
+          routedToChildTasks = true;
+          currentInput = nextRoute.input;
+          lastIncomingHandoff = {
+            fromStepId: step.id,
+            fromStationName: step.name,
+            instruction: nextRoute.instruction ?? nextRoute.input,
+            observations: nextRoute.observations ?? null,
+            artifacts: nextRoute.artifacts ?? null,
+            verification: nextRoute.verification ?? null,
+          };
+          pendingFinalLabel = nextRoute.label;
+          pendingTerminalWalkthrough = this.resolveNextTerminalWalkthrough(steps[targetIndex], nextRoute);
+          pendingHandoffArtifacts = nextRoute.artifacts;
+          stepIndex = targetIndex;
+          hookBlockedReason = undefined;
+          routedViaNudge = true;
+          return true;
+        };
+
+        const runFullToolHookBlockRecovery = async (reason: string): Promise<boolean> => {
+          hookBlockRecoveryAttempted = true;
+          this.logger.warn(
+            `Step "${step.name}" had send_task blocked by a lifecycle hook (${reason.slice(0, 200)}). Running full-tool recovery turn with all station tools enabled.`,
+          );
           try {
-            const nudgeResult = await this.executeAgentStep(
+            const hookRecoveryResult = await this.executeAgentStep(
               runtime.task.id,
-              buildProtocolNudgeUserMessage({
-                completionMode,
-                workOutput: currentInput,
-                allowedDestinations: step.allowedNextStepIds,
-              }),
+              [
+                `Your previous send_task call was blocked by a station lifecycle hook:\n${reason}`,
+                'All station tools (including execute_tools and native workspace/task tools) are now enabled for this recovery turn.',
+                'First fulfill any unmet requirement from the hook message using native tool calls (without duplicating actions that already succeeded), then call send_task to complete this station.',
+              ].join('\n\n'),
               step,
               runtime.usage,
               runtime.abortSignal,
@@ -1121,91 +1232,241 @@ export class TaskStepTraversalService {
               runtime.agencyStack.length > 1,
               runtime.stepExecutions,
               runtime.task.input ?? undefined,
-              true,
+              false,
               false,
               runtime.task.projectId,
               result.attemptId,
               result.stepVisitId,
               completionMode,
               runtime.task.collaborationProtocolVersion ?? 1,
+              { ...stepOrientation, attempt, maxAttempts: step.maxRetries ?? 1 },
             );
-            if (nudgeResult.sendTasks?.length) {
-              // Success! The agent called send_task after the nudge
-              currentInput = nudgeResult.output;
+            if (hookRecoveryResult.output?.trim()) {
+              effectiveWorkOutput = hookRecoveryResult.output;
+              currentInput = hookRecoveryResult.output;
+            }
+            if (await applyRecoveredSendTasks(hookRecoveryResult.sendTasks, hookRecoveryResult.output, effectiveWorkOutput)) {
+              return true;
+            }
+            hookBlockedReason = trimOptionalText(hookRecoveryResult.blockedSendTaskReason) ?? reason;
+          } catch (hookRecoveryError) {
+            if (isTaskCancelledError(hookRecoveryError)) throw hookRecoveryError;
+            this.logger.warn(
+              `Hook-block full-tool recovery failed for step "${step.name}": ${hookRecoveryError instanceof Error ? hookRecoveryError.message : String(hookRecoveryError)}`,
+            );
+          }
+          return false;
+        };
 
-              // Process the send_task routes
-              const validRoutes = this.collectValidSendTaskRoutes({
-                sendTasks: nudgeResult.sendTasks,
-                steps,
+        if (!nudgedAttempts.has(nudgeKey)) {
+          nudgedAttempts.add(nudgeKey);
+
+          // If the model emitted raw unexecuted tool markup (e.g. malformed/spaced <tool_call>, <execute_tools>,
+          // DeepSeek DSML, or hallucinated <function_results>), grant one full-tool recovery turn BEFORE
+          // restricting tools to send_task only, so it can finish its actual station work.
+          if (containsRawToolMarkup(effectiveWorkOutput)) {
+            this.logger.warn(`Step "${step.name}" ended with raw unexecuted tool markup. Running full-tool continuation recovery before send_task nudge.`);
+            try {
+              const recoveryResult = await this.executeAgentStep(
+                runtime.task.id,
+                [
+                  'Your previous response ended with raw XML/markup or simulated tool text instead of a native tool call; only that trailing markup was NOT executed (any earlier tool calls that already returned results DID execute).',
+                  'Do not duplicate actions that already succeeded. Execute only any remaining required native tool call(s) for this station (all station tools are available) and finish by calling send_task.',
+                  '',
+                  `Trailing unexecuted excerpt:\n${effectiveWorkOutput.slice(-1500)}`,
+                ].join('\n'),
                 step,
-                finalStepId,
-                failStepId,
-                protocolVersion: runtime.task.collaborationProtocolVersion ?? 1,
-                strict: false,
-              });
-              if (validRoutes.length > 0) {
-                pendingRoutes.unshift(...validRoutes.slice(1));
-                const nextRoute = validRoutes[0];
-                const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
-                if (targetIndex >= 0) {
-                  this.attachSendTaskMetadata(runtime, step.id, attempt, nextRoute);
-                  await this.state.completeStep(
-                    runtime,
-                    step,
-                    this.state.findStepExecution(runtime.stepExecutions, step.id, attempt)?.input ?? currentInput,
-                    this.resolveCompletedSendTaskOutput(nudgeResult.output, nextRoute),
-                    attempt,
-                  );
-                  routedToChildTasks = true;
-                  currentInput = nextRoute.input;
-                  lastIncomingHandoff = {
-                    fromStepId: step.id,
-                    fromStationName: step.name,
-                    instruction: nextRoute.instruction ?? nextRoute.input,
-                    observations: nextRoute.observations ?? null,
-                    artifacts: nextRoute.artifacts ?? null,
-                    verification: nextRoute.verification ?? null,
-                  };
-                  pendingFinalLabel = nextRoute.label;
-                  pendingTerminalWalkthrough = this.resolveNextTerminalWalkthrough(steps[targetIndex], nextRoute);
-                  pendingHandoffArtifacts = nextRoute.artifacts;
-                  stepIndex = targetIndex;
-                  continue;
+                runtime.usage,
+                runtime.abortSignal,
+                'previous-step-output',
+                runtime.task.context ?? undefined,
+                runtime.task.attachments ?? undefined,
+                runtime.agencyStack.length > 1,
+                runtime.stepExecutions,
+                runtime.task.input ?? undefined,
+                false,
+                false,
+                runtime.task.projectId,
+                result.attemptId,
+                result.stepVisitId,
+                completionMode,
+                runtime.task.collaborationProtocolVersion ?? 1,
+                { ...stepOrientation, attempt, maxAttempts: step.maxRetries ?? 1 },
+              );
+              if (recoveryResult.output?.trim()) {
+                effectiveWorkOutput = recoveryResult.output;
+                currentInput = recoveryResult.output;
+              }
+              if (!(await applyRecoveredSendTasks(recoveryResult.sendTasks, recoveryResult.output, effectiveWorkOutput))) {
+                const blockedFromRecovery =
+                  trimOptionalText(recoveryResult.blockedSendTaskReason) ??
+                  (isHookBlockedMessage(recoveryResult.output) ? recoveryResult.output.trim() : undefined);
+                if (blockedFromRecovery) hookBlockedReason = blockedFromRecovery;
+              }
+            } catch (recoveryError) {
+              if (isTaskCancelledError(recoveryError)) throw recoveryError;
+              this.logger.warn(
+                `Tool-continuation recovery failed for step "${step.name}": ${recoveryError instanceof Error ? recoveryError.message : String(recoveryError)}`,
+              );
+            }
+          }
+
+          if (routedViaNudge) {
+            continue;
+          }
+
+          if (hookBlockedReason && !hookBlockRecoveryAttempted) {
+            await runFullToolHookBlockRecovery(hookBlockedReason);
+            if (routedViaNudge) {
+              continue;
+            }
+          }
+
+          const maxProtocolNudges = 2;
+          for (let reminderAttempt = 1; !hookBlockedReason && reminderAttempt <= maxProtocolNudges; reminderAttempt += 1) {
+            this.logger.warn(
+              `Step "${step.name}" completed without calling send_task. Sending protocol nudge ${reminderAttempt}/${maxProtocolNudges} in the current attempt.`,
+            );
+            try {
+              const nudgeResult = await this.executeAgentStep(
+                runtime.task.id,
+                buildProtocolNudgeUserMessage({
+                  completionMode,
+                  workOutput: effectiveWorkOutput,
+                  allowedDestinations: destinationIds,
+                  destinationLabels,
+                  reminderAttempt,
+                }),
+                step,
+                runtime.usage,
+                runtime.abortSignal,
+                'previous-step-output',
+                runtime.task.context ?? undefined,
+                runtime.task.attachments ?? undefined,
+                runtime.agencyStack.length > 1,
+                runtime.stepExecutions,
+                runtime.task.input ?? undefined,
+                true,
+                false,
+                runtime.task.projectId,
+                result.attemptId,
+                result.stepVisitId,
+                completionMode,
+                runtime.task.collaborationProtocolVersion ?? 1,
+                { ...stepOrientation, attempt, maxAttempts: step.maxRetries ?? 1 },
+              );
+              if (await applyRecoveredSendTasks(nudgeResult.sendTasks, nudgeResult.output, originalWorkOutput)) {
+                break;
+              }
+              const blockedFromNudge =
+                trimOptionalText(nudgeResult.blockedSendTaskReason) ?? (isHookBlockedMessage(nudgeResult.output) ? nudgeResult.output.trim() : undefined);
+              if (blockedFromNudge) {
+                hookBlockedReason = blockedFromNudge;
+                if (!hookBlockRecoveryAttempted) {
+                  await runFullToolHookBlockRecovery(blockedFromNudge);
                 }
+                break;
+              }
+              currentInput = nudgeResult.output || originalWorkOutput;
+            } catch (nudgeError) {
+              if (isTaskCancelledError(nudgeError)) throw nudgeError;
+              const errorText = nudgeError instanceof Error ? nudgeError.message : String(nudgeError);
+              this.logger.error(`Nudge retry ${reminderAttempt} failed for step "${step.name}": ${errorText}`);
+              if (isHookBlockedMessage(errorText)) {
+                hookBlockedReason = errorText;
+                if (!hookBlockRecoveryAttempted) {
+                  await runFullToolHookBlockRecovery(errorText);
+                }
+                break;
               }
             }
-            // Nudge didn't work either — fall through to fail
-            currentInput = nudgeResult.output;
-          } catch (nudgeError) {
-            if (isTaskCancelledError(nudgeError)) throw nudgeError;
-            this.logger.error(`Nudge retry failed for step "${step.name}": ${nudgeError instanceof Error ? nudgeError.message : String(nudgeError)}`);
+          }
+          if (routedViaNudge) {
+            continue;
+          }
+        }
+
+        // Deterministic fallback: when there is exactly one unambiguous non-fail next station
+        // and the agent produced a real response (without a blocked lifecycle hook or raw unexecuted tool markup),
+        // forward its last response with an explicit warning.
+        const fallbackCandidates = destinationLabels.filter(
+          (dest) => dest.id !== failStepId && dest.id !== step.id && !isFailStepKind(steps.find((s) => s.id === dest.id)?.stepKind),
+        );
+        const fallbackOutput = effectiveWorkOutput.trim() || originalWorkOutput.trim() || currentInput.trim();
+        const hasUnresolvedRawToolMarkup = containsRawToolMarkup(effectiveWorkOutput);
+        if (
+          !hookBlockedReason &&
+          !hasUnresolvedRawToolMarkup &&
+          fallbackCandidates.length === 1 &&
+          !isHumanGateStepKind(step.stepKind) &&
+          fallbackOutput.length > 0
+        ) {
+          const targetId = fallbackCandidates[0].id;
+          const targetIndex = steps.findIndex((candidate) => candidate.id === targetId);
+          if (targetIndex >= 0) {
+            const targetStep = steps[targetIndex];
+            const isTargetFinal = targetStep.id === finalStepId || isFinalStepKind(targetStep.stepKind);
+            const fallbackInstruction = `[Aviso de fallback automático: a estação "${step.name}" finalizou sem acionar send_task; encaminhando automaticamente a última resposta para "${targetStep.name}".]\n\n${fallbackOutput}`;
+            const fallbackObservation = `Station "${step.name}" finished without calling send_task after explicit reminders; auto-forwarded to sole allowed next station "${targetStep.name}".`;
+            this.logger.warn(fallbackObservation);
+            const syntheticRoute = {
+              targetStepId: targetStep.id,
+              input: fallbackInstruction,
+              instruction: fallbackInstruction,
+              observations: fallbackObservation,
+              ...(isTargetFinal ? { label: 'concluído' as AgencyOutcomeLabel, walkthrough: fallbackOutput } : {}),
+            };
+            this.attachSendTaskMetadata(runtime, step.id, attempt, syntheticRoute);
+            await this.state.completeStep(
+              runtime,
+              step,
+              this.state.findStepExecution(runtime.stepExecutions, step.id, attempt)?.input ?? fallbackOutput,
+              fallbackOutput,
+              attempt,
+            );
+            routedToChildTasks = true;
+            currentInput = syntheticRoute.input;
+            lastIncomingHandoff = {
+              fromStepId: step.id,
+              fromStationName: step.name,
+              instruction: syntheticRoute.instruction,
+              observations: syntheticRoute.observations,
+              artifacts: null,
+              verification: null,
+            };
+            pendingFinalLabel = syntheticRoute.label;
+            pendingTerminalWalkthrough = this.resolveNextTerminalWalkthrough(targetStep, syntheticRoute);
+            pendingHandoffArtifacts = undefined;
+            stepIndex = targetIndex;
+            continue;
           }
         }
 
         // Final failure: route to fail step
-        await this.state.failStep(
-          runtime,
-          step,
-          currentInput,
-          runtime.attemptsByStep.get(step.id) ?? 1,
-          new Error(`Step "${step.name}" did not emit the required terminal protocol tool after an explicit nudge.`),
-        );
-        this.logger.warn(`Step "${step.name}" failed to call send_task after nudge. Routing to "${AGENCY_FAIL_STEP_NAME}".`);
+        const failureReason = hookBlockedReason
+          ? `Step "${step.name}" could not complete send_task because a lifecycle hook blocked it: ${hookBlockedReason}`
+          : hasUnresolvedRawToolMarkup
+            ? `Step "${step.name}" ended with raw unexecuted tool markup and did not emit send_task.`
+            : `Step "${step.name}" did not emit the required terminal protocol tool after an explicit nudge.`;
+        await this.state.failStep(runtime, step, currentInput, runtime.attemptsByStep.get(step.id) ?? 1, new Error(failureReason));
+        this.logger.warn(`${failureReason} Routing to "${AGENCY_FAIL_STEP_NAME}".`);
         if (failStepId) {
           const failIndex = steps.findIndex((candidate) => candidate.id === failStepId);
           if (failIndex >= 0) {
-            currentInput = `Agent in station "${step.name}" did not use send_task to indicate the next station after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
+            currentInput = hookBlockedReason
+              ? `Agent in station "${step.name}" was blocked from calling send_task by a lifecycle hook: ${hookBlockedReason}`
+              : `Agent in station "${step.name}" did not use send_task to indicate the next station after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
             pendingFinalLabel = 'falha';
             stepIndex = failIndex;
             continue;
           }
         }
-        throw new Error(`Station "${step.name}" completed without calling send_task. Every agent must use send_task to route the task forward.`);
+        throw new Error(failureReason);
       }
 
       // Automated gates follow the declared graph, independent of storage order.
       if (isQualityGateStepKind(step.stepKind)) {
-        const nextStepId = this.resolveQualityGateForwardStepId(steps, step, finalStepId, failStepId, stepDistances);
+        const nextStepId = this.resolveQualityGateForwardStepId(steps, step, continuousLoop ? null : finalStepId, failStepId, stepDistances);
         const nextIndex = steps.findIndex((candidate) => candidate.id === nextStepId);
         if (nextIndex < 0) throw new Error(`Quality gate "${step.name}" targets a station outside this line.`);
         lastIncomingHandoff = {
@@ -1517,12 +1778,16 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     finalStepId: string | null,
     failStepId: string | null,
+    continuousLoop = false,
   ): { terminalCapable: boolean; completionMode: import('../types/task.types').AgencyCompletionMode } {
     if (step.completionMode === 'parallel_branch') {
       return { terminalCapable: false, completionMode: 'parallel_branch' };
     }
     if (isQualityGateStepKind(step.stepKind) && !step.parallelChildren?.length) {
       return { terminalCapable: false, completionMode: 'quality_gate' };
+    }
+    if (continuousLoop) {
+      return { terminalCapable: false, completionMode: 'handoff' };
     }
     const terminalCapable = this.isAllDestinationsTerminal(step, finalStepId, failStepId);
     const terminalMode = runtime.agencyStack.length > 1 ? 'subagency_terminal' : 'task_terminal';
@@ -1535,6 +1800,7 @@ export class TaskStepTraversalService {
     step: ExecutableAgencyStep;
     finalStepId: string | null;
     failStepId: string | null;
+    continuousLoop?: boolean;
     protocolVersion: number;
     strict: boolean;
   }): PendingStepRoute[] {
@@ -1613,19 +1879,26 @@ export class TaskStepTraversalService {
       step: ExecutableAgencyStep;
       finalStepId: string | null;
       failStepId: string | null;
+      continuousLoop?: boolean;
       protocolVersion: number;
       strict: boolean;
     },
   ): PendingStepRoute | null {
     const preferredIds = [...(context.step.allowedNextStepIds ?? [])];
-    if (context.finalStepId) preferredIds.push(context.finalStepId);
+    if (context.finalStepId && !context.continuousLoop) preferredIds.push(context.finalStepId);
     if (context.failStepId) preferredIds.push(context.failStepId);
     const targetStepId = this.resolveSendTaskTargetStepId(context.steps, sendTask.targetStepId, preferredIds);
     if (!targetStepId) {
       if (context.strict) this.logger.warn(`send_task from step "${context.step.name}" has no targetStepId. send_task requires explicit targeting.`);
       return null;
     }
-    if (targetStepId === context.finalStepId) return this.resolveFinalSendTaskRoute(sendTask, targetStepId, context);
+    if (targetStepId === context.finalStepId) {
+      if (context.continuousLoop) {
+        if (context.strict) this.logger.warn(`Continuous-loop line blocked send_task to Completed from step "${context.step.name}".`);
+        return null;
+      }
+      return this.resolveFinalSendTaskRoute(sendTask, targetStepId, context);
+    }
     if (targetStepId === context.failStepId) return this.resolveFailSendTaskRoute(sendTask, targetStepId, context);
     return this.resolveStandardSendTaskRoute(sendTask, targetStepId, context);
   }

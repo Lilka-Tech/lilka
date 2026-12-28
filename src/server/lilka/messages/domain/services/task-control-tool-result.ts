@@ -89,6 +89,68 @@ function isSuccessfulToolOutput(output: unknown): boolean {
   return Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === true);
 }
 
+export function extractHookBlockedToolReason(output: unknown): string | undefined {
+  if (typeof output === 'string') {
+    try {
+      return extractHookBlockedToolReason(JSON.parse(output));
+    } catch {
+      return undefined;
+    }
+  }
+  if (!output || typeof output !== 'object') return undefined;
+  const record = output as { code?: unknown; error?: unknown };
+  if (record.code !== 'HOOK_BLOCKED') return undefined;
+  return typeof record.error === 'string' && record.error.trim() ? record.error.trim() : 'Tool execution blocked by lifecycle hook';
+}
+
+/** Stop immediately in send_task-only mode when a lifecycle hook blocks send_task so traversal can unlock full tools. */
+export function hasBlockedTaskHandoff({
+  steps,
+}: {
+  steps: Array<{
+    toolCalls?: Array<{ toolName: string; toolCallId: string; input?: unknown }>;
+    toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
+  }>;
+}): boolean {
+  const last = steps.at(-1);
+  return Boolean(
+    last?.toolCalls?.some(
+      (call) =>
+        isSendTaskInvocation(call.toolName, call.input) &&
+        last.toolResults?.some(
+          (result) => result.toolName === call.toolName && result.toolCallId === call.toolCallId && extractHookBlockedToolReason(result.output) !== undefined,
+        ),
+    ),
+  );
+}
+
+export function findLastBlockedSendTaskReason(parts: readonly StoredStreamPart[]): string | undefined {
+  for (let callIndex = parts.length - 1; callIndex >= 0; callIndex -= 1) {
+    const call = parts[callIndex];
+    if (!isDirectOrWrappedSendTaskCall(call)) continue;
+    const toolName = String(call.toolName);
+    const callId = typeof call.toolCallId === 'string' && call.toolCallId ? call.toolCallId : null;
+    for (let index = callIndex + 1; index < parts.length; index += 1) {
+      const candidate = parts[index];
+      if (candidate.type === 'tool-call' && (!callId || candidate.toolCallId === callId)) break;
+      if (candidate.type !== 'tool-result' || !('output' in candidate)) continue;
+      const correlated = callId ? candidate.toolCallId === callId : candidate.toolName === toolName;
+      if (!correlated) continue;
+      const reason = extractHookBlockedToolReason(candidate.output);
+      if (reason) return reason;
+      break;
+    }
+  }
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const candidate = parts[index];
+    if (candidate.type === 'tool-result' && candidate.toolName === 'send_task' && 'output' in candidate) {
+      const reason = extractHookBlockedToolReason(candidate.output);
+      if (reason) return reason;
+    }
+  }
+  return undefined;
+}
+
 /**
  * A submit is terminal only after its actual tool result acknowledges it. The
  * control envelope is read uniformly from a direct call or an execute_tool call.

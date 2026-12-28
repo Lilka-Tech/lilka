@@ -69,7 +69,7 @@ import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.se
 import { resolveFirstChunkTimeoutMs, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
-import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
+import { findLastBlockedSendTaskReason, hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
 import {
   computeTransientRetryDelayMs,
   isTransientStreamTransportError,
@@ -270,6 +270,7 @@ export class GenerateTaskStepMessageUseCase {
     abortSignal?: AbortSignal;
     canExitSubagency?: boolean;
     terminalStep?: boolean;
+    continuousLoop?: boolean;
     completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
     forceSendTaskHandoff?: boolean;
     forceCompletionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
@@ -387,7 +388,11 @@ export class GenerateTaskStepMessageUseCase {
     const userSettings = await this.userSettingsService.getOrCreateDefault();
 
     const parsedPrompt = [
-      ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
+      ...(input.content
+        ? this.parseContentParts(input.content, taskPrompt)
+        : input.inputSource === 'previous-step-output'
+          ? [{ type: 'text' as const, text: taskPrompt }]
+          : this.userPromptParser.parse(taskPrompt)),
       ...resolvedPrompt.parts,
       ...attachmentParts,
     ];
@@ -415,7 +420,11 @@ export class GenerateTaskStepMessageUseCase {
     );
 
     const systemPrompt = agent.systemPrompt?.trim() ?? '';
-    const completionMode = input.completionMode ?? (input.terminalStep ? 'task_terminal' : input.canExitSubagency ? 'subagency_terminal' : 'handoff');
+    const continuousLoop = Boolean(input.continuousLoop ?? step.continuousLoop);
+    const completionMode =
+      input.completionMode ?? (input.terminalStep && !continuousLoop ? 'task_terminal' : input.canExitSubagency ? 'subagency_terminal' : 'handoff');
+    const effectiveAllowedNextStepIds =
+      continuousLoop && step.finalStepId ? (step.allowedNextStepIds ?? []).filter((id) => id !== step.finalStepId) : step.allowedNextStepIds;
     const stepCatalog = buildSendTaskRouteCatalog({
       agencyWorkflow: step.agencyWorkflow,
       finalStepId: step.finalStepId,
@@ -435,10 +444,11 @@ export class GenerateTaskStepMessageUseCase {
       lineTopologySteps: input.lineTopologySteps,
       upstreamRecords,
       agencyWorkflow: step.agencyWorkflow,
-      allowedNextStepIds: step.allowedNextStepIds,
+      allowedNextStepIds: effectiveAllowedNextStepIds,
       finalStepId: step.finalStepId,
       failStepId: step.failStepId,
       completionMode,
+      continuousLoop,
       parallelBranch: Boolean(step.parallelParentId),
       protocolNudge: Boolean(input.forceSendTaskHandoff || input.forceCompletionMode),
     });
@@ -511,6 +521,8 @@ export class GenerateTaskStepMessageUseCase {
         this.logger.error(`Failed to update execution context for step ${persistedStepId}: ${updateErr}`);
       }
     };
+
+    const capturedSendTasks: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff[] = [];
 
     try {
       const [memoryContext, preparedKnowledge] = await Promise.all([
@@ -597,12 +609,13 @@ export class GenerateTaskStepMessageUseCase {
               orchestration: {
                 collaborationProtocolVersion: input.collaborationProtocolVersion ?? 1,
                 canExitSubagency: completionMode === 'subagency_terminal',
+                continuousLoop,
                 completionMode,
                 stepVisitId: input.stepVisitId,
                 terminalStep: completionMode === 'task_terminal',
                 finalStepId: step.finalStepId ?? null,
                 failStepId: step.failStepId ?? null,
-                allowedNextStepIds: step.allowedNextStepIds,
+                allowedNextStepIds: effectiveAllowedNextStepIds,
                 stepCatalog,
                 postTaskComment: async (commentInput) => {
                   if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
@@ -671,6 +684,8 @@ export class GenerateTaskStepMessageUseCase {
               });
             } else {
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
+              const forceSendTaskOnly =
+                (input.forceSendTaskHandoff || input.forceCompletionMode) && completionMode !== 'quality_gate' && completionMode !== 'parallel_branch';
               resultStream = this.aiContract.generateStream({
                 transcriptRetention: taskTrace ? transcriptRetention : undefined,
                 resolveJournalTranscript,
@@ -696,26 +711,35 @@ export class GenerateTaskStepMessageUseCase {
                   stepId: step.id ?? null,
                   agencyId: step.agencyId ?? null,
                   canExitSubagency: completionMode === 'subagency_terminal',
+                  continuousLoop,
                   completionMode,
                   stepVisitId: input.stepVisitId,
                   finalStepId: step.finalStepId ?? null,
                   failStepId: step.failStepId ?? null,
-                  allowedNextStepIds: step.allowedNextStepIds,
+                  allowedNextStepIds: effectiveAllowedNextStepIds,
                   stepCatalog,
                   terminalStep: completionMode === 'task_terminal',
                   resolveStepExecutions: input.resolveStepExecutions,
+                  onSendTaskCaptured: (handoff) => {
+                    capturedSendTasks.push({
+                      ...handoff,
+                      label: normalizeAgencyOutcomeLabel(handoff.label),
+                    });
+                  },
                 },
                 abortSignal: attemptSignal,
                 modelCallId: journalState.call?.id,
                 preferNonStreaming: sameModelRetry > 0,
                 onProviderRequest: markJournalCallSent,
-                streamControls:
-                  (input.forceSendTaskHandoff || input.forceCompletionMode) && completionMode !== 'quality_gate' && completionMode !== 'parallel_branch'
-                    ? {
-                        toolChoice: 'required',
-                        activeTools: ['send_task'],
-                      }
-                    : undefined,
+                streamControls: forceSendTaskOnly
+                  ? {
+                      toolChoice: 'required',
+                      activeTools: ['send_task'],
+                      hasCapturedSendTask: () => capturedSendTasks.length > 0,
+                    }
+                  : {
+                      hasCapturedSendTask: () => capturedSendTasks.length > 0,
+                    },
                 onContextReady: persistPreparedContext,
                 onProviderRequestBody: async (payload) => {
                   if (!taskTrace?.id || !this.executionTraces) return;
@@ -988,7 +1012,7 @@ export class GenerateTaskStepMessageUseCase {
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
       );
 
-      const sendTasks = controlParts
+      const directSendTasks = controlParts
         .filter((part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(controlParts, part, 'send_task'))
         .map((part) => {
           const observations = optionalTrimmedText(part.input.observations);
@@ -1006,7 +1030,23 @@ export class GenerateTaskStepMessageUseCase {
           };
         });
 
-      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks };
+      const sendTasks: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff[] = [...directSendTasks];
+      const seenSendTaskKeys = new Set(sendTasks.map((item) => `${item.targetStepId ?? ''}:${item.label ?? ''}:${item.instruction}`));
+      for (const captured of capturedSendTasks) {
+        const key = `${captured.targetStepId ?? ''}:${captured.label ?? ''}:${captured.instruction}`;
+        if (seenSendTaskKeys.has(key)) continue;
+        seenSendTaskKeys.add(key);
+        sendTasks.push(captured);
+      }
+
+      const blockedSendTaskReason = sendTasks.length === 0 ? findLastBlockedSendTaskReason(controlParts) : undefined;
+      return {
+        messageId: assistantMessage.id,
+        output: generation.text,
+        usage: generation.usage,
+        sendTasks,
+        ...(blockedSendTaskReason ? { blockedSendTaskReason } : {}),
+      };
     } catch (error) {
       await journalState.buffer?.settleFailure(error);
       const runCancelled = Boolean(input.abortSignal?.aborted || this.isAbortError(error));
@@ -1140,6 +1180,7 @@ export class GenerateTaskStepMessageUseCase {
     finalStepId?: string | null;
     failStepId?: string | null;
     completionMode: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    continuousLoop?: boolean;
     parallelBranch: boolean;
     protocolNudge?: boolean;
   }): string {
@@ -1170,6 +1211,7 @@ export class GenerateTaskStepMessageUseCase {
       currentStepDescription: includeRoleInstructions ? roleInstructions : null,
       stepKind: input.stepKind,
       completionMode: input.completionMode,
+      continuousLoop: input.continuousLoop,
       parallelBranch: input.parallelBranch,
       attempt: input.stepAttempt,
       maxAttempts: input.stepMaxAttempts,

@@ -61,6 +61,7 @@ type MockStepOutput =
         artifacts?: string[];
         verification?: string;
       }>;
+      blockedSendTaskReason?: string | null;
       subagencyExit?: { output: string; targetStepId?: string | null };
     };
 
@@ -82,11 +83,13 @@ function createService(
       if (next === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
       const output = typeof next === 'string' ? next : next.output;
       const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
+      const blockedSendTaskReason = typeof next === 'string' ? undefined : next.blockedSendTaskReason;
       const subagencyExit = typeof next === 'string' ? undefined : next.subagencyExit;
       return {
         messageId: `message-${input.stepId}-${calls.length}`,
         output,
         sendTasks,
+        blockedSendTaskReason,
         subagencyExit,
         usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 },
       };
@@ -505,6 +508,40 @@ describe('TaskStepTraversalService', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it('marks the station running and publishes step.started BEFORE awaiting stationConfig.preCheck', async () => {
+    const events: any[] = [];
+    const qaWithToolPreCheck: ExecutableAgencyStep = {
+      ...qaStep,
+      stationConfig: { preCheck: { toolName: 'slow_check', args: {} } },
+    };
+    const { service } = createService(
+      {
+        implement: [routeTo('qa', 'ready')],
+        qa: ['{"status":"approved","feedback":"ok"}'],
+        finalize: [routeTo('final', 'done', 'concluído')],
+      },
+      events,
+    );
+    const runtime = createRuntime();
+    let qaRunningWhenPreCheckRan = false;
+    let qaStepStartedBeforePreCheck = false;
+    runtime.runPreCheckTool = async () => {
+      qaRunningWhenPreCheckRan = runtime.stepExecutions.some((r) => r.stepId === 'qa' && r.status === 'running');
+      qaStepStartedBeforePreCheck = events.some((e) => e.kind === 'step.started' && e.stepId === 'qa');
+      return { ok: true };
+    };
+
+    await service.executeStepSequence(
+      runtime,
+      [implementStep, qaWithToolPreCheck, finalizeStep, terminalFinalStep, terminalFailStep],
+      'start',
+      defaultSequenceOptions,
+    );
+
+    expect(qaRunningWhenPreCheckRan).toBe(true);
+    expect(qaStepStartedBeforePreCheck).toBe(true);
   });
 
   it('aligns local maxRetries semantics with cloud traversal (maxRetries=1 grants 1 retry / 2 total attempts)', async () => {
@@ -1093,5 +1130,278 @@ describe('TaskStepTraversalService', () => {
     });
     expect(failRun.calls.map((call) => call.stepId)).toEqual(['reviewer']);
     expect(failResult.taskOutcome).toEqual({ label: 'falha', output: 'Unrecoverable missing dependency' });
+  });
+
+  it('supports continuousLoop lines across >15 cycles, resets quality_gate failure count per cycle, and blocks routing to Completed', async () => {
+    const planner = {
+      id: 'planner',
+      name: 'Planner',
+      description: 'Plan next edit',
+      stepKind: 'normal' as const,
+      allowedNextStepIds: ['implementer'],
+      maxRetries: 1,
+      agent: { id: 'a-plan', name: 'EnginePlanner' },
+    };
+    const implementer = {
+      id: 'implementer',
+      name: 'Implementer',
+      description: 'Apply edit',
+      stepKind: 'normal' as const,
+      allowedNextStepIds: ['reviewer'],
+      maxRetries: 1,
+      agent: { id: 'a-impl', name: 'EngineImplementer' },
+    };
+    const reviewer = {
+      id: 'reviewer',
+      name: 'Reviewer',
+      description: 'Deterministic check gate',
+      stepKind: 'quality_gate' as const,
+      returnStepId: 'implementer',
+      allowedNextStepIds: ['evaluator'],
+      maxRetries: 1,
+      agent: { id: 'a-rev', name: 'EngineReviewer' },
+    };
+    const evaluator = {
+      id: 'evaluator',
+      name: 'Evaluator',
+      description: 'Benchmark and propose new ideas',
+      stepKind: 'normal' as const,
+      allowedNextStepIds: ['planner', 'implementer', 'fail'],
+      maxRetries: 1,
+      agent: { id: 'a-eval', name: 'EngineEvaluator' },
+    };
+
+    const totalCycles = 14; // exceeds the non-loop maxVisitsPerStep (12)
+    let evaluatorCount = 0;
+    const { service, calls } = createService({
+      planner: Array.from({ length: totalCycles }, (_, i) => routeTo('implementer', `plan #${i + 1}`)),
+      implementer: Array.from({ length: totalCycles * 2 }, (_, i) => routeTo('reviewer', `edit #${i + 1}`)),
+      // Fail once every 4th call to prove consecutiveGateFailures resets on pass instead of exhausting after cycle 2
+      reviewer: Array.from({ length: totalCycles * 2 }, (_, i) =>
+        i % 4 === 1 ? '{"status":"changes_required","feedback":"Fix minor check"}' : '{"status":"approved","feedback":"CHECK: PASS"}',
+      ),
+      evaluator: Array.from({ length: totalCycles }, () => {
+        evaluatorCount += 1;
+        if (evaluatorCount === totalCycles) {
+          return routeTo('fail', 'Stopped after 14 cycles', 'falha');
+        }
+        return routeTo('planner', `cycle ${evaluatorCount} done, next idea`);
+      }),
+    });
+
+    const runtime = createRuntime();
+    const loopResult = await service.executeStepSequence(
+      runtime,
+      [planner, implementer, reviewer, evaluator, terminalFinalStep, terminalFailStep],
+      'Start loop',
+      {
+        finalStepId: 'final',
+        failStepId: 'fail',
+        continuousLoop: true,
+        initialStepId: 'planner',
+      },
+    );
+
+    expect(loopResult.taskOutcome).toEqual({ label: 'falha', output: 'Stopped after 14 cycles' });
+    expect(calls.filter((call) => call.stepId === 'evaluator')).toHaveLength(totalCycles);
+    expect(calls.filter((call) => call.stepId === 'planner')).toHaveLength(totalCycles);
+
+    // Explicitly verify attempting to send_task to Completed is blocked and nudged back into the loop
+    const blockRun = createService({
+      evaluator: [routeTo('Completed', 'Trying to finish', 'concluído'), routeTo('fail', 'Unrecoverable', 'falha')],
+    });
+    const blockRuntime = createRuntime();
+    blockRuntime.task.collaborationProtocolVersion = 3;
+    const blockResult = await blockRun.service.executeStepSequence(
+      blockRuntime,
+      [planner, implementer, reviewer, evaluator, terminalFinalStep, terminalFailStep],
+      'Start loop',
+      {
+        finalStepId: 'final',
+        failStepId: 'fail',
+        continuousLoop: true,
+        initialStepId: 'evaluator',
+      },
+    );
+    expect(blockResult.taskOutcome?.label).toBe('falha');
+  });
+
+  it('sends a second explicit tool-calling reminder when the first nudge still omits send_task', async () => {
+    const { service, calls } = createService({
+      implement: ['plan ready', 'still plain text on nudge 1', routeTo('qa', 'routed on reminder 2')],
+      qa: ['{"status":"approved","feedback":"ok"}'],
+      finalize: [routeTo('final', 'shipped', 'concluído')],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, defaultSequenceSteps, 'initial input', defaultSequenceOptions);
+
+    expect(result.taskOutcome?.label).toBe('concluído');
+    const implCalls = calls.filter((call) => call.stepId === 'implement');
+    expect(implCalls).toHaveLength(3);
+    expect(implCalls[1].forceSendTaskHandoff).toBe(true);
+    expect(implCalls[2].forceSendTaskHandoff).toBe(true);
+    expect(implCalls[2].input).toContain('FINAL REMINDER');
+  });
+
+  it('deterministically auto-forwards to the sole non-fail destination when both nudges omit send_task, and fails on ambiguous multi-branch stations', async () => {
+    const { service, calls } = createService({
+      implement: ['implemented I26 cleanly', 'nudge 1 plain text', 'nudge 2 plain text'],
+      qa: ['{"status":"approved","feedback":"CHECK: PASS"}'],
+      finalize: ['final summary without send_task', 'nudge 1 plain text', 'nudge 2 plain text'],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, defaultSequenceSteps, 'initial input', defaultSequenceOptions);
+
+    expect(result.taskOutcome?.label).toBe('concluído');
+    expect(result.taskOutcome?.output).toContain('final summary without send_task');
+    const qaCall = calls.find((call) => call.stepId === 'qa');
+    expect(qaCall?.input).toContain('Aviso de fallback automático');
+    expect(qaCall?.input).toContain('implemented I26 cleanly');
+
+    // Ambiguous branching station (2 non-fail destinations) must NOT guess a branch; it routes to Failed.
+    const branchStep: ExecutableAgencyStep = {
+      id: 'branch',
+      name: 'Brancher',
+      order: 0,
+      agent: { id: 'agent-branch', name: 'Brancher' },
+      allowedNextStepIds: ['implement', 'finalize', 'fail'],
+    } as any;
+    const ambiguous = createService({
+      branch: ['could go either way', 'still no tool 1', 'still no tool 2'],
+    });
+    const ambResult = await ambiguous.service.executeStepSequence(
+      createRuntime(),
+      [branchStep, implementStep, finalizeStep, terminalFinalStep, terminalFailStep],
+      'input',
+      { finalStepId: 'final', failStepId: 'fail', initialStepId: 'branch' },
+    );
+    expect(ambResult.taskOutcome?.label).toBe('falha');
+  });
+
+  it('runs a full-tool continuation recovery turn before restricting to send_task when output contains raw unexecuted tool markup', async () => {
+    const { service, calls } = createService({
+      finalize: [
+        'Inspecting shader...\n<tool_call>\n<parameter=execute_tools>\n<parameter=code_mode>true</parameter>\n</tool_call>',
+        routeTo('final', 'created follow-up task and completed', 'concluído'),
+      ],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
+
+    expect(result.taskOutcome?.label).toBe('concluído');
+    expect(calls).toHaveLength(2);
+    expect(calls[1].forceSendTaskHandoff).toBe(false);
+    expect(calls[1].input).toContain('only that trailing markup was NOT executed');
+    expect(calls[1].input).toContain('Do not duplicate actions that already succeeded');
+
+    // Also recover when the model hallucinates <function_results> without executing a real tool
+    const fakeResultRun = createService({
+      finalize: [
+        'Now I will create the task:\n<function_results>\n<result><name>execute_tools</name><output>ok</output></result>\n</function_results>',
+        routeTo('final', 'actually executed create_task and completed', 'concluído'),
+      ],
+    });
+    const fakeRes = await fakeResultRun.service.executeStepSequence(
+      createRuntime(),
+      [finalizeStep, terminalFinalStep, terminalFailStep],
+      'input',
+      finalizeSequenceOptions,
+    );
+    expect(fakeRes.taskOutcome?.label).toBe('concluído');
+    expect(fakeResultRun.calls).toHaveLength(2);
+    expect(fakeResultRun.calls[1].forceSendTaskHandoff).toBe(false);
+
+    // Also recover when the model emits spaced pseudo-XML or DeepSeek DSML markup
+    const spacedXmlRun = createService({
+      finalize: [
+        'Queueing I35:\n< tool calls >\n< tool call >\n< function call name = "execute_tools" >\n< parameter name = "name" > create_task </ parameter >\n</ function call >\n</ tool calls >',
+        routeTo('final', 'queued I35 cleanly via native execute_tools and completed', 'concluído'),
+      ],
+    });
+    const spacedRes = await spacedXmlRun.service.executeStepSequence(
+      createRuntime(),
+      [finalizeStep, terminalFinalStep, terminalFailStep],
+      'input',
+      finalizeSequenceOptions,
+    );
+    expect(spacedRes.taskOutcome?.label).toBe('concluído');
+    expect(spacedXmlRun.calls).toHaveLength(2);
+    expect(spacedXmlRun.calls[1].forceSendTaskHandoff).toBe(false);
+  });
+
+  it('unlocks full station tools after a HOOK_BLOCKED send_task nudge and never auto-forwards past a blocked hook or raw tool markup', async () => {
+    // 1. Nudge 1 (send_task-only) gets HOOK_BLOCKED -> immediately unlocks full tools (forceSendTaskHandoff=false) and routes cleanly
+    const recoveredRun = createService({
+      finalize: [
+        'Appended I35 to ideas.md.',
+        {
+          output: '',
+          sendTasks: [],
+          blockedSendTaskReason: 'LOOP GUARD BLOCKED: call execute_tools({ name: "create_task" }) before send_task.',
+        },
+        routeTo('final', 'Queued I35 via create_task and completed.', 'concluído'),
+      ],
+    });
+    const recoveredResult = await recoveredRun.service.executeStepSequence(
+      createRuntime(),
+      [finalizeStep, terminalFinalStep, terminalFailStep],
+      'input',
+      finalizeSequenceOptions,
+    );
+    expect(recoveredResult.taskOutcome?.label).toBe('concluído');
+    expect(recoveredRun.calls).toHaveLength(3);
+    expect(recoveredRun.calls[1].forceSendTaskHandoff).toBe(true);
+    expect(recoveredRun.calls[2].forceSendTaskHandoff).toBe(false);
+    expect(recoveredRun.calls[2].input).toContain('blocked by a station lifecycle hook');
+    expect(recoveredRun.calls[2].input).toContain('LOOP GUARD BLOCKED');
+
+    // 2. If full-tool recovery still fails to satisfy the hook, do NOT run a 2nd send_task-only nudge
+    //    and do NOT silently auto-forward to Completed — route to Failed instead.
+    const stillBlockedRun = createService({
+      finalize: [
+        'Appended I35 to ideas.md.',
+        {
+          output: '',
+          sendTasks: [],
+          blockedSendTaskReason: 'LOOP GUARD BLOCKED: no queued follow-up task found.',
+        },
+        {
+          output: 'Still did not queue follow-up task.',
+          sendTasks: [],
+          blockedSendTaskReason: 'LOOP GUARD BLOCKED: no queued follow-up task found.',
+        },
+      ],
+    });
+    const stillBlockedResult = await stillBlockedRun.service.executeStepSequence(
+      createRuntime(),
+      [finalizeStep, terminalFinalStep, terminalFailStep],
+      'input',
+      finalizeSequenceOptions,
+    );
+    expect(stillBlockedResult.taskOutcome?.label).toBe('falha');
+    expect(stillBlockedResult.taskOutcome?.output).toContain('blocked from calling send_task by a lifecycle hook');
+    expect(stillBlockedRun.calls).toHaveLength(3);
+    expect(stillBlockedRun.calls[1].forceSendTaskHandoff).toBe(true);
+    expect(stillBlockedRun.calls[2].forceSendTaskHandoff).toBe(false);
+
+    // 3. Unresolved raw tool markup must also never be silently auto-forwarded to Completed.
+    const unresolvedMarkupRun = createService({
+      finalize: [
+        '< tool calls >< function call name = "execute_tools" ></ tool calls >',
+        '< execute_tools >still raw xml</ execute_tools >',
+        'still no send_task',
+        'still no send_task 2',
+      ],
+    });
+    const unresolvedMarkupResult = await unresolvedMarkupRun.service.executeStepSequence(
+      createRuntime(),
+      [finalizeStep, terminalFinalStep, terminalFailStep],
+      'input',
+      finalizeSequenceOptions,
+    );
+    expect(unresolvedMarkupResult.taskOutcome?.label).toBe('falha');
   });
 });

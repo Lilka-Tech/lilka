@@ -28,6 +28,7 @@ import type { InstructionBlock } from '../../domain/services/instruction-context
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import {
   hasAcceptedDiscoverySubmission,
+  hasBlockedTaskHandoff,
   hasSuccessfulAdvisorTransfer,
   hasSuccessfulCorrelatedToolResult,
   hasSuccessfulTaskHandoff,
@@ -64,6 +65,7 @@ export type BuildStreamResultInput = {
   initialToolChoiceOnly?: boolean;
   maxToolSteps?: number;
   stopAfterAcceptedSubmit?: boolean;
+  hasCapturedSendTask?: () => boolean;
   /** Uses non-streaming `generateText` while preserving the `AiStreamResult` contract. */
   preferNonStreaming?: boolean;
   /** Optional shared doom-loop guard instance across compaction restarts or for test inspection. */
@@ -200,7 +202,11 @@ export class AiStreamMapper {
     let resourceFailure: Error | undefined;
     const loopGuard = preparedInput.loopGuard ?? new ToolLoopGuard();
     const reportDiagnostics = () => preparedInput.onLoopGuardDiagnostics?.(loopGuard.getDiagnostics());
-    const guardedTools = wrapToolsWithGuards(preparedInput.tools, {
+    const effectiveTools =
+      preparedInput.activeTools?.length && !preparedInput.initialToolChoiceOnly
+        ? Object.fromEntries(Object.entries(preparedInput.tools).filter(([name]) => preparedInput.activeTools!.includes(name)))
+        : preparedInput.tools;
+    const guardedTools = wrapToolsWithGuards(effectiveTools, {
       loopGuard,
       getResourceFailure: () => resourceFailure,
       setResourceFailure: (fatal) => {
@@ -210,6 +216,8 @@ export class AiStreamMapper {
     });
     const captureStepRequest = createStepRequestCapturer(preparedInput.onStepRequestCaptured);
 
+    const isSendTaskOnlyRestriction =
+      preparedInput.activeTools?.length === 1 && preparedInput.activeTools[0] === 'send_task' && !preparedInput.initialToolChoiceOnly;
     const callOptions = {
       ...preparedInput.settings,
       model: preparedInput.model,
@@ -234,6 +242,8 @@ export class AiStreamMapper {
         hasAcceptedDiscoverySubmission,
         stepCountIs(Math.min(MAX_AGENT_STREAM_STEPS, Math.max(1, preparedInput.maxToolSteps ?? MAX_AGENT_STREAM_STEPS))),
         ...(hasSendTaskTool(preparedInput.tools) ? [hasSuccessfulSendTaskStepHandoff] : []),
+        ...(isSendTaskOnlyRestriction ? [hasBlockedTaskHandoff] : []),
+        ...(preparedInput.hasCapturedSendTask ? [() => Boolean(preparedInput.hasCapturedSendTask?.())] : []),
         ...(contextStop ? [contextStop] : []),
         ...(preparedInput.stopAfterAcceptedSubmit ? [hasAcceptedSubmitResult] : []),
       ],

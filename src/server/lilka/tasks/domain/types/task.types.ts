@@ -293,6 +293,7 @@ export type TaskStepMessageInput = {
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
   terminalStep?: boolean;
+  continuousLoop?: boolean;
   completionMode?: AgencyCompletionMode;
   forceSendTaskHandoff?: boolean;
   forceCompletionMode?: AgencyCompletionMode;
@@ -319,5 +320,6 @@ export type TaskStepMessageResult = {
   output: string;
   usage?: DomainLanguageModelUsage;
   sendTasks?: SendTaskHandoff[];
+  blockedSendTaskReason?: string | null;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
 };

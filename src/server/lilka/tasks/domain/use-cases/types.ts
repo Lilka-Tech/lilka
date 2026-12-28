@@ -43,6 +43,7 @@ export type StepRunResult = {
   attemptId?: string;
   stepVisitId?: string;
   sendTasks?: SendTaskHandoff[];
+  blockedSendTaskReason?: string | null;
   serverContinuation?: { instruction: string; targetStepId: string; label?: AgencyOutcomeLabel | null };
   subagencyExit?: { output: string; targetStepId?: string | null; failed?: boolean } | null;
   taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
