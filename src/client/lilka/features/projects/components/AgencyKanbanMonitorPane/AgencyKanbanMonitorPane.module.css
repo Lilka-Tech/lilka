@@ -20,10 +20,12 @@
 
 .title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-family: var(--lk-ff-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.1;
   color: var(--lk-fg);
 }
 
@@ -83,20 +85,20 @@
 }
 
 .tabButton:focus-visible {
-  outline: 2px solid var(--lk-fg);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: 2px;
   border-radius: 3px;
 }
 
 .tabButton[aria-selected="true"] {
-  color: var(--lk-fg);
+  color: var(--lk-accent-ink);
 }
 
 .tabButton[aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  border-block-end: 2px solid var(--lk-fg);
+  border-block-end: 2px solid var(--lk-accent-ink);
 }
 
 .scrollBody {
@@ -323,7 +325,7 @@
 }
 
 .routeArrow {
-  color: var(--lk-fg-3);
+  color: var(--lk-accent-ink);
 }
 
 /* Dedicated Tasks tab */

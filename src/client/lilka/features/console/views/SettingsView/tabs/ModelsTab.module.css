@@ -56,14 +56,14 @@
 }
 
 .categoryTab:focus-visible {
-  outline: 2px solid var(--lk-accent);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: -2px;
   border-radius: 4px;
 }
 
 .categoryTabActive {
   color: var(--lk-fg);
-  border-bottom-color: var(--lk-accent);
+  border-bottom-color: var(--lk-accent-ink);
   font-weight: 600;
 }
 
@@ -72,6 +72,7 @@
   align-items: center;
   justify-content: center;
   color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -79,7 +80,7 @@
 }
 
 .categoryTabActive .categoryCount {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
   opacity: 1;
 }
 
@@ -160,8 +161,10 @@
 .taskFilterBar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 14px;
   align-items: center;
+  border-bottom: 1px solid var(--lk-border);
+  padding-bottom: 6px;
 }
 
 .taskFilterPill {
@@ -169,34 +172,158 @@
   align-items: center;
   gap: 5px;
   height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--lk-border);
-  border-radius: 6px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--lk-fg-3);
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   transition:
-    background 0.12s ease,
     border-color 0.12s ease,
     color 0.12s ease;
 }
 
 .taskFilterPill:hover {
   color: var(--lk-fg);
-  background: var(--lk-bg-2);
 }
 
 .taskFilterPillActive {
-  background: var(--lk-accent-soft);
-  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
-  color: var(--lk-accent);
+  background: transparent;
+  border-bottom-color: var(--lk-accent-ink);
+  color: var(--lk-accent-ink);
   font-weight: 600;
 }
 
 .taskFilterPillActive .categoryCount {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
+}
+
+.catalogToolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalogSearchInput {
+  flex: 1;
+  min-width: 180px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12.5px;
+}
+
+.catalogSearchInput:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: -1px;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--lk-border);
+}
+
+.modelTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.modelTable th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--lk-border);
+  color: var(--lk-fg-4);
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.modelGroupRow td {
+  padding: 14px 10px 6px;
+  border-bottom: 1px solid var(--lk-border);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--lk-bg);
+}
+
+.modelRow {
+  border-bottom: 1px solid var(--lk-border);
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+
+.modelRow:hover {
+  background: var(--lk-panel-solid);
+}
+
+.modelRowSelected {
+  background: var(--lk-panel-solid);
+  box-shadow: inset 2px 0 0 var(--lk-accent-ink);
+}
+
+.modelRow td {
+  padding: 10px 10px;
+  vertical-align: middle;
+}
+
+.modelNameButton {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.modelCaps {
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+}
+
+.modelContext {
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.modelSource {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--lk-fg-3);
+  white-space: nowrap;
+}
+
+.modelSourceDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lk-ok);
+  flex-shrink: 0;
 }
 
 .addModelGrid {

@@ -8,7 +8,6 @@ import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import {
   formatContextWindow,
   formatLastSyncLabel,
@@ -128,55 +127,6 @@ function hasModalitySelected(list: readonly string[], value: string): boolean {
   return normalized.includes(value);
 }
 
-const CATEGORY_ICONS: Partial<Record<ModelCatalogCategory, IconName>> = {
-  image: 'Image',
-  audio: 'Music',
-  video: 'Video',
-  transcription: 'Mic',
-  embeddings: 'Search',
-  decisions: 'Sparkles',
-};
-
-const KIND_ICONS: Partial<Record<ModelInteractionKind, IconName>> = {
-  choice: 'Sparkles',
-  embedding: 'Search',
-  transcription: 'Mic',
-};
-
-function modelIconForCategory(model: ModelListItem, activeCategory: ModelCatalogCategory): IconName {
-  return CATEGORY_ICONS[activeCategory] ?? (model.interactionKind ? KIND_ICONS[model.interactionKind] : undefined) ?? 'Model';
-}
-
-function modelToGridItem(model: ModelListItem, activeCategory: ModelCatalogCategory): ConsoleCatalogGridItem {
-  const metadataStatus = modelMetadataStatus(model);
-  const metadata = modelMetadataBadge(metadataStatus);
-  const contextLabel = modelHasCapability(model, 'text_generation') ? formatContextWindow(model.contextWindow) : null;
-  const taskChips = modelPipelineTaskChips(model);
-  const visibleChips = taskChips.slice(0, 3);
-  const overflowCount = taskChips.length - visibleChips.length;
-
-  return {
-    id: model.id,
-    name: model.name,
-    meta: contextLabel ?? undefined,
-    searchableText: modelSearchableCapabilitiesText(model),
-    icon: modelIconForCategory(model, activeCategory),
-    badges: (
-      <>
-        {isSubscriptionModel(model) ? <Chip tone="info">{uiText('components.oauth.subscription.badge.d4e5f6')}</Chip> : null}
-        {visibleChips.map((chip) => (
-          <Chip key={chip.task} tone={chip.tone} className="lk-mono" title={chip.description}>
-            {chip.label}
-          </Chip>
-        ))}
-        {overflowCount > 0 ? <Chip tone="default">{`+${overflowCount}`}</Chip> : null}
-        {activeCategory === 'text' && !model.capabilitiesManualOverride ? <Chip tone={metadata.tone}>{metadata.label}</Chip> : null}
-        {model.capabilitiesManualOverride ? <Chip tone="info">{uiText('models.capabilities.manualBadge')}</Chip> : null}
-      </>
-    ),
-  };
-}
-
 const VALID_TABS = new Set<ModelsTabId>(['text', 'image', 'audio', 'video', 'transcription', 'decisions', 'embeddings', 'defaults']);
 
 function parseTabParam(raw: string | null): ModelsTabId {
@@ -235,6 +185,7 @@ export function ModelsTab() {
   const [activeTab, setActiveTab] = useState<ModelsTabId>(() => parseTabParam(searchParams.get('tab')));
   const [mediaDirection, setMediaDirection] = useState<MediaDirectionFilter>('all');
   const [activePipelineTask, setActivePipelineTask] = useState<ModelPipelineTask | 'all'>('all');
+  const [modelSearch, setModelSearch] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [newProviderId, setNewProviderId] = useState('');
   const [newModelName, setNewModelName] = useState('');
@@ -472,12 +423,19 @@ export function ModelsTab() {
     }, []);
   }, [activePipelineTask, activeTab, availableProviders, categoryModels]);
 
-  const modelSections = useMemo((): ConsoleCatalogGridSection[] => {
-    return modelGroups.map((group) => ({
-      title: `${group.providerName} (${group.models.length})`,
-      items: group.models.map((item) => modelToGridItem(item, activeCategory)),
-    }));
-  }, [activeCategory, modelGroups]);
+  const normalizedModelSearch = modelSearch.trim().toLowerCase();
+  const visibleModelGroups = useMemo<ModelGroup[]>(() => {
+    if (!normalizedModelSearch) return modelGroups;
+    return modelGroups
+      .map((group) => ({
+        ...group,
+        models: group.models.filter((item) => {
+          const haystack = `${item.name} ${group.providerName} ${modelSearchableCapabilitiesText(item)}`.toLowerCase();
+          return haystack.includes(normalizedModelSearch);
+        }),
+      }))
+      .filter((group) => group.models.length > 0);
+  }, [modelGroups, normalizedModelSearch]);
 
   const selectedModel = catalogModels.find((model) => model.id === editingModelId) ?? null;
   const selectModelForEdit = (id: string) => {
@@ -727,11 +685,11 @@ export function ModelsTab() {
           <Button variant="ghost" size="sm" onClick={() => navigate(projectsHubPath('console', 'providers'))} leftIcon={<Icon name="Sliders" size="sm" />}>
             {uiText('models.catalog.manageProviders')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={openAddForm} leftIcon={<Icon name="Plus" size="sm" />}>
-            {uiText('models.catalog.addModel')}
-          </Button>
           <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
             {syncAll.isPending ? uiText('components.syncing.b2c304') : uiText('components.sync.e32f49')}
+          </Button>
+          <Button variant="primary" size="sm" onClick={openAddForm} leftIcon={<Icon name="Plus" size="sm" />}>
+            {uiText('models.catalog.addModel')}
           </Button>
         </div>
       </div>
@@ -992,17 +950,88 @@ export function ModelsTab() {
             </>
           ) : null}
 
-          <ConsoleCatalogGrid
-            sections={modelSections}
-            isLoading={models.isLoading || providers.isLoading}
-            loadingSkeletonCount={8}
-            emptyTitle={activeCategoryMeta.emptyTitle}
-            emptyDescription={activeCategoryMeta.emptyDescription}
-            searchPlaceholder={uiText('console.search.models.6297a8')}
-            ariaLabel={`${uiText('models.catalog.gridAriaPrefix')} ${activeCategoryMeta.label}`}
-            onItemClick={selectModelForEdit}
-            selectedId={editingModelId}
-          />
+          <div className={styles.catalogToolbar}>
+            <input
+              type="search"
+              value={modelSearch}
+              onChange={(event) => setModelSearch(event.target.value)}
+              placeholder={uiText('console.search.models.6297a8')}
+              aria-label={uiText('console.search.models.6297a8')}
+              className={styles.catalogSearchInput}
+            />
+          </div>
+
+          {models.isLoading || providers.isLoading ? (
+            <InlineStatus compact>{uiText('components.loading.bca482')}</InlineStatus>
+          ) : visibleModelGroups.length === 0 ? (
+            <div className={styles.tableWrap}>
+              <InlineStatus compact>{activeCategoryMeta.emptyTitle}</InlineStatus>
+            </div>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.modelTable} aria-label={`${uiText('models.catalog.gridAriaPrefix')} ${activeCategoryMeta.label}`}>
+                <thead>
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col">Capabilities</th>
+                    <th scope="col">Context</th>
+                    <th scope="col">Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleModelGroups.flatMap((group) => [
+                    <tr key={`group:${group.key}`} className={styles.modelGroupRow}>
+                      <td colSpan={4}>{`${group.providerName} (${group.models.length})`}</td>
+                    </tr>,
+                    ...group.models.map((item) => {
+                      const metadataStatus = modelMetadataStatus(item);
+                      const metadata = modelMetadataBadge(metadataStatus);
+                      const contextLabel = modelHasCapability(item, 'text_generation') ? formatContextWindow(item.contextWindow) : null;
+                      const taskChips = modelPipelineTaskChips(item);
+                      const capsText = taskChips.length > 0 ? taskChips.map((chip) => chip.label).join(' · ') : modelSearchableCapabilitiesText(item) || '—';
+                      const isSelected = editingModelId === item.id;
+                      const sourceLabel = item.capabilitiesManualOverride
+                        ? uiText('models.capabilities.manualBadge')
+                        : isSubscriptionModel(item)
+                          ? uiText('components.oauth.subscription.badge.d4e5f6')
+                          : metadata.label;
+                      const isSynced = !item.capabilitiesManualOverride && metadata.tone === 'ok';
+
+                      return (
+                        <tr
+                          key={item.id}
+                          className={isSelected ? `${styles.modelRow} ${styles.modelRowSelected}` : styles.modelRow}
+                          onClick={() => selectModelForEdit(item.id)}
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              aria-label={item.name}
+                              className={styles.modelNameButton}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                selectModelForEdit(item.id);
+                              }}
+                            >
+                              {item.name}
+                            </button>
+                          </td>
+                          <td className={styles.modelCaps}>{capsText}</td>
+                          <td className={styles.modelContext}>{contextLabel ?? '—'}</td>
+                          <td>
+                            <span className={styles.modelSource}>
+                              {isSynced ? <span className={styles.modelSourceDot} aria-hidden="true" /> : null}
+                              <span>{sourceLabel}</span>
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    }),
+                  ])}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {selectedModel ? (
             <div className={styles.addModelGrid}>

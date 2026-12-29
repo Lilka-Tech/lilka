@@ -37,8 +37,8 @@
 
 .listPanel {
   border: 1px solid var(--lk-border);
-  border-radius: 8px;
-  background: var(--lk-panel);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
   overflow: hidden;
 }
 

@@ -7,7 +7,6 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { resolveLilkaWebsiteUrl } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { GlobalCapturesView } from '@/client/lilka/features/ambient-capture/GlobalCapturesView';
 import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
@@ -34,7 +33,6 @@ import { UsageView } from '@/client/lilka/features/usage/UsageView';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { HomeUpdateButton } from '@/client/lilka/layouts/AutoUpdateNotice/HomeUpdateButton';
-import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { OPEN_NOTIFICATIONS_POPOVER_EVENT } from '@/client/lilka/lib/events';
 import {
   type ProjectsViewMode,
@@ -260,7 +258,11 @@ function ProjectCard({
 
 function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void }) {
   return (
-    <aside className={`lk-projects-sidebar lk-glass-surface ${styles.sidebar}`} aria-label={uiText('components.projects.2ae76d')}>
+    <aside className={`lk-projects-sidebar ${styles.sidebar}`} aria-label={uiText('components.projects.2ae76d')}>
+      <div className={styles.sidebarBrand}>
+        <Icon name="Logo" size="lg" className={styles.sidebarLogo} />
+        <span className={styles.sidebarWordmark}>lilka</span>
+      </div>
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
@@ -271,7 +273,6 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
         <div className={styles.sidebarBottom}>
           <HomeUpdateButton />
           <div className={styles.sidebarDivider} />
-          <SidebarItem icon="Web" label={uiText('home.website')} onClick={() => void openExternalUrl(resolveLilkaWebsiteUrl())} />
           <SidebarItem icon="Settings" label={uiText('chat.settings.cfe85a')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
         </div>
       </nav>
@@ -615,6 +616,10 @@ export function ProjectsListLayout() {
             ) : (
               <div className={styles.projectsArea}>
                 <div className={styles.toolbar}>
+                  <div className={styles.pageTitleGroup}>
+                    <h1 className={styles.pageTitle}>{uiText('components.projects.2ae76d')}</h1>
+                    <span className={styles.pageCount}>{projects.length}</span>
+                  </div>
                   <label className={styles.searchLabel}>
                     <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
                     <Icon name="Search" size="sm" className={styles.searchIcon} />
