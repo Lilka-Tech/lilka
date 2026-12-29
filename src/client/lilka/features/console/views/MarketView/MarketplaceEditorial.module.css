@@ -202,10 +202,10 @@
 .catalogItem::before {
   content: "";
   position: absolute;
-  inset-block: 8px;
+  inset-block: 0;
   inset-inline-start: 0;
   inline-size: 2px;
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
 }
 
@@ -214,7 +214,7 @@
 }
 
 .catalogItem:focus-visible {
-  outline: 2px solid var(--lk-accent);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: -2px;
 }
 
@@ -224,7 +224,7 @@
 }
 
 .catalogItemActive::before {
-  background: var(--lk-accent);
+  background: var(--lk-accent-ink);
 }
 
 .catalogItemIcon {
@@ -416,10 +416,11 @@
 .inspectorTitle {
   margin: 0;
   color: var(--lk-fg);
-  font-size: 16px;
+  font-family: var(--lk-ff-display);
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .inspectorVersion {

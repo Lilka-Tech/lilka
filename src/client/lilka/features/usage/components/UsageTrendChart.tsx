@@ -16,7 +16,7 @@ const STACK_CATEGORIES: readonly ChartBillingCategory[] = ['enterprise', 'subscr
 
 const CATEGORY_COLORS: Record<ChartBillingCategory, string> = {
   enterprise: 'var(--lk-fg)',
-  subscription: 'var(--lk-fg-2)',
+  subscription: 'var(--lk-moss)',
   metered: 'var(--lk-accent)',
   free: 'var(--lk-fg-3)',
   local: 'var(--lk-border-strong)',
