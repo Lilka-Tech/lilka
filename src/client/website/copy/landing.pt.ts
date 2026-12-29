@@ -5,20 +5,19 @@ export const landingCopy = {
   },
   nav: {
     product: 'Produto',
-    lines: 'Lines & Stations',
-    tools: 'Tools',
-    useCases: 'Casos de Uso',
-    dotagents: 'dotagents',
+    features: 'Features',
+    lines: 'Lines',
+    tools: 'Tools & Hooks',
+    dotagents: 'Git',
     papers: 'Papers',
     download: 'Baixar Lilka',
   },
-  // Seção 1: Hero (Dobra Principal)
   hero: {
     id: 'produto',
-    eyebrow: 'Runtime agêntico local-first · Padrão dotagents',
+    eyebrow: 'Runtime agêntico local-first · Controle e transparência total',
     title: 'Um sistema vivo para trabalho real.',
     subtitle:
-      'Chega de AI slop e chats caóticos que queimam tokens sem rastreabilidade. O Lilka transforma agentes em linhas de produção transparentes, com um gerenciador visual onde você inspeciona, edita e controla todo o harness do projeto.',
+      'Sem mágica escondida, sem chat em grupo de bots e sem processos kafkianos. O Lilka oferece um gerenciador visual flat onde você inspeciona, edita e versiona todo o harness do projeto em cima do Git.',
     primaryCta: 'Explorar o Lilka',
     secondaryCta: 'Ver como funciona',
     pillars: [
@@ -27,155 +26,208 @@ export const landingCopy = {
         detail: 'Zero caixa-preta. Todo o harness visível e auditável.',
       },
       {
-        title: 'Controle de Tools',
-        detail: 'Permissões reais por estação, scripts e MCPs sob medida.',
+        title: 'Tools e Hooks Claros',
+        detail: 'Descoberta via search_tools, chamada via call_tool e permissões reais.',
       },
       {
-        title: 'Padrão .agents/',
-        detail: 'Processos versionados e compartilháveis no Git.',
+        title: 'Versionado no Git',
+        detail: 'Processos compartilháveis em .agents/ e ~/.agents/ por PR.',
       },
     ],
-    visualCaption: ['MODULAR ·', 'ADAPTÁVEL ·', 'CONFIÁVEL'],
-    visualAlt: 'Peças arquiteturais modulares de vidro fosco translúcido e metal escuro escovado encaixadas com precisão sobre um grid técnico escuro.',
+    visualAlt: 'Tela real do Lilka mostrando Workspace › Lines no projeto harness-engineer com stations isoladas e histórico de runs.',
   },
-  // Seção 2: Transparência Total
+  features: {
+    id: 'features',
+    tag: '5 FEATURES NÚCLEO',
+    title: 'O essencial fica explícito. Nada escondido atrás de abstrações.',
+    subtitle: 'Cinco pilares desenhados para controle real de engenharia, leitura imediata e troca rápida de contexto.',
+    items: [
+      {
+        index: '01',
+        title: 'Lines e Stations',
+        code: 'send_task',
+        description:
+          'Passagem formal de tarefa entre stations isoladas com escopo e critérios próprios. Se a revisão reprovar, o pacote retorna com evidências objetivas.',
+      },
+      {
+        index: '02',
+        title: 'Context-switch facilitado',
+        code: 'Projects › Work',
+        description: 'Retome exatamente a aba, thread, Line ou diff onde parou em cada repositório, sem reexplicar regras ou misturar estados locais.',
+      },
+      {
+        index: '03',
+        title: 'Tools dinâmicas e claras',
+        code: 'search_tools · call_tool',
+        description: 'As ferramentas entram sob demanda com descrição objetiva, ACL explícita por station e aprovação humana para comandos sensíveis.',
+      },
+      {
+        index: '04',
+        title: 'Compartilhamento de harness via Git',
+        code: '.agents/ · ~/.agents/',
+        description:
+          'Agentes, Lines, skills e hooks vivem junto ao código no Git para revisão em PR, enquanto preferências e credenciais ficam isoladas na sua máquina.',
+      },
+      {
+        index: '05',
+        title: 'Hooks dinâmicos e claros',
+        code: 'Subproject > Project > User',
+        description: 'Hook packs em TypeScript com precedência determinística, inspetor de código e trilha de execução visível em cada evento.',
+      },
+    ],
+  },
   transparency: {
     id: 'transparencia',
     tag: 'TRANSPARÊNCIA TOTAL',
-    title: 'Transparência absoluta. Você vê tudo o que o agente vê.',
+    title: 'Você vê tudo o que o agente vê.',
     paragraphs: [
-      'Sem prompts escondidos atrás de frameworks nem mágica opaca rodando em segundo plano. No Lilka, você vê e controla todo o harness do projeto por meio de um gerenciador dedicado que dá acesso direto, organizado e objetivo a cada camada da execução.',
-      'Em vez de torcer para um prompt dar certo, você inspeciona exatamente qual contexto entrou, quais regras governam o comportamento, quais tools estão habilitadas e cada chamada executada em tempo real. Previsibilidade de engenharia no lugar de sorte.',
+      'Sem prompts ocultos atrás de frameworks nem mágica opaca rodando em segundo plano. O Lilka reúne um gerenciador dedicado onde cada camada do harness do projeto fica visível, editável e auditável.',
+      'Em vez de torcer para um prompt funcionar, você acompanha qual contexto entrou, quais regras estão ativas, quais transições de send_task são permitidas e exatamente onde o fluxo pode retornar.',
     ],
     details: [
       {
         title: 'Gerenciador completo de harness',
-        description: 'Visualize e ajuste agentes, prompts, skills, memória e limites em um só lugar, sem garimpar arquivos espalhados.',
+        description: 'Inspecione agentes, stations, skills, memória e limites em um único editor plano, com leitura direta.',
       },
       {
-        title: 'Trilha auditável em tempo real',
-        description: 'Acompanhe cada arquivo lido, decisão tomada e chamada de ferramenta enquanto o agente executa o trabalho.',
+        title: 'Cadeia formal de send_task',
+        description: 'Visualize entradas, gates de qualidade, limites de retry e rotas de retorno antes de executar uma Line.',
       },
     ],
-    layers: [
-      { id: 'contexto', label: 'Contexto', side: 'left' as const },
-      { id: 'regras', label: 'Regras', side: 'right' as const },
-      { id: 'tools', label: 'Tools', side: 'left' as const },
-      { id: 'permissoes', label: 'Permissões', side: 'right' as const },
-    ],
-    visualAlt: 'Bloco arquitetural em quatro camadas translúcidas rotuladas como Contexto, Regras, Tools e Permissões, mostrando que nada fica oculto.',
+    visualAlt: 'Tela real do Lilka mostrando Project Harness › Lines › Workflow no projeto harness-engineer com cadeia send_task e inspetor de station.',
   },
-  // Seção 3: Controle e Edição de Tools
   tools: {
     id: 'tools',
-    tag: 'CONTROLE DE TOOLS',
-    title: 'Você edita as tools. Você define os limites.',
+    tag: 'TOOLS & HOOKS EXPLÍCITOS',
+    title: 'Você edita as tools. Você define os hooks e limites.',
     paragraphs: [
-      'Cada agente recebe apenas as ferramentas e o escopo exatos para o papel que desempenha. Uma estação de investigação pode ler código e histórico do Git sem poder alterar arquivos, enquanto a estação de entrega atua estritamente dentro das permissões liberadas.',
-      'Você edita tools diretamente em arquivo, adapta scripts do próprio projeto, conecta servidores MCP e exige aprovação humana antes de qualquer ação crítica ou destrutiva.',
+      'Com descoberta sob demanda via search_tools e invocação auditável via call_tool, cada station recebe apenas as ferramentas exatas para seu papel. Nada de inflar o contexto com centenas de schemas desnecessários.',
+      'No mesmo fluxo, hooks em TypeScript interceptam eventos críticos com precedência clara (Subproject > Project > User), bloqueando ações destrutivas ou anexando contexto sem magia invisível.',
     ],
     highlights: [
       {
         id: 'file-edit',
-        label: 'Edição direta em arquivo',
-        detail: 'Crie, adapte e versione tools em código legível, sem depender de wrappers fechados.',
+        label: 'search_tools + call_tool',
+        detail: 'Ferramentas legíveis em arquivo, descobertas sob demanda e rastreadas a cada chamada.',
       },
       {
         id: 'station-perms',
-        label: 'Permissões por estação',
-        detail: 'Libere ou bloqueie comandos, arquivos, Git e MCPs individualmente em cada papel.',
+        label: 'ACLs explícitas por station',
+        detail: 'Libere ou bloqueie comandos, arquivos, Git e MCPs individualmente em cada etapa.',
       },
       {
         id: 'critical-approval',
-        label: 'Aprovação em ações críticas',
-        detail: 'Exija confirmação humana explícita antes de deploys, escritas sensíveis ou comandos destrutivos.',
+        label: 'Hook packs em TypeScript',
+        detail: 'Precedência Subproject > Project > User com código inspecionável lado a lado.',
       },
     ],
-    visualAlt:
-      'Conectores e chaves modulares de metal escuro escovado e vidro fosco encaixados em um trilho mecânico de precisão, representando controle explícito de tools.',
+    visualAlt: 'Tela real do Lilka mostrando Console › Hooks com tabela alinhada, precedência de escopo e inspetor lateral.',
   },
-  // Seção 4: Linhas de Produção (Lines & Stations)
   lines: {
     id: 'lines',
     tag: 'LINHAS DE PRODUÇÃO',
     title: 'Não é chat de grupo. É linha de produção.',
     subtitle:
-      'Chats onde bots conversam entre si desperdiçam contexto e diluem responsabilidade. No Lilka, o trabalho percorre estações isoladas com escopo definido, passagem formal de tarefa e retorno estruturado quando a revisão pede ajuste.',
+      'Chats onde bots conversam entre si desperdiçam contexto e diluem responsabilidade. No Lilka, o trabalho percorre stations isoladas com passagem formal via send_task e retorno estruturado para ajuste.',
     returnLoopLabel: 'Retorno para ajuste',
     stations: [
       { index: '01', name: 'Investigação' },
-      { index: '02', name: 'Implementação' },
-      { index: '03', name: 'Revisão' },
+      { index: '02', name: 'Planejamento' },
+      { index: '03', name: 'Execução' },
+      { index: '04', name: 'Revisão' },
     ],
     concepts: [
       {
         title: 'Line',
-        description:
-          'O processo completo de ponta a ponta. Define a sequência de estações, os critérios objetivos de passagem e o padrão de entrega do início ao fim.',
+        description: 'O processo completo de ponta a ponta. Define a sequência de stations, os gates e o padrão de entrega.',
         mono: false,
       },
       {
         title: 'Station',
-        description:
-          'Responsável isolado com instruções, viés de análise e conjunto próprio de tools. Quem revisa o resultado não carrega o viés de quem implementou.',
+        description: 'Responsável isolado com instruções, escopo e conjunto próprio de tools. Quem revisa não carrega o viés de quem implementou.',
         mono: false,
       },
       {
         title: 'send_task',
-        description:
-          'Passagem formal de tarefa e entregáveis entre estações. Se a revisão reprovar, devolve o pacote com achados objetivos para ajuste antes de avançar.',
+        description: 'Passagem formal de tarefa e evidências entre stations. Se a revisão reprovar, devolve o pacote com achados objetivos para ajuste.',
         mono: true,
       },
     ],
-    visualAlt:
-      'Trilho horizontal com três estações de vidro fosco em sequência (01 Investigação, 02 Implementação e 03 Revisão) com arco de Retorno para ajuste da estação 03 de volta para a 02.',
   },
-  // Seção 5: Casos de Uso Reais
   useCases: {
     id: 'casos-de-uso',
-    tag: 'CASOS DE USO',
-    title: 'Feito para entregas reais, não demonstrações.',
-    lead: 'Projetado para times que precisam de consistência em produção. Cada fluxo combina etapas determinísticas, revisão independente e aprovação humana nos pontos que carregam risco real.',
+    tag: 'CASOS DE USO & CONTRASTE',
+    title: 'Feito para entregas reais, não caixas-pretas.',
+    lead: 'Cada fluxo combina etapas determinísticas, revisão independente e aprovação humana nos pontos que carregam risco real.',
     items: [
       {
         id: 'pr-review',
         title: 'Revisão & Correção de PRs',
-        description:
-          'Código validado por uma estação independente que não participou da implementação, cruzando diffs, regras do projeto e testes automáticos integrados.',
+        description: 'Validação por uma station independente cruzando diffs, regras do projeto e testes automáticos.',
       },
       {
         id: 'feature-delivery',
         title: 'Entrega de Features',
-        description:
-          'Da investigação arquitetural ao código testado, mantendo contexto limpo entre estações para evitar retrabalho, desvios de escopo e alucinações de fluxo.',
+        description: 'Da investigação ao código testado, com contexto limpo entre stations para evitar desvios de escopo.',
       },
       {
         id: 'security-audit',
         title: 'Auditoria & Segurança',
-        description:
-          'Análise e correções isoladas com escopo restrito de escrita, regras estritas de validação e aprovação humana explícita em cada alteração sensível.',
+        description: 'Análise com escopo restrito de escrita, guardrails em hooks e aprovação humana explícita em ações sensíveis.',
       },
       {
         id: 'data-pipelines',
         title: 'Processos de Dados',
-        description: 'Rotinas de extração, normalização e verificação rigorosa que validam consistência, formato e integridade antes de publicar cada entrega.',
+        description: 'Extração, normalização e checagem de integridade antes de publicar qualquer entrega.',
       },
     ],
+    noMagic: {
+      tag: 'SEM MÁGICA · O QUE FICA EXPLÍCITO',
+      title: 'Execução transparente vs. caixas-pretas',
+      blackBoxHeader: 'Abordagem caixa-preta / chat de bots',
+      explicitHeader: 'Lilka explícito',
+      rows: [
+        {
+          axis: 'Contexto',
+          blackBox: 'Prompts ocultos e histórico misturado entre tarefas.',
+          explicit: 'Contexto isolado por station e visível no gerenciador de harness.',
+        },
+        {
+          axis: 'Passagem de tarefa',
+          blackBox: 'Bots conversando em grupo sem contrato nem critério de retorno.',
+          explicit: 'send_task formal com destinos permitidos e limite de retries.',
+        },
+        {
+          axis: 'Tools & ACL',
+          blackBox: 'Schemas gigantes injetados sempre, com permissões genéricas.',
+          explicit: 'search_tools + call_tool sob demanda e ACL explícita por station.',
+        },
+        {
+          axis: 'Hooks',
+          blackBox: 'Automações invisíveis em scripts soltos difíceis de rastrear.',
+          explicit: 'Hook packs TypeScript com precedência Subproject > Project > User.',
+        },
+        {
+          axis: 'Versionamento',
+          blackBox: 'Configuração presa no computador ou painel fechado de SaaS.',
+          explicit: 'Tudo versionado no Git junto ao repositório e revisável em PR.',
+        },
+      ],
+    },
   },
-  // Seção 5B: Lines na Prática (Fluxos Autônomos Detalhados)
   workflowExamples: {
     id: 'fluxos-lines',
-    tag: 'USE CASES DETALHADOS · LINES NA PRÁTICA',
+    tag: 'LINES NA PRÁTICA',
     title: 'Do ciclo manual de chat a uma única Line autônoma.',
     paragraphs: [
-      'Sem orquestração formal, você vira o mensageiro entre agentes. Pede para um implementar, leva o resultado para outro validar, copia os erros para um revisor e recomeça manualmente o planejamento a cada rodada de ajuste.',
-      'Com Lines, todo o ciclo acontece dentro de um único processo rastreável. Cada Station executa seu papel isolado, passa o pacote estruturado via send_task e devolve o trabalho automaticamente para a estação certa até ser aprovado.',
+      'Sem orquestração formal, você vira o mensageiro entre agentes: leva resultado para validar, cola erros no revisor e replaneja na mão a cada rodada.',
+      'Com Lines, cada Station executa seu papel isolado, aciona send_task automaticamente e percorre ciclos de correção até a aprovação final.',
     ],
     comparison: {
       manualLabel: 'Ciclo manual sem Line',
-      manualBody: 'Você copia contexto entre conversas, reexplica regras a cada etapa e precisa gerenciar na mão cada ida e volta quando algo falha.',
+      manualBody: 'Você copia contexto entre conversas, reexplica regras e gerencia na mão cada ida e volta quando algo falha.',
       lineLabel: 'Fluxo contínuo em uma única Line',
-      lineBody: 'Cada Station entrega evidências estruturadas, aciona send_task automaticamente e percorre os ciclos de correção até a aprovação final.',
+      lineBody: 'Cada Station entrega evidências estruturadas, aciona send_task e percorre os ajustes até aprovação.',
     },
     filters: {
       engineering: 'Engenharia de Software',
@@ -195,10 +247,9 @@ export const landingCopy = {
         badge: 'LINE 01 · ENGENHARIA DE SOFTWARE',
         title: 'Implementação, validação, revisão e replanejamento em ciclo fechado',
         summary:
-          'Quando um recurso precisa sair pronto de verdade, uma única Line conecta planejamento, código, testes e revisão independente. Se a revisão identificar falhas com base nos dados da validação, a tarefa volta automaticamente para o planejamento desenhar o fix e reexecutar toda a cadeia até passar sem ressalvas.',
-        manualContrast: 'Você pede o código, roda outro agente para testar, cola os achados em um revisor e volta manualmente para replanejar o fix.',
-        lineContrast:
-          'Implementação envia para Validação, que manda achados para Revisão, que devolve dados para Planejamento refazer o plano e reacionar toda a cadeia até aprovar.',
+          'Quando um recurso precisa sair pronto, uma única Line conecta planejamento, código, testes e revisão independente. Se a revisão reprovar com base na validação, a tarefa volta ao planejamento para redesenhar o fix.',
+        manualContrast: 'Você pede o código, roda outro agente para testar, cola os achados no revisor e volta manualmente para replanejar o fix.',
+        lineContrast: 'Implementação envia para Validação, que manda achados para Revisão, que devolve dados para Planejamento refazer o plano até aprovar.',
         returnLoop: {
           fromIndex: '04',
           fromName: 'Revisão',
@@ -206,48 +257,45 @@ export const landingCopy = {
           toName: 'Planejamento',
           label: 'Devolve dados para replanejar fix',
           summary:
-            'Se a Revisão reprovar com base nos achados da Validação, envia via send_task para 01 Planejamento refazer o plano do fix, devolve para 02 Implementação e percorre 02, 03 e 04 novamente até aprovação.',
+            'Se a Revisão reprovar com base nos achados da Validação, envia via send_task para 01 Planejamento refazer o plano do fix e reexecuta 02, 03 e 04 até aprovar.',
         },
-        outcome: 'Entrega validada ponta a ponta, com plano de correção documentado e zero trabalho manual de ficar costurando respostas entre agentes.',
+        outcome: 'Entrega validada ponta a ponta, com plano de correção documentado e zero costura manual entre chats.',
         stations: [
           {
             index: '01',
             name: 'Planejamento',
             role: 'Station · Planner',
             description:
-              'Transforma a demanda em plano técnico claro com arquivos impactados e critérios objetivos. Quando recebe retorno da Revisão, analisa os dados consolidados e redesenha o plano do fix antes de liberar nova execução.',
+              'Transforma a demanda em plano técnico claro com arquivos impactados e critérios objetivos. Ao receber retorno, redesenha o plano do fix.',
             scope: 'Leitura do repositório, busca estrutural e histórico Git, sem escrita em código.',
-            handoff: 'Envia o plano inicial ou o plano de correção para 02 Implementação.',
+            handoff: 'Envia o plano inicial ou de correção para 02 Implementação.',
             isGate: false,
           },
           {
             index: '02',
             name: 'Implementação',
             role: 'Station · Builder',
-            description:
-              'Executa o plano recebido, altera o código dentro do escopo combinado e prepara as mudanças. Ao finalizar o trabalho ou o fix replanejado, encaminha o pacote automaticamente para a próxima estação.',
+            description: 'Executa o plano recebido, altera o código dentro do escopo combinado e prepara as mudanças para validação.',
             scope: 'Edição de arquivos do projeto e execução de build local.',
-            handoff: 'Finaliza a implementação e envia diff e contexto limpo para 03 Validação.',
+            handoff: 'Envia diff e contexto limpo para 03 Validação.',
             isGate: false,
           },
           {
             index: '03',
             name: 'Validação',
             role: 'Station · QA & Checks',
-            description:
-              'Executa testes automatizados, typecheck, lint e verificações de regressão em ambiente isolado. Em vez de tentar mascarar erros editando código, coleta todos os achados e evidências objetivas.',
-            scope: 'Execução de testes, diagnósticos e leitura de logs, sem alterar código de produção.',
-            handoff: 'Reúne falhas, evidências e métricas e envia tudo para 04 Revisão.',
+            description: 'Executa testes, typecheck, lint e checks de regressão em ambiente isolado, reunindo evidências objetivas.',
+            scope: 'Execução de testes e leitura de logs, sem alterar código de produção.',
+            handoff: 'Reúne falhas e métricas e envia para 04 Revisão.',
             isGate: false,
           },
           {
             index: '04',
             name: 'Revisão',
             role: 'Station · Reviewer (Gate)',
-            description:
-              'Avalia o diff junto aos dados recebidos da Validação com olhar independente. Se houver qualquer falha técnica ou desvio de critério, devolve o dossiê completo para o Planejamento refazer o plano do fix; se tudo passar, aprova a entrega.',
-            scope: 'Auditoria de diff, regras do projeto e decisão formal de aprovação ou retorno.',
-            handoff: 'Aprova a entrega final ou devolve os dados para 01 Planejamento iniciar novo ciclo de fix.',
+            description: 'Avalia o diff junto aos dados da Validação com olhar independente. Reprova devolvendo evidências ou aprova a entrega.',
+            scope: 'Auditoria de diff, regras do projeto e decisão formal.',
+            handoff: 'Aprova ou devolve dados para 01 Planejamento iniciar novo ciclo de fix.',
             isGate: true,
           },
         ],
@@ -257,83 +305,75 @@ export const landingCopy = {
         badge: 'LINE 02 · EDIÇÃO DE VÍDEO AGÊNTICA',
         title: 'Do roteiro e cortes à revisão pontual e pacote completo de SEO',
         summary:
-          'Lines não servem apenas para código. Na produção audiovisual, uma única Line organiza criação de roteiro e decupagem, edição prática, revisão com retorno pontual para ajustes cirúrgicos e empacotamento final de SEO, títulos e hashtags.',
-        manualContrast: 'Roteiro em um chat, edição manual sem padrão, anotações soltas de revisão e títulos, descrições e hashtags improvisados no fim.',
-        lineContrast:
-          'Uma Station idealiza roteiro e cortes, outra executa a edição, outra revisa podendo devolver ajustes pontuais e a última gera todo o SEO quando o corte é aprovado.',
+          'Lines servem também para produção audiovisual: roteiro e decupagem, edição prática, revisão com retorno pontual e empacotamento final de SEO e hashtags.',
+        manualContrast: 'Roteiro em um chat, edição manual sem padrão, notas soltas de revisão e títulos improvisados no final.',
+        lineContrast: 'Uma Station cria roteiro e cortes, outra edita, outra revisa devolvendo ajustes pontuais e a última gera SEO após aprovação.',
         returnLoop: {
           fromIndex: '03',
           fromName: 'Revisão',
           toIndex: '02',
           toName: 'Edição',
           label: 'Volta para edição com ajustes pontuais',
-          summary:
-            'Se a Revisão apontar ritmo lento, corte fora do tempo ou legenda imprecisa, devolve via send_task para 02 Edição aplicar somente os ajustes pontuais e reenviar para nova checagem.',
+          summary: 'Se a Revisão apontar ritmo lento ou legenda imprecisa, devolve via send_task para 02 Edição aplicar somente ajustes pontuais e reenviar.',
         },
-        outcome: 'Vídeo editado, revisado com critérios claros e acompanhado do kit completo de publicação, tudo orquestrado sob uma única Line reutilizável.',
+        outcome: 'Vídeo editado, revisado com critérios claros e acompanhado do kit completo de publicação.',
         stations: [
           {
             index: '01',
             name: 'Roteiro & Cortes',
             role: 'Station · Creative Director',
-            description:
-              'Idealiza a estrutura narrativa, define gancho de abertura, ritmo de cenas, marcações exatas de cortes, entradas de B-roll, trilha e textos de tela com base no briefing e no material bruto.',
-            scope: 'Briefing, transcrição do bruto, minutagem e guia editorial do canal.',
-            handoff: 'Entrega roteiro decupado e plano objetivo de cortes para 02 Edição.',
+            description: 'Define narrativa, gancho, ritmo de cenas, cortes, entradas de B-roll e textos de tela com base no briefing.',
+            scope: 'Briefing, transcrição do bruto e guia editorial do canal.',
+            handoff: 'Entrega roteiro decupado para 02 Edição.',
             isGate: false,
           },
           {
             index: '02',
             name: 'Edição',
             role: 'Station · Video Editor',
-            description:
-              'Executa os cortes planejados, sincroniza áudio, insere legendas, transições e grafismos e renderiza a prévia. Ao receber um retorno da revisão, aplica apenas os ajustes pontuais sem recomeçar o corte do zero.',
-            scope: 'Pipeline de edição, FFmpeg, composição de legendas e biblioteca de assets.',
-            handoff: 'Envia o corte renderizado e o resumo do que foi aplicado para 03 Revisão.',
+            description: 'Executa cortes, sincroniza áudio, legendas e grafismos. Em retorno da revisão, aplica apenas ajustes pontuais.',
+            scope: 'Pipeline de edição, FFmpeg e biblioteca de assets.',
+            handoff: 'Envia o corte renderizado para 03 Revisão.',
             isGate: false,
           },
           {
             index: '03',
             name: 'Revisão',
             role: 'Station · Quality Gate',
-            description:
-              'Assiste e inspeciona continuidade, áudio, enquadramento, clareza das legendas e aderência ao roteiro. Pode devolver o corte para ajustes cirúrgicos com timestamps exatos ou aprovar para distribuição.',
-            scope: 'Checklist editorial, inspeção técnica de áudio e vídeo e validação de legenda.',
-            handoff: 'Devolve ajustes pontuais para 02 Edição ou aprova e envia o corte final para 04 SEO & Distribuição.',
+            description: 'Inspeciona continuidade, áudio, enquadramento e legendas. Devolve ajustes com timestamps exatos ou aprova.',
+            scope: 'Checklist editorial e inspeção técnica de áudio e vídeo.',
+            handoff: 'Devolve ajustes pontuais para 02 Edição ou aprova para 04 SEO & Distribuição.',
             isGate: true,
           },
           {
             index: '04',
             name: 'SEO & Distribuição',
             role: 'Station · Growth & Packaging',
-            description:
-              'Recebe o vídeo já aprovado com a transcrição fechada e cria variações de título, descrição orientada a busca, capítulos por tempo, hashtags estratégicas, ganchos de thumbnail e chamadas por plataforma.',
-            scope: 'Transcrição final aprovada, posicionamento da marca e requisitos de cada rede.',
-            handoff: 'Entrega o pacote completo de publicação sincronizado ao corte final aprovado.',
+            description: 'Cria títulos, descrição, capítulos por tempo, hashtags e ganchos de thumbnail alinhados ao corte aprovado.',
+            scope: 'Transcrição final aprovada e requisitos de cada plataforma.',
+            handoff: 'Entrega o pacote completo de publicação sincronizado ao corte aprovado.',
             isGate: false,
           },
         ],
       },
     ],
   },
-  // Seção 6: Compartilhável com dotagents
   dotagents: {
     id: 'dotagents',
-    tag: 'DOTAGENTS',
+    tag: 'COMPARTILHAMENTO VIA GIT',
     title: 'Não fica preso no seu PC. Vive no seu Git.',
     paragraphs: [
-      'Seus agentes, lines, skills, MCPs e tools não ficam trancados na máquina de um desenvolvedor nem escondidos atrás de um harness proprietário. Com o padrão dotagents, todo o processo do projeto vive na pasta .agents/ dentro do próprio repositório.',
-      'Qualquer pessoa do time clona o projeto e passa a operar exatamente a mesma linha de produção, com revisão em Pull Request e histórico completo no Git. Preferências pessoais, memória local e credenciais permanecem separadas na sua máquina, sem misturar o que é individual com o que é do time.',
+      'Agentes, Lines, skills, MCPs e hooks não ficam trancados na máquina de um desenvolvedor nem escondidos atrás de um harness proprietário. No padrão agnóstico .agents/, todo o processo do projeto é versionado junto ao repositório.',
+      'Qualquer pessoa do time clona o repositório e opera exatamente a mesma linha de produção, revisando mudanças de prompt, permissão e fluxo em Pull Request no Git. Preferências pessoais e credenciais ficam separadas em ~/.agents/, sem misturar escopo individual com o do time.',
     ],
-    pills: ['Claro', 'Compartilhável', 'Extensível', 'Definível'],
-    visualAlt: 'Cartuchos translúcidos rotulados .agents/ conectados em rede por condutos metálicos escuros, simbolizando processos compartilháveis no Git.',
+    pills: ['.agents/ no repositório', '~/.agents/ local', 'Revisão via PR', 'Agnóstico de harness'],
+    visualAlt: 'Tela real do Lilka mostrando Workspace › Git Diff no projeto harness-engineer com alterações prontas para revisão.',
   },
-  // Seção 7: CTA Final e Rodapé
   download: {
     id: 'download',
     tag: 'LOCAL-FIRST · CONTROLE TOTAL',
     title: 'Troque a improvisação por processo real.',
-    body: 'Rode localmente na sua máquina, conecte seus provedores e agentes ACP e opere IA com a mesma clareza, versionamento e disciplina do restante da sua engenharia.',
+    body: 'Rode localmente na sua máquina, conecte seus provedores ou agentes ACP e opere IA com transparência, versionamento e disciplina de engenharia.',
     button: 'Baixar Lilka',
     docsButton: 'Documentação',
     platformsButton: 'Todas as plataformas',
@@ -372,7 +412,7 @@ export const landingCopy = {
     docsUrl: 'https://github.com/Lilka-Tech/lilka#readme',
     changelog: 'Changelog',
     changelogUrl: 'https://github.com/Lilka-Tech/lilka/releases',
-    version: 'v0.1.0',
+    version: 'v1.0',
     legal: {
       company: 'Lilka Tech',
       papers: 'Papers',
@@ -388,6 +428,7 @@ export const landingCopy = {
 
 export const landingSectionOrder = [
   landingCopy.hero.id,
+  landingCopy.features.id,
   landingCopy.transparency.id,
   landingCopy.tools.id,
   landingCopy.lines.id,

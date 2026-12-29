@@ -35,11 +35,6 @@ function preferredDownload(config: ReturnType<typeof getWebsiteConfig>): { id: P
   return { id: 'mac', url: config.lilkaDownloadUrl, label: 'macOS' };
 }
 
-/**
- * Heading with opt-in entrance animation. Full copy remains in a single semantic
- * heading element so screen readers read it naturally; under reduced motion the
- * animation hook is omitted and the heading renders immediately in its final state.
- */
 function AnimatedText({
   as: Tag = 'span',
   reduced,
@@ -70,9 +65,9 @@ function UseCaseIcon({ id }: { id: (typeof copy.useCases.items)[number]['id'] })
 
 const navItems = [
   { href: `#${copy.hero.id}`, label: copy.nav.product },
+  { href: `#${copy.features.id}`, label: copy.nav.features },
   { href: `#${copy.lines.id}`, label: copy.nav.lines },
   { href: `#${copy.tools.id}`, label: copy.nav.tools },
-  { href: `#${copy.useCases.id}`, label: copy.nav.useCases },
   { href: `#${copy.dotagents.id}`, label: copy.nav.dotagents },
   { href: '/papers', label: copy.nav.papers },
 ] as const;
@@ -88,7 +83,7 @@ export function LandingPage() {
     <div className={`site-shell landing lilka-landing${reduced ? ' is-reduced' : ''}`}>
       <WebsiteBackground reduced={reduced} />
 
-      {/* Barra de Navegação (Top Bar) */}
+      {/* 1. Header */}
       <header className="landing-header">
         <nav className="lk-shell lk-nav" aria-label="Main navigation">
           <LilkaWordmark href="/" />
@@ -141,7 +136,7 @@ export function LandingPage() {
       </header>
 
       <main>
-        {/* Seção 1: Hero (Dobra Principal) */}
+        {/* 2. Hero */}
         <section id={copy.hero.id} className="lk-hero">
           <div className="lk-shell lk-shell--hero lk-hero-grid">
             <div className="lk-hero-copy">
@@ -154,7 +149,7 @@ export function LandingPage() {
               </AnimatedText>
               <p className="lk-hero-subtitle">{copy.hero.subtitle}</p>
               <div className="lk-hero-actions">
-                <a className="lk-btn lk-btn--primary landing-cta-interactive" href={`#${copy.transparency.id}`}>
+                <a className="lk-btn lk-btn--primary landing-cta-interactive" href={`#${copy.features.id}`}>
                   <LilkaMark size="sm" tone="dark" />
                   <span>{copy.hero.primaryCta}</span>
                 </a>
@@ -177,7 +172,36 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Seção 2: Transparência Total */}
+        {/* 3. 5 Core Features */}
+        <section id={copy.features.id} className="lk-band">
+          <div className="lk-shell">
+            <div className="lk-section-head">
+              <p className="lk-tag">
+                <span className="lk-tag-dot" aria-hidden="true" />
+                <span>{copy.features.tag}</span>
+              </p>
+              <div className="chapter-body">
+                <AnimatedText as="h2" reduced={reduced}>
+                  {copy.features.title}
+                </AnimatedText>
+                <p>{copy.features.subtitle}</p>
+              </div>
+            </div>
+
+            <ol className="lk-features-list">
+              {copy.features.items.map((item) => (
+                <li key={item.index} className="lk-feature-row">
+                  <span className="lk-feature-num">{item.index}</span>
+                  <h3 className="lk-feature-title">{item.title}</h3>
+                  <code className="lk-feature-code">{item.code}</code>
+                  <p className="lk-feature-desc">{item.description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* 4. Transparência Total */}
         <section id={copy.transparency.id} className="lk-band">
           <div className="lk-shell lk-split">
             <div className="lk-split-cell lk-split-cell--left">
@@ -210,7 +234,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Seção 3: Controle e Edição de Tools */}
+        {/* 5. Tools Dinâmicas & Hooks Explícitos */}
         <section id={copy.tools.id} className="lk-band">
           <div className="lk-shell lk-split lk-split--reverse">
             <div className="lk-split-cell lk-split-cell--left">
@@ -248,7 +272,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Seção 4: Linhas de Produção (Lines & Stations) */}
+        {/* 6. Lines & Stations em Ciclo Fechado */}
         <section id={copy.lines.id} className="lk-band lk-lines-section">
           <div className="lk-shell">
             <div className="lk-center-head">
@@ -277,42 +301,72 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Seção 5: Casos de Uso Reais */}
+        {/* 7. Casos de Uso 2x2 + Tabela Sem Mágica */}
         <section id={copy.useCases.id} className="lk-band lk-usecases-section">
-          <div className="lk-shell lk-usecases-grid">
-            <div className="lk-usecases-head">
-              <p className="lk-tag">
-                <span className="lk-tag-dot" aria-hidden="true" />
-                <span>{copy.useCases.tag}</span>
-              </p>
-              <div className="chapter-body">
-                <AnimatedText as="h2" reduced={reduced}>
-                  {copy.useCases.title}
-                </AnimatedText>
-                <p className="lk-usecases-lead">{copy.useCases.lead}</p>
+          <div className="lk-shell">
+            <div className="lk-usecases-grid">
+              <div className="lk-usecases-head">
+                <p className="lk-tag">
+                  <span className="lk-tag-dot" aria-hidden="true" />
+                  <span>{copy.useCases.tag}</span>
+                </p>
+                <div className="chapter-body">
+                  <AnimatedText as="h2" reduced={reduced}>
+                    {copy.useCases.title}
+                  </AnimatedText>
+                  <p className="lk-usecases-lead">{copy.useCases.lead}</p>
+                </div>
+              </div>
+
+              <div className="lk-bento">
+                {copy.useCases.items.map((item) => (
+                  <article key={item.id} className="lk-usecase-card">
+                    <span className="lk-usecase-icon">
+                      <UseCaseIcon id={item.id} />
+                    </span>
+                    <div className="lk-usecase-body">
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                    </div>
+                  </article>
+                ))}
               </div>
             </div>
 
-            <div className="lk-bento">
-              {copy.useCases.items.map((item) => (
-                <article key={item.id} className="lk-usecase-card">
-                  <span className="lk-usecase-icon">
-                    <UseCaseIcon id={item.id} />
-                  </span>
-                  <div className="lk-usecase-body">
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
-                  </div>
-                </article>
-              ))}
+            <div className="lk-nomagic-block">
+              <p className="lk-tag">
+                <span className="lk-tag-dot" aria-hidden="true" />
+                <span>{copy.useCases.noMagic.tag}</span>
+              </p>
+              <h3 className="lk-nomagic-title">{copy.useCases.noMagic.title}</h3>
+              <div className="lk-compare-wrap">
+                <table className="lk-compare-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Camada</th>
+                      <th scope="col">{copy.useCases.noMagic.blackBoxHeader}</th>
+                      <th scope="col">{copy.useCases.noMagic.explicitHeader}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {copy.useCases.noMagic.rows.map((row) => (
+                      <tr key={row.axis}>
+                        <th scope="row">{row.axis}</th>
+                        <td className="lk-compare-muted">{row.blackBox}</td>
+                        <td className="lk-compare-explicit">{row.explicit}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Seção 5B: Lines na Prática (Use Cases Detalhados) */}
+        {/* 6B. Lines na Prática (2-tab switcher) */}
         <LineUseCasesSection reduced={reduced} />
 
-        {/* Seção 6: Compartilhável com dotagents */}
+        {/* 8. Compartilhamento de Harness via Git (zero árvore .agents/) */}
         <section id={copy.dotagents.id} className="lk-band">
           <div className="lk-shell lk-split">
             <div className="lk-split-cell lk-split-cell--left">
@@ -332,7 +386,7 @@ export function LandingPage() {
                     <p key={paragraph}>{paragraph}</p>
                   ))}
                 </div>
-                <ul className="lk-pills" aria-label="Atributos do padrão dotagents">
+                <ul className="lk-pills" aria-label="Atributos do compartilhamento via Git">
                   {copy.dotagents.pills.map((pill) => (
                     <li key={pill}>{pill}</li>
                   ))}
@@ -342,7 +396,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Seção 7: CTA Final */}
+        {/* 9. CTA Final */}
         <section id={copy.download.id} className="lk-band lk-closing">
           <div className="lk-shell lk-closing-inner">
             <p className="lk-tag">
@@ -386,7 +440,6 @@ export function LandingPage() {
         </section>
       </main>
 
-      {/* Rodapé Minimalista */}
       <footer className="landing-footer">
         <div className="lk-shell lk-footer-inner">
           <div className="lk-footer-main">

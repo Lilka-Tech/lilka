@@ -1,15 +1,10 @@
 import { ArrowRight, CheckCircle2, Code2, Film, RotateCcw, ShieldAlert, Wrench } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { landingCopy } from '../copy/landing.pt';
 
 type WorkflowId = 'engineering' | 'video';
 
-/**
- * Architectural return-loop SVG conduit spanning exact station column centers
- * in a 4-column schematic rail (centers at 12.5%, 37.5%, 62.5%, 87.5%).
- */
 function ReturnLoopArc({ fromIndex, toIndex, label }: { fromIndex: string; toIndex: string; label: string }) {
-  const gradientId = useId();
   const colCenterX: Record<string, number> = {
     '01': 125,
     '02': 375,
@@ -22,23 +17,15 @@ function ReturnLoopArc({ fromIndex, toIndex, label }: { fromIndex: string; toInd
 
   return (
     <div className="lk-flow-arc-wrap">
-      <svg className="lk-flow-arc-svg" viewBox="0 0 1000 76" fill="none" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id={gradientId} x1={startX} y1="24" x2={endX} y2="68" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.55" />
-            <stop offset="50%" stopColor="#F1F5F9" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#E2E8F0" stopOpacity="0.95" />
-          </linearGradient>
-        </defs>
+      <svg className="lk-flow-arc-svg" viewBox="0 0 1000 68" fill="none" aria-hidden="true" focusable="false">
         <path
-          d={`M ${startX} 72 V 38 C ${startX} 24 ${startX - 14} 18 ${startX - 28} 18 H ${endX + 28} C ${endX + 14} 18 ${endX} 24 ${endX} 38 V 68`}
-          stroke={`url(#${gradientId})`}
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d={`M ${startX} 64 V 32 C ${startX} 20 ${startX - 12} 14 ${startX - 24} 14 H ${endX + 24} C ${endX + 12} 14 ${endX} 20 ${endX} 32 V 60`}
+          stroke="#CBD500"
+          strokeWidth="1.5"
+          strokeLinecap="square"
         />
-        <path d={`M ${endX - 7} 58 L ${endX} 69 L ${endX + 7} 58`} stroke="#F1F5F9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={startX} cy="71" r="3.2" fill="#CBD5E1" />
+        <path d={`M ${endX - 6} 52 L ${endX} 62 L ${endX + 6} 52`} stroke="#CBD500" strokeWidth="1.5" strokeLinecap="square" />
+        <rect x={startX - 3} y="60" width="6" height="6" fill="#CBD500" />
       </svg>
       <div className="lk-flow-arc-pill" style={{ left: `${midXPercent}%` }}>
         <RotateCcw size={12} aria-hidden="true" />
@@ -62,7 +49,6 @@ export function LineUseCasesSection({ reduced }: { reduced: boolean }) {
   return (
     <section id={wf.id} className="lk-band lk-workflows-section">
       <div className="lk-shell">
-        {/* Header & Manual vs. Automated Line Contrast */}
         <div className="lk-workflows-top">
           <div className="lk-workflows-head">
             <p className="lk-tag">
@@ -95,7 +81,6 @@ export function LineUseCasesSection({ reduced }: { reduced: boolean }) {
           </aside>
         </div>
 
-        {/* Modern Segmented Domain Switcher (2 Separate Views) */}
         <div className="lk-workflows-toolbar">
           <fieldset className="lk-segmented" aria-label="Escolher fluxo de exemplo de Line">
             {filterOptions.map((option) => (
@@ -112,7 +97,6 @@ export function LineUseCasesSection({ reduced }: { reduced: boolean }) {
           </fieldset>
         </div>
 
-        {/* Active Architectural Line Blueprint */}
         <div className="lk-blueprints-stack">
           {[activeExample].map((example) => (
             <article key={example.id} className="lk-flow-blueprint">
@@ -140,7 +124,6 @@ export function LineUseCasesSection({ reduced }: { reduced: boolean }) {
                 </div>
               </header>
 
-              {/* Architectural Schematic Rail with Explicit Return-Loop Arc */}
               <div className="lk-flow-schematic">
                 <ReturnLoopArc fromIndex={example.returnLoop.fromIndex} toIndex={example.returnLoop.toIndex} label={example.returnLoop.label} />
 
@@ -165,7 +148,6 @@ export function LineUseCasesSection({ reduced }: { reduced: boolean }) {
                 </ol>
               </div>
 
-              {/* Detailed Station Breakdown Grid */}
               <ol className="lk-flow-stations">
                 {example.stations.map((station) => (
                   <li key={station.index} className={`lk-station-detail${station.isGate ? ' is-gate' : ''}`}>
@@ -197,7 +179,6 @@ export function LineUseCasesSection({ reduced }: { reduced: boolean }) {
                 ))}
               </ol>
 
-              {/* Loop & Outcome Footer */}
               <footer className="lk-flow-footer">
                 <div className="lk-flow-footer-block">
                   <div className="lk-flow-footer-label">

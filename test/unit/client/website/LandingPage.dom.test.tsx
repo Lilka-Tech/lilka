@@ -147,14 +147,14 @@ describe('LandingPage and App routing, motion, and accessibility', () => {
     expect(chapterTitles.some((h) => h.classList.contains('is-animated'))).toBe(false);
 
     const visuals = [...view.container.querySelectorAll('.lk-visual img')];
-    expect(visuals).toHaveLength(5);
+    expect(visuals).toHaveLength(4);
     for (const img of visuals) {
       expect(img.getAttribute('alt')).toBeTruthy();
     }
     expect(view.container.querySelector('video')).toBeNull();
   });
 
-  it('follows the 7-section architectural narrative with optimized 3D assets and official nomenclature', async () => {
+  it('follows the 9-section flat v1 narrative with real harness-engineer screenshots and official nomenclature', async () => {
     process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test/workspace';
     const [{ LandingPage }, { landingCopy, landingSectionOrder }, { landingVisualKeys, landingVisuals }] = await Promise.all([
       import('@/client/website/LandingPage'),
@@ -165,12 +165,13 @@ describe('LandingPage and App routing, motion, and accessibility', () => {
     const view = await renderWithProviders(<LandingPage />, { reducedMotion: false });
     const html = view.container.innerHTML;
 
-    expect(landingSectionOrder).toEqual(['produto', 'transparencia', 'tools', 'lines', 'casos-de-uso', 'fluxos-lines', 'dotagents', 'download']);
+    expect(landingSectionOrder).toEqual(['produto', 'features', 'transparencia', 'tools', 'lines', 'casos-de-uso', 'fluxos-lines', 'dotagents', 'download']);
     const positions = landingSectionOrder.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
 
     expect(view.container.textContent).toContain(landingCopy.hero.title);
+    expect(view.container.textContent).toContain(landingCopy.features.title);
     expect(view.container.textContent).toContain(landingCopy.transparency.title);
     expect(view.container.textContent).toContain(landingCopy.tools.title);
     expect(view.container.textContent).toContain(landingCopy.lines.title);
@@ -179,7 +180,13 @@ describe('LandingPage and App routing, motion, and accessibility', () => {
     expect(view.container.textContent).toContain(landingCopy.dotagents.title);
     expect(view.container.textContent).toContain(landingCopy.download.title);
     expect(view.container.textContent).toContain('send_task');
+    expect(view.container.textContent).toContain('search_tools');
+    expect(view.container.textContent).toContain('call_tool');
     expect(view.container.textContent).toContain('Retorno para ajuste');
+    expect(view.container.querySelectorAll('.lk-feature-row')).toHaveLength(5);
+    expect(view.container.querySelector('.lk-compare-table')).not.toBeNull();
+    expect(view.container.textContent).not.toContain('├──');
+    expect(view.container.textContent).not.toContain('└──');
     expect(view.container.textContent).not.toContain('Todos os fluxos');
 
     const switcherButtons = [...view.container.querySelectorAll('.lk-segmented-btn')];
@@ -224,7 +231,7 @@ describe('LandingPage and App routing, motion, and accessibility', () => {
     }
 
     expect(view.container.querySelector('.lk-visual--hero img')?.getAttribute('fetchpriority')).toBe('high');
-    expect(view.container.querySelectorAll('.lk-visual img[loading="lazy"]')).toHaveLength(4);
+    expect(view.container.querySelectorAll('.lk-visual img[loading="lazy"]')).toHaveLength(3);
   });
 
   it('routes / and /lilka to the remodeled landing page with configured platform download links', async () => {

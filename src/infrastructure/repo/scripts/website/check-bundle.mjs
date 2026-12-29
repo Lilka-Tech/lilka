@@ -7,9 +7,19 @@ for (const file of [
   'sitemap.xml',
   'legal/CLA.md',
   'legal/contributor-agreement.json',
+  'assets/fonts/Oswald-latin-600.woff2',
+  'assets/fonts/DMSans-latin-400.woff2',
   'assets/fonts/IBMPlexSans.woff2',
   'assets/fonts/IBMPlexMono-Regular.woff2',
   'assets/fonts/IBMPlexMono-Medium.woff2',
+  'images/lilka-lines-current.png',
+  'images/lilka-lines-current.webp',
+  'images/lilka-workflow-current.png',
+  'images/lilka-workflow-current.webp',
+  'images/lilka-hooks-current.png',
+  'images/lilka-hooks-current.webp',
+  'images/lilka-git-diff-current.png',
+  'images/lilka-git-diff-current.webp',
 ])
   if (!existsSync(`${root}/${file}`)) throw new Error(`Missing bundled ${file}`);
 for (const scene of ['transparency', 'context', 'agencies', 'permissions'])

@@ -1,5 +1,5 @@
 export const SITE_ORIGIN = 'https://lilka.tech';
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/landing/hero-modular.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/images/lilka-lines-current.png`;
 const STRUCTURED_DATA_ID = 'lilka-structured-data';
 
 export type PageSeo = {

@@ -1,25 +1,23 @@
 /**
- * Source files for the demo repository shown in website product tours.
- * Small, realistic, and English-only so any screen Lilka renders is presentable.
+ * Source files for the demo repository shown in website product tours and screenshots.
+ * Represents a realistic harness engineering repository (`harness-engineer`) with
+ * explicit routing, tool ACL validation, TypeScript hook packs, and unit tests.
  */
-export const demoRepoName = 'northwind-billing';
+export const demoRepoName = 'harness-engineer';
 
 export const demoRepoFiles = {
   'package.json': `${JSON.stringify(
     {
-      name: 'northwind-billing',
-      version: '2.4.1',
+      name: 'harness-engineer',
+      version: '1.3.0',
       private: true,
       type: 'module',
       scripts: {
         test: 'vitest run',
         lint: 'biome check .',
-        build: 'tsc -p tsconfig.json',
+        typecheck: 'tsc --noEmit',
       },
       dependencies: {
-        'decimal.js': '^10.4.3',
-        fastify: '^5.2.0',
-        pg: '^8.13.1',
         zod: '^3.24.1',
       },
       devDependencies: {
@@ -31,160 +29,139 @@ export const demoRepoFiles = {
     null,
     2,
   )}\n`,
-  'README.md': `# Northwind Billing
+  'README.md': `# harness-engineer
 
-Invoice generation, tax calculation and payment reconciliation for Northwind Traders.
+Explicit agent harness, tool ACL validator, and Line routing runtime.
 
-## Services
+## Structure
 
-- \`src/invoices\` — builds invoices from orders and applies rounding rules.
-- \`src/tax\` — VAT and sales-tax lookup by region.
-- \`src/payments\` — reconciles Stripe payouts against open invoices.
-
-## Rounding
-
-All money is handled with \`decimal.js\`. Line items are rounded to cents **once**, at the invoice
-total, never per line. See \`docs/rounding.md\`.
+- \`src/routing/send-task.ts\` — validates formal \`send_task\` station transitions and retry bounds.
+- \`src/acl/check-permission.ts\` — evaluates per-station tool, file, and MCP allowlists.
+- \`src/hooks/evaluate-hooks.ts\` — executes scoped hook packs with \`Subproject > Project > User\` precedence.
+- \`.agents/hooks/\` — versioned TypeScript hook packs committed with the repository.
 `,
-  'docs/rounding.md': `# Rounding rules
+  'docs/routing.md': `# Station routing rules
 
-1. Line amounts stay unrounded (\`Decimal\`).
-2. Tax is computed on the unrounded subtotal.
-3. The total is rounded half-even to two decimals, once.
-
-Rounding per line drifts by up to 0.5 cent per line and was the cause of incident INC-2291.
+1. Every \`send_task\` payload must name an allowed next station from the Line graph.
+2. Quality-gate stations may route backward up to \`maxRetries\` before halting for review.
+3. Terminal stations close the run; downstream stations cannot re-open a completed task.
 `,
-  'src/invoices/invoice.service.ts': `import Decimal from 'decimal.js';
-import { lookupTaxRate } from '../tax/tax.service';
-import type { Order, Invoice, InvoiceLine } from './invoice.types';
-
-const CENTS = 2;
-
-export function buildInvoice(order: Order): Invoice {
-  const lines: InvoiceLine[] = order.items.map((item) => ({
-    sku: item.sku,
-    description: item.description,
-    quantity: item.quantity,
-    unitPrice: new Decimal(item.unitPrice),
-    amount: new Decimal(item.unitPrice).times(item.quantity),
-  }));
-
-  const subtotal = lines.reduce((sum, line) => sum.plus(line.amount), new Decimal(0));
-  const rate = lookupTaxRate(order.shipTo.region);
-  const tax = subtotal.times(rate);
-  const total = subtotal.plus(tax).toDecimalPlaces(CENTS, Decimal.ROUND_HALF_EVEN);
-
-  return {
-    id: \`INV-\${order.id}\`,
-    customerId: order.customerId,
-    currency: order.currency,
-    lines,
-    subtotal,
-    tax,
-    total,
-    issuedAt: new Date().toISOString(),
-  };
-}
-`,
-  'src/invoices/invoice.types.ts': `import type Decimal from 'decimal.js';
-
-export interface OrderItem {
-  sku: string;
-  description: string;
-  quantity: number;
-  unitPrice: string;
+  'src/routing/send-task.ts': `export interface StationEdge {
+  from: string;
+  allowedTargets: string[];
+  maxRetries?: number;
 }
 
-export interface Order {
-  id: string;
-  customerId: string;
-  currency: 'USD' | 'EUR' | 'GBP';
-  shipTo: { region: string; country: string };
-  items: OrderItem[];
+export interface SendTaskPayload {
+  fromStation: string;
+  toStation: string;
+  attempt: number;
+  summary: string;
 }
 
-export interface InvoiceLine {
-  sku: string;
-  description: string;
-  quantity: number;
-  unitPrice: Decimal;
-  amount: Decimal;
-}
-
-export interface Invoice {
-  id: string;
-  customerId: string;
-  currency: Order['currency'];
-  lines: InvoiceLine[];
-  subtotal: Decimal;
-  tax: Decimal;
-  total: Decimal;
-  issuedAt: string;
-}
-`,
-  'src/tax/tax.service.ts': `import Decimal from 'decimal.js';
-import { TAX_TABLE } from './tax.table';
-
-export function lookupTaxRate(region: string): Decimal {
-  const entry = TAX_TABLE[region.toUpperCase()];
-  if (!entry) throw new Error(\`No tax rate configured for region \${region}\`);
-  return new Decimal(entry.rate);
-}
-
-export function applyTax(amount: Decimal, region: string): Decimal {
-  // NOTE: rounds per call. Callers that sum many lines should round once at the end instead.
-  return amount.times(lookupTaxRate(region)).toDecimalPlaces(2);
-}
-`,
-  'src/tax/tax.table.ts': `export const TAX_TABLE: Record<string, { rate: string; label: string }> = {
-  'US-WA': { rate: '0.1025', label: 'Washington sales tax' },
-  'US-OR': { rate: '0', label: 'Oregon (no sales tax)' },
-  'DE-BE': { rate: '0.19', label: 'Germany VAT' },
-  'GB-LND': { rate: '0.20', label: 'UK VAT' },
-  'FR-IDF': { rate: '0.20', label: 'France VAT' },
-};
-`,
-  'src/payments/reconcile.ts': `import type { Invoice } from '../invoices/invoice.types';
-
-export interface Payout {
-  id: string;
-  invoiceId: string;
-  amountCents: number;
-}
-
-export function reconcile(invoices: Invoice[], payouts: Payout[]) {
-  const open = new Map(invoices.map((invoice) => [invoice.id, invoice]));
-  const matched: string[] = [];
-  const mismatched: Array<{ invoiceId: string; expectedCents: number; receivedCents: number }> = [];
-
-  for (const payout of payouts) {
-    const invoice = open.get(payout.invoiceId);
-    if (!invoice) continue;
-    const expectedCents = invoice.total.times(100).toNumber();
-    if (expectedCents === payout.amountCents) matched.push(invoice.id);
-    else mismatched.push({ invoiceId: invoice.id, expectedCents, receivedCents: payout.amountCents });
+export function validateTransition(edges: StationEdge[], payload: SendTaskPayload): { ok: boolean; reason?: string } {
+  const edge = edges.find((entry) => entry.from === payload.fromStation);
+  if (!edge) return { ok: false, reason: \`Unknown station: \${payload.fromStation}\` };
+  if (!edge.allowedTargets.includes(payload.toStation)) {
+    return { ok: false, reason: \`Transition \${payload.fromStation} -> \${payload.toStation} is not allowed\` };
   }
-
-  return { matched, mismatched };
+  const limit = edge.maxRetries ?? 3;
+  if (payload.attempt > limit) {
+    return { ok: false, reason: \`Retry budget exhausted (\${payload.attempt}/\${limit})\` };
+  }
+  return { ok: true };
 }
 `,
-  'test/invoice.service.test.ts': `import { describe, expect, it } from 'vitest';
-import { buildInvoice } from '../src/invoices/invoice.service';
+  'src/acl/check-permission.ts': `export interface StationPolicy {
+  stationId: string;
+  allowedTools: string[];
+  requireApproval: string[];
+}
 
-describe('buildInvoice', () => {
-  it('rounds the total once, half-even', () => {
-    const invoice = buildInvoice({
-      id: '1042',
-      customerId: 'cus_9f2',
-      currency: 'USD',
-      shipTo: { region: 'US-WA', country: 'US' },
-      items: [
-        { sku: 'NW-001', description: 'Chai', quantity: 3, unitPrice: '18.005' },
-        { sku: 'NW-014', description: 'Tofu', quantity: 1, unitPrice: '23.25' },
-      ],
-    });
-    expect(invoice.total.toFixed(2)).toBe('85.16');
+export function evaluateToolAccess(policy: StationPolicy, toolName: string): 'allow' | 'ask' | 'deny' {
+  if (policy.requireApproval.includes(toolName)) return 'ask';
+  if (policy.allowedTools.includes(toolName)) return 'allow';
+  return 'deny';
+}
+`,
+  'src/hooks/evaluate-hooks.ts': `export type HookScope = 'subproject' | 'project' | 'user';
+
+export interface HookEntry {
+  name: string;
+  scope: HookScope;
+  event: string;
+  enabled: boolean;
+}
+
+const SCOPE_ORDER: Record<HookScope, number> = {
+  subproject: 3,
+  project: 2,
+  user: 1,
+};
+
+export function resolveEffectiveHooks(entries: HookEntry[], event: string): HookEntry[] {
+  const byName = new Map<string, HookEntry>();
+  for (const entry of entries) {
+    if (entry.event !== event) continue;
+    const current = byName.get(entry.name);
+    if (!current || SCOPE_ORDER[entry.scope] > SCOPE_ORDER[current.scope]) {
+      byName.set(entry.name, entry);
+    }
+  }
+  return [...byName.values()].filter((entry) => entry.enabled);
+}
+`,
+  'test/send-task.test.ts': `import { describe, expect, it } from 'vitest';
+import { validateTransition } from '../src/routing/send-task';
+
+describe('validateTransition', () => {
+  const edges = [
+    { from: 'plan', allowedTargets: ['execute'] },
+    { from: 'execute', allowedTargets: ['review'] },
+    { from: 'review', allowedTargets: ['plan', 'ship'], maxRetries: 2 },
+  ];
+
+  it('accepts an allowed handoff within retry budget', () => {
+    expect(validateTransition(edges, { fromStation: 'review', toStation: 'plan', attempt: 1, summary: 'Fix edge case' })).toEqual({ ok: true });
   });
+
+  it('rejects transitions missing from the Line graph', () => {
+    expect(validateTransition(edges, { fromStation: 'plan', toStation: 'ship', attempt: 1, summary: 'Skip QA' }).ok).toBe(false);
+  });
+});
+`,
+  '.agents/hooks/tool_calling_before/guard_destructive_shell.ts': `import { defineHook } from '@dotagents/sdk';
+
+const BLOCKED = [/\\brm\\s+-rf\\s+\\//i, /\\bgit\\s+push\\s+--force\\b/i];
+
+export default defineHook({
+  name: 'guard_destructive_shell',
+  description: 'Blocks destructive shell commands before tool execution.',
+  event: 'tool_calling_before',
+  tags: ['safety', 'acl'],
+  match: { toolName: ['run_shell', 'bash'] },
+  onFailure: 'continue',
+  timeoutMs: 10_000,
+  async run(event, ctx) {
+    const serialized = JSON.stringify(event.toolInput ?? {});
+    if (BLOCKED.some((pattern) => pattern.test(serialized))) {
+      return { block: { reason: \`Blocked destructive command for \${ctx.actor.name}.\` } };
+    }
+  },
+});
+`,
+  '.agents/hooks/session_end/audit_send_task.ts': `import { defineHook } from '@dotagents/sdk';
+
+export default defineHook({
+  name: 'audit_send_task',
+  description: 'Records station handoff telemetry and verification summary at session end.',
+  event: 'session_end',
+  tags: ['audit', 'lines'],
+  onFailure: 'continue',
+  timeoutMs: 10_000,
+  async run(event, ctx) {
+    return { note: \`Audit recorded for \${ctx.actor.name} (\${event.event}).\` };
+  },
 });
 `,
   'tsconfig.json': `${JSON.stringify(
@@ -203,4 +180,67 @@ describe('buildInvoice', () => {
     2,
   )}\n`,
   '.gitignore': 'node_modules/\ndist/\n.env\n',
+};
+
+/**
+ * Unstaged changes written right after the initial demo commit so `Workspace > Git Diff`
+ * always renders a realistic, crisp +/- diff inside `harness-engineer`.
+ */
+export const demoUnstagedFiles = {
+  'src/routing/send-task.ts': `export interface StationEdge {
+  from: string;
+  allowedTargets: string[];
+  maxRetries?: number;
+  requireEvidence?: boolean;
+}
+
+export interface SendTaskPayload {
+  fromStation: string;
+  toStation: string;
+  attempt: number;
+  summary: string;
+  evidencePaths?: string[];
+}
+
+export function validateTransition(edges: StationEdge[], payload: SendTaskPayload): { ok: boolean; reason?: string } {
+  const edge = edges.find((entry) => entry.from === payload.fromStation);
+  if (!edge) return { ok: false, reason: \`Unknown station: \${payload.fromStation}\` };
+  if (!edge.allowedTargets.includes(payload.toStation)) {
+    return { ok: false, reason: \`Transition \${payload.fromStation} -> \${payload.toStation} is not allowed\` };
+  }
+  if (edge.requireEvidence && (!payload.evidencePaths || payload.evidencePaths.length === 0)) {
+    return { ok: false, reason: \`Evidence paths required for \${payload.fromStation} -> \${payload.toStation}\` };
+  }
+  const limit = edge.maxRetries ?? 3;
+  if (payload.attempt > limit) {
+    return { ok: false, reason: \`Retry budget exhausted (\${payload.attempt}/\${limit})\` };
+  }
+  return { ok: true };
+}
+`,
+  'test/send-task.test.ts': `import { describe, expect, it } from 'vitest';
+import { validateTransition } from '../src/routing/send-task';
+
+describe('validateTransition', () => {
+  const edges = [
+    { from: 'plan', allowedTargets: ['execute'] },
+    { from: 'execute', allowedTargets: ['review'], requireEvidence: true },
+    { from: 'review', allowedTargets: ['plan', 'ship'], maxRetries: 2 },
+  ];
+
+  it('accepts an allowed handoff within retry budget', () => {
+    expect(validateTransition(edges, { fromStation: 'review', toStation: 'plan', attempt: 1, summary: 'Fix edge case' })).toEqual({ ok: true });
+  });
+
+  it('rejects execute -> review when evidence paths are omitted', () => {
+    const result = validateTransition(edges, { fromStation: 'execute', toStation: 'review', attempt: 1, summary: 'Ready' });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('Evidence paths required');
+  });
+
+  it('rejects transitions missing from the Line graph', () => {
+    expect(validateTransition(edges, { fromStation: 'plan', toStation: 'ship', attempt: 1, summary: 'Skip QA' }).ok).toBe(false);
+  });
+});
+`,
 };

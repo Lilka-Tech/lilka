@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { demoRepoFiles, demoRepoName } from './repo-files.mjs';
+import { demoRepoFiles, demoRepoName, demoUnstagedFiles } from './repo-files.mjs';
 
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
@@ -21,8 +21,22 @@ export function ensureDemoRepository(root) {
     writeFileSync(target, content);
   }
   git(repo, ['init', '-q', '-b', 'main']);
-  git(repo, ['-c', 'user.name=Ada Northwind', '-c', 'user.email=ada@northwind.example', 'add', '-A']);
-  git(repo, ['-c', 'user.name=Ada Northwind', '-c', 'user.email=ada@northwind.example', 'commit', '-q', '-m', 'feat(invoices): round totals once, half-even']);
+  git(repo, ['-c', 'user.name=Harness Maintainer', '-c', 'user.email=dev@harness-engineer.example', 'add', '-A']);
+  git(repo, [
+    '-c',
+    'user.name=Harness Maintainer',
+    '-c',
+    'user.email=dev@harness-engineer.example',
+    'commit',
+    '-q',
+    '-m',
+    'feat(routing): validate send_task transitions and hook scopes',
+  ]);
+  for (const [relativePath, content] of Object.entries(demoUnstagedFiles)) {
+    const target = join(repo, relativePath);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
   return repo;
 }
 
@@ -32,16 +46,15 @@ const languageRule = 'Always answer in English, regardless of any personal or wo
 const agentBlueprints = [
   {
     key: 'collector',
-    name: 'Collector',
-    description: 'Gathers the files, tests and git history relevant to a task before anyone plans anything.',
-    systemPrompt: `You are the Collector for the Northwind Billing repository.
+    name: 'Explorer',
+    description: 'Gathers files, hook definitions, and git history relevant to a task before planning.',
+    systemPrompt: `You are the Explorer for the harness-engineer repository.
 
-Your only job is evidence. Given a task, find the files, tests, docs and recent commits that matter, read them, and report what you found with exact paths and line references.
+Your only job is evidence. Find the files, hooks, tests, and recent commits that matter, read them, and report exact paths and line references.
 
 Rules:
 - Never propose changes. Never edit files.
-- Quote the code you rely on. If two places disagree, say so explicitly.
-- Finish with a short list titled "Evidence" that the Planner can act on.`,
+- Quote the code you rely on and finish with a short "Evidence" list.`,
     tools: ['file_read', 'file_read_range', 'file_search', 'file_find', 'file_list', 'git_log', 'git_diff'],
     skills: [],
     mcps: ['GitHub'],
@@ -49,21 +62,19 @@ Rules:
   {
     key: 'planner',
     name: 'Planner',
-    description: 'Turns collected evidence into a numbered plan with acceptance criteria.',
-    systemPrompt: `You are the Planner. You receive evidence from the Collector and produce a numbered implementation plan.
+    description: 'Turns collected evidence into a numbered plan with explicit acceptance criteria.',
+    systemPrompt: `You are the Planner. Receive evidence from Explorer and produce a numbered implementation plan.
 
-Each step names the file to change, what changes, and how we will know it worked. Keep the plan under ten steps. Flag anything that touches money rounding for mandatory review.`,
+Name each file to change, what changes, and how it will be verified.`,
     tools: ['file_read'],
-    skills: ['api-review-checklist'],
+    skills: ['harness-review-checklist'],
     mcps: [],
   },
   {
     key: 'executor',
-    name: 'Executor',
-    description: 'Implements the plan step by step, running the test suite after each change.',
-    systemPrompt: `You are the Executor. Follow the Planner's steps in order.
-
-After every file change run the tests. If a step cannot be completed as written, stop and explain why instead of improvising.`,
+    name: 'Builder',
+    description: 'Implements the plan step by step and runs tests after each change.',
+    systemPrompt: `You are the Builder. Follow the Planner steps in order and run tests after every file change.`,
     tools: ['file_read', 'file_write', 'file_replace_text', 'file_create', 'run_shell'],
     skills: ['typescript-testing'],
     mcps: [],
@@ -71,21 +82,17 @@ After every file change run the tests. If a step cannot be completed as written,
   {
     key: 'reviewer',
     name: 'Reviewer',
-    description: 'Reviews the diff against the plan. Approves, or sends it back with specific findings.',
-    systemPrompt: `You are the Reviewer. Compare the diff with the plan and the evidence.
-
-Approve only when every acceptance criterion is met and rounding rules in docs/rounding.md are respected. Otherwise return a list of findings with file and line.`,
+    description: 'Reviews the diff against the plan. Approves or sends it back via send_task with findings.',
+    systemPrompt: `You are the Reviewer. Compare the diff with the plan and evidence. Return specific findings or approve.`,
     tools: ['file_read', 'git_diff', 'file_search'],
-    skills: ['api-review-checklist'],
+    skills: ['harness-review-checklist'],
     mcps: ['GitHub'],
   },
   {
     key: 'commit',
-    name: 'Commit Agent',
-    description: 'Writes a Conventional Commit for a reviewed diff. Can stage and commit. Cannot delete or push.',
-    systemPrompt: `You are the Commit Agent. Read the staged diff and write one Conventional Commit message that explains the why.
-
-You may stage and commit. You may not delete files, reset history or push.`,
+    name: 'Release Gate',
+    description: 'Prepares a Conventional Commit for an approved diff. Cannot delete or force-push.',
+    systemPrompt: `You are the Release Gate. Write one Conventional Commit message explaining why.`,
     tools: ['git_status', 'git_diff', 'git_add', 'git_commit', 'git_log'],
     skills: ['conventional-commits'],
     mcps: [],
@@ -103,42 +110,36 @@ description: Write Conventional Commits that explain the why, not the what.
 
 # Conventional Commits
 
-Format: \`type(scope): summary\` — imperative, lowercase, under 72 characters.
-
-Types: feat, fix, refactor, test, docs, chore.
-
-The body explains the motivation and any trade-off. Never list the files changed; the diff already does.
+Format: \`type(scope): summary\` in lowercase, imperative, under 72 characters.
 `,
   },
   {
     name: 'typescript-testing',
-    description: 'Vitest conventions for this repository: one behaviour per test, money compared as strings.',
+    description: 'Unit test conventions for harness-engineer routing and hook validation.',
     content: `---
 name: typescript-testing
-description: Vitest conventions for this repository.
+description: Unit test conventions for harness-engineer.
 ---
 
 # TypeScript testing
 
-- One behaviour per \`it\`. Name it as a sentence.
-- Compare money with \`toFixed(2)\` strings, never floats.
+- Test allowed transitions, retry budgets, and denied ACL paths explicitly.
 - Run \`bun run test\` after every change.
 `,
   },
   {
-    name: 'api-review-checklist',
-    description: 'Review checklist for billing changes: rounding, currency, idempotency, audit trail.',
+    name: 'harness-review-checklist',
+    description: 'Review checklist for send_task transitions, ACL policies, and scoped hooks.',
     content: `---
-name: api-review-checklist
-description: Review checklist for billing changes.
+name: harness-review-checklist
+description: Review checklist for harness-engineer changes.
 ---
 
-# Billing review checklist
+# Harness review checklist
 
-1. Money uses Decimal end to end. No floats.
-2. Rounding happens once, at the total, half-even.
-3. Every mutation is idempotent by invoice id.
-4. Changes to tax rates reference the regulation.
+1. Every transition validates allowedNextStepIds and retry limits.
+2. Tool permissions follow least privilege per station.
+3. Hook precedence respects Subproject > Project > User.
 `,
   },
 ];
@@ -149,7 +150,7 @@ const mcpBlueprints = [
     name: 'Postgres (read-only)',
     transport: 'stdio',
     command: 'npx',
-    args: ['-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost/northwind'],
+    args: ['-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost/harness_engineer'],
   },
 ];
 
@@ -241,10 +242,20 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   const repo = ensureDemoRepository(root);
   log(`repository: ${repo}`);
 
+  try {
+    const themes = await trpc.query('appearanceThemeRouter.queryAppearanceThemes');
+    const darkTheme = themes.find((theme) => theme.name === 'Lilka Dark');
+    if (darkTheme) {
+      await trpc.mutate('appearanceThemeRouter.activateAppearanceTheme', { id: darkTheme.id });
+      log(`theme: ${darkTheme.name} (${darkTheme.id})`);
+    }
+  } catch (error) {
+    log(`theme activation skipped: ${error.message}`);
+  }
+
   const project = await trpc.mutate('projectRouter.createProject', {
-    name: 'Northwind Billing',
-    emoji: '🧾',
-    description: 'Invoices, tax and payment reconciliation for Northwind Traders.',
+    name: 'harness-engineer',
+    description: 'Explicit agent harness, tool ACLs, and Line routing runtime.',
     localFolderPath: repo,
   });
   log(`project: ${project.id}`);
@@ -309,8 +320,8 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   log(`agents: ${Object.keys(agents).length}`);
 
   const agency = await trpc.mutate('lineRouter.createLine', {
-    name: 'Dev Task Agency',
-    description: 'Collect evidence, plan, implement, review, ship. Review can send work back to Execute.',
+    name: 'Feature Delivery Line',
+    description: 'Explore evidence, plan, build, review, ship. Review routes back to Plan via send_task.',
     projectId: project.id,
   });
   await trpc.mutate('projectRouter.linkAgency', { projectId: project.id, agencyId: agency.id }).catch(() => undefined);
@@ -318,21 +329,21 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   const stepDefinitions = [
     {
       key: 'collect',
-      name: 'Collect evidence',
-      description: 'Read the files, tests and history the task touches. Output: evidence list with paths.',
+      name: 'Evidence',
+      description: 'Read source files, hooks, and git history. Output: evidence list with exact paths.',
       agent: 'collector',
     },
-    { key: 'plan', name: 'Plan', description: 'Numbered steps with acceptance criteria. Money rounding changes are flagged for review.', agent: 'planner' },
-    { key: 'execute', name: 'Execute', description: 'Apply the plan one step at a time. Run the test suite after each change.', agent: 'executor' },
+    { key: 'plan', name: 'Plan', description: 'Numbered steps with acceptance criteria and ACL scope.', agent: 'planner' },
+    { key: 'execute', name: 'Build', description: 'Apply the plan step by step. Run tests after each change.', agent: 'executor' },
     {
       key: 'review',
       name: 'Review',
-      description: 'Diff versus plan. Approve, or send back to Execute with findings.',
+      description: 'Diff versus plan. Approve, or return via send_task with findings.',
       agent: 'reviewer',
       stepKind: 'quality_gate',
       maxRetries: 3,
     },
-    { key: 'ship', name: 'Commit', description: 'Conventional Commit for the approved diff. No push, no deletes.', agent: 'commit' },
+    { key: 'ship', name: 'Commit', description: 'Conventional Commit for approved diff. No push, no deletes.', agent: 'commit' },
   ];
   const steps = {};
   for (const definition of stepDefinitions) {
@@ -360,7 +371,30 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
     await trpc.mutate('stationRouter.updateStation', { id: steps[from].id, allowedNextStepIds: targets.map((key) => steps[key].id) });
   }
   await trpc.mutate('lineRouter.updateLine', { id: agency.id, entryStepId: steps.collect.id });
-  log(`agency: ${agency.id} (${Object.keys(steps).length} steps)`);
+  log(`line: ${agency.id} (${Object.keys(steps).length} stations)`);
+
+  // Seed two non-running Line tasks so Workspace > Lines shows populated runs/tasks.
+  for (const taskSeed of [
+    {
+      title: 'Enforce requireEvidence on execute -> review',
+      input: 'Add requireEvidence check to validateTransition and unit tests in test/send-task.test.ts.',
+    },
+    {
+      title: 'Audit hook scope precedence resolver',
+      input: 'Verify Subproject > Project > User precedence in src/hooks/evaluate-hooks.ts.',
+    },
+  ]) {
+    await trpc
+      .mutate('taskRouter.createTask', {
+        type: 'agency',
+        title: taskSeed.title,
+        input: taskSeed.input,
+        agencyId: agency.id,
+        projectId: project.id,
+        autoStart: false,
+      })
+      .catch((error) => log(`task skipped (${taskSeed.title}): ${error.message}`));
+  }
 
   const ids = {
     projectId: project.id,
