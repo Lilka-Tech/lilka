@@ -76,7 +76,7 @@ export function ContextNav({
         aria-label={item.label}
         title={item.label}
       >
-        <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+        <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent-ink)' : 'var(--lk-fg-3)' }} />
         {explorer ? (
           <span className={styles.explorerLabel} data-label>
             {item.label}

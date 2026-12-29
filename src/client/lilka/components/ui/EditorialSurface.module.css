@@ -169,7 +169,7 @@
 }
 
 .metricValueAccent {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .metricValueOk {
