@@ -50,7 +50,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   color: var(--lk-fg);
@@ -68,7 +68,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   color: var(--lk-fg-2);
@@ -125,7 +125,7 @@
   gap: 4px;
   min-width: 0;
   padding: 5px 6px;
-  border-radius: 7px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--lk-fg-2);
@@ -140,8 +140,9 @@
 }
 
 .terminalRow[data-active="true"] {
-  background: color-mix(in oklab, var(--lk-accent-soft) 55%, var(--lk-bg-2));
-  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  background: var(--lk-panel-solid);
+  border-color: var(--lk-border);
+  box-shadow: inset 2px 0 0 var(--lk-accent-ink);
   color: var(--lk-fg);
 }
 
@@ -194,11 +195,13 @@
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   font-weight: 600;
-  background: color-mix(in oklab, var(--lk-accent-soft) 80%, transparent);
-  color: var(--lk-accent);
+  background: var(--lk-bg);
+  color: var(--lk-accent-ink);
   flex-shrink: 0;
 }
 
@@ -206,7 +209,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--lk-accent);
+  background: var(--lk-accent-ink);
   flex-shrink: 0;
 }
 
@@ -244,8 +247,8 @@
   gap: 6px;
   min-width: 0;
   padding: 4px 6px;
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--lk-bg-2) 70%, transparent);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-2);
   font-size: 11px;
   color: var(--lk-fg-2);
 }
@@ -334,7 +337,7 @@
 }
 
 .rowTerminalIconSelected {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .pinnedIcon {
@@ -342,7 +345,7 @@
 }
 
 .pinnedIconSelected {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .tabTerminalIcon {
@@ -353,7 +356,7 @@
 }
 
 .tabTerminalIconSelected {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .tabLabel {

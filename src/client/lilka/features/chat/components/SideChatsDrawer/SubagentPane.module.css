@@ -40,7 +40,7 @@
 
 .takeoverIcon {
   flex-shrink: 0;
-  color: var(--lk-info);
+  color: var(--lk-accent-ink);
 }
 
 .takeoverText {

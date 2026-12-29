@@ -18,8 +18,9 @@
 
 .tab {
   appearance: none;
-  border: 1px solid transparent;
-  border-radius: var(--lk-r-md);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   padding: 8px 14px;
   font-size: 12px;
   font-weight: 600;
@@ -27,21 +28,20 @@
   background: transparent;
   cursor: pointer;
   transition:
-    background 0.12s ease,
     color 0.12s ease,
     border-color 0.12s ease;
 }
 
 .tab:hover {
-  background: var(--lk-bg-2);
-  color: var(--lk-fg-2);
+  background: transparent;
+  color: var(--lk-fg);
 }
 
 .tabActive {
-  color: var(--lk-fg);
-  background: var(--lk-bg-2);
-  border-color: var(--lk-border);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--lk-accent) 35%, transparent);
+  color: var(--lk-accent-ink);
+  background: transparent;
+  border-color: var(--lk-accent-ink);
+  box-shadow: none;
 }
 
 .split {
@@ -90,9 +90,9 @@
   width: 100%;
   text-align: left;
   border: 0;
-  border-radius: var(--lk-r-md);
-  padding: 9px 10px;
-  margin: 2px 0;
+  border-radius: var(--lk-r-sm);
+  padding: 8px 10px;
+  margin: 1px 0;
   font-size: 12px;
   font-weight: 500;
   color: var(--lk-fg-2);
@@ -106,9 +106,9 @@
 }
 
 .navItemActive {
-  background: color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2));
-  color: var(--lk-fg);
-  box-shadow: inset 2px 0 0 var(--lk-accent);
+  background: var(--lk-panel-solid);
+  color: var(--lk-accent-ink);
+  box-shadow: inset 2px 0 0 var(--lk-accent-ink);
 }
 
 .navItemDot {
@@ -120,7 +120,7 @@
 }
 
 .navItemActive .navItemDot {
-  background: var(--lk-accent);
+  background: var(--lk-accent-ink);
 }
 
 .detail {
@@ -191,8 +191,8 @@
 }
 
 .agentRuntimeRow.navItemActive {
-  background: color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2));
-  box-shadow: inset 2px 0 0 var(--lk-accent);
+  background: var(--lk-panel-solid);
+  box-shadow: inset 2px 0 0 var(--lk-accent-ink);
 }
 
 .agentRuntimeRowMain {
@@ -210,11 +210,12 @@
 }
 
 .runtimeChipMuted {
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--lk-bg-2);
+  padding: 2px 7px;
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg);
   color: var(--lk-fg-3);
   border: 1px solid var(--lk-border);
   white-space: nowrap;
@@ -225,7 +226,7 @@
   display: grid;
   gap: 8px;
   padding: 12px;
-  border-radius: var(--lk-r-md);
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
 }
@@ -377,32 +378,33 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
   font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--lk-accent) 14%, var(--lk-bg-2));
-  color: var(--lk-accent);
-  border: 1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border));
+  padding: 3px 8px;
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg);
+  color: var(--lk-accent-ink);
+  border: 1px solid var(--lk-border);
 }
 
 .hookShell {
   border: 1px solid var(--lk-border);
-  border-radius: 12px;
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel);
   overflow: hidden;
 }
 
 .hookShellHeader {
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--lk-border);
-  background: linear-gradient(180deg, color-mix(in oklab, var(--lk-bg-2) 88%, transparent), var(--lk-panel));
+  background: var(--lk-bg);
 }
 
 .hookShellBody {
-  padding: 16px;
+  padding: 14px 16px;
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .hookEventList {
@@ -414,8 +416,8 @@
 .hookEventButton {
   text-align: left;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
-  padding: 10px 12px;
+  border-radius: var(--lk-r-sm);
+  padding: 9px 12px;
   background: var(--lk-bg-2);
   cursor: pointer;
   display: grid;
@@ -423,8 +425,8 @@
 }
 
 .hookEventButtonActive {
-  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-bg-2));
+  border-color: var(--lk-accent-ink);
+  background: var(--lk-panel-solid);
 }
 
 .hookEventTitle {

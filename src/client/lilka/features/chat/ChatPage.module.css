@@ -146,9 +146,9 @@
   align-items: center;
   gap: 7px;
   padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--lk-border) 80%, transparent);
-  background: color-mix(in oklab, var(--lk-bg-2) 70%, transparent);
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
   color: var(--lk-fg-2);
   font-size: 12px;
   font-weight: 500;
@@ -186,8 +186,8 @@
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in oklab, var(--lk-border) 80%, transparent);
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
   background: transparent;
   color: var(--lk-fg-3);
   font: inherit;
@@ -203,10 +203,10 @@
 .emptyThreadShortcut:hover {
   color: var(--lk-fg);
   border-color: var(--lk-border-strong, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-bg-2) 85%, transparent);
+  background: var(--lk-bg-2);
 }
 
 .emptyThreadShortcut:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: 1px;
 }

@@ -87,7 +87,7 @@
   gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--lk-border);
-  background: color-mix(in oklab, var(--lk-bg-2) 70%, transparent);
+  background: var(--lk-bg-2);
   font-size: 11px;
   color: var(--lk-fg-2);
 }
@@ -103,11 +103,11 @@
 .settledBackButton {
   border: 0;
   background: transparent;
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
   font-size: 11px;
   font-weight: 500;
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--lk-r-sm);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -117,7 +117,7 @@
 }
 
 .settledBackButton:focus-visible {
-  outline: 2px solid var(--lk-accent);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: 1px;
 }
 
@@ -130,7 +130,7 @@
   min-height: 30px;
   padding: 0 7px;
   border: 1px solid var(--lk-border);
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   background: var(--lk-bg-2);
   color: var(--lk-fg-3);
   font-size: 11px;
@@ -149,13 +149,13 @@
 }
 
 .settledToggle[data-active="true"] {
-  color: var(--lk-accent);
-  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
-  background: var(--lk-accent-soft);
+  color: var(--lk-accent-ink);
+  border-color: var(--lk-accent-ink);
+  background: var(--lk-panel-solid);
 }
 
 .settledToggle:focus-visible {
-  outline: 2px solid var(--lk-accent);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: 1px;
 }
 
@@ -216,7 +216,9 @@
   overflow-y: auto;
   box-sizing: border-box;
   z-index: var(--lk-z-dropdown);
-  box-shadow: var(--lk-sh-3);
+  border: 1px solid var(--lk-border-strong);
+  border-radius: var(--lk-r-sm);
+  box-shadow: none;
   display: grid;
   gap: 10px;
 }

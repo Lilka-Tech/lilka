@@ -55,7 +55,7 @@
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel-solid);
   min-inline-size: 0;
   flex-shrink: 0;
@@ -114,8 +114,8 @@
 
 .railStepSelected {
   border-style: solid;
-  border-color: var(--lk-fg);
-  background: color-mix(in oklab, var(--lk-fg) 10%, var(--lk-bg-solid));
+  border-color: var(--lk-accent-ink);
+  background: var(--lk-bg-2);
   color: var(--lk-fg);
 }
 
@@ -140,7 +140,7 @@
 }
 
 .railStepSelected .railIndex {
-  color: var(--lk-fg);
+  color: var(--lk-accent-ink);
 }
 
 .railName {
@@ -150,7 +150,7 @@
 .railArrow {
   font-family: var(--lk-ff-mono);
   font-size: 11px;
-  color: var(--lk-fg-2);
+  color: var(--lk-accent-ink);
   padding-inline: 2px;
 }
 
@@ -252,7 +252,7 @@
 .listPane {
   min-inline-size: 0;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel-solid);
   overflow: hidden;
 }
@@ -294,7 +294,7 @@
   inset-block: 0;
   inset-inline-start: 0;
   inline-size: 2px;
-  background: var(--lk-fg);
+  background: var(--lk-accent-ink);
 }
 
 .compactRowInvalid::before {
@@ -411,7 +411,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel-solid);
   min-inline-size: 0;
   overflow: hidden;
@@ -425,7 +425,7 @@
   flex-wrap: wrap;
   padding: 10px 14px;
   border-block-end: 1px solid var(--lk-border);
-  background: color-mix(in oklab, var(--lk-bg-solid) 45%, var(--lk-panel-solid));
+  background: var(--lk-bg);
 }
 
 .inspectorTitleGroup {
@@ -437,7 +437,8 @@
 }
 
 .inspectorHeading {
-  font-size: 13px;
+  font-family: var(--lk-ff-display);
+  font-size: 16px;
   font-weight: 600;
   color: var(--lk-fg);
 }
@@ -680,9 +681,9 @@
 
 .targetChipForwardActive {
   border-style: solid;
-  border-color: var(--lk-fg);
-  background: color-mix(in oklab, var(--lk-fg) 10%, var(--lk-bg-solid));
-  color: var(--lk-fg);
+  border-color: var(--lk-accent-ink);
+  background: var(--lk-bg-2);
+  color: var(--lk-accent-ink);
 }
 
 .targetChipReturnActive {

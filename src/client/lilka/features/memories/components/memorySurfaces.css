@@ -38,7 +38,7 @@
 }
 
 .memory-inject-toggle input[type="checkbox"]:checked {
-  background: radial-gradient(circle at 26px 50%, var(--lk-bg) 0 7px, transparent 7.5px), var(--lk-accent);
+  background: radial-gradient(circle at 26px 50%, var(--lk-on-accent) 0 7px, transparent 7.5px), var(--lk-accent);
   border-color: var(--lk-accent);
 }
 
@@ -48,17 +48,17 @@
 }
 
 .memory-inject-toggle input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--lk-accent);
+  outline: 2px solid var(--lk-accent-ink);
   outline-offset: 2px;
 }
 
 .memory-surface {
   min-width: 0;
-  padding: 16px 18px;
+  padding: 14px 16px;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-lg);
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel);
-  box-shadow: var(--lk-sh-1);
+  box-shadow: none;
   font-size: 12px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -74,9 +74,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   border: 0;
-  border-radius: var(--lk-r-lg);
+  border-radius: var(--lk-r-sm);
   background: transparent;
   color: var(--lk-fg);
   cursor: pointer;
@@ -190,9 +190,10 @@
 }
 
 .memory-tree-row[aria-pressed="true"] {
-  background: var(--lk-accent-soft);
+  background: var(--lk-panel-solid);
   border-color: var(--lk-border);
-  color: var(--lk-accent);
+  box-shadow: inset 2px 0 0 var(--lk-accent-ink);
+  color: var(--lk-accent-ink);
   font-weight: 600;
 }
 

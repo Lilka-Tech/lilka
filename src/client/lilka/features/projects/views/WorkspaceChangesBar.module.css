@@ -6,8 +6,8 @@
   overflow-y: auto;
   background: var(--lk-panel-solid);
   border: 1px solid var(--lk-border-strong);
-  border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  border-radius: var(--lk-r-sm);
+  box-shadow: none;
   padding: 4px 0;
   z-index: var(--lk-z-dropdown, 1000);
 }
@@ -33,7 +33,7 @@
 }
 
 .menuItemActive {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
   font-weight: 650;
 }
 
@@ -143,7 +143,7 @@
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   background: transparent;
   color: var(--lk-fg-2);
   font-family: var(--lk-ff);
