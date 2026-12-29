@@ -136,6 +136,9 @@ export function formatProjectScope(project: ProjectListItemResponse, catalogSubp
 
 export function formatProjectActivityLine(lastActivityIso: string | null | undefined, linesCount: number, tasksCount: number, nowMs = Date.now()): string {
   const lastActivity = formatRelativeLastActivity(lastActivityIso, nowMs);
+  if (linesCount === 0 && tasksCount === 0) {
+    return `${lastActivity} · ${uiText('projects.hub.activity.harnessReady')}`;
+  }
   const linesLabel = uiText('projects.hub.activity.lines', { count: linesCount });
   const tasksLabel = uiText('projects.hub.activity.tasks', { count: tasksCount });
   return `${lastActivity} · ${linesLabel} · ${tasksLabel}`;

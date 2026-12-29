@@ -15,7 +15,7 @@
 }
 
 .dialogTitleIcon {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
   flex-shrink: 0;
 }
 

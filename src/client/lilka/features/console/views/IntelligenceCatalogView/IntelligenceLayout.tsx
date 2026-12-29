@@ -15,6 +15,7 @@ import { type ConsoleToolOrigin, useConsoleIntelligenceInventory } from '@/clien
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogEntityType, type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
+import styles from './IntelligenceLayout.module.css';
 
 export type IntelligenceCatalogSection = 'overview' | 'agents' | 'lines' | 'commands' | 'skills';
 type TypeFilter = CatalogEntityType | 'all';
@@ -356,6 +357,33 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
         icon={meta.icon}
       >
         {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? <div role="status">{uiText('components.loading.9e0a40')}</div> : null}
+        {section === 'overview' ? (
+          <fieldset className={styles.kpiBar} aria-label={uiText('console.nav.overview')}>
+            {(
+              [
+                ['agent', uiText('components.agents.9930c6')],
+                ['agency', uiText('console.nav.lines')],
+                ['command', uiText('components.commands.0c3e00')],
+                ['skill', 'Skills'],
+                ['custom-tool', uiText('console.tools.1edaef')],
+              ] as Array<[CatalogEntityType, string]>
+            ).map(([filterId, label]) => {
+              const isActive = typeFilter === filterId;
+              return (
+                <button
+                  key={filterId}
+                  type="button"
+                  className={`${styles.kpiCell}${isActive ? ` ${styles.kpiCellActive}` : ''}`}
+                  aria-pressed={isActive}
+                  onClick={() => setTypeFilter(isActive ? 'all' : filterId)}
+                >
+                  <span className={styles.kpiValue}>{typeCounts[filterId]}</span>
+                  <span className={styles.kpiLabel}>{label}</span>
+                </button>
+              );
+            })}
+          </fieldset>
+        ) : null}
         <ConsoleCatalogGrid
           sections={scopeSections}
           isLoading={projectsQuery.isLoading || (isLoading && catalogItems.length === 0)}
@@ -373,7 +401,7 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
           ariaLabel={meta.title}
           toolbar={
             section === 'overview' ? (
-              <Inline gap={8} wrap align="stretch">
+              <Inline gap={6} wrap align="center">
                 {TYPE_FILTERS.map((filter) => (
                   <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
                     {filter.label} · {typeCounts[filter.id]}

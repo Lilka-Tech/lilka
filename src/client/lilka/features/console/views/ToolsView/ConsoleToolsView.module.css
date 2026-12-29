@@ -16,9 +16,9 @@
 }
 
 .originBadgeSkill {
-  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  border-color: var(--lk-accent-ink);
   background: var(--lk-accent-soft);
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .originBadgeSubtle {

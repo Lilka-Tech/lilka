@@ -148,9 +148,12 @@ export function ConsoleHooksView() {
   const { hooks, projects, isLoadingHooks, hasHooksError } = useConsoleIntelligenceInventory();
   const [search, setSearch] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('all');
+  const [triggerFilter, setTriggerFilter] = useState<'all' | ConsoleHookTrigger>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const navigate = useNavigate();
 
-  const filteredHooks = useMemo(() => {
+  const baseFilteredHooks = useMemo(() => {
     const term = search.trim().toLowerCase();
     return hooks.filter((hook) => {
       if (scopeFilter === 'user' && hook.scope !== 'user') return false;
@@ -163,19 +166,28 @@ export function ConsoleHooksView() {
     });
   }, [hooks, scopeFilter, search]);
 
+  const filteredHooks = useMemo(
+    () => (triggerFilter === 'all' ? baseFilteredHooks : baseFilteredHooks.filter((hook) => hook.trigger === triggerFilter)),
+    [baseFilteredHooks, triggerFilter],
+  );
+
   const groupedByTrigger = useMemo(
     () =>
-      CONSOLE_HOOK_TRIGGERS.map((trigger) => ({
+      CONSOLE_HOOK_TRIGGERS.filter((trigger) => triggerFilter === 'all' || triggerFilter === trigger).map((trigger) => ({
         trigger,
         items: filteredHooks.filter((hook) => hook.trigger === trigger),
       })),
-    [filteredHooks],
+    [filteredHooks, triggerFilter],
   );
 
-  const selectedHook = useMemo(() => (selectedId ? (hooks.find((hook) => hook.id === selectedId) ?? null) : null), [hooks, selectedId]);
+  const detailHook = useMemo(() => (detailId ? (hooks.find((hook) => hook.id === detailId) ?? null) : null), [hooks, detailId]);
+  const inspectorHook = useMemo(
+    () => (selectedId ? (filteredHooks.find((hook) => hook.id === selectedId) ?? filteredHooks[0] ?? null) : (filteredHooks[0] ?? null)),
+    [filteredHooks, selectedId],
+  );
 
-  if (selectedHook) {
-    return <HookDetailView hook={selectedHook} onBack={() => setSelectedId(null)} />;
+  if (detailHook) {
+    return <HookDetailView hook={detailHook} onBack={() => setDetailId(null)} />;
   }
 
   return (
@@ -186,34 +198,66 @@ export function ConsoleHooksView() {
       icon="Zap"
     >
       <div className={styles.root}>
-        <div className={styles.toolbar}>
-          <div className={styles.searchBox}>
-            <Icon name="Search" size="sm" className={styles.searchIcon} />
-            <input
-              type="search"
-              aria-label={uiText('console.hooks.searchPlaceholder')}
-              placeholder={uiText('console.hooks.searchPlaceholder')}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={styles.searchInput}
-            />
+        <div className={styles.toolbarStack}>
+          <div className={styles.toolbar}>
+            <div className={styles.searchBox}>
+              <Icon name="Search" size="sm" className={styles.searchIcon} />
+              <input
+                type="search"
+                aria-label={uiText('console.hooks.searchPlaceholder')}
+                placeholder={uiText('console.hooks.searchPlaceholder')}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className={styles.searchInput}
+              />
+            </div>
+
+            <select
+              aria-label={uiText('console.hooks.scopeFilterLabel')}
+              value={scopeFilter}
+              onChange={(event) => setScopeFilter(event.target.value)}
+              className={styles.scopeSelect}
+            >
+              <option value="all">{uiText('console.hooks.allScopes')}</option>
+              <option value="user">{uiText('console.scope.section.global')}</option>
+              <option value="project-specific">{uiText('console.scope.section.projectSpecific')}</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <select
-            aria-label={uiText('console.hooks.scopeFilterLabel')}
-            value={scopeFilter}
-            onChange={(event) => setScopeFilter(event.target.value)}
-            className={styles.scopeSelect}
-          >
-            <option value="all">{uiText('console.hooks.allScopes')}</option>
-            <option value="user">{uiText('console.scope.section.global')}</option>
-            <option value="project-specific">{uiText('console.scope.section.projectSpecific')}</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
+          <div className={styles.triggerTabs} role="tablist" aria-label={uiText('console.nav.hooks')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={triggerFilter === 'all'}
+              className={triggerFilter === 'all' ? `${styles.triggerTab} ${styles.triggerTabActive}` : styles.triggerTab}
+              onClick={() => setTriggerFilter('all')}
+            >
+              <span>All</span>
+              <span className={styles.triggerTabCount}>{baseFilteredHooks.length}</span>
+            </button>
+            {CONSOLE_HOOK_TRIGGERS.map((trigger) => {
+              const count = baseFilteredHooks.filter((hook) => hook.trigger === trigger).length;
+              const active = triggerFilter === trigger;
+              return (
+                <button
+                  key={trigger}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={active ? `${styles.triggerTab} ${styles.triggerTabActive}` : styles.triggerTab}
+                  onClick={() => setTriggerFilter(trigger)}
+                >
+                  <span>{trigger}</span>
+                  <span className={styles.triggerTabCount}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {hasHooksError ? (
@@ -229,51 +273,101 @@ export function ConsoleHooksView() {
         ) : filteredHooks.length === 0 && !isLoadingHooks ? (
           <EmptyState icon="Zap" title={uiText('console.hooks.emptyTitle')} description={uiText('console.hooks.emptyDescription')} density="panel" />
         ) : (
-          groupedByTrigger.map(({ trigger, items }) => (
-            <section key={trigger} className={styles.triggerSection} data-hook-trigger={trigger}>
-              <header className={styles.triggerHeader}>
-                <div className={styles.triggerHeadingGroup}>
-                  <h2 className={styles.triggerTitle}>{trigger}</h2>
-                  <span className={styles.triggerDesc}>{triggerDescription(trigger)}</span>
+          <div className={styles.splitLayout}>
+            <div className={styles.tablesColumn}>
+              {groupedByTrigger.map(({ trigger, items }) => (
+                <section key={trigger} className={styles.triggerSection} data-hook-trigger={trigger}>
+                  <header className={styles.triggerHeader}>
+                    <div className={styles.triggerHeadingGroup}>
+                      <h2 className={styles.triggerTitle}>{trigger}</h2>
+                      <span className={styles.triggerDesc}>{triggerDescription(trigger)}</span>
+                    </div>
+                    <span className={styles.triggerCount}>{items.length}</span>
+                  </header>
+
+                  {items.length === 0 ? (
+                    <div className={styles.emptyTrigger}>{uiText('console.hooks.emptyEvent')}</div>
+                  ) : (
+                    <ul className={styles.hookList}>
+                      {items.map((hook) => {
+                        const statusStyle = statusClasses(hook.status);
+                        const isSelected = inspectorHook?.id === hook.id;
+                        return (
+                          <li key={hook.id} className={styles.hookListItem}>
+                            <button
+                              type="button"
+                              className={isSelected ? `${styles.hookRow} ${styles.hookRowSelected}` : styles.hookRow}
+                              onClick={() => setSelectedId(hook.id)}
+                              onDoubleClick={() => setDetailId(hook.id)}
+                            >
+                              <span className={styles.hookIdentity}>
+                                <span className={styles.hookNameRow}>
+                                  <span className={styles.hookName}>{hook.name}</span>
+                                  <span className={styles.hookSourceTag}>({sourceKindLabel(hook.sourceKind, hook.packName)})</span>
+                                </span>
+                                <span className={styles.hookDesc}>{hook.description ?? hook.relativePath}</span>
+                              </span>
+
+                              <span className={styles.eventPill}>{hook.runtimeEvent}</span>
+
+                              <span className={hook.scope === 'subproject' ? `${styles.scopePill} ${styles.scopePillSubproject}` : styles.scopePill}>
+                                {scopeDisplayLabel(hook)}
+                              </span>
+
+                              <span className={`${styles.statusCell} ${statusStyle.text}`}>
+                                <span className={`${styles.statusDot} ${statusStyle.dot}`} aria-hidden="true" />
+                                {statusLabel(hook.status)}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </div>
+
+            {inspectorHook ? (
+              <aside className={styles.inspectorDrawer} aria-label={inspectorHook.name}>
+                <div className={styles.inspectorHeader}>
+                  <span className={styles.inspectorEyebrow}>Inspector</span>
+                  <span className={`${styles.statusCell} ${statusClasses(inspectorHook.status).text}`}>
+                    <span className={`${styles.statusDot} ${statusClasses(inspectorHook.status).dot}`} aria-hidden="true" />
+                    {statusLabel(inspectorHook.status)}
+                  </span>
                 </div>
-                <span className={styles.triggerCount}>{items.length}</span>
-              </header>
-
-              {items.length === 0 ? (
-                <div className={styles.emptyTrigger}>{uiText('console.hooks.emptyEvent')}</div>
-              ) : (
-                <ul className={styles.hookList}>
-                  {items.map((hook) => {
-                    const statusStyle = statusClasses(hook.status);
-                    return (
-                      <li key={hook.id} className={styles.hookListItem}>
-                        <button type="button" className={styles.hookRow} onClick={() => setSelectedId(hook.id)}>
-                          <span className={styles.hookIdentity}>
-                            <span className={styles.hookNameRow}>
-                              <span className={styles.hookName}>{hook.name}</span>
-                              <span className={styles.hookSourceTag}>{sourceKindLabel(hook.sourceKind, hook.packName)}</span>
-                            </span>
-                            <span className={styles.hookDesc}>{hook.description ?? hook.relativePath}</span>
-                          </span>
-
-                          <span className={styles.eventPill}>{hook.runtimeEvent}</span>
-
-                          <span className={hook.scope === 'subproject' ? `${styles.scopePill} ${styles.scopePillSubproject}` : styles.scopePill}>
-                            {scopeDisplayLabel(hook)}
-                          </span>
-
-                          <span className={`${styles.statusCell} ${statusStyle.text}`}>
-                            <span className={`${styles.statusDot} ${statusStyle.dot}`} aria-hidden="true" />
-                            {statusLabel(hook.status)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          ))
+                <h3 className={styles.inspectorTitle}>{inspectorHook.name}</h3>
+                <div className={styles.metaField}>
+                  <span className={styles.metaLabel}>{uiText('console.tools.pathLabel')}</span>
+                  <span className={styles.metaMono}>{inspectorHook.relativePath}</span>
+                </div>
+                <div className={styles.metaField}>
+                  <span className={styles.metaLabel}>{uiText('console.hooks.eventLabel')}</span>
+                  <span className={styles.metaMono}>{inspectorHook.runtimeEvent}</span>
+                </div>
+                <div className={styles.metaField}>
+                  <span className={styles.metaLabel}>{uiText('console.hooks.scopeLabel')}</span>
+                  <span className={styles.metaValue}>{scopeDisplayLabel(inspectorHook)} · Subproject &gt; Project &gt; User</span>
+                </div>
+                {inspectorHook.source ? (
+                  <pre className={styles.inspectorCode}>
+                    <code>{inspectorHook.source.split('\n').slice(0, 12).join('\n')}</code>
+                  </pre>
+                ) : null}
+                <div className={styles.actionsRow}>
+                  <Button size="sm" variant="default" onClick={() => setDetailId(inspectorHook.id)}>
+                    {uiText('console.tools.sourcePreview')}
+                  </Button>
+                  {inspectorHook.projectId ? (
+                    <Button size="sm" variant="ghost" onClick={() => navigate(`/projects/${inspectorHook.projectId}/harness/resources/hooks`)}>
+                      {uiText('console.hooks.openInProject')}
+                    </Button>
+                  ) : null}
+                </div>
+              </aside>
+            ) : null}
+          </div>
         )}
       </div>
     </ContentShell>
