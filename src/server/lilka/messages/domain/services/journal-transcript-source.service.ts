@@ -171,26 +171,95 @@ export class JournalTranscriptSourceService {
     signal?: AbortSignal,
   ): Promise<StoredStreamPart[]> {
     const plan = await this.scope(executionId, scope);
+    const rawBytes = Number(plan.stats.bytes);
+    const rawParts = Number(plan.stats.parts);
+    const fitsRawInventory = rawBytes <= 8 * 1024 * 1024 && rawParts <= 10_000;
+    if (fitsRawInventory) {
+      return owner.hydrate(
+        async () => ({
+          bytes: rawBytes,
+          rows: rawParts,
+        }),
+        async () => {
+          const parts: StoredStreamPart[] = [];
+          await this.journal.visitCommittedConversationParts(
+            executionId,
+            (part) => {
+              parts.push(part);
+            },
+            {
+              throughSequence: plan.reference.throughSequence,
+              modelCallKeyPrefix: plan.modelCallKeyPrefix,
+              canonical: true,
+            },
+          );
+          return parts;
+        },
+        signal,
+      );
+    }
+
+    // Long-running thinking/streaming turns can emit >10k small per-token delta envelopes
+    // (>8 MiB of raw JSON wrapper overhead for a few hundred KiB of actual text).
+    // Stream-coalesce contiguous narrative deltas page-by-page, then reserve the true
+    // coalesced footprint through ContextSourceOwner so memory accounting remains strict.
+    const maxCoalescedReasoningChars = 128 * 1024;
+    const maxCoalescedTextChars = 512 * 1024;
+    const maxCoalescedPartBytes = 256 * 1024;
+    const coalesced: StoredStreamPart[] = [];
+    let totalBytes = 0;
+
+    const appendCoalescedNarrative = (kind: 'text-delta' | 'reasoning-delta', delta: string) => {
+      if (!delta) return;
+      const limit = kind === 'reasoning-delta' ? maxCoalescedReasoningChars : maxCoalescedTextChars;
+      const prev = coalesced.at(-1);
+      if (prev && prev.type === kind) {
+        const prevText = narrativePartText(prev);
+        const combined = prevText + delta;
+        const bounded = combined.length > limit ? combined.slice(-limit) : combined;
+        totalBytes += Buffer.byteLength(bounded) - Buffer.byteLength(prevText);
+        coalesced[coalesced.length - 1] = { type: kind, text: bounded } as StoredStreamPart;
+        return;
+      }
+      const bounded = delta.length > limit ? delta.slice(-limit) : delta;
+      const nextPart = { type: kind, text: bounded } as StoredStreamPart;
+      totalBytes += Buffer.byteLength(JSON.stringify(nextPart));
+      coalesced.push(nextPart);
+    };
+
+    await this.journal.visitCommittedConversationParts(
+      executionId,
+      (part) => {
+        if (signal?.aborted || isEphemeralStreamPartType(part.type)) return;
+        if (part.type === 'text-delta' || part.type === 'text') {
+          appendCoalescedNarrative('text-delta', narrativePartText(part));
+          return;
+        }
+        if (part.type === 'reasoning-delta' || part.type === 'reasoning') {
+          appendCoalescedNarrative('reasoning-delta', narrativePartText(part));
+          return;
+        }
+        const partBytes = Buffer.byteLength(JSON.stringify(part));
+        if (partBytes <= maxCoalescedPartBytes && totalBytes + partBytes <= 6 * 1024 * 1024) {
+          totalBytes += partBytes;
+          coalesced.push(part);
+        }
+      },
+      {
+        throughSequence: plan.reference.throughSequence,
+        modelCallKeyPrefix: plan.modelCallKeyPrefix,
+        canonical: true,
+      },
+    );
+
+    const compact = mergePersistableStreamParts(coalesced);
+    const compactBytes = Buffer.byteLength(JSON.stringify(compact));
     return owner.hydrate(
       async () => ({
-        bytes: Number(plan.stats.bytes),
-        rows: Number(plan.stats.parts),
+        bytes: compactBytes,
+        rows: compact.length,
       }),
-      async () => {
-        const parts: StoredStreamPart[] = [];
-        await this.journal.visitCommittedConversationParts(
-          executionId,
-          (part) => {
-            parts.push(part);
-          },
-          {
-            throughSequence: plan.reference.throughSequence,
-            modelCallKeyPrefix: plan.modelCallKeyPrefix,
-            canonical: true,
-          },
-        );
-        return parts;
-      },
+      async () => compact,
       signal,
     );
   }

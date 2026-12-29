@@ -356,4 +356,83 @@ describe('JournalTranscriptRetention oversized non-control safety', () => {
     }
     expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
   });
+
+  it('stream-coalesces >10,000 small reasoning/text delta parts in materializeForContext without CONTEXT_SOURCE_CAPACITY', async () => {
+    const baselineDesktop = desktopStreamBudget.snapshot().usedBytes;
+    const directory = await mkdtemp(path.join(tmpdir(), 'lilka-journal-coalesce-'));
+    const db = await createLilkaSqliteDataSource()
+      .setOptions({ database: path.join(directory, 'journal.sqlite') })
+      .initialize();
+
+    try {
+      const logger = createPinoLoggerMock() as any;
+      const redaction = new TraceRedactionService();
+      const traces = new ExecutionTraceService(
+        logger,
+        db.getRepository(ExecutionTraceEntity),
+        db.getRepository(TraceEventEntity),
+        absent as any,
+        absent as any,
+        absent as any,
+        absent as any,
+        redaction,
+        undefined,
+        db,
+      );
+      const journal = new ExecutionJournalService(db.getRepository(ExecutionModelCallEntity), db.getRepository(ResponsePartBatchEntity), traces, redaction, db);
+      const sources = new JournalTranscriptSourceService(db, journal);
+
+      const principalId = randomUUID() as UUID;
+      const runId = randomUUID() as UUID;
+      const conversation = await db.getRepository(ConversationEntity).save({
+        title: 'Long reasoning turn coalesce test',
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.CHAT,
+      });
+      await db.getRepository(MessageEntity).save({
+        conversationId: conversation.id,
+        role: MessageRole.USER,
+        content: [{ type: 'text', text: 'optimize kernel' }],
+        actorUserId: principalId,
+        generationRunId: runId,
+      });
+      const trace = await db.getRepository(ExecutionTraceEntity).save({
+        generationRunId: runId,
+        conversationId: conversation.id,
+        principalId,
+        kind: 'conversation',
+        status: 'running',
+        schemaVersion: 2,
+      });
+      const call = await journal.startModelCall({ executionId: trace.id, idempotencyKey: 'long-think-call' });
+      const buffer = new JournalPartBuffer(journal, trace.id, call.id, 256, DEFAULT_JOURNAL_PART_MAX_BYTES);
+
+      for (let i = 0; i < 10_500; i += 1) {
+        await buffer.append({ type: 'reasoning-delta', text: 'think ' });
+      }
+      await buffer.append({ type: 'tool-call', toolCallId: 'tc-1', toolName: 'file_read', input: { path: 'a.metal' } });
+      await buffer.append({ type: 'tool-result', toolCallId: 'tc-1', toolName: 'file_read', output: { ok: true } });
+      await buffer.append({ type: 'text-delta', text: 'Applied patch cleanly.' });
+      await buffer.flush();
+
+      const owner = new ContextSourceOwner();
+      try {
+        const materialized = await sources.materializeForContext(
+          trace.id,
+          { ownerKind: 'conversation', conversationId: conversation.id, generationRunId: runId, principalId },
+          owner,
+        );
+        expect(materialized.length).toBeLessThan(10);
+        expect(materialized.some((p) => p.type === 'tool-call' && p.toolCallId === 'tc-1')).toBe(true);
+        expect(materialized.some((p) => p.type === 'tool-result' && p.toolCallId === 'tc-1')).toBe(true);
+        expect(materialized.some((p) => p.type === 'text-delta' && String((p as { text?: string }).text).includes('Applied patch cleanly.'))).toBe(true);
+      } finally {
+        owner.close();
+      }
+      expect(desktopStreamBudget.snapshot().usedBytes).toBe(baselineDesktop);
+    } finally {
+      await db.destroy();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });
