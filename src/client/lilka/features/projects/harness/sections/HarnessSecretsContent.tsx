@@ -14,6 +14,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './HarnessSecretsContent.module.css';
 import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
+import { VaultProviderSyncPanel } from './VaultProviderSyncPanel';
 
 /** Project-scoped secrets managed directly in `.agents/.env`, plus optional Lilka Cloud team secrets. */
 export function HarnessSecretsContent() {
@@ -234,6 +235,8 @@ function ScopedHarnessSecrets() {
           )}
         </>
       )}
+
+      <VaultProviderSyncPanel projectId={localProjectId} />
 
       {!canManageSecrets ? (
         <InlineStatus compact tone="info">

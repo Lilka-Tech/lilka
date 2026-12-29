@@ -19,6 +19,7 @@ export * from './dotagents-plural-migration';
 export * from './dotagents-project-config.schema';
 export * from './dotagents-schemas';
 export * from './dotagents-sdk-sync.service';
+export * from './dotagents-secrets-manifest.schema';
 export * from './dotagents-slug';
 export * from './dotagents-tool.schema';
 export * from './dotagents-transcription.client';

@@ -42,6 +42,7 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
   const [userAgentMode, setUserAgentMode] = useState<WorkBrowserUserAgentMode>('chrome_compatible');
   const [customUserAgent, setCustomUserAgent] = useState('');
   const [agentAccessEnabled, setAgentAccessEnabled] = useState(true);
+  const [autofillEnabled, setAutofillEnabled] = useState(true);
   const [blockedDomainsText, setBlockedDomainsText] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -66,6 +67,7 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
     setUserAgentMode(nextConfig.userAgentMode);
     setCustomUserAgent(nextConfig.customUserAgent ?? '');
     setAgentAccessEnabled(!nextConfig.agentAccessPaused);
+    setAutofillEnabled(nextConfig.autofillEnabled !== false);
     setBlockedDomainsText(nextConfig.blockedAgentDomains.join('\n'));
     if (nextWebMcp) setWebMcpStatus(nextWebMcp);
   }, [api, projectId]);
@@ -88,6 +90,7 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
         userAgentMode,
         customUserAgent,
         agentAccessPaused: !agentAccessEnabled,
+        autofillEnabled,
         blockedAgentDomains,
       });
       setConfig(updated);
@@ -194,6 +197,11 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
           <input type="checkbox" checked={agentAccessEnabled} onChange={(event) => setAgentAccessEnabled(event.target.checked)} />
           <Text size={12}>{uiText('browser.profile.agentAccessEnabled')}</Text>
+        </label>
+
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
+          <input type="checkbox" checked={autofillEnabled} onChange={(event) => setAutofillEnabled(event.target.checked)} />
+          <Text size={12}>{uiText('browser.profile.autofillEnabled')}</Text>
         </label>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

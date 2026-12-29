@@ -65,6 +65,7 @@ import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProje
 import { CreateProviderSchema, DeleteProviderResponseSchema, DeleteProviderSchema, ProviderListResponseSchema, ProviderResponseSchema, QueryProviderByIdSchema, SyncAllModelsResultSchema, TestProviderResponseSchema, TestProviderSchema, UpdateProviderSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
 import { CreateRecordingInput, DeleteRecordingInput, ListRecordingsInput, RecordingListResponseSchema, RecordingResponseSchema, RecordingSettingsInput, RecordingSettingsResponseSchema, RecordingTranscriptInput, RecordingTranscriptResponseSchema, SaveRecordingTranscriptInput, TranscribeRecordingResponseSchema, UpdateRecordingSettingsInput } from "../../../server/lilka/recordings/inbound/routers/../dtos/recording.dto";
 import { CreateLocalUserProjectSecretSchema, LocalSecretListSchema, LocalUserProjectScopeSchema, ProjectEnvInfoSchema, QueryScopedSecretsStatusInputSchema, RevealLocalSecretResponseSchema, RevokeLocalUserProjectSecretSchema, SaveScopedSecretsInputSchema, SaveScopedSecretsResponseSchema, ScopedSecretsStatusResponseSchema, UpsertLocalUserProjectSecretSchema } from "../../../server/lilka/secrets/inbound/routers/../dtos/local-secret.dto";
+import { BindProjectSecretInputSchema, ProjectSecretSyncStatusSchema, PullProjectSecretsInputSchema, PullProjectSecretsOutputSchema, PushProjectSecretInputSchema, PushProjectSecretOutputSchema, SaveVaultProviderConfigInputSchema, UnbindProjectSecretInputSchema, VaultFieldSummaryListSchema, VaultIdQuerySchema, VaultItemFieldsQuerySchema, VaultItemsQuerySchema, VaultItemSummaryListSchema, VaultProviderStatusSnapshotSchema, VaultSummaryListSchema } from "../../../server/lilka/secrets/inbound/routers/../dtos/vault-provider.dto";
 import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SaveSkillToolInputSchema, SearchSkillCatalogOutput, SkillEnvDriftResponseSchema, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, SkillToolAdapterListResponseSchema, SkillToolInputSchema, SkillToolResponseSchema, SkillUsageResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
 import { CreateSkillGroupSchema, MutationDeleteSkillGroupInput, UpdateSkillGroupSchema } from "@/server/lilka/skills/domain/types/skill-group.types";
 import { SkillStartupDiagnosticsSchema } from "@/server/shared/types/skill-startup-diagnostics";
@@ -2560,6 +2561,47 @@ const appRouter = t.router({
   })
   .strict())
       .output(z.object({ ready: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  vaultProviderRouter: t.router({
+    getProviderStatuses: publicProcedure
+      .output(VaultProviderStatusSnapshotSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveProviderConfig: publicProcedure
+      .input(SaveVaultProviderConfigInputSchema)
+      .output(VaultProviderStatusSnapshotSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listVaults: publicProcedure
+      .input(VaultIdQuerySchema)
+      .output(VaultSummaryListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listVaultItems: publicProcedure
+      .input(VaultItemsQuerySchema)
+      .output(VaultItemSummaryListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listItemFields: publicProcedure
+      .input(VaultItemFieldsQuerySchema)
+      .output(VaultFieldSummaryListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getProjectSyncStatus: publicProcedure
+      .input(LocalUserProjectScopeSchema)
+      .output(ProjectSecretSyncStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    bindProjectSecret: publicProcedure
+      .input(BindProjectSecretInputSchema)
+      .output(ProjectSecretSyncStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unbindProjectSecret: publicProcedure
+      .input(UnbindProjectSecretInputSchema)
+      .output(ProjectSecretSyncStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    pullProjectSecrets: publicProcedure
+      .input(PullProjectSecretsInputSchema)
+      .output(PullProjectSecretsOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    pushProjectSecret: publicProcedure
+      .input(PushProjectSecretInputSchema)
+      .output(PushProjectSecretOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   skillGroupRouter: t.router({

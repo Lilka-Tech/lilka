@@ -15,6 +15,7 @@ import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from '../WorkPanelTabBa
 import { WorkSidePanelFooter } from '../WorkSidePanelFooter';
 import { resolveWorkBrowserNavigationResult } from './normalizeWorkBrowserUrl';
 import { useWorkBrowserAgentActivity } from './useWorkBrowserAgentActivity';
+import { type WorkBrowserAutofillAnchor, WorkBrowserAutofillDropdown } from './WorkBrowserAutofillDropdown';
 import { WorkBrowserCollabBanner } from './WorkBrowserCollabBanner';
 import { WorkBrowserHomeView } from './WorkBrowserHomeView';
 import { type ElectronWebviewElement, WorkBrowserTabWebview } from './WorkBrowserTabWebview';
@@ -113,6 +114,7 @@ export function WorkBrowserPanel({
   const agentHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeCollab, setActiveCollab] = useState<import('@/client/lilka/electron/work-browser-collab').PublicCollabState | null>(null);
   const [collabResolving, setCollabResolving] = useState(false);
+  const [autofillAnchor, setAutofillAnchor] = useState<WorkBrowserAutofillAnchor | null>(null);
 
   const tabsCountRef = useRef(tabsSnapshot.length);
   tabsCountRef.current = tabsSnapshot.length;
@@ -146,6 +148,10 @@ export function WorkBrowserPanel({
 
   const activeTab = useMemo(() => tabsSnapshot.find((tab) => tab.id === activeTabId) ?? tabsSnapshot[0] ?? null, [activeTabId, tabsSnapshot]);
   const showingBookmarksView = showHomeView || tabsSnapshot.length === 0;
+
+  useEffect(() => {
+    if (!visible || showingBookmarksView) setAutofillAnchor(null);
+  }, [showingBookmarksView, visible]);
 
   const persistTabs = useCallback(
     (tabs: WorkBrowserTab[], nextActiveTabId: string | null) => {
@@ -722,6 +728,7 @@ export function WorkBrowserPanel({
               setGuestProtection((previous) => ((previous.get(tab.id)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tab.id, state)))
             }
             onGuestDomReady={handleGuestDomReady}
+            onAutofillFocus={setAutofillAnchor}
           />
         ))}
     </div>
@@ -781,6 +788,11 @@ export function WorkBrowserPanel({
     />
   );
 
+  const autofillOverlay =
+    visible && !showingBookmarksView && autofillAnchor && autofillAnchor.tabId === activeTab?.id ? (
+      <WorkBrowserAutofillDropdown projectId={scopedProjectId} anchor={autofillAnchor} onDismiss={() => setAutofillAnchor(null)} />
+    ) : null;
+
   if (layout === 'surface') {
     // Fase 4 (inverted laterality): the webview + tabs are the central
     // protagonist; the navigation controls own the right panel.
@@ -806,6 +818,7 @@ export function WorkBrowserPanel({
             </aside>
           </ResizableWorkSidePanel>
         </SidebarSlide>
+        {autofillOverlay}
         {closeConfirm}
       </>
     );
@@ -820,6 +833,7 @@ export function WorkBrowserPanel({
       <WorkSidePanelFooter role="toolbar" ariaLabel={uiText('projects.work.browser.toolbar.a8c30d')}>
         {toolbar}
       </WorkSidePanelFooter>
+      {autofillOverlay}
       {closeConfirm}
     </section>
   );

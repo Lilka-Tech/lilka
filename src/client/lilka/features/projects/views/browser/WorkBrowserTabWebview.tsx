@@ -4,6 +4,7 @@ import {
   publishExternalSelection,
   type SelectionRect,
 } from '@/client/lilka/features/chat/components/SelectionComment/universalSelectionEvents';
+import type { WorkBrowserAutofillAnchor } from './WorkBrowserAutofillDropdown';
 import { pickPageFavicon } from './workBrowserFavicon';
 import { getWorkBrowserPartition } from './workBrowserPartition';
 import { type ElectronWebviewElement, readWorkBrowserWebviewUrl, setWorkBrowserWebviewUrl } from './workBrowserWebviewNavigation';
@@ -59,6 +60,73 @@ const hostStyle = (active: boolean): CSSProperties => ({
   minHeight: 0,
 });
 
+interface GuestAutofillFocusPayload {
+  fieldToken?: unknown;
+  fieldKind?: unknown;
+  rect?: Partial<SelectionRect> | null;
+  url?: unknown;
+  origin?: unknown;
+  title?: unknown;
+  hasUsernameField?: unknown;
+  hasPasswordField?: unknown;
+  hasConfirmPasswordField?: unknown;
+  currentUsername?: unknown;
+}
+
+function asFieldKind(raw: unknown): WorkBrowserAutofillAnchor['fieldKind'] | null {
+  return raw === 'username' || raw === 'password' || raw === 'new-password' ? raw : null;
+}
+
+function asNonEmptyString(raw: unknown): string {
+  return typeof raw === 'string' ? raw : '';
+}
+
+function parseAutofillFocusPayload(
+  tabId: string,
+  webview: Element,
+  payload: GuestAutofillFocusPayload | null,
+  fallbackUrl: string,
+): WorkBrowserAutofillAnchor | null {
+  if (!payload) return null;
+  const fieldToken = asNonEmptyString(payload.fieldToken);
+  const fieldKind = asFieldKind(payload.fieldKind);
+  const origin = asNonEmptyString(payload.origin);
+  const rect = translateGuestRect(webview, payload.rect);
+  if (!fieldToken || !fieldKind || !origin || !rect) return null;
+  const rawUrl = asNonEmptyString(payload.url).trim();
+  return {
+    tabId,
+    fieldToken,
+    fieldKind,
+    rect,
+    url: rawUrl || fallbackUrl,
+    origin,
+    title: asNonEmptyString(payload.title),
+    hasUsernameField: payload.hasUsernameField === true,
+    hasPasswordField: payload.hasPasswordField === true,
+    hasConfirmPasswordField: payload.hasConfirmPasswordField === true,
+    currentUsername: asNonEmptyString(payload.currentUsername),
+  };
+}
+
+function parseGuestSelection(
+  tabId: string,
+  webview: Element,
+  payload: GuestSelectionPayload | null,
+  fallbackUrl: string,
+): { id: string; text: string; sourceLabel: string; sourceKind: 'web'; rect: SelectionRect } | null {
+  if (!payload) return null;
+  const text = asNonEmptyString(payload.text).trim();
+  if (!text) return null;
+  const rect = translateGuestRect(webview, payload.rect);
+  if (!rect) return null;
+  const rawUrl = asNonEmptyString(payload.url).trim();
+  const pageUrl = rawUrl || fallbackUrl;
+  const pageTitle = asNonEmptyString(payload.title).trim();
+  const sourceLabel = pageTitle && pageTitle !== pageUrl ? `${pageTitle} (${pageUrl})` : pageUrl;
+  return { id: `webview:${tabId}`, text, sourceLabel, sourceKind: 'web', rect };
+}
+
 export function WorkBrowserTabWebview({
   projectId,
   protectionReason,
@@ -71,6 +139,7 @@ export function WorkBrowserTabWebview({
   onWebviewReady,
   onGuestDomReady,
   onProtectionSnapshot,
+  onAutofillFocus,
 }: {
   projectId: string;
   protectionReason?: string | null;
@@ -83,6 +152,7 @@ export function WorkBrowserTabWebview({
   onWebviewReady?: (tabId: string, webview: ElectronWebviewElement | null) => void;
   onProtectionSnapshot?: (state: import('@/client/lilka/electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection) => void;
   onGuestDomReady?: (tabId: string, webview: ElectronWebviewElement) => void;
+  onAutofillFocus?: (anchor: WorkBrowserAutofillAnchor | null) => void;
 }) {
   const webviewRef = useRef<ElectronWebviewElement | null>(null);
   const domReadyRef = useRef(false);
@@ -90,8 +160,8 @@ export function WorkBrowserTabWebview({
   activeRef.current = active;
   const urlRef = useRef(url);
   urlRef.current = url;
-  const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot });
-  callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot };
+  const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot, onAutofillFocus });
+  callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot, onAutofillFocus };
   const attachWebview = useCallback((node: ElectronWebviewElement | null) => {
     domReadyRef.current = false;
     webviewRef.current = node;
@@ -109,7 +179,10 @@ export function WorkBrowserTabWebview({
   }, [url]);
 
   useEffect(() => {
-    if (!active) clearExternalSelection(`webview:${tabId}`);
+    if (!active) {
+      clearExternalSelection(`webview:${tabId}`);
+      callbacksRef.current.onAutofillFocus?.(null);
+    }
   }, [active, tabId]);
 
   useEffect(() => {
@@ -123,35 +196,33 @@ export function WorkBrowserTabWebview({
       // Updating tab state from a subframe URL would force-navigate the main frame into the auth iframe.
       if (detail.isMainFrame === false) return;
       clearExternalSelection(selectionId);
+      callbacksRef.current.onAutofillFocus?.(null);
       const nextUrl = readWorkBrowserWebviewUrl(webview, detail.url, domReadyRef.current);
       if (nextUrl && nextUrl !== 'about:blank') callbacksRef.current.onUrlChange(tabId, nextUrl);
     };
 
+    const handleAutofillIpc = (channel: string, args: unknown[] | undefined) => {
+      if (channel === 'work-browser-autofill-dismiss') {
+        callbacksRef.current.onAutofillFocus?.(null);
+        return;
+      }
+      const raw = (args?.[0] ?? null) as GuestAutofillFocusPayload | null;
+      callbacksRef.current.onAutofillFocus?.(activeRef.current ? parseAutofillFocusPayload(tabId, webview, raw, urlRef.current) : null);
+    };
+
+    const handleSelectionIpc = (args: unknown[] | undefined) => {
+      const parsed = activeRef.current ? parseGuestSelection(tabId, webview, (args?.[0] ?? null) as GuestSelectionPayload | null, urlRef.current) : null;
+      if (parsed) publishExternalSelection(parsed);
+      else clearExternalSelection(selectionId);
+    };
+
     const onIpcMessage = (event: Event) => {
       const ipcEvent = event as WebviewIpcMessageEvent;
-      if (ipcEvent.channel !== 'work-browser-guest-selection') return;
-      if (!activeRef.current) {
-        clearExternalSelection(selectionId);
-        return;
+      if (ipcEvent.channel === 'work-browser-autofill-dismiss' || ipcEvent.channel === 'work-browser-autofill-focus') {
+        handleAutofillIpc(ipcEvent.channel, ipcEvent.args);
+      } else if (ipcEvent.channel === 'work-browser-guest-selection') {
+        handleSelectionIpc(ipcEvent.args);
       }
-      const payload = (ipcEvent.args?.[0] ?? null) as GuestSelectionPayload | null;
-      const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
-      if (!text) {
-        clearExternalSelection(selectionId);
-        return;
-      }
-      const rect = translateGuestRect(webview, payload?.rect);
-      if (!rect) return;
-      const pageUrl = typeof payload?.url === 'string' && payload.url.trim() ? payload.url.trim() : urlRef.current;
-      const pageTitle = typeof payload?.title === 'string' ? payload.title.trim() : '';
-      const sourceLabel = pageTitle && pageTitle !== pageUrl ? `${pageTitle} (${pageUrl})` : pageUrl;
-      publishExternalSelection({
-        id: selectionId,
-        text,
-        sourceLabel,
-        sourceKind: 'web',
-        rect,
-      });
     };
 
     const onTitleUpdated = (event: Event) => {
@@ -200,6 +271,7 @@ export function WorkBrowserTabWebview({
     return () => {
       domReadyRef.current = false;
       clearExternalSelection(selectionId);
+      callbacksRef.current.onAutofillFocus?.(null);
       webview.removeEventListener('did-navigate', syncFromEvent);
       webview.removeEventListener('did-navigate-in-page', syncFromEvent);
       webview.removeEventListener('page-title-updated', onTitleUpdated);

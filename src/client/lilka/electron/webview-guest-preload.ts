@@ -1,11 +1,72 @@
 import { ipcRenderer } from 'electron';
+import { type AutofillApplyPayload, applyAutofillToElement, buildAutofillFocusPayload, classifyAutofillField } from './work-browser-autofill-dom';
 
 const SELECTION_CHANNEL = 'work-browser-guest-selection';
+const AUTOFILL_FOCUS_CHANNEL = 'work-browser-autofill-focus';
+const AUTOFILL_DISMISS_CHANNEL = 'work-browser-autofill-dismiss';
 const MAX_SELECTION_CHARS = 8_000;
 const EDITABLE_SELECTOR = 'input,textarea,select,[contenteditable]';
 
 // No page API or payload channel: trusted user edits can only raise a latch.
 let dirty = false;
+let activeAutofillToken: string | null = null;
+let activeAutofillElement: HTMLInputElement | null = null;
+let autofillSequence = 0;
+
+function dismissAutofill(): void {
+  if (!activeAutofillToken) return;
+  activeAutofillToken = null;
+  activeAutofillElement = null;
+  ipcRenderer.sendToHost(AUTOFILL_DISMISS_CHANNEL);
+}
+
+function markGuestDirty(): void {
+  if (dirty) return;
+  dirty = true;
+  ipcRenderer.send('work-browser-guest-dirty');
+}
+
+function emitAutofillFocusPayload(target: HTMLInputElement): void {
+  autofillSequence += 1;
+  const token = `af-${Date.now()}-${autofillSequence}`;
+  const payload = buildAutofillFocusPayload(target, token);
+  if (!payload) return;
+  activeAutofillToken = token;
+  activeAutofillElement = target;
+  ipcRenderer.sendToHost(AUTOFILL_FOCUS_CHANNEL, payload);
+}
+
+function tryEmitAutofillFocus(target: EventTarget | null): void {
+  if (!(target instanceof HTMLInputElement)) return;
+  if (!classifyAutofillField(target)) return;
+  emitAutofillFocusPayload(target);
+}
+
+function consumeAutofillTarget(fieldToken: string): HTMLInputElement | null {
+  if (fieldToken !== activeAutofillToken) return null;
+  const target = activeAutofillElement;
+  activeAutofillToken = null;
+  activeAutofillElement = null;
+  return target;
+}
+
+function publishAutofillFocus(event: Event): void {
+  // Strictly require real user interaction in the top-level document.
+  if (!event.isTrusted || window !== window.top) return;
+  tryEmitAutofillFocus(event.target);
+}
+
+function markIfFilled(result: { filledUsername: boolean; filledPassword: boolean }): void {
+  if (result.filledUsername || result.filledPassword) markGuestDirty();
+}
+
+function handleAutofillApply(_event: unknown, payload: AutofillApplyPayload): void {
+  const target = consumeAutofillTarget(payload.fieldToken);
+  if (!target?.isConnected) return;
+  markIfFilled(applyAutofillToElement(target, payload));
+}
+
+ipcRenderer.on('work-browser-autofill-apply', handleAutofillApply);
 function onEdit(event: Event): void {
   if (!event.isTrusted || dirty) return;
   const target = event.target;
@@ -60,6 +121,15 @@ function publishGuestSelection(event: Event): void {
 }
 
 window.addEventListener('mouseup', publishGuestSelection, true);
+window.addEventListener('focusin', publishAutofillFocus, true);
+window.addEventListener('click', publishAutofillFocus, true);
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.isTrusted && event.key === 'Escape') dismissAutofill();
+  },
+  true,
+);
 window.addEventListener(
   'keyup',
   (event) => {
@@ -76,8 +146,18 @@ window.addEventListener(
   },
   true,
 );
-window.addEventListener('scroll', clearGuestSelection, { capture: true, passive: true });
-window.addEventListener('pagehide', clearGuestSelection);
+window.addEventListener(
+  'scroll',
+  () => {
+    clearGuestSelection();
+    dismissAutofill();
+  },
+  { capture: true, passive: true },
+);
+window.addEventListener('pagehide', () => {
+  clearGuestSelection();
+  dismissAutofill();
+});
 
 window.addEventListener(
   'DOMContentLoaded',

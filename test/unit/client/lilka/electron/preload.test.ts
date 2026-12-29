@@ -223,6 +223,7 @@ describe('Electron Preload Script', () => {
         'unregisterWorkBrowserTab',
         'updateAutoUpdatePreferences',
         'updateWorkBrowserTab',
+        'workBrowserAutofill',
         'workBrowserProfile',
         'workBrowserWebviewPreloadPath',
       ]);

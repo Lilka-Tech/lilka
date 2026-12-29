@@ -25,12 +25,16 @@ export type WorkBrowserProfileConfig = {
   defaultHeaders: Record<string, string>;
   agentAccessPaused: boolean;
   blockedAgentDomains: string[];
+  autofillEnabled: boolean;
   lastImport: WorkBrowserLastImportSummary | null;
   updatedAt: string;
 };
 
 export type WorkBrowserProfilePatch = Partial<
-  Pick<WorkBrowserProfileConfig, 'label' | 'userAgentMode' | 'customUserAgent' | 'defaultHeaders' | 'agentAccessPaused' | 'blockedAgentDomains'>
+  Pick<
+    WorkBrowserProfileConfig,
+    'label' | 'userAgentMode' | 'customUserAgent' | 'defaultHeaders' | 'agentAccessPaused' | 'blockedAgentDomains' | 'autofillEnabled'
+  >
 >;
 
 export type WorkBrowserHistoryEntry = {

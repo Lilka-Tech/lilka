@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-29T22:36:03.859Z",
-  "totalFiles": 1268,
-  "totalBatches": 761,
+  "generatedAt": "2026-12-29T23:31:34.700Z",
+  "totalFiles": 1276,
+  "totalBatches": 765,
   "batches": [
     {
       "id": "native-history:file:test/integration/server/lilka/history/history-capture-spool-diagnostics.integration.test.ts",
@@ -505,6 +505,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/electron/vite-config.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/electron/work-browser-autofill-dom.dom.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/electron/work-browser-autofill-dom.dom.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/electron/work-browser-autofill-dom.dom.test.ts"
       ]
     },
     {
@@ -1732,6 +1744,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/WorkBrowserAutofillDropdown.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/WorkBrowserAutofillDropdown.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/WorkBrowserAutofillDropdown.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/browser/WorkBrowserFavoritesDropdown.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -1837,6 +1861,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/harness/RemoteAdministrationPanel.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/harness/VaultProviderSyncPanel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/harness/VaultProviderSyncPanel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/harness/VaultProviderSyncPanel.dom.test.tsx"
       ]
     },
     {
@@ -3559,6 +3595,7 @@
         "test/unit/client/lilka/electron/resolve-desktop-path.test.ts",
         "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts",
         "test/unit/client/lilka/electron/work-browser-auth-extractor.test.ts",
+        "test/unit/client/lilka/electron/work-browser-autofill-ipc.test.ts",
         "test/unit/client/lilka/electron/work-browser-bridge.test.ts",
         "test/unit/client/lilka/electron/work-browser-cdp.test.ts",
         "test/unit/client/lilka/electron/work-browser-collab.test.ts",
@@ -3579,6 +3616,7 @@
         "test/unit/client/lilka/electron/resolve-desktop-path.test.ts",
         "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts",
         "test/unit/client/lilka/electron/work-browser-auth-extractor.test.ts",
+        "test/unit/client/lilka/electron/work-browser-autofill-ipc.test.ts",
         "test/unit/client/lilka/electron/work-browser-bridge.test.ts",
         "test/unit/client/lilka/electron/work-browser-cdp.test.ts",
         "test/unit/client/lilka/electron/work-browser-collab.test.ts",
@@ -6663,6 +6701,8 @@
       "mode": "directory",
       "paths": [
         "test/unit/server/lilka/secrets/desktop-safe-storage.adapter.test.ts",
+        "test/unit/server/lilka/secrets/dotagents-secrets-manifest.test.ts",
+        "test/unit/server/lilka/secrets/external-vault-sync.service.test.ts",
         "test/unit/server/lilka/secrets/link-verification.service.test.ts",
         "test/unit/server/lilka/secrets/local-secret-cache.service.test.ts",
         "test/unit/server/lilka/secrets/local-secret-name.test.ts",
@@ -6674,6 +6714,8 @@
       "concurrency": 8,
       "files": [
         "test/unit/server/lilka/secrets/desktop-safe-storage.adapter.test.ts",
+        "test/unit/server/lilka/secrets/dotagents-secrets-manifest.test.ts",
+        "test/unit/server/lilka/secrets/external-vault-sync.service.test.ts",
         "test/unit/server/lilka/secrets/link-verification.service.test.ts",
         "test/unit/server/lilka/secrets/local-secret-cache.service.test.ts",
         "test/unit/server/lilka/secrets/local-secret-name.test.ts",
@@ -6995,6 +7037,20 @@
         "test/unit/shared/models/handoff.schema.test.ts",
         "test/unit/shared/models/model-capabilities.test.ts",
         "test/unit/shared/models/model-pipeline-tasks.test.ts"
+      ]
+    },
+    {
+      "id": "pure:test/unit/shared/vault-providers",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/shared/vault-providers/onepassword-cli.adapter.test.ts",
+        "test/unit/shared/vault-providers/vault-reference.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/shared/vault-providers/onepassword-cli.adapter.test.ts",
+        "test/unit/shared/vault-providers/vault-reference.test.ts"
       ]
     },
     {

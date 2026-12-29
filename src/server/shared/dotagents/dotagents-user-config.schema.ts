@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VaultProvidersUserConfigSchema } from '@/shared/vault-providers/vault-provider-config.schema';
 import { parseYamlObject, serializeYamlObject } from './dotagents-yaml.codec';
 
 // biome-ignore-start lint/style/useNamingConvention: Portable DotAgents YAML schemas use snake_case field names.
@@ -35,6 +36,7 @@ export const UserAgentsConfigSchema = z
     providers: z.array(UserProviderConfigSchema).max(256).default([]),
     tiers: ModelTierMappingSchema.default({}),
     policies: z.record(z.string(), z.unknown()).optional(),
+    vault_providers: VaultProvidersUserConfigSchema.optional(),
   })
   .passthrough();
 

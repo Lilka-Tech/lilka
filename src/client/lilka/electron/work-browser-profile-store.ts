@@ -87,6 +87,7 @@ export function defaultWorkBrowserProfileConfig(projectId: string): WorkBrowserP
     defaultHeaders: {},
     agentAccessPaused: false,
     blockedAgentDomains: [],
+    autofillEnabled: true,
     lastImport: null,
     updatedAt: new Date(0).toISOString(),
   };
@@ -161,6 +162,7 @@ export function readWorkBrowserProfileConfig(projectId: string, baseDir?: string
     defaultHeaders: sanitizeHeaders(raw.defaultHeaders),
     agentAccessPaused: raw.agentAccessPaused === true,
     blockedAgentDomains: sanitizeBlockedDomains(raw.blockedAgentDomains),
+    autofillEnabled: raw.autofillEnabled !== false,
     lastImport: raw.lastImport && typeof raw.lastImport === 'object' ? (raw.lastImport as WorkBrowserLastImportSummary) : null,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : fallback.updatedAt,
   };
@@ -176,6 +178,7 @@ export function updateWorkBrowserProfileConfig(projectId: string, patch: WorkBro
     ...(patch.defaultHeaders !== undefined ? { defaultHeaders: sanitizeHeaders(patch.defaultHeaders) } : {}),
     ...(patch.agentAccessPaused !== undefined ? { agentAccessPaused: Boolean(patch.agentAccessPaused) } : {}),
     ...(patch.blockedAgentDomains !== undefined ? { blockedAgentDomains: sanitizeBlockedDomains(patch.blockedAgentDomains) } : {}),
+    ...(patch.autofillEnabled !== undefined ? { autofillEnabled: Boolean(patch.autofillEnabled) } : {}),
     updatedAt: new Date().toISOString(),
   };
   writeAtomicJson(profileFilePath(projectId, baseDir), next);

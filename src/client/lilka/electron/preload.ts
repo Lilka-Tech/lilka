@@ -91,6 +91,29 @@ function initPreload() {
       return () => ipcRenderer.removeListener('work-browser-collab-state', handler);
     },
     openWorkBrowserDevTools: (webContentsId: number) => ipcRenderer.invoke('work-browser-open-devtools', webContentsId),
+    workBrowserAutofill: {
+      getStatus: (projectId: string) => ipcRenderer.invoke('work-browser-autofill-status', projectId),
+      listForUrl: (payload: { projectId: string; url: string; query?: string }) => ipcRenderer.invoke('work-browser-autofill-list-for-url', payload),
+      unlock: (payload: { projectId: string; url: string }) => ipcRenderer.invoke('work-browser-autofill-unlock', payload),
+      lock: () => ipcRenderer.invoke('work-browser-autofill-lock'),
+      listVaults: () => ipcRenderer.invoke('work-browser-autofill-list-vaults'),
+      generatePassword: (recipe?: import('../../../shared/vault-providers/vault-provider.types').PasswordRecipe) =>
+        ipcRenderer.invoke('work-browser-autofill-generate-password', recipe),
+      fill: (payload: { projectId: string; tabId: string; expectedOrigin: string; fieldToken: string; itemId: string; vaultId?: string }) =>
+        ipcRenderer.invoke('work-browser-autofill-fill', payload),
+      copyTotp: (payload: { itemId: string; vaultId?: string }) => ipcRenderer.invoke('work-browser-autofill-copy-totp', payload),
+      createAndFill: (payload: {
+        projectId: string;
+        tabId: string;
+        expectedOrigin: string;
+        fieldToken: string;
+        title: string;
+        url: string;
+        username: string;
+        password: string;
+        vaultId?: string;
+      }) => ipcRenderer.invoke('work-browser-autofill-create-and-fill', payload),
+    },
     workBrowserProfile: {
       get: (projectId: string) => ipcRenderer.invoke('work-browser-profile-get', projectId),
       update: (projectId: string, patch) => ipcRenderer.invoke('work-browser-profile-update', { projectId, patch }),

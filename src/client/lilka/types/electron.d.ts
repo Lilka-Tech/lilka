@@ -107,6 +107,19 @@ export interface ElectronAPI {
     listener: (payload: { projectId: string; collab: import('../electron/work-browser-collab').PublicCollabState | null }) => void,
   ) => () => void;
   openWorkBrowserDevTools?: (webContentsId: number) => Promise<{ ok: boolean; opened?: boolean }>;
+  workBrowserAutofill?: {
+    getStatus: (projectId: string) => Promise<import('../electron/work-browser-autofill-ipc').AutofillStatusResponse>;
+    listForUrl: (payload: { projectId: string; url: string; query?: string }) => Promise<import('../electron/work-browser-autofill-ipc').AutofillListResponse>;
+    unlock: (payload: { projectId: string; url: string }) => Promise<import('../electron/work-browser-autofill-ipc').AutofillUnlockResponse>;
+    lock: () => Promise<{ unlocked: false }>;
+    listVaults: () => Promise<import('@/shared/vault-providers/vault-provider.types').VaultSummary[]>;
+    generatePassword: (recipe?: import('@/shared/vault-providers/vault-provider.types').PasswordRecipe) => Promise<{ password: string }>;
+    fill: (payload: import('../electron/work-browser-autofill-ipc').AutofillFillInput) => Promise<{ ok: true; hasTotp: boolean }>;
+    copyTotp: (payload: { itemId: string; vaultId?: string }) => Promise<{ ok: boolean }>;
+    createAndFill: (
+      payload: import('../electron/work-browser-autofill-ipc').AutofillCreateAndFillInput,
+    ) => Promise<{ ok: true; item: import('@/shared/vault-providers/vault-provider.types').WebLoginCandidate }>;
+  };
   workBrowserProfile?: {
     get: (projectId: string) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserProfileConfig>;
     update: (

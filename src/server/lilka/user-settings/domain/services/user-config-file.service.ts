@@ -14,6 +14,7 @@ import {
   upsertEnvFile,
 } from '@/server/shared/dotagents/dotagents-user-config.schema';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
+import { type VaultProvidersUserConfig, VaultProvidersUserConfigSchema } from '@/shared/vault-providers/vault-provider-config.schema';
 
 export interface EnvDrift {
   missingInEnv: string[];
@@ -79,6 +80,20 @@ export class UserConfigFileService {
     const next = UserAgentsConfigSchema.parse({ ...config, tiers });
     await this.write(next);
     return next;
+  }
+
+  async getVaultProvidersConfig(): Promise<VaultProvidersUserConfig> {
+    const config = await this.read();
+    return VaultProvidersUserConfigSchema.parse(config.vault_providers ?? { providers: [] });
+  }
+
+  async saveVaultProvidersConfig(nextVaultProviders: VaultProvidersUserConfig): Promise<VaultProvidersUserConfig> {
+    const config = await this.read();
+    const parsedVaultProviders = VaultProvidersUserConfigSchema.parse(nextVaultProviders);
+    // biome-ignore lint/style/useNamingConvention: DotAgents YAML schema uses snake_case field names.
+    const next = UserAgentsConfigSchema.parse({ ...config, vault_providers: parsedVaultProviders });
+    await this.write(next);
+    return parsedVaultProviders;
   }
 
   async readEnv(): Promise<Map<string, string>> {
