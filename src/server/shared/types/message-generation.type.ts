@@ -118,7 +118,7 @@ export type ToolSetBuildOptions = {
     continuousLoop?: boolean;
     completionMode?: import('@/server/shared/types/agency-completion-mode').AgencyCompletionMode;
     stepVisitId?: string | null;
-    onSendTaskCaptured?: (handoff: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff) => void;
+    onSendTaskCaptured?: (handoff: import('@/server/shared/types/send-task-handoff.type').SendTaskHandoff) => void;
     finalStepId?: string | null;
     failStepId?: string | null;
     allowedNextStepIds?: string[];

@@ -187,6 +187,10 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
         description: 'Project for verifying Usage & Costs persistence',
         gitInit: true,
       },
+      agent: {
+        name: 'Usage Telemetry Runner',
+        projectId: 'seeded',
+      },
     });
 
     const projectId = seeded.project!.id;

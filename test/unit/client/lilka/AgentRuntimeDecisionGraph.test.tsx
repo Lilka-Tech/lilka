@@ -53,6 +53,7 @@ mock.module('@/client/lilka/service', () => ({
       },
     },
     freeSetupRouter: { describeFreeSetup: { useQuery: () => ({ data: null }) } },
+    userSettingsRouter: { queryUserSettings: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     acpRouter: {
       queryAcpProviders: {
         useQuery: () => ({

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isExecuteToolsCodeModeInput } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
+import { isExecuteToolsCodeModeInput } from '@/server/shared/helpers/code-mode-input';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 
 export const DEFAULT_LOOP_WARNING_THRESHOLD = 3;

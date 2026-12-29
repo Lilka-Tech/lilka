@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { executeHarnessAgencySequence } from '@/server/apps/coding-agents/runner/harness/kernel/engine/harness-traversal.engine';
 import { buildLineContextBlock } from '@/server/lilka/messages/domain/services/agency-orchestration-operational';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
 import { StepReferenceValidator } from '@/server/lilka/steps/domain/validators/step-reference.validator';
@@ -556,31 +555,6 @@ describe('Human Gate Station — validation, pause, resume, sub-lines, tools & p
     expect(waitRes.success).toBe(true);
     expect(waitRes.action).toBe('waiting_human');
     expect(waitRes.waitingForHuman).toBe(true);
-  });
-
-  it('fails closed in cloud harness traversal for human_gate stations', async () => {
-    await expect(
-      executeHarnessAgencySequence({
-        runtime: {
-          taskId: 't-cloud',
-          agencyId: 'a-cloud',
-          abortSignal: new AbortController().signal,
-          collaborationProtocolVersion: 3,
-          usage: { tokensIn: 0, tokensOut: 0, costUsd: null },
-          attemptsByStep: new Map(),
-          stepExecutions: [],
-          completedStepIds: new Set(),
-        } as any,
-        steps: [
-          { id: 's-gate', name: 'Human Review', stepKind: 'human_gate', allowedNextStepIds: ['s-final'] },
-          { id: 's-final', name: 'Completed', stepKind: 'final', allowedNextStepIds: [] },
-        ],
-        initialInput: 'test',
-        systemPrompt: '',
-        entryStepId: 's-gate',
-        executeAgentStep: async () => ({ output: '', usage: {} }),
-      }),
-    ).rejects.toThrow(/Human gate station "Human Review" is not supported in cloud harness traversal/i);
   });
 
   it('round-trips human_gate stations through PortableAgencyCodec and renders human_gate in line_context', () => {

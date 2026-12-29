@@ -201,6 +201,10 @@ test.describe('Chat Streaming, Workspace Tools, Cancel, Error Recovery & ACP @sm
         files: { 'README.md': '# Stream Cancel Project\n' },
         gitInit: true,
       },
+      agent: {
+        name: 'Cancel Stream Runner',
+        projectId: 'seeded',
+      },
     });
 
     const { work, chat } = createPageObjects(page);
@@ -250,6 +254,10 @@ test.describe('Chat Streaming, Workspace Tools, Cancel, Error Recovery & ACP @sm
         name: 'Error Recovery Project',
         files: { 'README.md': '# Error Recovery Project\n' },
         gitInit: true,
+      },
+      agent: {
+        name: 'Error Recovery Runner',
+        projectId: 'seeded',
       },
     });
 

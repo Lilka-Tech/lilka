@@ -8,8 +8,8 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { type AgentIoProfile, NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { type AgentExplorationConfig, NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';

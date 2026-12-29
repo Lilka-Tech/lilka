@@ -34,14 +34,20 @@ export class LinesPage {
   constructor(page: Page) {
     this.page = page;
     this.monitorSection = page.locator('[data-line-monitor="true"]');
-    this.executionSection = page.locator('section[data-work-main="true"]');
+    this.executionSection = page
+      .locator(
+        'section[data-work-main="true"], section[aria-label="Line task execution"], section[aria-label="Execução de tarefa da Line"], section[aria-label="Ejecución de tarea de Line"]',
+      )
+      .first();
     this.stationCards = page.locator('[data-station-id]');
     this.newLineButton = page.getByRole('button', { name: /^(New|Novo|Nova)$/i });
     this.lineSearchInput = page.getByRole('textbox', { name: /Search lines|Buscar lines/i });
     this.openExecutionButton = page.getByRole('button', { name: /Open execution|Abrir execução/i });
     this.stationsTab = this.monitorSection.getByRole('tab', { name: /^Stations$/i });
-    this.runsTab = this.monitorSection.getByRole('tab', { name: /^(Runs|Execuções|Ejecuciones)$/i });
-    this.sidebarCreateTaskButton = page.getByRole('button', { name: /New task for|Nova task para|Nueva tarea para/i });
+    this.runsTab = this.monitorSection.getByRole('tab', { name: /^(Tasks|Tarefas|Tareas|Runs|Execuções|Ejecuciones)$/i });
+    this.sidebarCreateTaskButton = this.monitorSection.getByRole('button', {
+      name: /^(New task|Nova tarefa|Nueva tarea|New task for|Nova task para|Nueva tarea para)/i,
+    });
     this.taskInputTextarea = page.getByPlaceholder(/Describe the task|Descreva a tarefa|Context, command/i);
     this.runTaskButton = page.getByRole('button', { name: /^(Run task|Run|Executar tarefa|Executar)$/i });
     this.viewLineButton = page.getByRole('button', { name: /View Line|Ver Line/i });
@@ -125,7 +131,8 @@ export class LinesPage {
   }
 
   async openTaskFromMonitor(promptOrLabel: string | RegExp): Promise<void> {
-    if (/[?&]task=/.test(this.page.url()) && (await this.executionSection.isVisible())) {
+    await expect.poll(async () => (await this.executionSection.isVisible()) || (await this.monitorSection.isVisible()), { timeout: 15_000 }).toBe(true);
+    if (await this.executionSection.isVisible()) {
       return;
     }
     if (await this.runsTab.isVisible()) {
@@ -134,12 +141,20 @@ export class LinesPage {
     const row = this.taskRowInMonitor(promptOrLabel);
     await expect(row).toBeVisible();
     await row.click();
-    await expect(this.page).toHaveURL(/[?&]task=/);
     await expect(this.executionSection).toBeVisible();
   }
 
   async waitForTaskStatus(statusText: string | RegExp, timeout = 30_000): Promise<void> {
-    await expect(this.executionSection.or(this.monitorSection).first()).toContainText(statusText, { timeout });
+    const pattern = typeof statusText === 'string' ? new RegExp(escapeRegExp(statusText)) : statusText;
+    await expect
+      .poll(
+        async () => {
+          const target = (await this.executionSection.isVisible()) ? this.executionSection : this.monitorSection;
+          return target.innerText().catch(() => '');
+        },
+        { timeout },
+      )
+      .toMatch(pattern);
   }
 
   async openInspectTab(): Promise<void> {

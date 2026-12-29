@@ -4,6 +4,7 @@ import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
 import type { DomainLanguageModelUsage, MessageStreamChunk, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type { SendTaskHandoff } from '@/server/shared/types/send-task-handoff.type';
 import type { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 
 export type TaskStatus = TaskStatusValue;
@@ -51,15 +52,7 @@ export type StepExecutionRecord = {
   validation?: StepExecutionValidation;
 };
 
-export type SendTaskHandoff = {
-  instruction: string;
-  targetStepId?: string | null;
-  label?: AgencyOutcomeLabel | null;
-  observations?: string | null;
-  artifacts?: string[] | null;
-  verification?: string | null;
-  walkthrough?: string | null;
-};
+export type { SendTaskHandoff };
 
 export type PendingHumanGateDestination = {
   id: string;

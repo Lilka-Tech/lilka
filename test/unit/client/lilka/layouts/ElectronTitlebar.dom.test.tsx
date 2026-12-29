@@ -10,6 +10,9 @@ mock.module('@/client/lilka/features/projects/components/ProjectSwitcherDropdown
 mock.module('@/client/lilka/features/ambient-capture/HandoffTitlebarMenu', () => ({
   HandoffTitlebarMenu: () => createElement('button', { type: 'button', 'data-testid': 'titlebar-handoff-trigger' }),
 }));
+mock.module('@/client/lilka/features/inbox/NotificationsTitlebarPopover', () => ({
+  NotificationsTitlebarPopover: () => null,
+}));
 
 const mountedRoots: Array<{ root: Root; host: HTMLElement }> = [];
 let happyWindow: Window | null = null;

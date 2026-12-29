@@ -123,9 +123,9 @@ test.describe('Handoff Titlebar Dropdown, Sidebar Cleanup & Custom Hotkey Record
 
     // 7. Reload page and verify persistence in SQLite + live reflection in titlebar dropdown
     await page.reload();
-    await expect(page.getByTestId('hotkey-badge-handoff')).toHaveText('⇧⌘ K');
-    await page.getByTestId('handoff-settings-tab-annotate').click();
     await expect(page.getByTestId('hotkey-badge-annotate')).toHaveText(/Not set|Não definido/);
+    await page.getByTestId('handoff-settings-tab-handoff').click();
+    await expect(page.getByTestId('hotkey-badge-handoff')).toHaveText('⇧⌘ K');
 
     await page.getByTestId('titlebar-handoff-trigger').click();
     await expect(page.getByTestId('handoff-titlebar-item-handoff')).toContainText('⇧⌘ K');

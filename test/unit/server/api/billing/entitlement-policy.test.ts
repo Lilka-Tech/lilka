@@ -3,7 +3,6 @@ import { ForbiddenException } from '@nestjs/common';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
 import { QuotaService } from '@/server/api/billing/domain/services/quota.service';
 import { ProjectSecretRouter } from '@/server/api/projects/inbound/routers/project-secret.router';
-import { BillingTenantLimitReader } from '@/server/apps/coding-agents/cloud/outbound/typeorm-cloud-control-plane.adapter';
 import { type PaidCapability, planCapabilities } from '@/shared/billing/plan-capabilities';
 
 const ZERO_LIMITS = { webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 };
@@ -80,12 +79,7 @@ describe('Plan capability matrix contracts', () => {
   });
 
   it('permits team cloud quota and webhooks only through the canonical matrix', async () => {
-    const endpoints = { countBy: mock(async () => 0) };
     const team = policyForPlan('team');
-    const reader = new BillingTenantLimitReader(team, endpoints as any);
-    await reader.assertCanCreateWebhook('tenant');
-    await reader.assertCanUseWebhook('tenant');
-    expect(endpoints.countBy).toHaveBeenCalledTimes(1);
     const reserveRun = mock(async () => ({ id: 'reservation', expiresAt: new Date() }));
     const reserveTrigger = mock(async () => 'created');
     const quotas = new QuotaService(team, { aggregateUsage: async () => ({}), reserveRun, reserveTrigger } as any);

@@ -127,13 +127,12 @@ export class WorkPage {
 
   async openChanges(): Promise<void> {
     await expect(this.sidePanelToolbar).toBeVisible();
-    const changesTab = this.sidePanelToolbar.getByRole('tab', { name: /^(Changes|Alterações|Cambios)$/i });
     const changesButton = this.sidePanelViewButton('changes');
-    await expect(changesTab.or(changesButton).first()).toBeVisible();
-    if (!(await changesTab.isVisible())) {
+    await expect(changesButton).toBeVisible();
+    if ((await changesButton.getAttribute('aria-pressed')) !== 'true') {
       await changesButton.click();
     }
-    await expect(changesTab).toBeVisible();
+    await expect(changesButton).toHaveAttribute('aria-pressed', 'true');
     await expect(this.changesList.or(this.changesCleanStatus).first()).toBeVisible();
   }
 

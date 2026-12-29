@@ -61,7 +61,10 @@ export class AppShellPage {
     this.titlebarHomeLink = this.titlebar.getByRole('link', { name: /^(Projects|Projetos)$/i });
     this.rightSidebarToggleButton = this.titlebar.locator('button.lk-titlebar-dock-toggle--right');
     this.projectSearchInput = page.getByPlaceholder(/Search projects|Buscar projetos/i);
-    this.newProjectButton = page.getByRole('button', { name: /New project|Novo projeto/i });
+    this.newProjectButton = page
+      .getByTestId('projects-add-button')
+      .or(page.getByRole('button', { name: /New project|Novo projeto|\+ Folder/i }))
+      .first();
     this.projectList = page.getByRole('list', { name: /Project list|Lista de projetos/i });
     this.commandPaletteDialog = page.getByRole('dialog', { name: /Command palette|Paleta de comandos/i });
     this.commandPaletteInput = page.getByRole('combobox', { name: /Search commands|Buscar comandos/i });
@@ -134,13 +137,13 @@ export class AppShellPage {
   }
 
   projectCard(name: string | RegExp): Locator {
-    return this.projectList.getByRole('button', { name });
+    return this.projectList.locator('[data-testid^="project-card-"]', { hasText: name }).first();
   }
 
   async openProjectByName(name: string): Promise<void> {
     const card = this.projectCard(name);
     await expect(card).toBeVisible();
-    await card.click();
+    await card.locator('[data-testid^="project-action-open-"]').or(card).first().click();
     await expect(this.page).toHaveURL(/\/projects\/[^/]+\/work/);
     await expect(this.surfaceSwitchButton).toBeVisible();
   }

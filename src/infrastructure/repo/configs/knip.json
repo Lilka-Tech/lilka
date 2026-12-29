@@ -35,8 +35,7 @@
     "src/client/lilka/features/projects/components/ProjectSyncConflictDialog.tsx",
     "src/client/lilka/features/projects/harness/sections/HarnessOverviewContent.tsx",
     "src/server/marketplace/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
-    "src/client/website/copy/run-ledger.generated.ts",
-    "src/server/apps/*/ui/**"
+    "src/client/website/copy/run-ledger.generated.ts"
   ],
   "ignoreMembers": ["MISSING", "STOPPED", "VIDEO", "INSTALLING", "STARTING", "FAILED", "UPGRADING", "DEGRADED"],
   "ignoreBinaries": ["python3"],
