@@ -1160,6 +1160,7 @@ export class TaskStepTraversalService {
         let effectiveWorkOutput = originalWorkOutput;
         let hookBlockedReason: string | undefined =
           trimOptionalText(result.blockedSendTaskReason) ?? (isHookBlockedMessage(originalWorkOutput) ? originalWorkOutput.trim() : undefined);
+        let lastNudgeError: string | undefined;
         let hookBlockRecoveryAttempted = false;
 
         const applyRecoveredSendTasks = async (
@@ -1355,6 +1356,7 @@ export class TaskStepTraversalService {
                 runtime.task.collaborationProtocolVersion ?? 1,
                 { ...stepOrientation, attempt, maxAttempts: step.maxRetries ?? 1 },
               );
+              lastNudgeError = undefined;
               if (await applyRecoveredSendTasks(nudgeResult.sendTasks, nudgeResult.output, originalWorkOutput)) {
                 break;
               }
@@ -1371,6 +1373,7 @@ export class TaskStepTraversalService {
             } catch (nudgeError) {
               if (isTaskCancelledError(nudgeError)) throw nudgeError;
               const errorText = nudgeError instanceof Error ? nudgeError.message : String(nudgeError);
+              lastNudgeError = errorText;
               this.logger.error(`Nudge retry ${reminderAttempt} failed for step "${step.name}": ${errorText}`);
               if (isHookBlockedMessage(errorText)) {
                 hookBlockedReason = errorText;
@@ -1387,8 +1390,8 @@ export class TaskStepTraversalService {
         }
 
         // Deterministic fallback: when there is exactly one unambiguous non-fail next station
-        // and the agent produced a real response (without a blocked lifecycle hook or raw unexecuted tool markup),
-        // forward its last response with an explicit warning.
+        // and the agent produced a real response (without a blocked lifecycle hook, failed nudge,
+        // or raw unexecuted tool markup), forward its last response with an explicit warning.
         const fallbackCandidates = destinationLabels.filter(
           (dest) => dest.id !== failStepId && dest.id !== step.id && !isFailStepKind(steps.find((s) => s.id === dest.id)?.stepKind),
         );
@@ -1396,6 +1399,7 @@ export class TaskStepTraversalService {
         const hasUnresolvedRawToolMarkup = containsRawToolMarkup(effectiveWorkOutput);
         if (
           !hookBlockedReason &&
+          !lastNudgeError &&
           !hasUnresolvedRawToolMarkup &&
           fallbackCandidates.length === 1 &&
           !isHumanGateStepKind(step.stepKind) &&
@@ -1445,9 +1449,11 @@ export class TaskStepTraversalService {
         // Final failure: route to fail step
         const failureReason = hookBlockedReason
           ? `Step "${step.name}" could not complete send_task because a lifecycle hook blocked it: ${hookBlockedReason}`
-          : hasUnresolvedRawToolMarkup
-            ? `Step "${step.name}" ended with raw unexecuted tool markup and did not emit send_task.`
-            : `Step "${step.name}" did not emit the required terminal protocol tool after an explicit nudge.`;
+          : lastNudgeError
+            ? `Step "${step.name}" failed protocol handoff nudge: ${lastNudgeError}`
+            : hasUnresolvedRawToolMarkup
+              ? `Step "${step.name}" ended with raw unexecuted tool markup and did not emit send_task.`
+              : `Step "${step.name}" did not emit the required terminal protocol tool after an explicit nudge.`;
         await this.state.failStep(runtime, step, currentInput, runtime.attemptsByStep.get(step.id) ?? 1, new Error(failureReason));
         this.logger.warn(`${failureReason} Routing to "${AGENCY_FAIL_STEP_NAME}".`);
         if (failStepId) {
@@ -1455,7 +1461,9 @@ export class TaskStepTraversalService {
           if (failIndex >= 0) {
             currentInput = hookBlockedReason
               ? `Agent in station "${step.name}" was blocked from calling send_task by a lifecycle hook: ${hookBlockedReason}`
-              : `Agent in station "${step.name}" did not use send_task to indicate the next station after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
+              : lastNudgeError
+                ? `Agent in station "${step.name}" could not complete send_task because protocol nudge failed: ${lastNudgeError}`
+                : `Agent in station "${step.name}" did not use send_task to indicate the next station after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
             pendingFinalLabel = 'falha';
             stepIndex = failIndex;
             continue;

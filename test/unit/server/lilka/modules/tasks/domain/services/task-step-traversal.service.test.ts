@@ -51,6 +51,7 @@ function createRuntime(persisted: any[] = []): ExecutionRuntime {
 
 type MockStepOutput =
   | string
+  | Error
   | {
       output: string;
       sendTasks?: Array<{
@@ -81,6 +82,7 @@ function createService(
       const queue = outputs[input.stepId] ?? [];
       const next = queue.shift();
       if (next === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
+      if (next instanceof Error) throw next;
       const output = typeof next === 'string' ? next : next.output;
       const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
       const blockedSendTaskReason = typeof next === 'string' ? undefined : next.blockedSendTaskReason;
@@ -1403,5 +1405,20 @@ describe('TaskStepTraversalService', () => {
       finalizeSequenceOptions,
     );
     expect(unresolvedMarkupResult.taskOutcome?.label).toBe('falha');
+  });
+
+  it('routes to Failed instead of auto-forwarding to Completed when send_task protocol nudges fail with model/provider errors', async () => {
+    const { service, calls } = createService({
+      finalize: [
+        'Partial research output before provider OOM crash.',
+        new Error('Agent "EngineIdeator" returned an empty response during task execution.'),
+        new Error('Agent "EngineIdeator" returned an empty response during task execution.'),
+      ],
+    });
+    const result = await service.executeStepSequence(createRuntime(), [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
+    expect(result.taskOutcome?.label).toBe('falha');
+    expect(result.taskOutcome?.output).toContain('protocol nudge failed');
+    expect(result.taskOutcome?.output).toContain('empty response');
+    expect(calls).toHaveLength(3);
   });
 });
