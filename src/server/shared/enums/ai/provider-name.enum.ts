@@ -54,6 +54,8 @@ export enum ProviderName {
   TYPESAFE = 'typesafe',
   /** Local on-device Whisper speech-to-text runtime. */
   WHISPER_LOCAL = 'whisper-local',
+  /** Local on-device ONNX runtime powered by @huggingface/transformers. */
+  LOCAL_ONNX = 'local-onnx',
   /** Umbrella meta-provider that aggregates every free resource (free tiers, OAuth subscriptions, ACP agents). */
   LILKA_FREE = 'lilka-free',
 }

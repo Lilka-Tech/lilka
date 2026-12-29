@@ -15,6 +15,7 @@ import {
 import { alignWordsToSpeechSpans, detectWavSpeechSpans } from '@/server/lilka/tools/domain/services/wav-speech-alignment';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { LocalOnnxInferenceContract } from '@/server/shared/contracts/local-onnx-inference.contract';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -110,6 +111,7 @@ export class TranscriptionService {
     private readonly userSettings?: GetOrCreateDefaultUserSettingsUseCase,
     private readonly remoteTranscription?: RemoteTranscriptionService,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
+    @Optional() private readonly localOnnx?: LocalOnnxInferenceContract,
   ) {}
 
   async transcribeAudio(options: {
@@ -136,25 +138,29 @@ export class TranscriptionService {
         })),
       };
 
-    const defaults = await this.resolveDefaults(options.model, options.language);
-    const model = defaults.model;
-    this.assertLocalTranscriptionModel(model);
+    const selectedLocal = await this.resolveSelectedLocalBackend(options.model, options.language);
+    if (selectedLocal.kind === 'whisper-local') {
+      this.assertLocalTranscriptionModel(selectedLocal.model);
+    }
 
     const workDir = await mkdtemp(join(tmpdir(), 'lilka-transcribe-audio-'));
     try {
       const preparedAudioPath = await this.prepareAudioForWhisper(sourcePath, workDir);
-      const output = await this.transcribePreparedLocalAudio({
-        audioPath: preparedAudioPath,
-        workDir,
-        model,
-        language: defaults.language,
-        outputFormat: options.outputFormat ?? 'json',
-        wordTimestamps: options.wordTimestamps,
-      });
+      const output =
+        selectedLocal.kind === 'local-onnx'
+          ? await this.runLocalOnnxTranscribe({ audioPath: preparedAudioPath, model: selectedLocal.model, language: selectedLocal.language })
+          : await this.transcribePreparedLocalAudio({
+              audioPath: preparedAudioPath,
+              workDir,
+              model: selectedLocal.model,
+              language: selectedLocal.language,
+              outputFormat: options.outputFormat ?? 'json',
+              wordTimestamps: options.wordTimestamps,
+            });
 
       return {
         sourcePath,
-        model,
+        model: selectedLocal.model,
         language: output.language,
         transcript: output.transcript,
         segments: output.segments,
@@ -179,11 +185,12 @@ export class TranscriptionService {
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);
-    const defaults = remote
-      ? { model: 'base' as LocalTranscriptionModel, language: remote.language }
-      : await this.resolveDefaults(options.model, options.language);
-    const model = defaults.model;
-    this.assertLocalTranscriptionModel(model);
+    const selectedLocal = remote
+      ? ({ kind: 'whisper-local', model: 'base' as LocalTranscriptionModel, language: remote.language } as const)
+      : await this.resolveSelectedLocalBackend(options.model, options.language);
+    if (selectedLocal.kind === 'whisper-local') {
+      this.assertLocalTranscriptionModel(selectedLocal.model);
+    }
     const mode = options.mode ?? 'audio_and_frames';
     const maxFrames = Math.min(Math.max(options.maxFrames ?? 8, 1), 24);
 
@@ -203,13 +210,15 @@ export class TranscriptionService {
         const whisperOutput =
           remote && this.remoteTranscription
             ? await this.remoteTranscription.transcribe({ path: preparedAudioPath, ...remote })
-            : await this.transcribePreparedLocalAudio({
-                audioPath: preparedAudioPath,
-                workDir,
-                model,
-                language: defaults.language,
-                outputFormat: 'json',
-              });
+            : selectedLocal.kind === 'local-onnx'
+              ? await this.runLocalOnnxTranscribe({ audioPath: preparedAudioPath, model: selectedLocal.model, language: selectedLocal.language })
+              : await this.transcribePreparedLocalAudio({
+                  audioPath: preparedAudioPath,
+                  workDir,
+                  model: selectedLocal.model,
+                  language: selectedLocal.language,
+                  outputFormat: 'json',
+                });
         transcript = whisperOutput.transcript;
         segments = whisperOutput.segments;
         language = whisperOutput.language;
@@ -229,7 +238,7 @@ export class TranscriptionService {
       return {
         sourcePath,
         metadata,
-        model: remote?.model ?? model,
+        model: remote?.model ?? selectedLocal.model,
         language,
         transcript,
         segments,
@@ -289,7 +298,7 @@ export class TranscriptionService {
       throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
     }
     const selected = await this.lookupSelectedCatalogModel(settings?.transcriptionModelId);
-    if (!selected || selected.provider.name === ProviderName.WHISPER_LOCAL) return null;
+    if (!selected || selected.provider.name === ProviderName.WHISPER_LOCAL || selected.provider.name === ProviderName.LOCAL_ONNX) return null;
     if (!this.remoteTranscription) throw new BadRequestException('Remote transcription is unavailable.');
     const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim();
     return {
@@ -332,6 +341,45 @@ export class TranscriptionService {
     return { ffmpeg, whisper };
   }
 
+  private async resolveSelectedLocalBackend(
+    model?: LocalTranscriptionModel,
+    language?: string,
+  ): Promise<{ kind: 'local-onnx'; model: string; language?: string } | { kind: 'whisper-local'; model: LocalTranscriptionModel; language?: string }> {
+    if (model) {
+      return { kind: 'whisper-local', ...(await this.resolveDefaults(model, language)) };
+    }
+    const settings = await this.loadTranscriptionSettings();
+    const selected = await this.lookupSelectedCatalogModel(settings?.transcriptionModelId);
+    const resolvedLanguage = normalizeIsoLanguage(language, settings?.transcriptionLanguage);
+    const languagePatch = resolvedLanguage ? { language: resolvedLanguage } : {};
+
+    if (selected?.provider.name === ProviderName.LOCAL_ONNX) {
+      return { kind: 'local-onnx', model: selected.name, ...languagePatch };
+    }
+    const configured = (selected?.provider.name === ProviderName.WHISPER_LOCAL ? selected.name : null) ?? 'base';
+    this.assertLocalTranscriptionModel(configured);
+    return { kind: 'whisper-local', model: configured, ...languagePatch };
+  }
+
+  private async loadTranscriptionSettings(): Promise<UserSettingsEntity | null | undefined> {
+    try {
+      return await this.userSettings?.execute();
+    } catch {
+      throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
+    }
+  }
+
+  private runLocalOnnxTranscribe(options: {
+    audioPath: string;
+    model: string;
+    language?: string;
+  }): Promise<{ transcript: string; segments: TranscriptionSegment[]; words?: TranscriptionWord[]; language: string | null; durationSeconds: number | null }> {
+    if (!this.localOnnx) {
+      return Promise.reject(new BadRequestException('Local ONNX transcription runtime is unavailable.'));
+    }
+    return this.localOnnx.transcribeWav(options.model, options.audioPath, options.language);
+  }
+
   private async resolveDefaults(model?: LocalTranscriptionModel, language?: string): Promise<{ model: LocalTranscriptionModel; language?: string }> {
     let settings: UserSettingsEntity | null | undefined;
     try {
@@ -361,7 +409,9 @@ export class TranscriptionService {
     credentialId?: string | null;
   }> {
     const remote = await this.resolveRemote();
-    return remote ? { ...remote, backend: 'openai-compatible' } : { ...(await this.resolveDefaults()), backend: 'whisper-local' };
+    if (remote) return { ...remote, backend: 'openai-compatible' };
+    const local = await this.resolveSelectedLocalBackend();
+    return { model: local.model, ...(local.language ? { language: local.language } : {}), backend: local.kind };
   }
 
   private async resolveWhisperPath(): Promise<string> {
@@ -765,6 +815,12 @@ export class TranscriptionService {
     if (durationSeconds <= 120) return 0.5;
     return 0.25;
   }
+}
+
+function normalizeIsoLanguage(override?: string | null, persisted?: string | null): string | undefined {
+  const requested = override?.trim() || persisted?.trim() || undefined;
+  if (!requested) return undefined;
+  return /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})+$/i.test(requested) ? requested.split(/[-_]/)[0].toLowerCase() : requested;
 }
 
 function splitSpanIntoWindows(startSec: number, endSec: number, windowSec: number): Array<{ start: number; end: number }> {

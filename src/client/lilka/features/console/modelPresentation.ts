@@ -120,6 +120,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   'lilka-free': 'Lilka Free',
   'custom-models': 'Modelos personalizados',
   'whisper-local': 'Whisper Local',
+  'local-onnx': 'Local (ONNX)',
   typesafe: 'TypeSafe (Jev System One)',
   opencode: 'OpenCode',
   'opencode-zen': 'OpenCode Zen',

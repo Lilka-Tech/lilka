@@ -11,6 +11,7 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { LocalSecretVaultService } from '@/server/lilka/secrets/domain/services/local-secret-vault.service';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
+import { LocalOnnxInferenceContract } from '@/server/shared/contracts/local-onnx-inference.contract';
 import {
   createDotAgentsAudioClient,
   createDotAgentsDecisionsClient,
@@ -98,10 +99,16 @@ interface TimedCacheEntry<T> {
   readonly expiresAt: number;
 }
 
-interface ResolvedDecisionsDescriptor {
-  readonly settings: ProjectSystemOneSettings;
-  readonly apiKey: string;
-}
+type ResolvedDecisionsDescriptor =
+  | {
+      readonly kind: 'http';
+      readonly settings: ProjectSystemOneSettings;
+      readonly apiKey: string;
+    }
+  | {
+      readonly kind: 'local-onnx';
+      readonly model: string;
+    };
 
 interface ResolvedEmbeddingsDescriptor {
   readonly model: ModelEntity;
@@ -216,6 +223,7 @@ export class DotAgentsRuntimeContextFactory {
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
     @Optional() private readonly secrets?: LocalSecretVaultService,
     @Optional() private readonly fileValidator?: FileValidationService,
+    @Optional() private readonly localOnnx?: LocalOnnxInferenceContract,
   ) {}
 
   invalidateCache(): void {
@@ -315,9 +323,7 @@ export class DotAgentsRuntimeContextFactory {
     const toOptionalModel = (config: AiModelConfig | null) => (config ? this.toModelClient(config, signal, mediaPolicy) : undefined);
     return omitUndefinedFields({
       supportModel: toOptionalModel(descriptors.supportModelConfig),
-      decisions: descriptors.decisions
-        ? createDotAgentsDecisionsClient({ settings: descriptors.decisions.settings, apiKey: descriptors.decisions.apiKey, defaultSignal: signal })
-        : undefined,
+      decisions: descriptors.decisions ? this.buildDecisionsClient(descriptors.decisions, signal) : undefined,
       embeddings: descriptors.embeddings
         ? this.buildEmbeddingsClientFromModel(descriptors.embeddings.model, descriptors.embeddings.credentialId, signal)
         : undefined,
@@ -448,16 +454,12 @@ export class DotAgentsRuntimeContextFactory {
     if (!resolved) return null;
     const descriptor = buildDecisionsDescriptorFromModel(resolved.model, resolved.credentialId);
     return {
-      client: createDotAgentsDecisionsClient({
-        settings: descriptor.settings,
-        apiKey: descriptor.apiKey,
-        defaultSignal: signal,
-      }),
+      client: this.buildDecisionsClient(descriptor, signal),
       modelId: resolved.model.id,
       modelName: resolved.model.name,
       providerName: resolved.model.provider.name,
-      endpoint: resolveSystemOneEndpoint(descriptor.settings),
-      apiKey: descriptor.apiKey === 'local' ? null : descriptor.apiKey,
+      endpoint: descriptor.kind === 'local-onnx' ? `local://onnx/${descriptor.model}` : resolveSystemOneEndpoint(descriptor.settings),
+      apiKey: descriptor.kind === 'local-onnx' || descriptor.apiKey === 'local' ? null : descriptor.apiKey,
     };
   }
 
@@ -909,7 +911,7 @@ export class DotAgentsRuntimeContextFactory {
     if (!projectId || !project?.systemOneSettings?.enabled || !this.secrets) return null;
     const principalId = await this.secrets.resolvePrincipalId();
     const apiKey = await this.secrets.resolveUserProjectByName(principalId, projectId, project.systemOneSettings.secretName);
-    return apiKey?.trim() ? { settings: project.systemOneSettings, apiKey: apiKey.trim() } : null;
+    return apiKey?.trim() ? { kind: 'http', settings: project.systemOneSettings, apiKey: apiKey.trim() } : null;
   }
 
   private async resolveDecisionsDescriptor(
@@ -949,8 +951,49 @@ export class DotAgentsRuntimeContextFactory {
     return this.buildEmbeddingsClientFromModel(resolved.model, resolved.credentialId, defaultSignal);
   }
 
+  private buildDecisionsClient(descriptor: ResolvedDecisionsDescriptor, defaultSignal?: AbortSignal): DotAgentsDecisionsClient {
+    if (descriptor.kind === 'local-onnx') {
+      const onnx = this.localOnnx;
+      const model = descriptor.model;
+      return {
+        predicate: (input) => {
+          if (!onnx) throw new Error('LOCAL_ONNX_DECISIONS_UNAVAILABLE');
+          return onnx.decidePredicate(model, input);
+        },
+        choice: (input) => {
+          if (!onnx) throw new Error('LOCAL_ONNX_DECISIONS_UNAVAILABLE');
+          return onnx.decideChoice(model, input);
+        },
+        score: (input) => {
+          if (!onnx) throw new Error('LOCAL_ONNX_DECISIONS_UNAVAILABLE');
+          return onnx.decideScore(model, input);
+        },
+        askMany: (input) => {
+          if (!onnx) throw new Error('LOCAL_ONNX_DECISIONS_UNAVAILABLE');
+          return onnx.decideBatch(model, input);
+        },
+      };
+    }
+    return createDotAgentsDecisionsClient({ settings: descriptor.settings, apiKey: descriptor.apiKey, defaultSignal });
+  }
+
   private buildEmbeddingsClientFromModel(modelEntity: ModelEntity, credentialId?: string | null, defaultSignal?: AbortSignal): DotAgentsEmbeddingsClient {
     const provider = modelEntity.provider;
+    if (provider.name === ProviderName.LOCAL_ONNX) {
+      const onnx = this.localOnnx;
+      const model = modelEntity.name;
+      return {
+        backend: 'local-onnx',
+        model,
+        async embed(input) {
+          const texts = typeof input === 'string' ? [input] : [...input];
+          if (texts.length === 0) return { vectors: [], model, dimension: 0 };
+          if (!onnx) throw new Error('LOCAL_ONNX_EMBEDDINGS_UNAVAILABLE');
+          const vectors = await onnx.embed(model, texts);
+          return { vectors, model, dimension: vectors[0]?.length ?? 0 };
+        },
+      };
+    }
     const isOllama = provider.name === ProviderName.OLLAMA;
     const backend: 'ollama' | 'openai-compatible' = isOllama ? 'ollama' : 'openai-compatible';
     const model = modelEntity.name;
@@ -1086,7 +1129,7 @@ export class DotAgentsRuntimeContextFactory {
   ): DotAgentsTranscriptionClient {
     const provider = config.provider.name;
     const id = config.name.includes('/') ? config.name : `${provider}/${config.name}`;
-    const isWhisperLocal = provider === ProviderName.WHISPER_LOCAL;
+    const isWhisperLocal = provider === ProviderName.WHISPER_LOCAL || provider === ProviderName.LOCAL_ONNX;
     const isAudioLlm = !modelHasCapability(model, 'transcription') && modelHasCapability(model, 'audio_input');
 
     return createDotAgentsTranscriptionClient({
@@ -1204,10 +1247,14 @@ function extractProviderApiKey(provider: ModelEntity['provider'], credentialId?:
 
 function buildDecisionsDescriptorFromModel(model: ModelEntity, credentialId?: string | null): ResolvedDecisionsDescriptor {
   const provider = model.provider;
+  if (provider.name === ProviderName.LOCAL_ONNX) {
+    return { kind: 'local-onnx', model: model.name };
+  }
   const providerKind: ProjectSystemOneSettings['provider'] = provider.name === ProviderName.TYPESAFE ? 'typesafe-systemone' : 'openai-compat';
   const apiKey = extractProviderApiKey(provider, credentialId);
   const baseUrl = (provider.baseUrl?.trim() || defaultBaseUrlForProvider(providerKind)).replace(/\/+$/, '');
   return {
+    kind: 'http',
     settings: {
       version: PROJECT_SYSTEM_ONE_SETTINGS_VERSION,
       enabled: true,

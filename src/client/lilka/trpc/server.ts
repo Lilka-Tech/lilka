@@ -38,7 +38,7 @@ import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/im
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { MemoryStoreScopeType } from "../../../server/lilka/memories/inbound/routers/../../domain/memory-runtime.types";
 import { LearningRuntimeStatusSchema, LearningSignalSchema } from "../../../server/lilka/improvements/inbound/routers/../../domain/learning-signal.types";
-import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, EmbeddingSettingsResponseSchema, EmbeddingTestResponseSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, IngestProjectHistoryResponseSchema, IngestProjectHistorySchema, KnowledgeGraphResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, PendingIngestionResponseSchema, ProcessSourceSchema, QueryArtifactsSchema, QueryKnowledgeGraphSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QueryPendingIngestionSchema, QuerySourcesSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, TestEmbeddingConnectionSchema, UpdateArtifactSchema, UpdateEmbeddingSettingsSchema, UpdateLabSchema, UpdateNoteSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
+import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, EmbeddingSettingsResponseSchema, EmbeddingTestResponseSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, IngestProjectHistoryResponseSchema, IngestProjectHistorySchema, KnowledgeGraphResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, PendingIngestionResponseSchema, ProcessSourceSchema, ProjectIndexStatusInputSchema, ProjectIndexStatusResponseSchema, QueryArtifactsSchema, QueryKnowledgeGraphSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QueryPendingIngestionSchema, QuerySourcesSchema, ReindexProjectIndexSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SearchProjectIndexSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, TestEmbeddingConnectionSchema, UpdateArtifactSchema, UpdateEmbeddingSettingsSchema, UpdateLabSchema, UpdateNoteSchema, UpdateProjectIndexSettingsSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
 import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
 import { BrowseMarketplaceCatalogInputSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema, MarketplaceCatalogEntriesSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
@@ -54,7 +54,7 @@ import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerations
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
 import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionEventsExportSchema, ExecutionEventsPageSchema, ExecutionRunsSchema, ExecutionTraceDetailResponseSchema, ExportExecutionEventsInputSchema, ListExecutionEventsInputSchema, ListExecutionRunsInputSchema, QueryExecutionTraceInputSchema } from "../../../server/lilka/messages/journal/inbound/routers/../dtos/execution-trace.dto";
 import { ModelExecutionSequenceSchema } from "@/server/shared/types/execution-sequence";
-import { AiUsageReportSchema, CostResultSchema, CreateModelSchema, DeleteModelSchema, EstimateCostSchema, ModelListResponseSchema, ModelResponseSchema, QueryAiUsageInputSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
+import { AiUsageReportSchema, CancelLocalModelResultSchema, CostResultSchema, CreateModelSchema, DeleteLocalModelResultSchema, DeleteModelSchema, DownloadLocalModelInputSchema, EstimateCostSchema, ListLocalModelsInputSchema, LocalModelPresetIdInputSchema, LocalModelsCatalogResponseSchema, LocalModelStatusItemSchema, ModelListResponseSchema, ModelResponseSchema, QueryAiUsageInputSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { CustomModelRouterConfigSchema } from "@/server/shared/types/custom-model-router";
 import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthConnectionResponseSchema, OAuthSupportedProvidersSchema, SetDefaultOAuthConnectionSchema, UpdateOAuthConnectionLabelSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, AgentPluginBindingsInputSchema, BindPluginComponentInputSchema, DeletePluginSecretInputSchema, GitPluginInspectionResponseSchema, ImportPluginFromGitInputSchema, ImportPluginInputSchema, InspectPluginFromGitInputSchema, InspectPluginInputSchema, PluginBindingResponseSchema, PluginIdInputSchema, PluginInspectionResponseSchema, PluginListResponseSchema, PluginResponseSchema, PluginSecretStatusSchema, PluginVersionDiffSchema, PluginVersionResponseSchema, RollbackPluginInputSchema, SetPluginSecretInputSchema, SetPluginTrustInputSchema, UnbindPluginComponentInputSchema } from "../../../server/lilka/plugins/inbound/plugin.dto";
@@ -1500,6 +1500,22 @@ const appRouter = t.router({
       .input(IngestProjectHistorySchema)
       .output(IngestProjectHistoryResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getProjectIndexStatus: publicProcedure
+      .input(ProjectIndexStatusInputSchema)
+      .output(ProjectIndexStatusResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateProjectIndexSettings: publicProcedure
+      .input(UpdateProjectIndexSettingsSchema)
+      .output(ProjectIndexStatusResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    reindexProjectIndex: publicProcedure
+      .input(ReindexProjectIndexSchema)
+      .output(IngestProjectHistoryResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchProjectIndex: publicProcedure
+      .input(SearchProjectIndexSchema)
+      .output(RetrieveKnowledgeResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryKnowledgeGraph: publicProcedure
       .input(QueryKnowledgeGraphSchema)
       .output(KnowledgeGraphResponseSchema)
@@ -2061,6 +2077,26 @@ const appRouter = t.router({
     deleteModel: publicProcedure
       .input(DeleteModelSchema)
       .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listLocalModels: publicProcedure
+      .input(ListLocalModelsInputSchema)
+      .output(LocalModelsCatalogResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    downloadLocalModel: publicProcedure
+      .input(DownloadLocalModelInputSchema)
+      .output(LocalModelStatusItemSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelLocalModelDownload: publicProcedure
+      .input(LocalModelPresetIdInputSchema)
+      .output(CancelLocalModelResultSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    activateLocalModel: publicProcedure
+      .input(LocalModelPresetIdInputSchema)
+      .output(LocalModelStatusItemSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteLocalModel: publicProcedure
+      .input(LocalModelPresetIdInputSchema)
+      .output(DeleteLocalModelResultSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   notificationRouter: t.router({

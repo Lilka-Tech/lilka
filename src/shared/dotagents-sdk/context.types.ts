@@ -173,7 +173,7 @@ export interface DotAgentsEmbedResult {
  * selectable per tool/hook pack or individual tool/hook.
  */
 export interface DotAgentsEmbeddingsClient {
-  readonly backend: 'ollama' | 'openai-compatible';
+  readonly backend: 'ollama' | 'openai-compatible' | 'local-onnx';
   readonly model: string;
   embed(input: string | readonly string[], options?: { readonly signal?: AbortSignal }): Promise<DotAgentsEmbedResult>;
 }

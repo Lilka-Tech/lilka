@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
@@ -48,8 +46,21 @@ function createAdapter(): AcpStreamAdapter {
   );
 }
 
+function resolveTrustedWorkspaceCwd(): string {
+  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
+  const raw = common.status === 0 ? common.stdout.trim() : '';
+  if (raw.endsWith('/.git')) return dirname(raw);
+  return process.cwd();
+}
+
 function cursorAgent(): AgentEntity {
-  return { id: 'cursor-e2e', acpCommand: 'cursor-agent', acpArgs: JSON.stringify(['acp']), acpEnv: null, toolCallPermissions: [] } as unknown as AgentEntity;
+  return {
+    id: 'cursor-e2e',
+    acpCommand: 'cursor-agent',
+    acpArgs: JSON.stringify(['acp']),
+    acpEnv: null,
+    toolCallPermissions: [],
+  } as unknown as AgentEntity;
 }
 
 const available = cursorAgentAvailable();
@@ -60,7 +71,7 @@ describe('cursor-agent ACP parameterized model picker (real process)', () => {
     'exposes reasoning effort as a first-class config option and applies an independent change live',
     async () => {
       const adapter = createAdapter();
-      const workspaceCwd = await mkdtemp(join(tmpdir(), 'lilka-cursor-options-'));
+      const workspaceCwd = resolveTrustedWorkspaceCwd();
       let connection: AcpLiveConnection | undefined;
       try {
         connection = (await adapter.openConnection({ agent: cursorAgent(), workspaceCwd })) as AcpLiveConnection;
@@ -77,8 +88,10 @@ describe('cursor-agent ACP parameterized model picker (real process)', () => {
         expect(claude).toBeDefined();
         const afterModel = await adapter.applyConfigOptionOnConnection(connection, { optionId: 'model', value: claude!.value, kind: 'config' });
 
-        // The selected model now exposes `effort` as its own config option (low/medium/high/xhigh/max).
-        const effort = afterModel.configOptions.find((option) => option.id === 'effort');
+        // The selected model now exposes `effort` / `reasoning_effort` as its own config option (low/medium/high/xhigh/max).
+        const findEffortOption = (options: typeof discovery.configOptions) =>
+          options.find((option) => option.id === 'reasoning_effort' || option.id === 'effort' || option.category === 'thought_level');
+        const effort = findEffortOption(afterModel.configOptions);
         expect(effort).toBeDefined();
         expect((effort?.options ?? []).length).toBeGreaterThan(1);
 
@@ -86,23 +99,22 @@ describe('cursor-agent ACP parameterized model picker (real process)', () => {
         const composer = modelOption?.options?.find((item) => /composer/.test(item.value));
         if (composer) {
           const afterComposer = await adapter.applyConfigOptionOnConnection(connection, { optionId: 'model', value: composer.value, kind: 'config' });
-          expect(afterComposer.configOptions.find((option) => option.id === 'effort')).toBeUndefined();
+          expect(findEffortOption(afterComposer.configOptions)).toBeUndefined();
         }
 
         // Re-select the effort-bearing model and change effort independently.
         const afterModel2 = await adapter.applyConfigOptionOnConnection(connection, { optionId: 'model', value: claude!.value, kind: 'config' });
-        const effort2 = afterModel2.configOptions.find((option) => option.id === 'effort');
+        const effort2 = findEffortOption(afterModel2.configOptions);
         const current = String(effort2?.currentValue ?? '');
         const target = effort2?.options?.find((item) => item.value !== current);
         expect(target).toBeDefined();
 
-        const updated = await adapter.applyConfigOptionOnConnection(connection, { optionId: 'effort', value: target!.value, kind: 'config' });
-        const updatedEffort = updated.configOptions.find((option) => option.id === 'effort');
+        const updated = await adapter.applyConfigOptionOnConnection(connection, { optionId: effort2!.id, value: target!.value, kind: 'config' });
+        const updatedEffort = findEffortOption(updated.configOptions);
         // The real agent accepted the independent effort change and the refreshed discovery reflects it.
         expect(updatedEffort?.currentValue).toBe(target!.value);
       } finally {
         if (connection) await adapter.closeConnection(connection, { closeSession: true, killProcess: true });
-        await rm(workspaceCwd, { recursive: true, force: true });
       }
     },
     120_000,

@@ -155,7 +155,10 @@ const GENERATIVE_FLAGS = { supportsTools: true, supportsStreaming: true } as con
 
 const PROFILE_RULES: readonly ProfileRule[] = [
   {
-    matches: (candidates, provider) => provider === ProviderName.TYPESAFE || isJevFamily(...candidates),
+    matches: (candidates, provider) =>
+      provider === ProviderName.TYPESAFE ||
+      isJevFamily(...candidates) ||
+      (provider === ProviderName.LOCAL_ONNX && matchesAny(candidates, [/(?:^|[/_-])(?:m?deberta|mnli|xnli)(?:$|[/_.-])/i])),
     profile: () => ({ interactionKind: 'choice', inputModalities: ['text'], outputModalities: [...JEV_OUTPUT_MODALITIES], ...NON_GENERATIVE_FLAGS }),
   },
   {

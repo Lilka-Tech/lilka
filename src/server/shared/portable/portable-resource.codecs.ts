@@ -113,10 +113,11 @@ export const PortableAgentCodec = {
           typeof attributes.support_model === 'string' && attributes.support_model.trim()
             ? attributes.support_model.trim()
             : normalizeAgentCapabilityModels(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null)?.support,
-        capabilityModels: normalizeAgentCapabilityModels({
-          ...(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null),
-          ...(typeof attributes.support_model === 'string' && attributes.support_model.trim() ? { support: attributes.support_model.trim() } : {}),
-        }),
+        capabilityModels:
+          normalizeAgentCapabilityModels({
+            ...(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null),
+            ...(typeof attributes.support_model === 'string' && attributes.support_model.trim() ? { support: attributes.support_model.trim() } : {}),
+          }) ?? undefined,
         decisionGraph: attributes.decision_graph,
         actionSurface: attributes.action_surface,
         generation,

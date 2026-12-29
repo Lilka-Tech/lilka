@@ -13,6 +13,32 @@ function collectServerTsFiles(root: string): string[] {
   return results;
 }
 
+function findMatchingBraceEnd(src: string, bodyStart: number): number {
+  let depth = 1;
+  let cursor = bodyStart;
+  while (cursor < src.length && depth > 0) {
+    const ch = src[cursor];
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+    cursor++;
+  }
+  return cursor - 1;
+}
+
+function extractDecoratedClassConstructors(src: string): string[] {
+  const ctors: string[] = [];
+  const decoratorPattern = /@(?:Injectable|Router|Controller)\s*\([^)]*\)/g;
+  for (const match of src.matchAll(decoratorPattern)) {
+    const afterStart = (match.index ?? 0) + match[0].length;
+    const classHeader = src.slice(afterStart).match(/^\s*(?:@[\w.]+\s*\([^)]*\)\s*)*(?:export\s+)?(?:abstract\s+)?class\s+\w+[^{]*\{/);
+    if (!classHeader || classHeader.index === undefined) continue;
+    const bodyStart = afterStart + classHeader.index + classHeader[0].length;
+    const ctorMatch = src.slice(bodyStart, findMatchingBraceEnd(src, bodyStart)).match(/\bconstructor\s*\(([\s\S]*?)\)\s*\{/);
+    if (ctorMatch) ctors.push(ctorMatch[1]);
+  }
+  return ctors;
+}
+
 describe('NestJS DI runtime metadata guardrail', () => {
   it('never uses type-only imports for constructor-injected NestJS dependencies without explicit @Inject tokens', () => {
     const serverRoot = join(process.cwd(), 'src', 'server');
@@ -22,9 +48,8 @@ describe('NestJS DI runtime metadata guardrail', () => {
     for (const file of files) {
       const src = readFileSync(file, 'utf8');
       if (!/@(?:Injectable|Router|Controller)\s*\(/.test(src)) continue;
-      const ctorMatch = src.match(/constructor\s*\(([\s\S]*?)\)\s*\{/);
-      if (!ctorMatch) continue;
-      const ctor = ctorMatch[1];
+      const ctors = extractDecoratedClassConstructors(src);
+      if (ctors.length === 0) continue;
 
       const typeOnly = new Set<string>();
       for (const match of src.matchAll(/^import\s+type\s+\{([^}]+)\}\s+from\s+/gm)) {
@@ -53,13 +78,15 @@ describe('NestJS DI runtime metadata guardrail', () => {
       }
 
       const hits: string[] = [];
-      for (const param of ctor.split(',')) {
-        const clean = param.trim();
-        if (!clean) continue;
-        if (/@Inject(?:Repository|DataSource|PinoLogger)?\s*\(/.test(clean)) continue;
-        const typeMatch = clean.match(/:\s*([A-Z][A-Za-z0-9_]*)/);
-        if (typeMatch && typeOnly.has(typeMatch[1])) {
-          hits.push(typeMatch[1]);
+      for (const ctor of ctors) {
+        for (const param of ctor.split(',')) {
+          const clean = param.trim();
+          if (!clean) continue;
+          if (/@Inject(?:Repository|DataSource|PinoLogger)?\s*\(/.test(clean)) continue;
+          const typeMatch = clean.match(/:\s*([A-Z][A-Za-z0-9_]*)/);
+          if (typeMatch && typeOnly.has(typeMatch[1])) {
+            hits.push(typeMatch[1]);
+          }
         }
       }
 

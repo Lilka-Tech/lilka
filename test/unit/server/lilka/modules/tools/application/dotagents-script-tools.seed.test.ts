@@ -259,7 +259,7 @@ describe('DotAgents script tool seeds (TS-first)', () => {
 
     const createTask = requireSeed(bySlug, 'create_task');
     expect(createTask.packSlug).toBe('workspace');
-    expect(createTask.definition.executor).toMatchObject({ type: 'bridge', capabilities: ['tasks'], direct: false, seed_version: 7 });
+    expect(createTask.definition.executor).toMatchObject({ type: 'bridge', capabilities: ['tasks'], direct: false, seed_version: 8 });
     expect(String(createTask.definition.description ?? '')).toContain(
       'Call via execute_tools({ name: "create_task", args: { lineId, title, input } }) (single-tool mode, without code_mode: true).',
     );

@@ -19,6 +19,8 @@ const PROJECT_READ_PATHS = new Set([
   'knowledgeLabsRouter.queryNotes',
   'knowledgeLabsRouter.queryArtifacts',
   'knowledgeLabsRouter.queryKnowledgeGraph',
+  'knowledgeLabsRouter.getProjectIndexStatus',
+  'knowledgeLabsRouter.searchProjectIndex',
 ]);
 
 /** The desktop uses one SQLite connection: an unrelated reader can otherwise see an in-progress transaction. */

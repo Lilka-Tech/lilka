@@ -173,6 +173,7 @@ describe('Vertical backend integration — Lines (Stations), project linking, ta
               targetStepId: finalStation!.id,
               instruction: 'Vertical line delivery completed.',
               label: 'concluído',
+              walkthrough: 'Executed Plan and Execute stations end-to-end, applied the release checklist, and verified all vertical integration deliverables.',
             }),
           },
         },

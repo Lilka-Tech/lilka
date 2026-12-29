@@ -1,0 +1,61 @@
+#!/usr/bin/env sh
+set -eu
+
+resolve_script_dir() {
+  target="$1"
+  case "$target" in
+    */*) ;;
+    *)
+      if resolved="$(command -v -- "$target" 2>/dev/null)"; then
+        target="$resolved"
+      fi
+      ;;
+  esac
+
+  hops=0
+  while [ -L "$target" ]; do
+    hops=$((hops + 1))
+    if [ "$hops" -gt 40 ]; then
+      printf 'Error: too many symbolic links while resolving %s\n' "$1" >&2
+      exit 1
+    fi
+    link_dir="$(CDPATH='' cd -- "$(dirname -- "$target")" && pwd -P)"
+    link_target="$(readlink "$target")"
+    case "$link_target" in
+      /*)
+        target="$link_target"
+        ;;
+      *)
+        if [ "$link_dir" = "/" ]; then
+          target="/$link_target"
+        else
+          target="$link_dir/$link_target"
+        fi
+        ;;
+    esac
+  done
+
+  CDPATH='' cd -- "$(dirname -- "$target")" && pwd -P
+}
+
+SCRIPT_DIR="$(resolve_script_dir "$0")"
+ROOT_DIR="$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)"
+
+DIST_BIN="$ROOT_DIR/dist-lilka-cli/bin/lilka"
+if [ "${LILKA_CLI_USE_SOURCE:-0}" != "1" ] && [ -f "$DIST_BIN" ] && [ -x "$DIST_BIN" ]; then
+  exec "$DIST_BIN" "$@"
+fi
+
+SOURCE_ENTRY="$ROOT_DIR/src/cli/main.ts"
+if [ ! -f "$SOURCE_ENTRY" ]; then
+  printf 'Error: Lilka CLI source entrypoint not found at %s (and no executable runtime at %s).\n' "$SOURCE_ENTRY" "$DIST_BIN" >&2
+  exit 127
+fi
+
+if ! command -v bun >/dev/null 2>&1; then
+  printf 'Error: "bun" was not found in PATH.\n' >&2
+  printf 'Install Bun (https://bun.sh) or build dist-lilka-cli to run Lilka CLI.\n' >&2
+  exit 127
+fi
+
+exec bun run "$SOURCE_ENTRY" "$@"

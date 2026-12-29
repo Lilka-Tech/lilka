@@ -8,6 +8,7 @@ import { EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/Ed
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { type ModelListItem, providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
+import { LocalModelDownloadDialog } from '@/client/lilka/features/console/views/SettingsView/tabs/LocalModelDownloadDialog';
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -24,6 +25,7 @@ export function KnowledgeEmbeddingsConfigPanel() {
   const [modelId, setModelId] = useState('');
   const [credentialId, setCredentialId] = useState('');
   const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [downloadDialogOpen, setDownloadDialogOpen] = useState(false);
 
   const settingsQuery = trpc.knowledgeLabsRouter.getEmbeddingSettings.useQuery(undefined, { staleTime: 30_000 });
   const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, {
@@ -162,6 +164,9 @@ export function KnowledgeEmbeddingsConfigPanel() {
         <Button type="button" size="sm" variant="default" disabled={!modelId || testMutation.isPending} onClick={handleTest}>
           <Icon name="Refresh" size="sm" /> {testMutation.isPending ? 'Testando…' : 'Testar conexão'}
         </Button>
+        <Button type="button" size="sm" variant="default" leftIcon={<Icon name="Download" size="sm" />} onClick={() => setDownloadDialogOpen(true)}>
+          {uiText('localModels.action.downloadAndUseLocal')}
+        </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => navigate(projectsHubPath('console', 'models'))}>
           <Icon name="Model" size="sm" /> {uiText('knowledge.embeddings.catalogLink')}
         </Button>
@@ -189,6 +194,8 @@ export function KnowledgeEmbeddingsConfigPanel() {
           {testMutation.error.message}
         </InlineStatus>
       ) : null}
+
+      <LocalModelDownloadDialog open={downloadDialogOpen} slot="embeddings" onClose={() => setDownloadDialogOpen(false)} />
     </EditorialPanel>
   );
 }

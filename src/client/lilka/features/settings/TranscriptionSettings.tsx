@@ -19,6 +19,7 @@ import {
   type SlotProviderInfo,
 } from '@/client/lilka/features/ambient-capture/handoff-model-slots';
 import { type ModelListItem, providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
+import { LocalModelDownloadDialog } from '@/client/lilka/features/console/views/SettingsView/tabs/LocalModelDownloadDialog';
 import { queryTranscriptionHealth } from '@/client/lilka/features/console/views/SettingsView/tabs/transcription-health';
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -167,6 +168,8 @@ export function TranscriptionSettingsBody() {
   );
 
   const isLocalWhisper = selectedModel?.provider?.name === 'whisper-local';
+  const isLocalOnnx = selectedModel?.provider?.name === 'local-onnx';
+  const isAnyLocal = isLocalWhisper || isLocalOnnx;
   const activeWhisperModelName = isLocalWhisper && selectedModel ? selectedModel.name : '';
   const isMissingFromCatalog = Boolean(selectedModelId && !modelsQuery.isLoading && !selectedModel);
   const isInheritedFromConsole = Boolean(!settings.data?.transcriptionModelId && inheritedConsoleModelId && selectedModelId === inheritedConsoleModelId);
@@ -174,14 +177,14 @@ export function TranscriptionSettingsBody() {
   const configuredCredentials = useMemo(() => (selectedProvider?.credentials ?? []).filter((cred) => cred.configured), [selectedProvider]);
   const primaryNeedsSelection = Boolean(
     selectedModel &&
-      !isLocalWhisper &&
+      !isAnyLocal &&
       selectedProvider?.credentials?.length &&
       !selectedProvider.hasApiKey &&
       !selectedProvider.authFields?.some((field) => field.configured),
   );
   const remoteMissingAuth = Boolean(
     selectedModel &&
-      !isLocalWhisper &&
+      !isAnyLocal &&
       selectedProvider &&
       !selectedProvider.hasApiKey &&
       !selectedProvider.authFields?.some((field) => field.configured) &&
@@ -189,7 +192,7 @@ export function TranscriptionSettingsBody() {
   );
   const credentialValid =
     !selectedModel ||
-    isLocalWhisper ||
+    isAnyLocal ||
     (!credentialId && !primaryNeedsSelection) ||
     Boolean(credentialId && configuredCredentials.some((cred) => cred.id === credentialId));
 
@@ -206,6 +209,7 @@ export function TranscriptionSettingsBody() {
   const [localModelError, setLocalModelError] = useState<string | null>(null);
   const [localModelAttempt, setLocalModelAttempt] = useState(0);
   const [pendingModelDownload, setPendingModelDownload] = useState(false);
+  const [onnxDialogOpen, setOnnxDialogOpen] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: explicit retry triggers refresh.
   useEffect(() => {
@@ -298,7 +302,7 @@ export function TranscriptionSettingsBody() {
     update.mutate({
       id: settings.data.id,
       transcriptionModelId: selectedModelId || null,
-      transcriptionCredentialId: !isLocalWhisper && credentialId ? credentialId : null,
+      transcriptionCredentialId: !isAnyLocal && credentialId ? credentialId : null,
       transcriptionLanguage: language.trim() || null,
     });
   };
@@ -361,6 +365,9 @@ export function TranscriptionSettingsBody() {
                 {slotErrorReason ?? (selectedModel ? formatExplicitModelLabel(selectedModel) : uiText('handoff.slotOrigin.unconfigured'))}
               </span>
               <div className={styles.slotActions}>
+                <button type="button" className={styles.slotActionBtn} onClick={() => setOnnxDialogOpen(true)}>
+                  {uiText('localModels.action.downloadAndUseLocal')}
+                </button>
                 <button type="button" className={styles.slotActionBtn} onClick={openModels}>
                   {uiText('handoff.slotAction.openModels')}
                 </button>
@@ -378,7 +385,7 @@ export function TranscriptionSettingsBody() {
             </div>
           </div>
 
-          {!isLocalWhisper && configuredCredentials.length > 0 ? (
+          {!isAnyLocal && configuredCredentials.length > 0 ? (
             <FormSelect
               label={uiText('agentRuntime.singleModel.credential')}
               aria-label={uiText('agentRuntime.singleModel.credential')}
@@ -411,6 +418,9 @@ export function TranscriptionSettingsBody() {
           <Inline gap={8} align="center" wrap>
             <Button variant="primary" size="sm" disabled={!dirty || !credentialValid || update.isPending} onClick={save}>
               {update.isPending ? uiText('settings.transcription.saving') : uiText('settings.transcription.save')}
+            </Button>
+            <Button variant="default" size="sm" leftIcon={<Icon name="Download" size="sm" />} onClick={() => setOnnxDialogOpen(true)}>
+              {uiText('localModels.action.downloadAndUseLocal')}
             </Button>
             <Button variant="ghost" size="sm" onClick={openModels} leftIcon={<Icon name="Model" size="sm" />}>
               {uiText('settings.transcription.viewModelsLink')}
@@ -454,6 +464,8 @@ export function TranscriptionSettingsBody() {
           void modelDownloadAction(false);
         }}
       />
+
+      <LocalModelDownloadDialog open={onnxDialogOpen} slot="transcription" onClose={() => setOnnxDialogOpen(false)} />
     </Stack>
   );
 }

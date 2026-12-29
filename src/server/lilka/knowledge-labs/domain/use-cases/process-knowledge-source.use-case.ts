@@ -115,7 +115,11 @@ export class ProcessKnowledgeSourceUseCase {
       const chunks = this.chunkContent(rawContent, source);
       const maxChunks = Number(process.env.LILKA_KNOWLEDGE_MAX_CHUNKS_PER_SOURCE ?? 10_000);
       if (chunks.length > maxChunks) throw new BadRequestException(`Knowledge source chunk quota exceeded (${maxChunks})`);
-      const vectors = await this.embeddings.embedMany(chunks.map((chunk) => chunk.content));
+      const vectors = await this.embeddings.embedMany(
+        chunks.map((chunk) => chunk.content),
+        undefined,
+        'passage',
+      );
       const savedChunks = await this.chunkRepository.publishSource({
         sourceId: source.id,
         sourceVersionId: version.id,

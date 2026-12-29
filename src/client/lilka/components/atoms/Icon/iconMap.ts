@@ -1,6 +1,7 @@
 /** biome-ignore-all lint/style/useNamingConvention: PascalCase keys mirror the mock identifiers (e.g. `I.Chev`) intentionally */
 import {
   Activity,
+  AlertCircle,
   Archive,
   ArrowDown,
   ArrowRight,
@@ -25,6 +26,7 @@ import {
   Clock,
   Code,
   Copy,
+  CornerDownLeft,
   Cpu,
   Database,
   DollarSign,
@@ -36,6 +38,7 @@ import {
   FileText,
   Film,
   Flag,
+  Focus,
   Folder,
   FolderInput,
   FolderOpen,
@@ -73,6 +76,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Paperclip,
+  Pause,
   Pencil,
   Pin,
   Play,
@@ -84,6 +88,7 @@ import {
   Send,
   Settings,
   Share,
+  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Split,
@@ -97,6 +102,8 @@ import {
   User,
   Users,
   Video,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
   Zap,
@@ -140,6 +147,7 @@ export const iconMap = {
   X,
   Send,
   Copy,
+  CornerDownLeft,
   Save,
   Refresh: RefreshCw,
   Download,
@@ -153,6 +161,9 @@ export const iconMap = {
   Moon,
   Sun,
   Trash: Trash2,
+  Focus,
+  AlertCircle,
+  ShieldAlert,
 
   // Domain entities
   Tool: Wrench,
@@ -197,12 +208,15 @@ export const iconMap = {
   // Playback
   Play,
   PlayO: CirclePlay,
+  Pause,
   Stop: CircleStop,
   Record: Circle,
   CircleCheck,
   CircleX,
   Info: CircleHelp,
   TriangleAlert,
+  Volume2,
+  VolumeX,
 
   // Layout / structure
   Code,

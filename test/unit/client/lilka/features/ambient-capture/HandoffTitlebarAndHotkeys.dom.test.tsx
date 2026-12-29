@@ -19,6 +19,12 @@ const mockTrpc = {
       getConfig: { invalidate: async () => undefined },
       previewTopology: { invalidate: async () => undefined },
     },
+    modelRouter: { queryModels: { invalidate: async () => undefined } },
+    userSettingsRouter: { queryUserSettings: { invalidate: async () => undefined } },
+    knowledgeLabsRouter: {
+      getEmbeddingSettings: { invalidate: async () => undefined },
+      getProjectIndexStatus: { invalidate: async () => undefined },
+    },
   }),
   ambientCaptureRouter: {
     getConfig: {
@@ -58,7 +64,14 @@ const mockTrpc = {
     updateConfig: { useMutation: () => ({ mutate: () => undefined }) },
     probeDesktopControl: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
   },
-  modelRouter: { queryModels: { useQuery: () => ({ data: [] }) } },
+  modelRouter: {
+    queryModels: { useQuery: () => ({ data: [] }) },
+    listLocalModels: { useQuery: () => ({ data: { ollamaAvailable: false, models: [] }, isLoading: false, refetch: async () => undefined }) },
+    downloadLocalModel: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
+    cancelLocalModelDownload: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
+    activateLocalModel: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
+    deleteLocalModel: { useMutation: () => ({ mutate: () => undefined, isPending: false }) },
+  },
   providerRouter: { queryProviders: { useQuery: () => ({ data: [] }) } },
   userSettingsRouter: {
     queryUserSettings: {

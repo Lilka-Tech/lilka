@@ -25,9 +25,11 @@ import {
   type DefaultCapabilityModelsMap,
   SLOT_REQUIRED_CAPABILITY,
 } from '@/shared/models/capability-defaults.schema';
+import { slotSupportsLocalDownload } from '@/shared/models/local-downloadable-models';
 import { modelHasCapability } from '@/shared/models/model-capabilities';
 import { listSlotRelatedTools, SLOT_PIPELINE_TASKS, SLOT_PRIMARY_PACK } from '@/shared/models/model-pipeline-tasks';
 import styles from './DefaultCapabilityModelsPanel.module.css';
+import { LocalModelDownloadDialog } from './LocalModelDownloadDialog';
 
 type SlotDescriptor = {
   slot: CapabilityModelSlot;
@@ -259,11 +261,12 @@ function formatSlotModelOption(model: ModelListItem): string {
   return `${providerDisplayName(model.provider?.name)} / ${model.name}${taskSummary ? ` ${taskSummary}` : ''}`;
 }
 
+const CREDENTIAL_FREE_LOCAL_PROVIDERS = new Set(['whisper-local', 'local-onnx']);
+
 function resolveSlotCredentials(selectedModel: ModelListItem | null, providersById: ReadonlyMap<string, ProviderWithCredentials>): ProviderCredentialRow[] {
-  if (!selectedModel || selectedModel.provider?.name === 'whisper-local') return [];
-  const providerId = selectedModel.provider?.id;
-  if (!providerId) return [];
-  return (providersById.get(providerId)?.credentials ?? []).filter((cred) => cred.configured);
+  const provider = selectedModel?.provider;
+  if (!provider?.id || CREDENTIAL_FREE_LOCAL_PROVIDERS.has(provider.name)) return [];
+  return (providersById.get(provider.id)?.credentials ?? []).filter((cred) => cred.configured);
 }
 
 function resolveSlotToolState(slot: CapabilityModelSlot, toolsByName: ReadonlyMap<string, SimpleToolRow>, targetAgentToolIds: ReadonlySet<string>) {
@@ -398,6 +401,7 @@ function CapabilitySlotCard({
   onModelChange,
   onCredentialChange,
   onEnablePack,
+  onOpenLocalDownload,
 }: {
   item: SlotDescriptor;
   options: readonly ModelListItem[];
@@ -412,10 +416,12 @@ function CapabilitySlotCard({
   onModelChange: (modelId: string) => void;
   onCredentialChange: (credentialId: string) => void;
   onEnablePack: () => void;
+  onOpenLocalDownload: () => void;
 }) {
   const { slugs, hasPersistedTools, allGranted } = resolveSlotToolState(item.slot, toolsByName, targetAgentToolIds);
   const showQuickEnable = Boolean(current.modelId && targetAgent && hasPersistedTools && canEnablePack);
   const hintText = options.length === 0 ? uiText('models.defaults.noEligibleModels') : item.hint;
+  const canDownloadLocal = slotSupportsLocalDownload(item.slot);
 
   return (
     <div className={styles.slotCard}>
@@ -441,6 +447,11 @@ function CapabilitySlotCard({
           </option>
         ))}
       </FormSelect>
+      {canDownloadLocal ? (
+        <Button type="button" size="sm" variant="default" leftIcon={<Icon name="Download" size="sm" />} onClick={onOpenLocalDownload}>
+          {uiText('localModels.action.downloadAndUseLocal')}
+        </Button>
+      ) : null}
       <SlotCredentialSelect label={item.label} value={current.credentialId} credentials={credentials} disabled={savingSettings} onChange={onCredentialChange} />
       <SlotToolsPreview slugs={slugs} />
       <div className={styles.slotHint}>{hintText}</div>
@@ -464,6 +475,7 @@ function SlotGroupSection({
   enablingSlot,
   onSlotChange,
   onEnablePack,
+  onOpenLocalDownload,
 }: {
   group: SlotGroup;
   modelsBySlot: Record<CapabilityModelSlot, ModelListItem[]>;
@@ -477,6 +489,7 @@ function SlotGroupSection({
   enablingSlot: CapabilityModelSlot | null;
   onSlotChange: (slot: CapabilityModelSlot, entry: SlotDraftEntry) => void;
   onEnablePack: (slot: CapabilityModelSlot) => void;
+  onOpenLocalDownload: (slot: CapabilityModelSlot) => void;
 }) {
   return (
     <section className={styles.sectionCard}>
@@ -509,6 +522,7 @@ function SlotGroupSection({
               onModelChange={(modelId) => onSlotChange(item.slot, { modelId, credentialId: '' })}
               onCredentialChange={(credentialId) => onSlotChange(item.slot, { ...current, credentialId })}
               onEnablePack={() => onEnablePack(item.slot)}
+              onOpenLocalDownload={() => onOpenLocalDownload(item.slot)}
             />
           );
         })}
@@ -650,6 +664,7 @@ export function DefaultCapabilityModelsPanel({ catalogModels }: { catalogModels:
 
   const [draft, setDraft] = useState<SlotDraftMap>(persisted);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [downloadSlot, setDownloadSlot] = useState<CapabilityModelSlot | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync draft only when persisted slot values actually change.
   useEffect(() => {
@@ -710,6 +725,7 @@ export function DefaultCapabilityModelsPanel({ catalogModels }: { catalogModels:
           enablingSlot={quickPack.enablingSlot}
           onSlotChange={handleSlotChange}
           onEnablePack={(slot) => void quickPack.enablePackForSlot(slot)}
+          onOpenLocalDownload={(slot) => setDownloadSlot(slot)}
         />
       ))}
 
@@ -721,6 +737,8 @@ export function DefaultCapabilityModelsPanel({ catalogModels }: { catalogModels:
         errorMessage={updateSettings.isError ? updateSettings.error.message : undefined}
         onSave={handleSave}
       />
+
+      <LocalModelDownloadDialog open={Boolean(downloadSlot)} slot={downloadSlot ?? 'embeddings'} onClose={() => setDownloadSlot(null)} />
     </div>
   );
 }

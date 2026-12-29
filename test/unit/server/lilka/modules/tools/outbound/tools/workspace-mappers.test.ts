@@ -294,6 +294,16 @@ describe('WorkspaceToolsMappers.mapTaskSummary', () => {
       createdAt,
     } as any);
 
-    expect(summary).toEqual({ id: 'task-1', type: 'agency', status: 'completed', agencyId: 'agency-1', input: null, output: null, createdAt });
+    expect(summary).toEqual({
+      id: 'task-1',
+      type: 'agency',
+      status: 'completed',
+      agencyId: 'agency-1',
+      title: null,
+      dependsOnTaskId: null,
+      input: null,
+      output: null,
+      createdAt,
+    });
   });
 });

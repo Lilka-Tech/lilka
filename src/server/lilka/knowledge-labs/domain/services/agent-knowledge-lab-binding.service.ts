@@ -23,6 +23,9 @@ export class AgentKnowledgeLabBindingService {
       throw new BadRequestException('Knowledge Labs can only be bound to project-scoped agents');
     }
     const labs = uniqueIds.length > 0 ? await this.labRepository.find({ where: { id: In(uniqueIds) } }) : [];
+    if (labs.some((lab) => lab.isDefault)) {
+      throw new BadRequestException('The built-in Project Index is managed automatically and cannot be bound as a Knowledge Lab');
+    }
     if (labs.length !== uniqueIds.length || labs.some((lab) => lab.projectId !== scopeProjectId || lab.status !== 'active')) {
       throw new BadRequestException('Every Knowledge Lab must be active and exist in the agent project');
     }

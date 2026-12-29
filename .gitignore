@@ -31,7 +31,8 @@ dist-electron-out/
 dist-lilka-runtime/
 dist-lilka-cli/
 dist-lilka-cli-linux/
-/bin/
+/bin/*
+!/bin/lilka
 test/benchmarks/.env.local
 test/benchmarks/reports/
 test/benchmarks/results/

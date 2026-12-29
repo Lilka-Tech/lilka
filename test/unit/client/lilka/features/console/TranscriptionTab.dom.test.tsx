@@ -64,6 +64,11 @@ mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
       userSettingsRouter: { queryUserSettings: { invalidate: async () => {} } },
+      modelRouter: { queryModels: { invalidate: async () => {} } },
+      knowledgeLabsRouter: {
+        getEmbeddingSettings: { invalidate: async () => {} },
+        getProjectIndexStatus: { invalidate: async () => {} },
+      },
     }),
     modelRouter: {
       queryModels: {
@@ -73,6 +78,13 @@ mock.module('@/client/lilka/service', () => ({
           isError: false,
         }),
       },
+      listLocalModels: {
+        useQuery: () => ({ data: { ollamaAvailable: false, models: [] }, isLoading: false, isError: false, refetch: async () => {} }),
+      },
+      downloadLocalModel: { useMutation: () => ({ mutate: () => {}, isPending: false, error: null }) },
+      cancelLocalModelDownload: { useMutation: () => ({ mutate: () => {}, isPending: false, error: null }) },
+      activateLocalModel: { useMutation: () => ({ mutate: () => {}, isPending: false, error: null }) },
+      deleteLocalModel: { useMutation: () => ({ mutate: () => {}, isPending: false, error: null }) },
     },
     providerRouter: {
       queryProviders: {

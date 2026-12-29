@@ -103,6 +103,7 @@ describe('conversation lifecycle', () => {
     await deletion.execute(id);
 
     expect(hookEvents.map((event) => [event.phase, event.projectId, event.operationKind])).toEqual([
+      ['before', projectId, 'reset'],
       ['before', projectId, 'conversation-delete'],
       ['after', projectId, 'conversation-delete'],
     ]);

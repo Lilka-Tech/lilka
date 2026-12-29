@@ -119,9 +119,10 @@ describe('TaskLifecycleNotifierAdapter', () => {
     );
     await notifier.notifyFailed('task', 'agency');
     expect(createNotification.execute).toHaveBeenCalledWith({
-      type: NotificationType.TASK_FAILED,
-      title: 'Task falhou',
-      metadata: { taskId: 'task', projectId: 'owner', agencyId: 'agency' },
+      type: NotificationType.AGENCY_FAILED,
+      title: 'Line falhou',
+      description: null,
+      metadata: { taskId: 'task', projectId: 'owner', agencyId: 'agency', agencyName: 'Line' },
     });
   });
 

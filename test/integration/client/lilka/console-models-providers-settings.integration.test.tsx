@@ -552,6 +552,7 @@ describe('Console providers, 4-category models catalog, usage & settings integra
           return { ...allProjectsPayload, meta: { ...allProjectsPayload.meta, range: input.range } };
         },
         'usageRouter.listSubscriptions': () => emptySubscriptions,
+        'usageRouter.syncNow': () => ({ synced: 0 }),
       },
     });
 
@@ -562,7 +563,8 @@ describe('Console providers, 4-category models catalog, usage & settings integra
       expect(text).toContain('$1.85');
       expect(text).toContain('Atlas Core');
       expect(text).toContain('Ops Tools');
-      expect(text).toContain('gpt-4o-mini');
+      expect(text).toContain('OpenAI');
+      expect(text).toContain('Paid API');
     });
 
     // Click Atlas Core row button -> filters usage to project scope.
@@ -579,14 +581,14 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     const findRangeBtn = (label: string) =>
       [...view.container.querySelectorAll<HTMLButtonElement>('fieldset button')].find((btn) => btn.textContent?.trim() === label);
 
-    const ninetyDaysBtn = findRangeBtn(uiText('usage.range.90d'));
+    const ninetyDaysBtn = findRangeBtn(uiText('usage.range.compact.90d'));
     expect(ninetyDaysBtn).toBeDefined();
     await view.click(ninetyDaysBtn!);
     await view.waitFor(() => {
       expect(usageRequests.some((r) => r.range === '90d' && r.scope === 'project')).toBe(true);
     });
 
-    const allTimeBtn = findRangeBtn(uiText('usage.range.all'));
+    const allTimeBtn = findRangeBtn(uiText('usage.range.compact.all'));
     expect(allTimeBtn).toBeDefined();
     await view.click(allTimeBtn!);
     await view.waitFor(() => {
@@ -594,14 +596,14 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     });
 
     // Switch time range to 7d -> returns empty usage and renders empty state with back navigation.
-    const sevenDaysBtn = findRangeBtn(uiText('usage.range.7d'));
+    const sevenDaysBtn = findRangeBtn(uiText('usage.range.compact.7d'));
     expect(sevenDaysBtn).toBeDefined();
     await view.click(sevenDaysBtn!);
 
     await view.waitFor(() => {
       expect(usageRequests.some((r) => r.range === '7d')).toBe(true);
       const text = view.container.textContent ?? '';
-      expect(text).toContain(uiText('console.no.recorded.usage.1d1560'));
+      expect(text).toContain(uiText('usage.noRecordsForFilterTitle'));
       expect(text).toContain(uiText('usage.backToAllProjects'));
     });
   });

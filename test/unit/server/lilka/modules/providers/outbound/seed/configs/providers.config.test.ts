@@ -19,7 +19,7 @@ describe('Provider configs', () => {
 
   it('has correct TYPESAFE config', () => {
     expect(TYPESAFE_CONFIG.name).toBe(ProviderName.TYPESAFE);
-    expect(TYPESAFE_CONFIG.baseUrl).toBe('https://api.typesafe.ai');
+    expect(TYPESAFE_CONFIG.baseUrl).toBe('https://api.typesafe.ai/v1');
   });
 
   it('ALL_PROVIDER_CONFIGS includes the core providers', () => {

@@ -14,6 +14,7 @@ class ManagedLspProcess {
   messages: LspEntity[] = [];
   notify?: () => void;
   destroyed = false;
+  error?: Error;
 
   constructor(readonly process: ReturnType<typeof spawn>) {}
 }
@@ -57,9 +58,17 @@ export class LspAdapter extends LspContract {
       }),
     );
     const stop = () => this.destroyProcess(managed);
+    const onError = (error: Error) => {
+      managed.error = error;
+      stop();
+    };
 
     signal?.addEventListener('abort', stop, { once: true });
     managed.process.once('exit', stop);
+    managed.process.once('error', onError);
+    if (typeof managed.process.stdin?.on === 'function') {
+      managed.process.stdin.on('error', () => {});
+    }
     managed.process.stdout?.on('data', (chunk: Buffer) => {
       managed.buffer = Buffer.concat([managed.buffer, chunk]);
       this.processBuffer(managed, config.languageId);
@@ -67,29 +76,7 @@ export class LspAdapter extends LspContract {
 
     this.initialize(managed, input, config, rootUri);
 
-    const stream = async function* (this: LspAdapter) {
-      try {
-        while (!managed.destroyed && !signal?.aborted) {
-          while (managed.messages.length > 0) {
-            const message = managed.messages.shift();
-            if (message) yield message;
-          }
-
-          if (managed.destroyed || signal?.aborted) break;
-
-          await new Promise<void>((resolve) => {
-            managed.notify = resolve;
-            if (managed.messages.length > 0 || managed.destroyed || signal?.aborted) {
-              managed.notify = undefined;
-              resolve();
-            }
-          });
-        }
-      } finally {
-        signal?.removeEventListener('abort', stop);
-        this.destroyProcess(managed);
-      }
-    }.bind(this)();
+    const stream = this.createMessageStream(managed, signal, stop, onError);
 
     return {
       stream,
@@ -102,6 +89,51 @@ export class LspAdapter extends LspContract {
         this.destroyProcess(managed);
       },
     };
+  }
+
+  private waitForMessage(managed: ManagedLspProcess, signal?: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve) => {
+      managed.notify = resolve;
+      if (managed.messages.length > 0 || managed.destroyed || signal?.aborted) {
+        managed.notify = undefined;
+        resolve();
+      }
+    });
+  }
+
+  private isStreamOpen(managed: ManagedLspProcess, signal?: AbortSignal): boolean {
+    return !managed.destroyed && !signal?.aborted;
+  }
+
+  private *drainMessages(managed: ManagedLspProcess): Generator<LspEntity, void, unknown> {
+    while (managed.messages.length > 0) {
+      const message = managed.messages.shift();
+      if (message) yield message;
+    }
+  }
+
+  private cleanupStream(managed: ManagedLspProcess, signal: AbortSignal | undefined, stop: () => void, onError: (error: Error) => void): void {
+    signal?.removeEventListener('abort', stop);
+    managed.process.off?.('error', onError);
+    this.destroyProcess(managed);
+  }
+
+  private async *createMessageStream(
+    managed: ManagedLspProcess,
+    signal: AbortSignal | undefined,
+    stop: () => void,
+    onError: (error: Error) => void,
+  ): AsyncGenerator<LspEntity, void, unknown> {
+    try {
+      while (this.isStreamOpen(managed, signal)) {
+        yield* this.drainMessages(managed);
+        if (!this.isStreamOpen(managed, signal)) break;
+        await this.waitForMessage(managed, signal);
+      }
+      if (managed.error) throw managed.error;
+    } finally {
+      this.cleanupStream(managed, signal, stop, onError);
+    }
   }
 
   private async resolveConfig(input: LspEntity): Promise<LspEntity> {
@@ -158,8 +190,10 @@ export class LspAdapter extends LspContract {
     managed.notify = undefined;
 
     try {
-      this.writeMessage(managed, { jsonrpc: '2.0', method: 'shutdown', id: managed.requestId++ });
-      this.writeMessage(managed, { jsonrpc: '2.0', method: 'exit' });
+      if (!managed.error) {
+        this.writeMessage(managed, { jsonrpc: '2.0', method: 'shutdown', id: managed.requestId++ });
+        this.writeMessage(managed, { jsonrpc: '2.0', method: 'exit' });
+      }
       managed.process.kill();
     } catch {
       try {

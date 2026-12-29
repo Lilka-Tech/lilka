@@ -1149,7 +1149,7 @@ describe('task context assembly and transport', () => {
       expect(acpResult.output).toBe('ACP_VERIFIED');
       expect(acpInputs).toHaveLength(1);
       const params = acpInputs[0]!;
-      expect(params.suppliedSkillIds).toEqual([skill.id]);
+      expect(params.suppliedSkillIds).toEqual([]);
       const acp = Object.create(AcpStreamAdapter.prototype) as {
         buildInstructionBlocks: (...args: unknown[]) => unknown;
         buildTransportPrompt: (...args: unknown[]) => string;
@@ -1167,7 +1167,7 @@ describe('task context assembly and transport', () => {
         undefined,
         false,
         'HANDOFF_INPUT',
-        [skill.id],
+        params.suppliedSkillIds,
       );
       const acpPayload = acp.buildTransportPrompt([], params.userPrompt, blocks);
       for (const marker of [
@@ -1186,6 +1186,7 @@ describe('task context assembly and transport', () => {
       const captured = await hooks.capture({ projectId: project, agentId, taskId, generationRunId: randomUUID(), prompt: 'Custom instruction fixture' });
       (useCase as unknown as Record<string, unknown>).contextHooks = { capture: async () => ({ ...captured, instructions: 'CUSTOM_INSTRUCTIONS_ONLY' }) };
       await useCase.execute({ taskId, projectId: project, agentId, input: 'Custom hook should not hide AGENTS' });
+      expect(acpInputs[1]!.suppliedSkillIds).toEqual([skill.id]);
       expect(acpInputs[1]!.sessionContext).toBe('CUSTOM_INSTRUCTIONS_ONLY');
       expect(acpInputs[1]!.guideContext).toBeUndefined();
 

@@ -22,6 +22,8 @@ describe('ModelRouter', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
+      {} as any,
     );
 
     const result = await router.queryModels();
@@ -33,6 +35,8 @@ describe('ModelRouter', () => {
     const router = new ModelRouter(
       createPinoLoggerMock() as any,
       { execute: async () => [], syncAccountModels: async (force: boolean) => calls.push(force) } as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

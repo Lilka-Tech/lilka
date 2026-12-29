@@ -130,7 +130,9 @@ describe('Knowledge V2 project isolation and retrieval', () => {
     expect(result.citations).toEqual([]);
     expect(result.lexicalMode).toBe('fts5');
     expect(retrieval.formatContext(result)).toBe('');
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(
+      query.mock.calls.filter(([sql]) => String(sql).includes('agent_knowledge_lab_binding_entity') || String(sql).includes('knowledge_chunk_fts')),
+    ).toHaveLength(2);
   });
 
   test('falls back to LIKE while preserving published-version isolation', async () => {

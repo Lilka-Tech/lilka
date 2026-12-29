@@ -91,6 +91,7 @@
     "@evilmartians/agent-prism-types": "^1.0.0",
     "@fastify/static": "^10.1.3",
     "@github/copilot-sdk": "1.0.11",
+    "@huggingface/transformers": "^4.4.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@nestjs/common": "^11.2.3",
     "@nestjs/config": "^4.0.4",

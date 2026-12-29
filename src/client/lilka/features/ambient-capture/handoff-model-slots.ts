@@ -49,7 +49,7 @@ export interface ResolvedHandoffSlot {
 }
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const LOCAL_PROVIDER_NAMES = new Set(['whisper-local', 'ollama', 'mlx', 'lmstudio', 'vllm-local', 'laya-local']);
+const LOCAL_PROVIDER_NAMES = new Set(['whisper-local', 'local-onnx', 'ollama', 'mlx', 'lmstudio', 'vllm-local', 'laya-local']);
 
 function isLoopbackUrl(rawUrl: string | null | undefined): boolean {
   if (!rawUrl) return false;

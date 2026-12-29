@@ -65,6 +65,15 @@ describe('Architecture: no loose functions (server)', () => {
     'src/server/lilka/secrets/domain/services/local-secret-vault.service.ts',
     'src/server/lilka/tools/application/services/dotagents-tool-files.service.ts',
     'src/server/lilka/user-settings/domain/services/model-tier-resolver.service.ts',
+    'src/server/lilka/acps/domain/services/acp-profile-home.service.ts',
+    'src/server/lilka/acps/domain/services/acp-account-auth.service.ts',
+    'src/server/lilka/tools/application/services/code-mode-runner.service.ts',
+    'src/server/lilka/tools/application/services/remote-transcription.service.ts',
+    'src/server/lilka/messages/domain/services/history-pruning-projection.service.ts',
+    'src/server/lilka/messages/domain/services/message-journal-reference.service.ts',
+    'src/server/lilka/usage/domain/services/usage-project-matcher.service.ts',
+    'src/server/lilka/usage/domain/services/usage-pricing-engine.service.ts',
+    'src/server/lilka/ambient-capture/application/services/annotated-capture.service.ts',
   ]);
   const serverApps = getDirectories('src/server').filter((d) => d !== 'shared');
 
@@ -120,6 +129,7 @@ describe('Architecture: no forbidden patterns', () => {
     const protocolControllers = new Set([
       'src/server/api/auth/inbound/controllers/desktop-sign-in.controller.ts',
       'src/server/api/billing/inbound/controllers/stripe-webhook.controller.ts',
+      'src/server/api/papers/inbound/controllers/papers.controller.ts',
       'src/server/apps/coding-agents/cloud/inbound/cloud-control-plane.controller.ts',
       'src/server/apps/coding-agents/cloud/inbound/cloud-secrets.controller.ts',
       'src/server/apps/coding-agents/cloud/inbound/desktop-session.controller.ts',

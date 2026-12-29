@@ -388,7 +388,7 @@ function makeDecisionsProxy() {
   };
 }
 
-function makeEmbeddingsProxy(meta: { backend: 'ollama' | 'openai-compatible'; model: string }) {
+function makeEmbeddingsProxy(meta: { backend: 'ollama' | 'openai-compatible' | 'local-onnx'; model: string }) {
   return {
     backend: meta.backend,
     model: meta.model,

@@ -108,6 +108,12 @@ export class ModelsSeed {
       });
     }
 
+    if (providerConfig.name === ProviderName.LOCAL_ONNX) {
+      return ResultHelper.execute(async () => {
+        this.logger.debug('Skipping local-onnx remote model sync; models are registered on local download/activation');
+      });
+    }
+
     if (ProviderClassifier.hasUnconfiguredBaseUrlTemplate(providerConfig.baseUrl)) {
       return ResultHelper.execute(async () => {
         this.logger.debug(`Skipping ${providerConfig.name} model sync: baseUrl still contains an unconfigured template placeholder`);
@@ -250,6 +256,7 @@ export class ModelsSeed {
     if (preflightError) return { ok: false, error: preflightError };
     if (providerConfig.name === ProviderName.TYPESAFE) return this.testTypesafeConnection(apiKey);
     if (providerConfig.name === ProviderName.WHISPER_LOCAL) return { ok: true, modelCount: WHISPER_LOCAL_MODEL_NAMES.length };
+    if (providerConfig.name === ProviderName.LOCAL_ONNX) return { ok: true, modelCount: 0 };
 
     const staticResult = await this.testStaticCatalogConnection(providerConfig, apiKey);
     if (staticResult) return staticResult;

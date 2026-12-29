@@ -48,8 +48,49 @@ export class KnowledgeRetrievalService {
        WHERE b.agentId = ? AND l.projectId = ? AND l.status = 'active'`,
       [input.agentId, input.projectId],
     )) as Array<{ labId: UUID }>;
-    const labIds = bindings.map((binding) => binding.labId);
-    return this.retrieveLabs(labIds, input.query, input.limit);
+    const labIds = new Set<UUID>(bindings.map((binding) => binding.labId));
+
+    // Include the built-in Project Index automatically when agent project-memory injection and
+    // project memory context are enabled. Wrapped in try/catch for minimal legacy test schemas.
+    const defaultLabId = await this.findAutoIncludedProjectIndexLabId(input.agentId, input.projectId);
+    if (defaultLabId) labIds.add(defaultLabId);
+
+    return this.retrieveLabs([...labIds], input.query, input.limit);
+  }
+
+  private async findAutoIncludedProjectIndexLabId(agentId: UUID, projectId: UUID): Promise<UUID | null> {
+    if (!(await this.isToggleEnabled('SELECT injectProjectMemory AS enabled FROM agent_entity WHERE id = ? LIMIT 1', agentId))) {
+      return null;
+    }
+    if (!(await this.isToggleEnabled('SELECT injectMemoryContext AS enabled FROM project_entity WHERE id = ? LIMIT 1', projectId))) {
+      return null;
+    }
+    try {
+      const defaultRows = (await this.dataSource.query(
+        "SELECT id FROM knowledge_lab_entity WHERE projectId = ? AND isDefault = 1 AND status = 'active' LIMIT 1",
+        [projectId],
+      )) as Array<{ id: UUID }>;
+      return defaultRows[0]?.id ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async isToggleEnabled(sql: string, id: UUID): Promise<boolean> {
+    try {
+      const rows = (await this.dataSource.query(sql, [id])) as Array<{ enabled: unknown }>;
+      if (rows.length === 0) return true;
+      const value = rows[0].enabled;
+      return value !== false && value !== 0 && value !== '0';
+    } catch {
+      // Minimal test schemas omit optional toggle columns; default to enabled.
+      return true;
+    }
+  }
+
+  /** Hybrid retrieval across an explicit list of active lab IDs (used by project search tools). */
+  retrieveForLabs(labIds: UUID[], query: string, limit?: number): Promise<KnowledgeRetrievalResult> {
+    return this.retrieveLabs([...new Set(labIds)], query, limit);
   }
 
   /**
@@ -136,7 +177,7 @@ export class KnowledgeRetrievalService {
         content: String(row.content ?? ''),
       };
     });
-    const queryVector = (await this.embeddings.embedMany([query]))?.[0] ?? null;
+    const queryVector = (await this.embeddings.embedMany([query], undefined, 'query'))?.[0] ?? null;
     const semantic = queryVector ? await this.semanticCandidates(labIds, queryVector, limit * 3) : [];
     const merged = new Map<string, KnowledgeCitation>();
     lexical.forEach((citation, index) => {

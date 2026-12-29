@@ -20,6 +20,7 @@ import { FilesystemModule } from '../filesystem/filesystem.module';
 import { LspModule } from '../lsp/lsp.module';
 import { McpEntity } from '../mcps/domain/entities/mcp.entity';
 import { McpsModule } from '../mcps/mcps.module';
+import { ModelsModule } from '../models/models.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProvidersModule } from '../providers/providers.module';
 import { TerminalModule } from '../terminal/terminal.module';
@@ -90,6 +91,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     ]),
     GlobalModule,
     ProvidersModule,
+    ModelsModule,
     SkillsModule,
     McpsModule,
     TerminalModule,

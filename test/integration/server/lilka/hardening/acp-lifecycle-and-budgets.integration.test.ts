@@ -137,7 +137,6 @@ describe('ACP owned process cap and Nest lifecycle shutdown', () => {
       { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
       undefined,
       undefined,
-      undefined,
       manager,
     );
     const module = await Test.createTestingModule({

@@ -1,23 +1,34 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy, type OnModuleInit, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { LocalModelManagerService } from '@/server/lilka/models/application/services/local-model-manager.service';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { KnowledgeVectorStoreService } from './knowledge-vector-store.service';
 import { LocalEmbeddingProviderService } from './local-embedding-provider.service';
 
 @Injectable()
-export class KnowledgeReconciliationService implements OnModuleInit {
+export class KnowledgeReconciliationService implements OnModuleInit, OnModuleDestroy {
+  private unsubscribeEmbeddingListener?: () => void;
+
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly vectorStore: KnowledgeVectorStoreService,
     private readonly embeddings: LocalEmbeddingProviderService,
     @InjectPinoLogger(KnowledgeReconciliationService.name) private readonly logger: PinoLogger,
+    @Optional() private readonly localModels?: LocalModelManagerService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     await this.recoverAbandonedJobs();
     await this.reconcileVectorStore();
+    this.unsubscribeEmbeddingListener = this.localModels?.registerEmbeddingChangeListener(async () => {
+      await this.reconcileVectorStore();
+    });
+  }
+
+  onModuleDestroy(): void {
+    this.unsubscribeEmbeddingListener?.();
   }
 
   /**

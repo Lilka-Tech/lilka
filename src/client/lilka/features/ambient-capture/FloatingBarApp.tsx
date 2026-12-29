@@ -1,5 +1,5 @@
-import { AlertCircle, Check, Focus, FolderOpen, Pencil, Square, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { DotScopeCanvas } from './DotScopeCanvas';
@@ -58,7 +58,7 @@ function DictatingPill({ meter }: { meter: MeterState }) {
           <span className={styles.stopGlyph} aria-hidden="true" />
         </button>
         <button type="button" aria-label="Cancelar ditado" className={styles.toolBtn} onClick={() => triggerAmbient('dictation_cancel')}>
-          <X size={14} strokeWidth={1.85} />
+          <Icon name="X" style={{ width: 14, height: 14 }} strokeWidth={1.85} />
         </button>
       </div>
     </div>
@@ -80,7 +80,7 @@ function ProcessingPill({ detail }: { detail?: Record<string, unknown> }) {
         <DotScopeCanvas rms={0} mode="processing" width={62} height={18} />
         <span className={styles.label}>{statusLabel}</span>
         <button type="button" aria-label="Fechar indicador" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
-          <X size={13} strokeWidth={1.85} />
+          <Icon name="X" style={{ width: 13, height: 13 }} strokeWidth={1.85} />
         </button>
       </div>
     </div>
@@ -105,10 +105,10 @@ function AnnotatingPill({ detail, meter }: { detail?: Record<string, unknown>; m
           className={pencilClass}
           onClick={() => triggerAmbient('annotate_toggle_pencil')}
         >
-          <Pencil size={14} strokeWidth={1.75} />
+          <Icon name="Pencil" style={{ width: 14, height: 14 }} strokeWidth={1.75} />
         </button>
         <button type="button" aria-label="Capturar frame da tela" className={captureClass} onClick={() => triggerAmbient('annotate_capture_frame')}>
-          <Focus size={14} strokeWidth={1.75} />
+          <Icon name="Focus" style={{ width: 14, height: 14 }} strokeWidth={1.75} />
           {flagCount > 0 ? <span className={styles.countDot}>{flagCount}</span> : null}
         </button>
         <button
@@ -120,7 +120,7 @@ function AnnotatingPill({ detail, meter }: { detail?: Record<string, unknown>; m
           <span className={styles.stopGlyph} aria-hidden="true" />
         </button>
         <button type="button" aria-label="Cancelar captura" className={styles.toolBtn} onClick={() => triggerAmbient('annotate_cancel')}>
-          <X size={14} strokeWidth={1.85} />
+          <Icon name="X" style={{ width: 14, height: 14 }} strokeWidth={1.85} />
         </button>
       </div>
     </div>
@@ -138,7 +138,7 @@ function MeetingRecordingPill({ meter }: { meter: MeterState }) {
         <DotScopeCanvas rms={combinedRms} mode="live" />
         {hovered ? (
           <button type="button" className={styles.hoverStopBtn} disabled={stopMutation.isPending} onClick={() => void stopMutation.mutateAsync()}>
-            <Square size={9} fill="currentColor" /> Parar
+            <Icon name="Square" style={{ width: 9, height: 9 }} fill="currentColor" /> Parar
           </button>
         ) : (
           <span className={styles.timer}>{formatMs(meter.elapsedMs)}</span>
@@ -210,14 +210,14 @@ function SaveDestinationHeader({ kind, copied }: { kind: 'meeting' | 'capture'; 
   return (
     <div className={styles.cardHeader}>
       <div className={styles.cardTitleGroup}>
-        <Check size={14} color="#30d158" style={{ flexShrink: 0 }} />
+        <Icon name="Check" color="#30d158" style={{ width: 14, height: 14, flexShrink: 0 }} />
         <span className={styles.label}>
           {heading}
           {badge}
         </span>
       </div>
       <button type="button" aria-label="Fechar" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
-        <X size={13} />
+        <Icon name="X" style={{ width: 13, height: 13 }} />
       </button>
     </div>
   );
@@ -267,7 +267,7 @@ function OpenFolderButton({ bundlePath }: { bundlePath: string }) {
   if (!openPath || !bundlePath) return null;
   return (
     <button type="button" className={styles.actionBtn} onClick={() => void openPath(bundlePath)}>
-      <FolderOpen size={12} /> Abrir pasta
+      <Icon name="FolderOpen" style={{ width: 12, height: 12 }} /> Abrir pasta
     </button>
   );
 }
@@ -305,10 +305,10 @@ function ResultToastPill({ detail }: { detail?: Record<string, unknown> }) {
   return (
     <div className={styles.root} role="status" aria-live="polite">
       <div className={`${styles.hexPill} ${styles.pillSuccess}`}>
-        <Check size={13} color="#30d158" style={{ flexShrink: 0 }} />
+        <Icon name="Check" color="#30d158" style={{ width: 13, height: 13, flexShrink: 0 }} />
         <span className={styles.label}>{heading}</span>
         <button type="button" aria-label="Abrir capturas" className={styles.toolBtn} onClick={() => triggerAmbient('open_captures_library')}>
-          <FolderOpen size={13} />
+          <Icon name="FolderOpen" style={{ width: 13, height: 13 }} />
         </button>
       </div>
     </div>
@@ -320,10 +320,10 @@ function ErrorToastPill({ detail }: { detail?: Record<string, unknown> }) {
   return (
     <div className={styles.root} role="alert" aria-live="assertive">
       <div className={`${styles.hexPill} ${styles.pillError}`}>
-        <AlertCircle size={14} color="#ff6961" style={{ flexShrink: 0 }} />
+        <Icon name="AlertCircle" color="#ff6961" style={{ width: 14, height: 14, flexShrink: 0 }} />
         <span className={styles.label}>{message}</span>
         <button type="button" aria-label="Fechar" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
-          <X size={13} />
+          <Icon name="X" style={{ width: 13, height: 13 }} />
         </button>
       </div>
     </div>

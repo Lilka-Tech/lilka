@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-29T19:46:48.120Z",
-  "totalFiles": 1263,
-  "totalBatches": 757,
+  "generatedAt": "2026-12-29T22:36:03.859Z",
+  "totalFiles": 1268,
+  "totalBatches": 761,
   "batches": [
     {
       "id": "native-history:file:test/integration/server/lilka/history/history-capture-spool-diagnostics.integration.test.ts",
@@ -1648,6 +1648,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/models/local-model-download-dialog.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/models/local-model-download-dialog.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/models/local-model-download-dialog.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/agency-task-details.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -1933,6 +1945,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/project-agency-selection.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/project-index-settings-panel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/project-index-settings-panel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/project-index-settings-panel.dom.test.tsx"
       ]
     },
     {
@@ -5474,6 +5498,7 @@
       "paths": [
         "test/unit/server/lilka/modules/models/custom-model.test.ts",
         "test/unit/server/lilka/modules/models/estimate-cost.use-case.test.ts",
+        "test/unit/server/lilka/modules/models/local-onnx-runtime.test.ts",
         "test/unit/server/lilka/modules/models/model-kind-classifier.test.ts",
         "test/unit/server/lilka/modules/models/model-reference-guard.test.ts"
       ],
@@ -5481,6 +5506,7 @@
       "files": [
         "test/unit/server/lilka/modules/models/custom-model.test.ts",
         "test/unit/server/lilka/modules/models/estimate-cost.use-case.test.ts",
+        "test/unit/server/lilka/modules/models/local-onnx-runtime.test.ts",
         "test/unit/server/lilka/modules/models/model-kind-classifier.test.ts",
         "test/unit/server/lilka/modules/models/model-reference-guard.test.ts"
       ]
@@ -7838,6 +7864,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/knowledge-labs/project-index.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/knowledge-labs/project-index.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/knowledge-labs/project-index.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/lsp/lsp.router.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9911,6 +9949,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/domain/services/journal-transcript-source.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/models/local-model-manager.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/models/local-model-manager.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/models/local-model-manager.service.test.ts"
       ]
     },
     {

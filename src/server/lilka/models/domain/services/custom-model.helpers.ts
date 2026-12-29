@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { ModelEntity } from '../entities/model.entity';
 
 export const CUSTOM_MODELS_PROVIDER = 'custom-models';
@@ -26,7 +27,12 @@ export function modelWithCredential(model: ModelEntity, credentialId?: string): 
       credentialId,
     };
   }
-  if (model.interactionKind === 'choice' || ['github-copilot-account', 'ollama', 'lilka-free', CUSTOM_MODELS_PROVIDER].includes(model.provider.name)) {
+  if (
+    model.interactionKind === 'choice' ||
+    ['github-copilot-account', 'ollama', ProviderName.LOCAL_ONNX, ProviderName.WHISPER_LOCAL, 'lilka-free', CUSTOM_MODELS_PROVIDER].includes(
+      model.provider.name,
+    )
+  ) {
     throw new BadRequestException('Este modelo usa uma conexão própria e não aceita seleção de chave de API.');
   }
   const credential = model.provider.credentials?.find((item) => item.id === credentialId);

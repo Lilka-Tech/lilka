@@ -7,6 +7,7 @@ const LOCAL_PROVIDERS = new Set<string>([
   ProviderName.LLAMACPP,
   ProviderName.VLLM,
   ProviderName.WHISPER_LOCAL,
+  ProviderName.LOCAL_ONNX,
   'laya-local',
 ]);
 const KEYLESS_FREE_API_PROVIDERS = new Set<string>([ProviderName.KILO_GATEWAY, ProviderName.OVHCLOUD]);
@@ -20,6 +21,7 @@ const UNAUTHENTICATED_PROVIDERS = new Set<string>([
   ProviderName.LLAMACPP,
   ProviderName.VLLM,
   ProviderName.WHISPER_LOCAL,
+  ProviderName.LOCAL_ONNX,
 ]);
 const TEMPLATE_BASE_URL_PATTERN = /YOUR_RESOURCE|YOUR_ACCOUNT_ID/i;
 

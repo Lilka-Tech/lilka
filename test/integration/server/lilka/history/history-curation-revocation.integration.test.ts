@@ -282,6 +282,8 @@ describe('history-task-result-revocation', () => {
         terminalOutcome: { type: 'simple-json', nullable: true },
         executionRunnerId: { type: String, nullable: true },
         executionHeartbeatAt: { type: Date, nullable: true },
+        pendingHumanGate: { type: 'simple-json', nullable: true },
+        pendingResumeRoute: { type: 'simple-json', nullable: true },
       },
     });
     const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [mapping], synchronize: true }).initialize();

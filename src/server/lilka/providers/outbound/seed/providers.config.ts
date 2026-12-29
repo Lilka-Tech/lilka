@@ -240,6 +240,11 @@ export const WHISPER_LOCAL_CONFIG = {
   baseUrl: 'local://whisper',
 } as const;
 
+export const LOCAL_ONNX_CONFIG = {
+  name: ProviderName.LOCAL_ONNX,
+  baseUrl: 'local://onnx',
+} as const;
+
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
   OPENCODE_ZEN_CONFIG,
@@ -287,4 +292,5 @@ export const ALL_PROVIDER_CONFIGS = [
   GOOGLE_VERTEX_CONFIG,
   TYPESAFE_CONFIG,
   WHISPER_LOCAL_CONFIG,
+  LOCAL_ONNX_CONFIG,
 ] satisfies ProviderSeedConfig[];

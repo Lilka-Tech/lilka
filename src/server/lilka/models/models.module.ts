@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { LocalOnnxInferenceContract } from '@/server/shared/contracts/local-onnx-inference.contract';
 import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
 import { ProviderEntity } from '../providers/domain/entities/provider.entity';
+import { LocalModelManagerService } from './application/services/local-model-manager.service';
+import { LocalOnnxRuntimeService } from './application/services/local-onnx-runtime.service';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
 import { CustomModelService } from './domain/services/custom-model.service';
@@ -42,6 +45,9 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     EstimateCostUseCase,
     ModelsSeed,
     ModelCapabilitySeed,
+    LocalOnnxRuntimeService,
+    { provide: LocalOnnxInferenceContract, useExisting: LocalOnnxRuntimeService },
+    LocalModelManagerService,
   ],
   exports: [
     CreateModelUseCase,
@@ -54,6 +60,8 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     QueryModelsByProviderUseCase,
     SyncProviderModelsUseCase,
     UpdateModelUseCase,
+    LocalOnnxInferenceContract,
+    LocalModelManagerService,
   ],
 })
 export class ModelsModule {}

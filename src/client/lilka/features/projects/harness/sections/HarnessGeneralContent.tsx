@@ -18,6 +18,7 @@ import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } fr
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import styles from './HarnessGeneralContent.module.css';
+import { ProjectIndexSettingsPanel } from './ProjectIndexSettingsPanel';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -609,6 +610,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           ) : null}
         </EditorialPanel>
       ) : null}
+
+      {/* Built-in Project Index (explicitly separate from Knowledge Labs) */}
+      <ProjectIndexSettingsPanel projectId={projectId} />
 
       {/* Panel 3: Danger Zone */}
       {!isHomeProject ? (

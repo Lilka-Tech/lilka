@@ -1,5 +1,5 @@
-import { CornerDownLeft, MessageSquareText, Mic, Pause, Pencil, Play, ShieldAlert, Square, Volume2, VolumeX } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import type { HandoffAction, HandoffOutputMode, HandoffSafetyAssessment } from '@/shared/models/handoff.schema';
 import { DotScopeCanvas } from './DotScopeCanvas';
@@ -134,13 +134,13 @@ function OutputModeSwitcher({ outputMode }: { outputMode: HandoffOutputMode }) {
         className={segClass('silent')}
         onClick={() => setMode('silent')}
       >
-        <VolumeX size={11} />
+        <Icon name="VolumeX" style={{ width: 11, height: 11 }} />
       </button>
       <button type="button" aria-label="Modo texto" aria-pressed={outputMode === 'text'} className={segClass('text')} onClick={() => setMode('text')}>
-        <MessageSquareText size={11} />
+        <Icon name="Prompt" style={{ width: 11, height: 11 }} />
       </button>
       <button type="button" aria-label="Modo voz" aria-pressed={outputMode === 'voice'} className={segClass('voice')} onClick={() => setMode('voice')}>
-        <Volume2 size={11} />
+        <Icon name="Volume2" style={{ width: 11, height: 11 }} />
       </button>
     </fieldset>
   );
@@ -156,7 +156,7 @@ function PauseToggleButton({ isPaused }: { isPaused: boolean }) {
   const copy = isPaused ? PAUSE_BUTTON_META.paused : PAUSE_BUTTON_META.active;
   return (
     <button type="button" aria-label={copy.ariaLabel} className={styles.iconBtn} onClick={() => void handoff?.togglePause()}>
-      {isPaused ? <Play size={11} /> : <Pause size={11} />}
+      {isPaused ? <Icon name="Play" style={{ width: 11, height: 11 }} /> : <Icon name="Pause" style={{ width: 11, height: 11 }} />}
     </button>
   );
 }
@@ -165,7 +165,7 @@ function StopHandoffButton() {
   const handoff = getElectronAPI()?.handoff;
   return (
     <button type="button" aria-label="Parar Handoff" className={styles.finishBtn} onClick={() => void handoff?.stop()}>
-      <Square size={8} fill="currentColor" />
+      <Icon name="Square" style={{ width: 8, height: 8 }} fill="currentColor" />
       <span>Finalizar</span>
     </button>
   );
@@ -182,7 +182,7 @@ function SilentHandoffPill({ mode }: { mode: HandoffFloatingMode }) {
         <span className={styles.statusText}>{meta.shortLabel}</span>
         <div className={styles.controls}>
           <button type="button" aria-label="Expandir para modo texto" className={styles.iconBtn} onClick={() => void handoff?.setOutputMode('text')}>
-            <MessageSquareText size={12} />
+            <Icon name="Prompt" style={{ width: 12, height: 12 }} />
           </button>
           <PauseToggleButton isPaused={mode === 'handoff_paused'} />
           <StopHandoffButton />
@@ -235,7 +235,7 @@ function HandoffConfirmCard({ parsed }: { parsed: ParsedHandoffDetail }) {
       <div className={`${styles.panel} ${styles.confirmPanel}`}>
         <div className={styles.header}>
           <div className={styles.statusGroup}>
-            <ShieldAlert size={14} color="#ff9f0a" style={{ flexShrink: 0 }} />
+            <Icon name="ShieldAlert" color="#ff9f0a" style={{ width: 14, height: 14, flexShrink: 0 }} />
             <span className={styles.statusText}>Confirmar ação</span>
             <span className={styles.topologyBadge}>{parsed.topologyLabel}</span>
           </div>
@@ -322,7 +322,7 @@ function MicActionButton({ micActive, isHoldPtt }: { micActive: boolean; isHoldP
   const className = micActive ? `${styles.iconBtn} ${styles.iconBtnMicLive}` : styles.iconBtn;
   return (
     <button type="button" aria-label={copy.ariaLabel} aria-pressed={micActive} className={className} {...buildMicEventHandlers(isHoldPtt)}>
-      <Mic size={13} />
+      <Icon name="Mic" style={{ width: 13, height: 13 }} />
     </button>
   );
 }
@@ -336,7 +336,7 @@ function InkActionButton({ inkMode, inkMarkCount }: { inkMode: boolean; inkMarkC
   const className = inkMode ? `${styles.iconBtn} ${styles.iconBtnActive}` : styles.iconBtn;
   return (
     <button type="button" aria-label="Apontar na tela com lápis" aria-pressed={inkMode} className={className} onClick={() => void handoff?.toggleInk()}>
-      <Pencil size={12} />
+      <Icon name="Pencil" style={{ width: 12, height: 12 }} />
       <InkCountBadge count={inkMarkCount} />
     </button>
   );
@@ -375,7 +375,7 @@ function HandoffQuickInputBar({ mode, parsed }: { mode: HandoffFloatingMode; par
           onChange={(e) => setDraft(e.target.value)}
         />
         <button type="submit" aria-label="Enviar comando" className={styles.submitBtn} disabled={!draft.trim()}>
-          <CornerDownLeft size={11} />
+          <Icon name="CornerDownLeft" style={{ width: 11, height: 11 }} />
         </button>
       </form>
     </div>

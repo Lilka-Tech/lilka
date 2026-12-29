@@ -27,7 +27,7 @@
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  border-radius: var(--lk-r-pill, 999px);
+  border-radius: 999px;
   background: color-mix(in oklab, var(--lk-accent) 16%, transparent);
   color: var(--lk-accent);
   font-size: 11px;
@@ -48,7 +48,7 @@
   padding: 10px 12px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
-  background: var(--lk-bg-1-solid, var(--lk-panel-solid));
+  background: var(--lk-panel-solid);
 }
 
 .sectionLabel {

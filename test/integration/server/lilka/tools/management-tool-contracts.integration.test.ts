@@ -32,7 +32,7 @@ describe('Native tool contracts through production discovery', () => {
     const { service } = registryFixture();
     expect(DOTAGENTS_SCRIPT_TOOLS.length).toBeGreaterThanOrEqual(132);
     for (const seed of DOTAGENTS_SCRIPT_TOOLS) {
-      const result = await (service as any).validate(seed.slug, seed.definition.parameters, {});
+      const result = await (service as any).validate(seed.definition.parameters, {});
       expect(result.message ?? '').not.toContain('Registered tool schema is invalid');
     }
   });

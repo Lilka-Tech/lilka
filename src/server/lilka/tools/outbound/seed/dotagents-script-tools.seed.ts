@@ -4771,7 +4771,7 @@ export default async function* execute(input: Record<string, unknown>, context: 
   ),
   knowledgeToolSeed(
     'search_project_knowledge',
-    'Read relevant indexed guidance and source references from the active project knowledge labs using the user request.',
+    'Search the built-in Project Index (.agents, conversations, tasks, facts, and project history) plus all active user Knowledge Labs for the active project using hybrid FTS5 + vector retrieval.',
     {
       'x-capability-kind': 'knowledge',
       type: 'object',

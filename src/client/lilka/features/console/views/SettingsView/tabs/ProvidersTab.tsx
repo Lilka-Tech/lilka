@@ -99,7 +99,7 @@ const createAuthFieldDraft = (field?: Partial<AuthFieldDraft>): AuthFieldDraft =
 
 const isSystemProvider = (name: string) => SYSTEM_PROVIDER_NAMES.has(name.toLowerCase());
 
-const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm', 'whisper-local', 'laya-local']);
+const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm', 'whisper-local', 'local-onnx', 'laya-local']);
 const KEYLESS_FREE_PROVIDER_NAMES = new Set<string>([ProviderName.KILO_GATEWAY, ProviderName.OVHCLOUD]);
 
 const isLocalProvider = (name: string) => LOCAL_PROVIDER_NAMES.has(name.toLowerCase());

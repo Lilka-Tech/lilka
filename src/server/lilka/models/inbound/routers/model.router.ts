@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CustomModelRouterConfigSchema } from '@/server/shared/types/custom-model-router';
 import { ModelExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { LocalModelManagerService } from '../../application/services/local-model-manager.service';
 import type { ModelEntity } from '../../domain/entities/model.entity';
 import { CustomModelService } from '../../domain/services/custom-model.service';
 import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
@@ -18,13 +19,20 @@ import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-model
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
 import {
   AiUsageReportSchema,
+  CancelLocalModelResultSchema,
   CostResultSchema,
   type CreateModelInput,
   CreateModelSchema,
+  DeleteLocalModelResultSchema,
   type DeleteModelInput,
   DeleteModelSchema,
+  DownloadLocalModelInputSchema,
   type EstimateCostInput,
   EstimateCostSchema,
+  ListLocalModelsInputSchema,
+  LocalModelPresetIdInputSchema,
+  LocalModelStatusItemSchema,
+  LocalModelsCatalogResponseSchema,
   ModelListResponseSchema,
   ModelResponseSchema,
   QueryAiUsageInputSchema,
@@ -51,6 +59,7 @@ export class ModelRouter {
     private readonly estimateCostUseCase: EstimateCostUseCase,
     private readonly queryAiUsageUseCase: QueryAiUsageUseCase,
     private readonly customModelService: CustomModelService,
+    private readonly localModelManager: LocalModelManagerService,
   ) {}
 
   @Query({ input: z.object({ id: UuidSchema }), output: ModelExecutionSequenceSchema })
@@ -181,6 +190,47 @@ export class ModelRouter {
     }
 
     return { success: true };
+  }
+
+  @Query({ input: ListLocalModelsInputSchema, output: LocalModelsCatalogResponseSchema })
+  listLocalModels(@Input() input?: z.infer<typeof ListLocalModelsInputSchema>) {
+    return this.localModelManager.listLocalModels(input?.slot);
+  }
+
+  @Mutation({ input: DownloadLocalModelInputSchema, output: LocalModelStatusItemSchema })
+  async downloadLocalModel(@Input() input: z.infer<typeof DownloadLocalModelInputSchema>) {
+    try {
+      return await this.localModelManager.downloadLocalModel(input);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
+  }
+
+  @Mutation({ input: LocalModelPresetIdInputSchema, output: CancelLocalModelResultSchema })
+  async cancelLocalModelDownload(@Input() input: z.infer<typeof LocalModelPresetIdInputSchema>) {
+    try {
+      return await this.localModelManager.cancelLocalModelDownload(input.presetId);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
+  }
+
+  @Mutation({ input: LocalModelPresetIdInputSchema, output: LocalModelStatusItemSchema })
+  async activateLocalModel(@Input() input: z.infer<typeof LocalModelPresetIdInputSchema>) {
+    try {
+      return await this.localModelManager.activateLocalModel(input.presetId);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
+  }
+
+  @Mutation({ input: LocalModelPresetIdInputSchema, output: DeleteLocalModelResultSchema })
+  async deleteLocalModel(@Input() input: z.infer<typeof LocalModelPresetIdInputSchema>) {
+    try {
+      return await this.localModelManager.deleteLocalModel(input.presetId);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
   }
 }
 
