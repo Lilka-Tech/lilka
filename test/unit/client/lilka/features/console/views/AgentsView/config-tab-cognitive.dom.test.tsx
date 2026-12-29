@@ -54,7 +54,7 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 
-async function withConfig(run: (context: { container: HTMLDivElement; render: (agent: typeof baseAgent) => Promise<void> }) => Promise<void>) {
+async function withConfig(run: (context: { container: HTMLDivElement; render: (agent: Record<string, unknown>) => Promise<void> }) => Promise<void>) {
   mutations = [];
   const browser = new Window();
   Object.assign(globalThis, {
@@ -100,5 +100,45 @@ it('does not expose the legacy composition editor and surfaces context injection
     expect(container.textContent).not.toContain('Runtime context tools');
     expect(container.textContent).not.toContain('Harness → Behaviors');
     expect(mutations).toEqual([]);
+  });
+});
+
+it('toggles Generative UI (A2UI) in Context injection and persists via updateAgent', async () => {
+  await withConfig(async ({ container, render }) => {
+    await render({ ...baseAgent, generativeUiEnabled: true });
+    const toggle = container.querySelector('button[role="switch"][aria-label="Generative UI (A2UI)"]') as HTMLButtonElement | null;
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute('aria-checked')).toBe('true');
+
+    await act(async () => {
+      toggle?.click();
+    });
+    expect(toggle?.getAttribute('aria-checked')).toBe('false');
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(mutations).toContainEqual({ id: agentId, generativeUiEnabled: false });
+  });
+});
+
+it('respects generativeUiEnabled=false and resyncs toggle state when switching agents', async () => {
+  await withConfig(async ({ container, render }) => {
+    await render({ ...baseAgent, id: '20000000-0000-4000-8000-000000000010', generativeUiEnabled: false });
+    const toggle = () => container.querySelector('button[role="switch"][aria-label="Generative UI (A2UI)"]') as HTMLButtonElement | null;
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+
+    await act(async () => {
+      toggle()?.click();
+    });
+    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(mutations).toContainEqual({ id: '20000000-0000-4000-8000-000000000010', generativeUiEnabled: true });
+
+    await render({ ...baseAgent, id: '20000000-0000-4000-8000-000000000011', generativeUiEnabled: false });
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
   });
 });

@@ -120,6 +120,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? true);
   const [injectKnowledgeContext, setInjectKnowledgeContext] = useState<boolean>(agent.injectKnowledgeContext ?? true);
+  const [generativeUiEnabled, setGenerativeUiEnabled] = useState<boolean>(agent.generativeUiEnabled ?? true);
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
   // new array/object references from tRPC cache invalidations.
@@ -133,6 +134,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? true);
     setInjectKnowledgeContext(agent.injectKnowledgeContext ?? true);
+    setGenerativeUiEnabled(agent.generativeUiEnabled ?? true);
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -242,6 +244,15 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             onChange={(next) => {
               setInjectKnowledgeContext(next);
               updateField('injectKnowledgeContext', next as never);
+            }}
+          />
+          <Toggle
+            on={generativeUiEnabled}
+            label={uiText('console.generativeUi.enabled')}
+            helpText={uiText('console.generativeUi.enabledHelp')}
+            onChange={(next) => {
+              setGenerativeUiEnabled(next);
+              updateField('generativeUiEnabled', next);
             }}
           />
         </Grid>
