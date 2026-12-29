@@ -1,14 +1,103 @@
 @import "./components/ui/form-controls.css";
 @import "./styles/agent-ui-bridge.css";
 
-/* Inter (OFL) and IBM Plex Mono (OFL) are bundled with the app: a local-first
-   desktop tool must render its own type offline, never depend on a font CDN. */
+/* Oswald (OFL), DM Sans (OFL), and IBM Plex Mono (OFL) are bundled offline
+   with the app so a local-first desktop tool never depends on a font CDN. */
 @font-face {
-  font-family: "Inter";
-  src: url("../../assets/fonts/Inter.ttf") format("truetype");
-  font-weight: 100 900;
+  font-family: "Oswald";
+  src: url("../../assets/fonts/Oswald-latin-ext-500.woff2") format("woff2");
+  font-weight: 500;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("../../assets/fonts/Oswald-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("../../assets/fonts/Oswald-latin-ext-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("../../assets/fonts/Oswald-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("../../assets/fonts/Oswald-latin-ext-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("../../assets/fonts/Oswald-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../assets/fonts/DMSans-latin-ext-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../assets/fonts/DMSans-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../assets/fonts/DMSans-latin-ext-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../assets/fonts/DMSans-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../assets/fonts/DMSans-latin-ext-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../assets/fonts/DMSans-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "IBM Plex Mono";
@@ -42,30 +131,31 @@
 
 @layer base {
   :root {
+    color-scheme: light dark;
+
     /* -----------------------------------------------------------------
-       Warm-lilac palette (OKLCH, hue 300). Light mode by default.
-       Variables consumed bare: var(--lk-bg), var(--lk-fg), ...
+       Lilka v1 flat monochrome & chartreuse — Light Mode default (:root).
        ----------------------------------------------------------------- */
 
-    /* Frosted glass surfaces (Apple-style vibrancy over user backgrounds) */
-    --lk-glass-blur: 20px;
-    --lk-glass-saturate: 180%;
-    --lk-glass-fill: 52%;
+    /* Flat opaque surfaces (no blur/glass by default) */
+    --lk-glass-blur: 0px;
+    --lk-glass-saturate: 100%;
+    --lk-glass-fill: 100%;
 
-    /* Solid bases — scrollbars, canvas fallbacks, reduced-transparency mode */
-    --lk-bg-solid: #f2f6f9;
-    --lk-bg-2-solid: #e9eff4;
-    --lk-bg-3-solid: #dfe8ee;
+    /* Solid bases */
+    --lk-bg-solid: #f2f2f2;
+    --lk-bg-2-solid: #eaeaea;
+    --lk-bg-3-solid: #e2e2e2;
     --lk-panel-solid: #ffffff;
 
-    /* Neutrals (translucent; pair with backdrop-filter on painted surfaces) */
-    --lk-bg: color-mix(in oklab, var(--lk-bg-solid) var(--lk-glass-fill), transparent);
-    --lk-bg-2: color-mix(in oklab, var(--lk-bg-2-solid) 56%, transparent);
-    --lk-bg-3: color-mix(in oklab, var(--lk-bg-3-solid) 60%, transparent);
-    --lk-panel: color-mix(in oklab, var(--lk-panel-solid) 54%, transparent);
-    --lk-border: #d9e3ea;
-    --lk-border-strong: #c3d1da;
-    --lk-divider: #e4ecf1;
+    /* Neutrals (opaque flat) */
+    --lk-bg: var(--lk-bg-solid);
+    --lk-bg-2: var(--lk-bg-2-solid);
+    --lk-bg-3: var(--lk-bg-3-solid);
+    --lk-panel: var(--lk-panel-solid);
+    --lk-border: #d4d4d4;
+    --lk-border-strong: #a8a8a8;
+    --lk-divider: #dfdfdf;
 
     /* Semantic z-index scale (chrome → dropdown → sticky → modal → toast → tooltip) */
     --lk-z-chrome: 130;
@@ -76,52 +166,54 @@
     --lk-z-tooltip: 1400;
 
     /* Foreground ramp */
-    --lk-fg: #17242f;
-    --lk-fg-2: #3f5361;
-    --lk-fg-3: #52657a;
-    --lk-fg-4: #5f7284;
+    --lk-fg: #000000;
+    --lk-fg-2: #262626;
+    --lk-fg-3: #525252;
+    --lk-fg-4: #6e6e6e;
 
-    /* Accent */
-    --lk-accent: #1e3a4f;
-    --lk-accent-2: #2c5570;
-    --lk-accent-soft: #e3edf3;
-    --lk-accent-ring: color-mix(in oklab, var(--lk-accent) 60%, transparent);
+    /* Accent (single chartreuse accent + high-contrast moss ink on light) */
+    --lk-accent: #cbd500;
+    --lk-accent-2: #b8c200;
+    --lk-accent-ink: #386641;
+    --lk-accent-soft: #eef0bf;
+    --lk-accent-ring: #386641;
+    --lk-moss: #386641;
+    --lk-moss-solid: #386641;
 
     /* Status */
-    --lk-ok: #2c724f;
-    --lk-ok-soft: #e3f2ea;
-    --lk-run: #8a5e18;
-    --lk-run-soft: #f7efe0;
-    --lk-err: #b3453e;
-    --lk-err-soft: #f7e7e5;
-    --lk-info: #2f6f8f;
-    --lk-info-soft: #e4f0f6;
+    --lk-ok: #386641;
+    --lk-ok-soft: #e3ece5;
+    --lk-run: #7a8000;
+    --lk-run-soft: #f4f5d6;
+    --lk-err: #b83232;
+    --lk-err-soft: #f9e6e6;
+    --lk-info: #386641;
+    --lk-info-soft: #e3ece5;
 
-    /* Dark-navy + info-blue CTA button variant (.lk-btn.lk-blue). Fixed tone by
-       design (not re-declared in .dark): stays a deliberately dark, high-contrast
-       surface for the info-accented icon/border/ring in both themes. */
-    --lk-blue-btn-bg: oklch(0.20 0.05 231);
-    --lk-blue-btn-bg-hover: oklch(0.22 0.05 231);
-    --lk-blue-btn-fg: oklch(0.98 0.006 231);
+    /* Secondary dark CTA variant kept high-contrast in both modes */
+    --lk-blue-btn-bg: #111111;
+    --lk-blue-btn-bg-hover: #262626;
+    --lk-blue-btn-fg: #f2f2f2;
 
-    /* Radii */
-    --lk-r-xs: 4px;
-    --lk-r-sm: 6px;
-    --lk-r-md: 8px;
-    --lk-r-lg: 12px;
-    --lk-r-xl: 16px;
+    /* Flat technical radii */
+    --lk-r-xs: 2px;
+    --lk-r-sm: 4px;
+    --lk-r-md: 4px;
+    --lk-r-lg: 4px;
+    --lk-r-xl: 6px;
 
-    /* Shadows */
-    --lk-sh-1: 0 1px 0 oklch(0.9 0.002 240 / 0.6);
-    --lk-sh-2: 0 1px 2px oklch(0.3 0.005 240 / 0.06), 0 0 0 1px oklch(0.9 0.002 240);
-    --lk-sh-3: 0 4px 14px oklch(0.3 0.005 240 / 0.08), 0 1px 3px oklch(0.3 0.005 240 / 0.04);
-    --lk-sh-pop: 0 12px 32px oklch(0.2 0.005 240 / 0.12), 0 2px 6px oklch(0.2 0.005 240 / 0.06);
+    /* Flat elevation (hairlines instead of heavy drop shadows) */
+    --lk-sh-1: none;
+    --lk-sh-2: 0 0 0 1px var(--lk-border);
+    --lk-sh-3: 0 0 0 1px var(--lk-border-strong);
+    --lk-sh-pop: 0 8px 24px rgb(0 0 0 / 0.16), 0 0 0 1px var(--lk-border-strong);
 
     /* Typography */
-    --lk-ff: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-    --lk-ff-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 10%, var(--lk-bg));
-    --lk-chat-user-border: color-mix(in oklab, var(--lk-fg) 22%, var(--lk-bg));
+    --lk-ff-display: "Oswald", ui-sans-serif, system-ui, sans-serif;
+    --lk-ff: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --lk-ff-mono: "IBM Plex Mono", "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --lk-chat-user-bg: #e6e6e6;
+    --lk-chat-user-border: #c8c8c8;
 
     /* -----------------------------------------------------------------
        Tailwind bridge + semantic aliases.
@@ -217,9 +309,9 @@
     --lk-text-muted: var(--lk-fg-3);
     --lk-font-mono: var(--lk-ff-mono);
     --lk-ff-sans: var(--lk-ff);
-    --lk-on-accent: var(--lk-bg-solid);
-    --lk-accent-fg: var(--lk-bg-solid);
-    --lk-accent-contrast: var(--lk-bg-solid);
+    --lk-on-accent: #000000;
+    --lk-accent-fg: #000000;
+    --lk-accent-contrast: #000000;
     --lk-accent-hover: var(--lk-accent-2);
     --lk-sh-4: var(--lk-sh-pop);
     --lk-shadow-panel: var(--lk-sh-2);
@@ -236,45 +328,58 @@
   }
 
   .dark {
-    /* Dark variant: near-black surfaces with a blue cast and blue accents. */
-    --lk-glass-fill: 54%;
-    --lk-bg-solid: #05070b;
-    --lk-bg-2-solid: #080c12;
-    --lk-bg-3-solid: #0d131b;
-    --lk-panel-solid: #080c12;
-    --lk-bg: color-mix(in oklab, var(--lk-bg-solid) var(--lk-glass-fill), transparent);
-    --lk-bg-2: color-mix(in oklab, var(--lk-bg-2-solid) 58%, transparent);
-    --lk-bg-3: color-mix(in oklab, var(--lk-bg-3-solid) 62%, transparent);
-    --lk-panel: color-mix(in oklab, var(--lk-panel-solid) 56%, transparent);
-    --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 14%, var(--lk-bg));
-    --lk-border: #151f2b;
-    --lk-border-strong: #223244;
-    --lk-divider: #101923;
+    color-scheme: dark;
 
-    --lk-fg: #e8eef5;
-    --lk-fg-2: #aebdca;
-    --lk-fg-3: #75879a;
-    --lk-fg-4: #6b7d8f;
+    /* Lilka v1 Dark Mode: pure flat black canvas, #111111 surfaces, single #CBD500 accent, #386641 moss green. */
+    --lk-glass-blur: 0px;
+    --lk-glass-fill: 100%;
+    --lk-bg-solid: #000000;
+    --lk-bg-2-solid: #0a0a0a;
+    --lk-bg-3-solid: #181818;
+    --lk-panel-solid: #111111;
+    --lk-bg: var(--lk-bg-solid);
+    --lk-bg-2: var(--lk-bg-2-solid);
+    --lk-bg-3: var(--lk-bg-3-solid);
+    --lk-panel: var(--lk-panel-solid);
+    --lk-chat-user-bg: #111111;
+    --lk-chat-user-border: #262626;
+    --lk-border: #1f1f1f;
+    --lk-border-strong: #2e2e2e;
+    --lk-divider: #1a1a1a;
 
-    --lk-accent: #5b9bd8;
-    --lk-accent-2: #82b9ea;
-    --lk-accent-soft: #0b1a2a;
-    --lk-accent-ring: color-mix(in oklab, var(--lk-accent) 60%, transparent);
+    --lk-fg: #f2f2f2;
+    --lk-fg-2: #c8c8c8;
+    --lk-fg-3: #8a8a8a;
+    --lk-fg-4: #666666;
 
-    --lk-ok: #4fae7c;
-    --lk-ok-soft: #0a1f16;
-    --lk-run: #7fb4e6;
-    --lk-run-soft: #0d1f30;
-    --lk-err: #e06c64;
-    --lk-err-soft: #2a1614;
-    --lk-info: #6fb3d6;
-    --lk-info-soft: #0d2230;
+    --lk-accent: #cbd500;
+    --lk-accent-2: #d9e226;
+    --lk-accent-ink: #cbd500;
+    --lk-accent-soft: #1b1d00;
+    --lk-accent-ring: #cbd500;
+    --lk-moss: #386641;
+    --lk-moss-solid: #386641;
+    --lk-on-accent: #000000;
+    --lk-accent-fg: #000000;
+    --lk-accent-contrast: #000000;
 
-    --lk-sh-1: 0 1px 0 oklch(0.08 0.002 240 / 0.8);
-    --lk-sh-2: 0 1px 2px oklch(0.04 0.002 240 / 0.5), 0 0 0 1px oklch(0.20 0.002 240);
-    --lk-sh-3: 0 4px 14px oklch(0.04 0.002 240 / 0.5), 0 1px 3px oklch(0.04 0.002 240 / 0.35);
-    --lk-sh-pop: 0 12px 32px oklch(0.04 0.002 240 / 0.6), 0 2px 6px oklch(0.04 0.002 240 / 0.35);
+    --lk-ok: #5fb372;
+    --lk-ok-soft: #0f1f13;
+    --lk-run: #cbd500;
+    --lk-run-soft: #1a1c00;
+    --lk-err: #e05252;
+    --lk-err-soft: #261111;
+    --lk-info: #a3b899;
+    --lk-info-soft: #141c14;
 
+    --lk-blue-btn-bg: #cbd500;
+    --lk-blue-btn-bg-hover: #d9e226;
+    --lk-blue-btn-fg: #000000;
+
+    --lk-sh-1: none;
+    --lk-sh-2: 0 0 0 1px var(--lk-border);
+    --lk-sh-3: 0 0 0 1px var(--lk-border-strong);
+    --lk-sh-pop: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px var(--lk-border-strong);
   }
 
   * {
@@ -316,29 +421,10 @@ body {
   }
 }
 
-/* Translucent frosted surfaces over appearance backgrounds */
+/* Flat opaque chrome (no glassmorphism blur by default in Lilka v1). */
 .lk-glass-surface {
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-}
-
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  /* Glass is reserved for chrome that floats over a user background; controls,
-     cards and content surfaces stay opaque. Never apply blur to every button,
-     input or nav: each one becomes a compositing layer. */
-  .lk-workspace-sidebar,
-  .lk-projects-sidebar,
-  .lk-chat-sidebar-footer,
-  .lk-work-panel-footer,
-  .lk-electron-titlebar,
-  .lk-work-side-panel,
-  .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
-  .lk-worktree-bar-band,
-  .lk-terminal-view,
-  .lk-work-side-panel .lk-code-editor-tabs {
-    -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-    backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  }
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -452,36 +538,40 @@ body {
   }
 }
 .lk-btn.lk-primary {
-  background: var(--lk-fg);
-  color: var(--lk-bg);
-  border-color: var(--lk-fg);
+  background: var(--lk-accent);
+  color: var(--lk-on-accent);
+  border-color: var(--lk-accent);
+  font-weight: 600;
 }
-.lk-btn.lk-primary:hover {
-  background: oklch(from var(--lk-fg) calc(l + 0.08) c h);
+.lk-btn.lk-primary:hover:not(:disabled) {
+  background: var(--lk-accent-2);
+  border-color: var(--lk-accent-2);
 }
 .lk-btn.lk-accent {
   background: var(--lk-accent);
-  color: var(--lk-bg);
-  border-color: var(--lk-accent-2);
+  color: var(--lk-on-accent);
+  border-color: var(--lk-accent);
+  font-weight: 600;
 }
-.lk-btn.lk-accent:hover {
+.lk-btn.lk-accent:hover:not(:disabled) {
   background: var(--lk-accent-2);
 }
 .lk-btn.lk-blue {
-  background: var(--lk-blue-btn-bg);
-  color: var(--lk-blue-btn-fg);
-  border-color: var(--lk-info);
+  background: var(--lk-accent);
+  color: var(--lk-on-accent);
+  border-color: var(--lk-accent);
+  font-weight: 600;
 }
 .lk-btn.lk-blue .lk-i {
-  color: var(--lk-info);
+  color: var(--lk-on-accent);
 }
-.lk-btn.lk-blue:hover {
-  background: var(--lk-blue-btn-bg-hover);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lk-info-soft) 45%, transparent);
+.lk-btn.lk-blue:hover:not(:disabled) {
+  background: var(--lk-accent-2);
 }
-.lk-btn.lk-blue:focus-visible {
-  outline: 2px solid var(--lk-info);
-  outline-offset: 1px;
+.lk-btn.lk-blue:focus-visible,
+.lk-btn:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 2px;
 }
 .lk-btn.lk-ghost {
   background: transparent;
@@ -527,7 +617,7 @@ body {
   gap: 4px;
   height: 20px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--lk-r-sm);
   background: var(--lk-bg-3);
   color: var(--lk-fg-2);
   border: 1px solid var(--lk-border);
@@ -536,7 +626,7 @@ body {
 }
 .lk-chip.lk-accent {
   background: var(--lk-accent-soft);
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
   border-color: transparent;
 }
 .lk-chip.lk-ok {
@@ -598,7 +688,7 @@ body {
   align-items: center;
   height: 20px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
   background: var(--lk-panel);
   color: var(--lk-fg-2);
@@ -608,7 +698,7 @@ body {
   font-family: var(--lk-ff);
 }
 .lk-toggle-chip[data-active='true'] {
-  border-color: var(--lk-accent);
+  border-color: var(--lk-accent-ink);
   background: var(--lk-accent-soft);
   color: var(--lk-fg);
 }

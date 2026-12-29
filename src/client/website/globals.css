@@ -1,12 +1,102 @@
-/* Inter (OFL) — see public/assets/fonts/Inter-OFL.txt. Variable weight range. */
+/* Oswald (OFL) — Display & Headings (bundled offline). */
 @font-face {
-	font-family: "Inter";
-	src: url("/assets/fonts/Inter.ttf") format("truetype");
-	font-weight: 100 900;
+	font-family: "Oswald";
+	src: url("/assets/fonts/Oswald-latin-ext-500.woff2") format("woff2");
+	font-weight: 500;
 	font-style: normal;
 	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-/* DM Mono (OFL) — machine data only (ledger, paths, harness tree). */
+@font-face {
+	font-family: "Oswald";
+	src: url("/assets/fonts/Oswald-latin-500.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "Oswald";
+	src: url("/assets/fonts/Oswald-latin-ext-600.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "Oswald";
+	src: url("/assets/fonts/Oswald-latin-600.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "Oswald";
+	src: url("/assets/fonts/Oswald-latin-ext-700.woff2") format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "Oswald";
+	src: url("/assets/fonts/Oswald-latin-700.woff2") format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* DM Sans (OFL) — Body & UI (bundled offline). */
+@font-face {
+	font-family: "DM Sans";
+	src: url("/assets/fonts/DMSans-latin-ext-400.woff2") format("woff2");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "DM Sans";
+	src: url("/assets/fonts/DMSans-latin-400.woff2") format("woff2");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "DM Sans";
+	src: url("/assets/fonts/DMSans-latin-ext-500.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "DM Sans";
+	src: url("/assets/fonts/DMSans-latin-500.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "DM Sans";
+	src: url("/assets/fonts/DMSans-latin-ext-600.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "DM Sans";
+	src: url("/assets/fonts/DMSans-latin-600.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* DM Mono (OFL) — machine data only (paths, contracts, tokens). */
 @font-face {
 	font-family: "DM Mono";
 	src: url("/assets/fonts/DMMono-Regular.ttf") format("truetype");
@@ -17,51 +107,55 @@
 
 
 /* ============================================================
-   Design tokens — matched 1:1 to the Lilka app dark theme
-   (src/client/lilka/globals.css .dark)
+   Design tokens — Lilka v1 Flat Monochrome & Chartreuse
    ============================================================ */
 :root {
 	color-scheme: dark;
 	font-family:
-		"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+		"DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
 		"Segoe UI", sans-serif;
-	color: #f4f4f5;
-	background: #121214;
+	color: #f2f2f2;
+	background: #000000;
 	font-synthesis: none;
 	text-rendering: optimizeLegibility;
 
-	/* Surfaces — app dark neutrals */
-	--lk-bg: #121214;
-	--lk-bg-alt: #18181b;
-	--lk-panel: #18181b;
-	--lk-raised: #222226;
-	--lk-border: #333338;
-	--lk-border-strong: #4a4a50;
+	/* Flat Surfaces */
+	--lk-bg: #000000;
+	--lk-bg-alt: #0a0a0a;
+	--lk-panel: #111111;
+	--lk-raised: #181818;
+	--lk-border: #1f1f1f;
+	--lk-border-strong: #2e2e2e;
 
-	/* Text — app foreground ramp (oklch, hue 240) */
-	--lk-text: oklch(0.97 0.002 240);
-	--lk-muted: oklch(0.78 0.004 240);
-	--lk-dim: oklch(0.62 0.004 240);
+	/* Ink */
+	--lk-text: #f2f2f2;
+	--lk-muted: #b0b0b0;
+	--lk-dim: #8a8a8a;
 
-	/* Accent — app blue */
-	--lk-accent: #0070f3;
-	--lk-accent-soft: #3b9eff;
-	--lk-accent-border: #214f7e;
-	--lk-accent-wash: rgb(0 112 243 / 9%);
+	/* Brand Single-Accent + Moss Green Support */
+	--lk-accent: #cbd500;
+	--lk-accent-soft: #d9e226;
+	--lk-accent-border: #cbd500;
+	--lk-accent-wash: #1b1d00;
+	--lk-on-accent: #000000;
+	--lk-moss: #386641;
+	--lk-ok-text: #5fb372;
+	--lk-danger: #e05252;
 
-	/* Radius */
-	--lk-radius-sm: 6px;
-	--lk-radius: 8px;
-	--lk-radius-lg: 12px;
+	/* Flat technical radii */
+	--lk-radius-sm: 4px;
+	--lk-radius: 4px;
+	--lk-radius-lg: 4px;
 
 	/* Rhythm — one shared vertical scale */
-	--lk-section-y: 128px;
-	--lk-intro-gap: 80px;
-	--lk-intro-mb: 56px;
-	--lk-block-gap: 30px;
+	--lk-section-y: 96px;
+	--lk-intro-gap: 64px;
+	--lk-intro-mb: 44px;
+	--lk-block-gap: 24px;
 
 	/* Type */
-	--lk-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--lk-display: "Oswald", ui-sans-serif, system-ui, sans-serif;
+	--lk-mono: "DM Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 * {
 	box-sizing: border-box;
