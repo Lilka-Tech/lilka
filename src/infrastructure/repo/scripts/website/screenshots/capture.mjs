@@ -4,14 +4,14 @@ import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { demoDefaults, startDemoInstance } from '../demo/instance.mjs';
 import { isPortOpen } from '../demo/ports.mjs';
-import { sleep } from '../tours/lib/stage.mjs';
+
+const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
 /**
- * Captures the real 2x product screenshots used by the Lilka v1 landing page against
+ * Captures the real 2x product screenshots used by the Lilka website against
  * the isolated `harness-engineer` demo instance. Writes both PNG and WebP files.
  *
- *   LILKA_DEMO_FRESH=1 LILKA_DEMO_SKIP_CONVERSATION=1 bun src/infrastructure/repo/scripts/website/screenshots/capture.mjs
- *   bun src/infrastructure/repo/scripts/website/screenshots/capture.mjs lines workflow
+ *   LILKA_DEMO_FRESH=1 LILKA_DEMO_SKIP_CONVERSATION=1 LILKA_DEMO_ACP=none bun src/infrastructure/repo/scripts/website/screenshots/capture.mjs
  *
  * Output: src/client/website/public/images/<name>-current.{png,webp} (2x device pixels).
  */
@@ -24,7 +24,7 @@ const shots = {
   lines: {
     name: 'lilka-lines-current',
     path: (ids) => `/projects/${ids.projectId}/work?view=agencies&agency=${ids.agencyId}`,
-    storage: { 'lilka:work:filesPanelWidth': '840' },
+    storage: { 'lilka:work:filesPanelWidth': '1100' },
   },
   workflow: {
     name: 'lilka-workflow-current',
@@ -33,57 +33,92 @@ const shots = {
   hooks: {
     name: 'lilka-hooks-current',
     path: () => '/projects?view=console&section=hooks',
+    async prepare(page) {
+      const scopeSelect = page.locator('select').first();
+      if ((await scopeSelect.count()) > 0 && (await scopeSelect.isVisible().catch(() => false))) {
+        const options = await scopeSelect.locator('option').allTextContents();
+        const harnessOption = options.find((text) => text.includes('harness-engineer'));
+        if (harnessOption) {
+          await scopeSelect.selectOption({ label: harnessOption }).catch(() => undefined);
+          await sleep(800);
+        }
+      }
+      const firstRow = page.getByText('guard_destructive_shell').first();
+      if ((await firstRow.count()) > 0 && (await firstRow.isVisible().catch(() => false))) {
+        await firstRow.click().catch(() => undefined);
+        await sleep(400);
+      }
+    },
   },
   gitDiff: {
     name: 'lilka-git-diff-current',
     path: (ids) => `/projects/${ids.projectId}/work`,
-    storage: { 'lilka:work:filesPanelWidth': '840' },
+    storage: { 'lilka:work:filesPanelWidth': '1120' },
     async prepare(page) {
-      // Wait for git diff view to be mounted or switch via the visible "Git diff" shortcut once.
       const fileVisible = async () =>
         await page
           .getByText(/send-task\.ts/i)
           .first()
           .isVisible()
           .catch(() => false);
-
       if (!(await fileVisible())) {
         const shortcut = page.getByRole('button', { name: 'Git diff' }).first();
         if ((await shortcut.count()) > 0 && (await shortcut.isVisible().catch(() => false))) {
           await shortcut.click().catch(() => undefined);
-          await sleep(1_000);
-        }
-      }
-      if (!(await fileVisible())) {
-        const railBtn = page
-          .locator(
-            '.lk-work-aux-rail button[aria-label*="Git" i], .lk-work-aux-rail button[aria-label*="Changes" i], .lk-work-aux-rail button[title*="Changes" i]',
-          )
-          .first();
-        if ((await railBtn.count()) > 0 && (await railBtn.isVisible().catch(() => false))) {
-          await railBtn.click().catch(() => undefined);
-          await sleep(1_000);
+          await sleep(900);
         }
       }
       await page
         .getByText(/send-task\.ts/i)
         .first()
-        .waitFor({ timeout: 15_000 });
+        .waitFor({ timeout: 15_000 })
+        .catch(() => undefined);
       await sleep(500);
-      // Expand src/routing/send-task.ts if diff lines are not yet visible.
-      const diffLineVisible = await page
-        .getByText(/requireEvidence/)
-        .first()
-        .isVisible()
-        .catch(() => false);
-      if (!diffLineVisible) {
-        const fileBtn = page.getByRole('button', { name: /send-task\.ts/i }).first();
-        if ((await fileBtn.count()) > 0) {
-          await fileBtn.click().catch(() => undefined);
-          await sleep(600);
+    },
+  },
+  workspace: {
+    name: 'lilka-workspace-current',
+    path: (ids) => `/projects/${ids.projectId}/work`,
+    storage: { 'lilka:work:filesPanelWidth': '1120' },
+    async prepare(page) {
+      const filesBtn = page.locator('.lk-work-aux-segment[data-view="files"] button').first();
+      if ((await filesBtn.count()) > 0 && (await filesBtn.isVisible().catch(() => false))) {
+        await filesBtn.click().catch(() => undefined);
+        await sleep(700);
+      }
+      const sendTaskFile = page.getByText('send-task.ts').first();
+      if (!(await sendTaskFile.isVisible().catch(() => false))) {
+        const srcFolder = page.getByText('src', { exact: true }).first();
+        if ((await srcFolder.count()) > 0 && (await srcFolder.isVisible().catch(() => false))) {
+          await srcFolder.click().catch(() => undefined);
+          await sleep(500);
         }
       }
+      await sendTaskFile.waitFor({ timeout: 10_000 }).catch(() => undefined);
+      if (await sendTaskFile.isVisible().catch(() => false)) {
+        await sendTaskFile.click().catch(() => undefined);
+        await sleep(1_200);
+      }
     },
+  },
+  knowledge: {
+    name: 'lilka-knowledge-current',
+    path: (ids) => `/projects/${ids.projectId}/harness/resources/knowledge`,
+    async prepare(page) {
+      const labItem = page.getByText('Harness Architecture').first();
+      if ((await labItem.count()) > 0 && (await labItem.isVisible().catch(() => false))) {
+        await labItem.click().catch(() => undefined);
+        await sleep(700);
+      }
+    },
+  },
+  models: {
+    name: 'lilka-models-current',
+    path: () => '/projects?view=console&section=models',
+  },
+  ambient: {
+    name: 'lilka-ambient-current',
+    path: () => '/projects?view=settings&section=handoff',
   },
 };
 

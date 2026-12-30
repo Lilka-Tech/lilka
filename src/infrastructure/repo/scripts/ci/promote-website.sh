@@ -8,7 +8,7 @@ release="$root/releases/${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT:-1}"
 previous="$(readlink "$root/current" || true)"
 verify() {
   test "$(curl --fail --silent --show-error "$base_url/version.txt")" = "$GITHUB_SHA"
-  for route in / /company /security /privacy /terms /retention /contribute /contributors /robots.txt /sitemap.xml; do
+  for route in / /pt /company /pt/company /security /pt/security /contributors /pt/contributors /privacy /terms /retention /contribute /robots.txt /sitemap.xml; do
     curl --fail --silent --show-error --retry 3 --retry-delay 2 "$base_url$route" > /dev/null
   done
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PaperBenchmarksBlock, PaperStatus } from '../entities/paper.entity';
+import type { PaperBenchmarksBlock, PaperLocale, PaperStatus } from '../entities/paper.entity';
 
 export const PAPER_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -9,6 +9,8 @@ export const PaperSlugSchema = z
   .min(3)
   .max(140)
   .regex(PAPER_SLUG_PATTERN, 'Slug must contain lowercase letters, numbers, and single hyphens only.');
+
+export const PaperLocaleSchema = z.enum(['en', 'pt-BR']);
 
 export const PaperStatusSchema = z.enum(['draft', 'published']);
 
@@ -35,6 +37,8 @@ export const PaperBenchmarksBlockSchema = z.object({
 
 export const CreatePaperInputSchema = z.object({
   slug: PaperSlugSchema,
+  locale: PaperLocaleSchema.default('pt-BR'),
+  translationKey: PaperSlugSchema.nullable().optional(),
   title: z.string().trim().min(3).max(200),
   subtitle: z.string().trim().min(3).max(600),
   summary: z.string().trim().min(10).max(1200),
@@ -52,6 +56,8 @@ export const CreatePaperInputSchema = z.object({
 
 export const UpdatePaperInputSchema = z
   .object({
+    locale: PaperLocaleSchema.optional(),
+    translationKey: PaperSlugSchema.nullable().optional(),
     title: z.string().trim().min(3).max(200).optional(),
     subtitle: z.string().trim().min(3).max(600).optional(),
     summary: z.string().trim().min(10).max(1200).optional(),
@@ -69,6 +75,7 @@ export const UpdatePaperInputSchema = z
   .refine((value) => Object.keys(value).length > 0, 'At least one field must be provided to update a paper.');
 
 export const ListPapersQuerySchema = z.object({
+  locale: PaperLocaleSchema.optional(),
   category: z.string().trim().min(1).max(64).optional(),
   tag: z.string().trim().min(1).max(48).optional(),
   includeDrafts: z
@@ -81,9 +88,17 @@ export type CreatePaperInput = z.infer<typeof CreatePaperInputSchema>;
 export type UpdatePaperInput = z.infer<typeof UpdatePaperInputSchema>;
 export type ListPapersQuery = z.infer<typeof ListPapersQuerySchema>;
 
+export interface PaperAlternateLocaleDto {
+  locale: PaperLocale;
+  slug: string;
+}
+
 export interface PaperSummaryDto {
   id: string;
   slug: string;
+  locale: PaperLocale;
+  translationKey: string | null;
+  alternateLocales: PaperAlternateLocaleDto[];
   title: string;
   subtitle: string;
   summary: string;

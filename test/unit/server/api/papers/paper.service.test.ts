@@ -12,6 +12,7 @@ class InMemoryPaperRepository extends PaperRepository {
   async list(filter: ListPapersFilter): Promise<PaperEntity[]> {
     return [...this.rows.values()]
       .filter((row) => (filter.includeDrafts ? true : row.status === 'published'))
+      .filter((row) => (filter.locale ? row.locale === filter.locale : true))
       .filter((row) => (filter.category ? row.category === filter.category : true))
       .filter((row) => (filter.tag ? row.tags.some((candidate) => candidate.toLowerCase() === filter.tag?.toLowerCase()) : true))
       .sort((a, b) => Number(b.featured) - Number(a.featured) || (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
@@ -19,6 +20,15 @@ class InMemoryPaperRepository extends PaperRepository {
 
   async findBySlug(slug: string): Promise<PaperEntity | null> {
     return this.rows.get(slug) ?? null;
+  }
+
+  async findByTranslationKey(translationKey: string): Promise<PaperEntity[]> {
+    return [...this.rows.values()].filter((row) => row.translationKey === translationKey);
+  }
+
+  async findByTranslationKeys(translationKeys: string[]): Promise<PaperEntity[]> {
+    const keySet = new Set(translationKeys);
+    return [...this.rows.values()].filter((row) => row.translationKey && keySet.has(row.translationKey));
   }
 
   async create(record: NewPaperRecord): Promise<PaperEntity> {
@@ -47,6 +57,8 @@ class InMemoryPaperRepository extends PaperRepository {
 function makeInput(overrides: Partial<ReturnType<typeof CreatePaperInputSchema.parse>> = {}) {
   return CreatePaperInputSchema.parse({
     slug: 'meu-paper-teste',
+    locale: 'pt-BR',
+    translationKey: null,
     title: 'Paper de engenharia de harness',
     subtitle: 'Subtítulo objetivo sobre regras determinísticas no runtime.',
     summary: 'Resumo conciso da tese principal com evidências verificáveis.',
@@ -72,23 +84,32 @@ describe('PaperService and domain schemas', () => {
     expect(UpdatePaperInputSchema.safeParse({}).success).toBe(false);
   });
 
-  it('creates, lists, hides drafts when public, updates benchmarks, and deletes papers', async () => {
+  it('creates, filters by locale, links alternateLocales, updates benchmarks, and deletes papers', async () => {
     const service = new PaperService(new InMemoryPaperRepository());
 
-    const published = await service.createPaper(makeInput({ slug: 'paper-publico', featured: true }));
-    await service.createPaper(makeInput({ slug: 'paper-rascunho', status: 'draft', category: 'Perspectiva' }));
+    const publishedPt = await service.createPaper(makeInput({ slug: 'paper-publico-pt', locale: 'pt-BR', translationKey: 'shared-paper', featured: true }));
+    await service.createPaper(makeInput({ slug: 'paper-publico-en', locale: 'en', translationKey: 'shared-paper', category: 'Research', featured: true }));
+    await service.createPaper(makeInput({ slug: 'paper-rascunho-en', locale: 'en', translationKey: null, status: 'draft', category: 'Perspective' }));
 
-    expect(published.hasBenchmarks).toBe(false);
-    expect(await service.listPapers({ includeDrafts: false })).toHaveLength(1);
-    expect(await service.listPapers({ includeDrafts: true })).toHaveLength(2);
+    expect(publishedPt.hasBenchmarks).toBe(false);
+    expect(await service.listPapers({ includeDrafts: false, locale: 'en' })).toHaveLength(1);
+    expect(await service.listPapers({ includeDrafts: false, locale: 'pt-BR' })).toHaveLength(1);
+    expect(await service.listPapers({ includeDrafts: true, locale: 'en' })).toHaveLength(2);
 
-    await expect(service.getPaperBySlug('paper-rascunho', { includeDrafts: false })).rejects.toBeInstanceOf(NotFoundException);
-    const draftDetail = await service.getPaperBySlug('paper-rascunho', { includeDrafts: true });
+    const enList = await service.listPapers({ includeDrafts: false, locale: 'en' });
+    expect(enList[0]?.alternateLocales).toEqual([{ locale: 'pt-BR', slug: 'paper-publico-pt' }]);
+
+    await expect(service.createPaper(makeInput({ slug: 'duplicado-en', locale: 'en', translationKey: 'shared-paper' }))).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    await expect(service.getPaperBySlug('paper-rascunho-en', { includeDrafts: false })).rejects.toBeInstanceOf(NotFoundException);
+    const draftDetail = await service.getPaperBySlug('paper-rascunho-en', { includeDrafts: true });
     expect(draftDetail.status).toBe('draft');
 
-    await expect(service.createPaper(makeInput({ slug: 'paper-publico' }))).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.createPaper(makeInput({ slug: 'paper-publico-pt' }))).rejects.toBeInstanceOf(ConflictException);
 
-    const updated = await service.updatePaper('paper-publico', {
+    const updated = await service.updatePaper('paper-publico-pt', {
       badge: 'Resultados consolidados',
       benchmarks: {
         status: 'complete',
@@ -102,8 +123,9 @@ describe('PaperService and domain schemas', () => {
     expect(updated.hasBenchmarks).toBe(true);
     expect(updated.benchmarkStatus).toBe('complete');
     expect(updated.benchmarks?.entries).toHaveLength(1);
+    expect(updated.alternateLocales).toEqual([{ locale: 'en', slug: 'paper-publico-en' }]);
 
-    expect(await service.deletePaper('paper-publico')).toEqual({ deleted: true, slug: 'paper-publico' });
-    await expect(service.deletePaper('paper-publico')).rejects.toBeInstanceOf(NotFoundException);
+    expect(await service.deletePaper('paper-publico-pt')).toEqual({ deleted: true, slug: 'paper-publico-pt' });
+    await expect(service.deletePaper('paper-publico-pt')).rejects.toBeInstanceOf(NotFoundException);
   });
 });

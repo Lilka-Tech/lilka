@@ -1,5 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
+export type PaperLocale = 'en' | 'pt-BR';
+
 export type PaperStatus = 'draft' | 'published';
 
 export type PaperBenchmarkStatus = 'pending' | 'partial' | 'complete';
@@ -28,12 +30,20 @@ export interface PaperBenchmarksBlock {
 @Entity('api_paper')
 @Index(['slug'], { unique: true })
 @Index(['status', 'publishedAt'])
+@Index(['locale', 'status', 'publishedAt'])
+@Index(['translationKey', 'locale'], { unique: true })
 export class PaperEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'varchar', length: 140 })
   slug!: string;
+
+  @Column({ type: 'varchar', length: 16, default: 'pt-BR' })
+  locale!: PaperLocale;
+
+  @Column({ type: 'varchar', length: 140, nullable: true })
+  translationKey!: string | null;
 
   @Column({ type: 'varchar', length: 200 })
   title!: string;

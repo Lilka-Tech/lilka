@@ -1,9 +1,4 @@
-/**
- * Real 2x desktop screenshots captured from the Lilka app running on the isolated
- * `harness-engineer` demo repository via `src/infrastructure/repo/scripts/website/screenshots/capture.mjs`.
- * Each visual is stored as WebP (primary) + PNG (fallback) in public/images/.
- */
-export const landingVisualKeys = ['hero', 'transparency', 'tools', 'dotagents'] as const;
+export const landingVisualKeys = ['hero', 'workflow', 'hooks', 'gitDiff', 'workspace', 'knowledge', 'models', 'ambient'] as const;
 export type LandingVisualKey = (typeof landingVisualKeys)[number];
 
 export type LandingVisualAsset = {
@@ -22,25 +17,53 @@ export const landingVisuals: Record<LandingVisualKey, LandingVisualAsset> = {
     height: 900,
     caption: 'harness-engineer · Workspace › Lines',
   },
-  transparency: {
+  workflow: {
     webp: '/images/lilka-workflow-current.webp',
     png: '/images/lilka-workflow-current.png',
     width: 1440,
     height: 900,
     caption: 'harness-engineer · Project Harness › Lines › Workflow',
   },
-  tools: {
+  hooks: {
     webp: '/images/lilka-hooks-current.webp',
     png: '/images/lilka-hooks-current.png',
     width: 1440,
     height: 900,
     caption: 'harness-engineer · Console › Hooks',
   },
-  dotagents: {
+  gitDiff: {
     webp: '/images/lilka-git-diff-current.webp',
     png: '/images/lilka-git-diff-current.png',
     width: 1440,
     height: 900,
     caption: 'harness-engineer · Workspace › Git Diff',
+  },
+  workspace: {
+    webp: '/images/lilka-workspace-current.webp',
+    png: '/images/lilka-workspace-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Workspace › Files & Editor',
+  },
+  knowledge: {
+    webp: '/images/lilka-knowledge-current.webp',
+    png: '/images/lilka-knowledge-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Project Harness › Knowledge',
+  },
+  models: {
+    webp: '/images/lilka-models-current.webp',
+    png: '/images/lilka-models-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'Console › Models',
+  },
+  ambient: {
+    webp: '/images/lilka-ambient-current.webp',
+    png: '/images/lilka-ambient-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'Settings › Handoff & Ambient (macOS)',
   },
 };

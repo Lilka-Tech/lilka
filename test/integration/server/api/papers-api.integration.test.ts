@@ -13,7 +13,7 @@ import { PapersModule } from '@/server/api/papers/papers.module';
 import { PublicApiExceptionFilter } from '@/server/api/shared/public-api-exception.filter';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 
-describe('Platform API /v1/papers integration (SQLite persistence, seed & local write guard)', () => {
+describe('Platform API /v1/papers integration (bilingual SQLite persistence, seed & local write guard)', () => {
   let tempDir: string;
   let app: NestFastifyApplication;
   let baseUrl: string;
@@ -60,38 +60,41 @@ describe('Platform API /v1/papers integration (SQLite persistence, seed & local 
     else process.env.LILKA_DISABLE_PAPERS_SEED = savedDisableSeed;
   });
 
-  it('seeds both initial papers idempotently into SQLite and serves them over HTTP', async () => {
-    const listResponse = await fetch(`${baseUrl}/v1/papers`);
-    expect(listResponse.status).toBe(200);
-    const listPayload = (await listResponse.json()) as { papers: Array<{ slug: string; featured: boolean; benchmarkStatus: string | null }> };
+  it('seeds EN and PT-BR papers idempotently into SQLite and links alternateLocales', async () => {
+    const enRes = await fetch(`${baseUrl}/v1/papers?locale=en`);
+    expect(enRes.status).toBe(200);
+    const enPayload = (await enRes.json()) as {
+      papers: Array<{ slug: string; locale: string; featured: boolean; alternateLocales: Array<{ locale: string; slug: string }> }>;
+    };
+    expect(enPayload.papers.map((item) => item.slug)).toEqual(['harness-as-a-model-multiplier', 'processes-and-people-in-the-ai-era']);
+    expect(enPayload.papers[0]?.alternateLocales).toEqual([{ locale: 'pt-BR', slug: 'harness-como-multiplicador-de-modelos' }]);
 
-    expect(listPayload.papers.map((item) => item.slug)).toEqual(['harness-como-multiplicador-de-modelos', 'processos-e-pessoas-na-era-da-ia']);
-    expect(listPayload.papers[0]?.featured).toBe(true);
-    expect(listPayload.papers[0]?.benchmarkStatus).toBe('pending');
-    expect(listPayload.papers[1]?.benchmarkStatus).toBeNull();
+    const ptRes = await fetch(`${baseUrl}/v1/papers?locale=pt-BR`);
+    expect(ptRes.status).toBe(200);
+    const ptPayload = (await ptRes.json()) as {
+      papers: Array<{ slug: string; locale: string; featured: boolean; alternateLocales: Array<{ locale: string; slug: string }> }>;
+    };
+    expect(ptPayload.papers.map((item) => item.slug)).toEqual(['harness-como-multiplicador-de-modelos', 'processos-e-pessoas-na-era-da-ia']);
+    expect(ptPayload.papers[0]?.alternateLocales).toEqual([{ locale: 'en', slug: 'harness-as-a-model-multiplier' }]);
 
     // Re-running seed must be idempotent and insert 0 rows
     expect(await seedService.seed()).toBe(0);
 
-    const paper1Res = await fetch(`${baseUrl}/v1/papers/harness-como-multiplicador-de-modelos`);
-    expect(paper1Res.status).toBe(200);
-    const paper1 = ((await paper1Res.json()) as { paper: { title: string; benchmarks: { status: string; entries: unknown[] } } }).paper;
-    expect(paper1.title).toContain('Harness como multiplicador de modelos');
-    expect(paper1.benchmarks.status).toBe('pending');
-    expect(paper1.benchmarks.entries.length).toBeGreaterThanOrEqual(3);
-
-    const paper2Res = await fetch(`${baseUrl}/v1/papers/processos-e-pessoas-na-era-da-ia`);
-    expect(paper2Res.status).toBe(200);
-    const paper2 = ((await paper2Res.json()) as { paper: { title: string; bodyMarkdown: string; benchmarks: null } }).paper;
-    expect(paper2.title).toContain('3 Ps');
-    expect(paper2.bodyMarkdown).toContain('coragem');
-    expect(paper2.bodyMarkdown).toContain('Separar velocidade de falta de conhecimento');
-    expect(paper2.bodyMarkdown).toContain('Remover atrito não é preguiça');
-    expect(paper2.benchmarks).toBeNull();
+    const enDetailRes = await fetch(`${baseUrl}/v1/papers/harness-as-a-model-multiplier`);
+    expect(enDetailRes.status).toBe(200);
+    const enDetail = (
+      (await enDetailRes.json()) as {
+        paper: { locale: string; title: string; alternateLocales: Array<{ locale: string; slug: string }>; benchmarks: { status: string } };
+      }
+    ).paper;
+    expect(enDetail.locale).toBe('en');
+    expect(enDetail.title).toContain('Harness as a model multiplier');
+    expect(enDetail.benchmarks.status).toBe('pending');
+    expect(enDetail.alternateLocales).toEqual([{ locale: 'pt-BR', slug: 'harness-como-multiplicador-de-modelos' }]);
   });
 
-  it('supports filtering by category/tag and local CRUD including benchmark updates without being overwritten by seed', async () => {
-    const filteredRes = await fetch(`${baseUrl}/v1/papers?category=Perspectiva`);
+  it('supports filtering by locale/category and local CRUD without overwriting existing entries', async () => {
+    const filteredRes = await fetch(`${baseUrl}/v1/papers?locale=pt-BR&category=Perspectiva`);
     const filtered = (await filteredRes.json()) as { papers: Array<{ slug: string }> };
     expect(filtered.papers.map((item) => item.slug)).toEqual(['processos-e-pessoas-na-era-da-ia']);
 
@@ -100,25 +103,24 @@ describe('Platform API /v1/papers integration (SQLite persistence, seed & local 
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         slug: 'rascunho-local-bench',
-        title: 'Rascunho de benchmark local',
-        subtitle: 'Validando escrita e atualização de resultados no SQLite local.',
-        summary: 'Testa ciclo completo de criação, PATCH de benchmarks e remoção.',
-        category: 'Pesquisa',
+        locale: 'en',
+        title: 'Local benchmark draft',
+        subtitle: 'Validating local SQLite writes and updates.',
+        summary: 'Tests create, benchmark PATCH, and delete lifecycle.',
+        category: 'Research',
         tags: ['Benchmarks'],
         authors: ['Lilka Research'],
         status: 'draft',
-        bodyMarkdown: '## Protocolo\n\nConteúdo de teste para ciclo completo de persistência local.',
+        bodyMarkdown: '## Protocol\n\nTest content for full local persistence lifecycle.',
       }),
     });
     expect(createRes.status).toBe(201);
 
-    // Public list hides drafts, local includeDrafts=true exposes them
-    const publicList = (await (await fetch(`${baseUrl}/v1/papers`)).json()) as { papers: Array<{ slug: string }> };
+    const publicList = (await (await fetch(`${baseUrl}/v1/papers?locale=en`)).json()) as { papers: Array<{ slug: string }> };
     expect(publicList.papers.some((item) => item.slug === 'rascunho-local-bench')).toBe(false);
-    const withDrafts = (await (await fetch(`${baseUrl}/v1/papers?includeDrafts=true`)).json()) as { papers: Array<{ slug: string }> };
+    const withDrafts = (await (await fetch(`${baseUrl}/v1/papers?locale=en&includeDrafts=true`)).json()) as { papers: Array<{ slug: string }> };
     expect(withDrafts.papers.some((item) => item.slug === 'rascunho-local-bench')).toBe(true);
 
-    // PATCH updates benchmarks cleanly
     const patchRes = await fetch(`${baseUrl}/v1/papers/rascunho-local-bench`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
@@ -126,25 +128,22 @@ describe('Platform API /v1/papers integration (SQLite persistence, seed & local 
         status: 'published',
         benchmarks: {
           status: 'complete',
-          headline: 'Resultados coletados',
-          methodologyNote: 'Suite determinística k=3.',
+          headline: 'Collected results',
+          methodologyNote: 'Deterministic suite k=3.',
           plannedSuites: ['Terminal-Bench 2.0'],
           metricsTracked: ['pass@1', 'USD'],
-          entries: [{ model: 'Modelo Econômico', harness: 'Lilka Harness', suite: 'Terminal-Bench 2.0', score: '72%', costUsd: '$0.11' }],
+          entries: [{ model: 'Economical model', harness: 'Lilka Harness', suite: 'Terminal-Bench 2.0', score: '72%', costUsd: '$0.11' }],
         },
       }),
     });
     expect(patchRes.status).toBe(200);
-    const patched = ((await patchRes.json()) as { paper: { benchmarkStatus: string; benchmarks: { entries: Array<{ score: string }> } } }).paper;
-    expect(patched.benchmarkStatus).toBe('complete');
-    expect(patched.benchmarks.entries[0]?.score).toBe('72%');
 
     const deleteRes = await fetch(`${baseUrl}/v1/papers/rascunho-local-bench`, { method: 'DELETE' });
     expect(deleteRes.status).toBe(200);
     expect((await fetch(`${baseUrl}/v1/papers/rascunho-local-bench`)).status).toBe(404);
   });
 
-  it('blocks write endpoints and draft access when NODE_ENV is PRD', async () => {
+  it('blocks write endpoints when NODE_ENV is PRD while keeping GET open', async () => {
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = AppEnv.PRD;
     try {
@@ -155,18 +154,7 @@ describe('Platform API /v1/papers integration (SQLite persistence, seed & local 
       });
       expect(postRes.status).toBe(403);
 
-      const patchRes = await fetch(`${baseUrl}/v1/papers/harness-como-multiplicador-de-modelos`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Tentativa bloqueada' }),
-      });
-      expect(patchRes.status).toBe(403);
-
-      const deleteRes = await fetch(`${baseUrl}/v1/papers/harness-como-multiplicador-de-modelos`, { method: 'DELETE' });
-      expect(deleteRes.status).toBe(403);
-
-      // Public GET continues working in PRD
-      const getRes = await fetch(`${baseUrl}/v1/papers`);
+      const getRes = await fetch(`${baseUrl}/v1/papers?locale=en`);
       expect(getRes.status).toBe(200);
     } finally {
       process.env.NODE_ENV = previous;

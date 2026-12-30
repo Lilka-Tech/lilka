@@ -2,7 +2,234 @@ import type { CreatePaperInput } from '../../domain/dtos/paper.commands';
 
 export const INITIAL_PAPERS: readonly CreatePaperInput[] = [
   {
+    slug: 'harness-as-a-model-multiplier',
+    locale: 'en',
+    translationKey: 'harness-multiplier',
+    title: 'Harness as a model multiplier: turning process into rules',
+    subtitle:
+      'Why reliable agentic engineering comes from moving discipline out of prompts and into executable runtime rules, allowing smaller models to approach frontier quality at better unit cost.',
+    summary:
+      'A well-designed harness turns process into verifiable rules. With disciplined context, explicit permissions, isolated stations, and deterministic quality gates, economical models can converge on results comparable to frontier models for a fraction of the cost, even when they spend more total tokens or wall-clock time.',
+    category: 'Research',
+    badge: 'Working Paper · Benchmarks in progress',
+    tags: ['Harness', 'Agent Engineering', 'Unit Economics', 'Benchmarks'],
+    authors: ['Caleul Raposo', 'Lilka Research'],
+    status: 'published',
+    featured: true,
+    publishedAt: '2026-12-22T12:00:00.000Z',
+    bodyMarkdown: `## The problem with treating quality as a model-size problem
+
+Much of the conversation around AI agents still assumes a simple rule: to get reliable results, switch to the most expensive model available. In real engineering, that assumption breaks quickly.
+
+Frontier models write stronger first drafts, yet they still fail in the same ways inside an unstructured chat loop: they drop architectural constraints midway through a task, skip validation, edit files outside the agreed scope, and claim success before running real checks.
+
+What teams often blame on model limits is usually the absence of a system around the model. A smaller model exposes that fragility immediately; a frontier model hides it longer while charging far more per token.
+
+## The core shift: turning process into rules
+
+Lilka starts from a direct thesis: **good process cannot depend on probabilistic goodwill inside a prompt; it must become an enforceable harness rule.**
+
+When a team pastes instructions into one long system prompt ("always run tests", "do not change public contracts", "review your own diff carefully"), the model treats every sentence as a suggestion of equal weight. Over long contexts or multi-file edits, those suggestions decay.
+
+Turning process into rules means moving critical guarantees out of prose and into the runtime itself:
+
+1. **Isolated stations (Lines and Stations):** planning, implementation, validation, and review run in separate stations with clean context and distinct goals. The reviewer never carries the confirmation bias of the author.
+2. **Formal handoffs with structured return loops (\`send_task\` and quality gates):** work moves forward only when objective criteria are satisfied. If validation or review rejects the change, the package returns with structured evidence until it passes.
+3. **Least-privilege permissions per role:** an investigation or audit station cannot write production files. Real runtime boundaries replace polite requests inside a prompt.
+4. **Deterministic hooks and on-demand skills:** critical guards run in code before or after tool calls, while long technical procedures enter context only when relevant.
+5. **Versioned in \`.agents/\` inside Git:** the harness stops being an individual local setup and becomes a reviewable artifact shared through pull requests.
+
+> Smaller models fail mostly when one turn has to carry process memory, scope discipline, and self-critique at the same time. When the harness owns the process as rules, the model only has to solve smaller, verifiable steps.
+
+## How smaller models close the gap with frontier runs
+
+A compact or mid-tier model rarely fails because it lacks syntax knowledge. It fails when it loses track inside compound work: mixing diagnosis with edits, missing a lateral regression, or accepting the first plausible patch without checking the contract.
+
+Inside a disciplined harness:
+
+- large problems break into bounded steps with role-specific tools;
+- each step output meets deterministic verifiers (typecheck, lint, tests, schema checks);
+- failures return focused evidence instead of piling noise into one endless thread;
+- no delivery passes just because the model wrote "all tests pass".
+
+The effect is multiplicative. The model gains zero new parameters, yet its verified delivery rate rises closer to frontier single-agent loops.
+
+## The real cost-benefit trade-off
+
+Honesty matters here. A rigorous harness **does not automatically win on wall-clock latency or raw token count**.
+
+| Dimension | Frontier model without harness | Economical model + Lilka Harness |
+| --- | --- | --- |
+| Price per million tokens | Very high | A fraction of frontier pricing |
+| Total tokens and turns | Lower on simple one-shot tasks | Higher due to stations, checks, and review loops |
+| End-to-end latency | Faster when right on the first try | Higher when running validation and review gates |
+| False-positive completion rate | High without external verifiers | Low because gates demand deterministic evidence |
+| Effective cost per verified delivery | High, compounded by human rework | Stronger consolidated unit economics |
+
+Spending more tokens on an economical model that converges with auditable checks can cost less than burning fewer tokens on an expensive model or paying hours of engineering rework.
+
+In production software work, the metric that matters is not turn-1 latency or token count. It is **what it costs, in dollars and human time, to reach a verified change**.
+
+## Experimental design for upcoming benchmarks
+
+We are running a dedicated benchmark campaign to measure this effect rigorously while preventing context leakage or subjective grading.
+
+The protocol compares, under identical tasks and deterministic verifiers:
+
+- **Economical model alone (single-agent baseline):** same prompt, standard loop without structured process rules.
+- **Economical model + Lilka Harness (\`Lilka-Line\` and \`Lilka-Meta\`):** process encoded as station boundaries, hooks, tools, and \`quality_gate\`.
+- **Frontier model alone (reference ceiling):** same task without multi-station orchestration to calibrate quality and cost.
+
+Numbers will be published below once multi-repeat runs (\`k >= 3\`) are complete, tracking pass rate (\`pass@1\` and \`pass^k\`), effective USD cost with prompt caching, total tokens, and wall-clock latency.`,
+    benchmarks: {
+      status: 'pending',
+      headline: 'Experimental benchmark suite in preparation',
+      methodologyNote:
+        'Real numbers will be published after the reproducible benchmark run finishes. No synthetic metrics or estimates are shown before multi-repeat runs (k >= 3) record exact USD cost, tokens, and latency.',
+      plannedSuites: [
+        'Terminal-Bench 2.0 (stratified subset)',
+        'SWE-bench Verified',
+        'Stateful Multi-Task Sequence',
+        'Multi-Constraint Engineering with Invariants',
+      ],
+      metricsTracked: [
+        'pass@1 (completion rate)',
+        'pass^k (consistency)',
+        'Effective USD cost (with cache)',
+        'Total tokens',
+        'Wall-clock latency',
+        'False-positive rate',
+      ],
+      entries: [
+        {
+          model: 'Economical model (baseline)',
+          harness: 'Standard single-agent loop',
+          suite: 'Combined suite (Layers 1 to 3)',
+          score: 'Pending collection',
+          costUsd: 'Pending',
+          latency: 'Pending',
+          tokens: 'Pending',
+          notes: 'Reference without harness process rules.',
+        },
+        {
+          model: 'Economical model (same snapshot)',
+          harness: 'Lilka Harness (Lines + Gates + Hooks)',
+          suite: 'Combined suite (Layers 1 to 3)',
+          score: 'Pending collection',
+          costUsd: 'Pending',
+          latency: 'Pending',
+          tokens: 'Pending',
+          notes: 'Measures the multiplier effect of turning process into rules.',
+        },
+        {
+          model: 'Frontier model (reference ceiling)',
+          harness: 'Standard single-agent loop',
+          suite: 'Combined suite (Layers 1 to 3)',
+          score: 'Pending collection',
+          costUsd: 'Pending',
+          latency: 'Pending',
+          tokens: 'Pending',
+          notes: 'Calibrates target quality and comparative unit cost.',
+        },
+      ],
+    },
+  },
+  {
+    slug: 'processes-and-people-in-the-ai-era',
+    locale: 'en',
+    translationKey: 'processes-and-people',
+    title: 'Processes and people in the AI era: revisiting the 3 Ps of management',
+    subtitle:
+      'When operating processes becomes accessible through AI, the balance across People, Process, and Product shifts. Leverage moves to people who master their tools, delegate without outsourcing understanding, and remove friction continuously.',
+    summary:
+      'In the AI era, process becomes managing AI and product becomes the problem that creates affinity to do the work. People sit at the center, yet speed without domain knowledge is a trap: real performance means mastering the domain and available tools, delegating what should be delegated, and redesigning process to cut bottlenecks without fighting yourself.',
+    category: 'Perspective',
+    badge: 'Essay',
+    tags: ['Management', '3 Ps', 'People', 'Performance', 'AI'],
+    authors: ['Caleul Raposo', 'Lilka Tech'],
+    status: 'published',
+    featured: false,
+    publishedAt: '2026-12-21T12:00:00.000Z',
+    bodyMarkdown: `## The end of process scarcity
+
+For decades, one of the strongest competitive advantages in any company was keeping well-designed processes running at scale. Building repeatable engineering, documentation, QA, support, content, and operations workflows took years of iteration, layers of coordination, and substantial repetitive labor.
+
+AI broke that scarcity.
+
+Today, a small team can stand up a structured, auditable, repeatable operating line in days using well-scoped agents, clear harnesses, and deterministic checks.
+
+When something previously rare and expensive becomes abundant, value does not disappear. It moves.
+
+## Revisiting the 3 Ps of management
+
+The classic **3 Ps** framework organizes healthy companies around **People**, **Process**, and **Product**. Before AI, all three competed almost equally for scarce attention because operational failure killed strong products even with capable teams.
+
+In the AI era, all three still exist, yet their weight and meaning shift sharply:
+
+| Pillar | Pre-AI era | AI era |
+| --- | --- | --- |
+| **Process** | Expensive operational bottleneck requiring many human layers | **Managing AI and tooling:** designing Lines, rules, permissions, checks, and automations |
+| **Product** | Heavy technical barrier taking months or years to build | **The idea and affinity:** the real problem worth solving that attracts people to build |
+| **People** | Vital, yet often trapped inside repetitive execution | **The absolute core:** domain mastery, process design, bottleneck removal, courage, and drive |
+
+## Process becomes managing AI
+
+Process did not vanish. Everything is still a process. What changed is who performs repetitive execution and where human leverage lives.
+
+Before, managing process meant chasing steps manually, updating trackers, running status meetings, and hoping nobody skipped a checklist item late on Friday.
+
+Now, process means **managing AI**: translating the right way to work into explicit Lines, bounded tools, objective acceptance gates, and clear human approval points where risk is real.
+
+Because process is now easier to stand up and scale, having a solid process is no longer a rare moat. It is the baseline.
+
+## Product is the idea and the affinity to show up
+
+Prototypes appear in hours. Features are copied in days. The marginal cost of turning a specification into software fell so far that a standalone product idea no longer protects anyone.
+
+The deeper role of product today is different: **it creates the affinity that brings people to the work.** It is the thesis, problem, and mission that make capable builders choose to invest their energy here rather than anywhere else.
+
+Without people who genuinely care about that problem, a product is just a tidy repository nobody fights to finish.
+
+## Separating speed from lack of knowledge
+
+Massive speed gains introduced a common failure mode: people giving up understanding and outsourcing judgment to AI.
+
+Speed without domain mastery is not performance. It is hidden debt waiting for the first production failure to collect interest.
+
+The durable path is the opposite: **build systems that delegate maximum execution and verification to AI and tooling while keeping real domain and technical understanding with the human.** Know what is changing, how it works, and which evidence proves it holds.
+
+| Approach | What the operator does | Practical outcome |
+| --- | --- | --- |
+| **Speed without understanding** | Delegates blindly and accepts outputs without checking mechanisms | Fragility, silent regressions, and blind dependency |
+| **Performance with mastery** | Understands the problem, tools, and boundaries; delegates execution with rigor | High speed with predictability, control, and leverage |
+
+**Performance is knowing the available resources and combining them well.** In software work, that means knowing what belongs in an LLM call, what belongs in deterministic code, and where independent verification must gate progress.
+
+## Removing friction is not laziness
+
+People who delegate heavily to AI and automation are often called lazy. That label confuses manual effort with outcomes. When backed by mastery of the deliverable, eliminating repetitive toil is high performance.
+
+Three examples illustrate the same principle:
+
+1. **Automated test authoring:** having AI write tests, build fixtures, and run verification suites looks like a shortcut only if you skip understanding the contract. When you verify that the tests actually prove behavior, you remove manual drag without lowering quality.
+2. **Routing VPNs automatically by domain:** instead of remembering to toggle a VPN client every time you hit an internal service, configuring automatic per-host routing removes recurring friction and preserves focus.
+3. **Working with your own rhythm:** fighting human friction with rigid artificial barriers rarely sticks. Redesigning the environment around the real bottleneck solves the problem cleanly.
+
+## People at the center: courage, drive, and speed to adapt
+
+When execution shifts to AI and tooling, the standout operator combines **resource mastery**, **process design**, **courage**, **drive**, and **speed to rebuild their own process** whenever a lower-friction path appears.
+
+> In the AI era, leverage sits on everyone's desk. The people who stand out by orders of magnitude know their resources, delegate without losing understanding, and continuously replace outdated processes without fighting themselves.
+
+## Why this shapes Lilka
+
+This thesis explains why Lilka exists. Defining and operating AI processes should be transparent, editable, and grounded in real technical control, so nobody has to choose between speed and understanding. When mechanical friction disappears, energy stays with people who have the mastery, courage, and drive to solve problems that matter.`,
+    benchmarks: null,
+  },
+  {
     slug: 'harness-como-multiplicador-de-modelos',
+    locale: 'pt-BR',
+    translationKey: 'harness-multiplier',
     title: 'Harness como multiplicador de modelos: transformando processo em regra',
     subtitle:
       'Por que o ganho real em engenharia agêntica vem de tirar disciplina do prompt e colocá-la em regras executáveis, permitindo que modelos mais fracos entreguem no nível de modelos de ponta com melhor custo-benefício.',
@@ -134,6 +361,8 @@ Todos os números serão publicados abaixo assim que as execuções com múltipl
   },
   {
     slug: 'processos-e-pessoas-na-era-da-ia',
+    locale: 'pt-BR',
+    translationKey: 'processes-and-people',
     title: 'Processos e pessoas na era da IA: revisitando os 3 Ps da gestão',
     subtitle:
       'Quando operacionalizar processos fica acessível com IA, o equilíbrio entre Pessoas, Processos e Produto muda de lugar. O destaque vai para quem domina os recursos, delega ao máximo sem terceirizar conhecimento e remove atrito sem medo de parecer preguiçoso.',

@@ -19,6 +19,7 @@ export class PapersController {
     const includeDrafts = parsed.data.includeDrafts && isPaperLocalMode();
     const papers = await this.papers.listPapers({
       includeDrafts,
+      locale: parsed.data.locale,
       category: parsed.data.category,
       tag: parsed.data.tag,
     });

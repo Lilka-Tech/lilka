@@ -545,59 +545,6 @@ html:has(.lilka-landing) {
   color: var(--lk-ink-muted);
 }
 
-/* Responsive table wrapper (Modern Web Guidance) */
-.lk-compare-wrap {
-  container-type: inline-size;
-  overflow: auto;
-  max-inline-size: 100%;
-  margin-bottom: 24px;
-}
-
-@container (width < 600px) {
-  .lk-compare-table,
-  .lk-compare-table thead,
-  .lk-compare-table tbody,
-  .lk-compare-table tr,
-  .lk-compare-table th,
-  .lk-compare-table td {
-    display: block;
-  }
-
-  .lk-compare-table thead {
-    display: none;
-  }
-
-  .lk-compare-table tbody tr {
-    border: 1px solid var(--lk-border);
-    border-radius: var(--lk-radius);
-    margin-bottom: 12px;
-    padding: 12px;
-    background: var(--lk-surface);
-  }
-
-  .lk-compare-table tbody th {
-    padding: 0 0 8px;
-    border-bottom: 1px solid var(--lk-border);
-    margin-bottom: 8px;
-    color: var(--lk-ink);
-  }
-
-  .lk-compare-table tbody td {
-    padding: 4px 0;
-    border: 0;
-  }
-
-  .lk-compare-table tbody td::before {
-    content: attr(data-label) ": ";
-    display: block;
-    font-family: var(--lk-mono);
-    font-size: 10.5px;
-    text-transform: uppercase;
-    color: var(--lk-ink-muted);
-    margin-bottom: 2px;
-  }
-}
-
 /* Shared legal-shell styling on flat v1 pages */
 .legal-shell .legal-main {
   width: min(820px, calc(100% - 48px));
@@ -1449,7 +1396,10 @@ html:has(.lilka-landing) {
 }
 
 .lk-compare-wrap {
+  container-type: inline-size;
   overflow-x: auto;
+  max-inline-size: 100%;
+  margin-bottom: 24px;
   border: 1px solid var(--lk-border-strong);
   border-radius: var(--lk-radius);
   background: var(--lk-surface);
@@ -1500,6 +1450,65 @@ html:has(.lilka-landing) {
 .lk-compare-explicit {
   color: var(--lk-ink);
   border-left: 2px solid var(--lk-moss);
+}
+
+@container (width < 600px) {
+  .lk-compare-wrap {
+    border: 0;
+    background: transparent;
+  }
+
+  .lk-compare-table {
+    min-width: 0;
+    width: 100%;
+    display: block;
+  }
+
+  .lk-compare-table tbody,
+  .lk-compare-table tr,
+  .lk-compare-table th,
+  .lk-compare-table td {
+    display: block;
+  }
+
+  .lk-compare-table thead {
+    display: none;
+  }
+
+  .lk-compare-table tbody tr {
+    border: 1px solid var(--lk-border);
+    border-radius: var(--lk-radius);
+    margin-bottom: 12px;
+    padding: 12px;
+    background: var(--lk-surface);
+  }
+
+  .lk-compare-table tbody th {
+    width: auto;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--lk-border);
+    margin-bottom: 8px;
+    color: var(--lk-ink);
+  }
+
+  .lk-compare-table tbody td {
+    padding: 4px 0;
+    border: 0;
+  }
+
+  .lk-compare-table tbody td::before {
+    content: attr(data-label) ": ";
+    display: block;
+    font-family: var(--lk-mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    color: var(--lk-ink-muted);
+    margin-bottom: 2px;
+  }
+
+  .lk-compare-explicit {
+    border-left: 0;
+  }
 }
 
 /* ==========================================================================

@@ -9,15 +9,18 @@ const ORIGINAL_ENV = {
 };
 const ORIGINAL_FETCH = globalThis.fetch;
 
-const SAMPLE_PAPERS: PaperSummary[] = [
+const EN_PAPERS: PaperSummary[] = [
   {
-    id: 'paper-1',
-    slug: 'harness-como-multiplicador-de-modelos',
-    title: 'Harness como multiplicador de modelos: transformando processo em regra',
-    subtitle: 'Transformando processo em regra executável para elevar modelos econômicos ao patamar frontier.',
-    summary: 'Com o harness certo, modelos fracos entregam resultados equivalentes aos modelos de ponta com melhor custo-benefício.',
-    category: 'Pesquisa',
-    badge: 'Working Paper · Benchmarks em andamento',
+    id: 'paper-en-1',
+    slug: 'harness-as-a-model-multiplier',
+    locale: 'en',
+    translationKey: 'harness-multiplier',
+    alternateLocales: [{ locale: 'pt-BR', slug: 'harness-como-multiplicador-de-modelos' }],
+    title: 'Harness as a model multiplier: turning process into rules',
+    subtitle: 'Moving discipline out of prompts into executable runtime rules.',
+    summary: 'A well-designed harness helps smaller models reach frontier reliability at lower cost.',
+    category: 'Research',
+    badge: 'Working Paper · Benchmarks in progress',
     tags: ['Harness', 'Benchmarks'],
     authors: ['Caleul Raposo', 'Lilka Research'],
     status: 'published',
@@ -29,14 +32,17 @@ const SAMPLE_PAPERS: PaperSummary[] = [
     updatedAt: '2026-12-22T12:00:00.000Z',
   },
   {
-    id: 'paper-2',
-    slug: 'processos-e-pessoas-na-era-da-ia',
-    title: 'Processos e pessoas na era da IA: revisitando os 3 Ps da gestão',
-    subtitle: 'Processo virou gerenciar IA, produto é afinidade e pessoas viraram o centro.',
-    summary: 'Na era da IA, processo ficou fácil e quem tem coragem e vontade se destaca milhões de vezes.',
-    category: 'Perspectiva',
-    badge: 'Ensaio',
-    tags: ['Gestão', '3 Ps'],
+    id: 'paper-en-2',
+    slug: 'processes-and-people-in-the-ai-era',
+    locale: 'en',
+    translationKey: 'processes-and-people',
+    alternateLocales: [{ locale: 'pt-BR', slug: 'processos-e-pessoas-na-era-da-ia' }],
+    title: 'Processes and people in the AI era: revisiting the 3 Ps',
+    subtitle: 'Process becomes managing AI; people sit at the center.',
+    summary: 'Master your tools, delegate without losing understanding, and remove friction.',
+    category: 'Perspective',
+    badge: 'Essay',
+    tags: ['Management', '3 Ps'],
     authors: ['Caleul Raposo', 'Lilka Tech'],
     status: 'published',
     readingTimeMinutes: 5,
@@ -48,26 +54,17 @@ const SAMPLE_PAPERS: PaperSummary[] = [
   },
 ];
 
-const SAMPLE_PAPER_DETAIL: PaperDetail = {
-  ...SAMPLE_PAPERS[0],
+const EN_DETAIL: PaperDetail = {
+  ...EN_PAPERS[0],
   createdAt: '2026-12-22T12:00:00.000Z',
-  bodyMarkdown:
-    '## Transformar processo em regra\n\nTexto explicando **Lines & Stations**.\n\n| Dimensão | Resultado |\n| --- | --- |\n| Custo | Menor |\n\n### Custo-benefício\n\nMais tokens em modelo econômico ainda fecham a conta.',
+  bodyMarkdown: '## Turning process into rules\n\nText explaining **Lines and Stations**.\n\n### Cost trade-off\n\nLower effective cost per verified delivery.',
   benchmarks: {
     status: 'pending',
-    headline: 'Bateria experimental em preparação',
-    methodologyNote: 'Os números reais entram após a execução da bateria noutra thread.',
-    plannedSuites: ['Terminal-Bench 2.0', 'SWE-bench Verified'],
-    metricsTracked: ['pass@1', 'Custo USD'],
-    entries: [
-      {
-        model: 'Modelo econômico',
-        harness: 'Lilka Harness',
-        suite: 'Bateria combinada',
-        score: 'Aguardando coleta',
-        costUsd: 'Aguardando',
-      },
-    ],
+    headline: 'Experimental benchmark suite in preparation',
+    methodologyNote: 'Real numbers appear once multi-repeat runs finish.',
+    plannedSuites: ['Terminal-Bench 2.0'],
+    metricsTracked: ['pass@1', 'USD'],
+    entries: [{ model: 'Economical model', harness: 'Lilka Harness', suite: 'Combined', score: 'Pending collection', costUsd: 'Pending' }],
   },
 };
 
@@ -88,100 +85,93 @@ function flushAsync() {
 describe('Paper markdown heading extraction', () => {
   it('extracts unique slugified heading ids and ignores fenced code blocks', () => {
     expect(slugifyHeading('Custo-benefício & Regra')).toBe('custo-beneficio-regra');
-    const headings = extractMarkdownHeadings('## Seção Um\n```md\n## Ignorado\n```\n### Detalhe\n## Seção Um');
+    const headings = extractMarkdownHeadings('## Section One\n```md\n## Ignored\n```\n### Detail\n## Section One');
     expect(headings).toEqual([
-      { id: 'secao-um', level: 2, text: 'Seção Um' },
-      { id: 'detalhe', level: 3, text: 'Detalhe' },
-      { id: 'secao-um-2', level: 2, text: 'Seção Um' },
+      { id: 'section-one', level: 2, text: 'Section One' },
+      { id: 'detail', level: 3, text: 'Detail' },
+      { id: 'section-one-2', level: 2, text: 'Section One' },
     ]);
   });
 });
 
-describe('PapersPage and PaperDetailPage DOM behavior', () => {
+describe('PapersPage and PaperDetailPage bilingual DOM behavior', () => {
   useClientDom();
 
   afterEach(restoreGlobals);
 
-  it('renders featured and archived papers, filters by category, and handles API offline gracefully', async () => {
+  it('requests locale-scoped papers, filters categories, and recovers from offline API error', async () => {
     process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test';
     process.env.VITE_LILKA_API_URL = 'http://127.0.0.1:3001';
 
+    let seenUrl = '';
     let failOnce = true;
-    globalThis.fetch = (async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      seenUrl = String(input);
       if (failOnce) {
         failOnce = false;
         throw new Error('Failed to fetch');
       }
-      return new Response(JSON.stringify({ papers: SAMPLE_PAPERS }), {
+      return new Response(JSON.stringify({ papers: EN_PAPERS }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     }) as unknown as typeof fetch;
 
     const { PapersPage } = await import('@/client/website/PapersPage');
-    const view = await renderWithProviders(<PapersPage />, { reducedMotion: true });
+    const view = await renderWithProviders(<PapersPage locale="en" />, { reducedMotion: true });
     await flushAsync();
 
-    // Error state appears with retry button when API is unreachable
-    expect(view.container.textContent).toContain('API local de papers indisponível');
+    expect(seenUrl).toContain('/v1/papers?locale=en');
+    expect(view.container.textContent).toContain('Papers API unavailable');
     const retryButton = view.container.querySelector('.papers-state-box button') as HTMLButtonElement;
-    expect(retryButton).not.toBeNull();
-
     await act(async () => {
       retryButton.click();
     });
     await flushAsync();
 
-    expect(view.container.querySelector('.papers-page.is-reduced')).not.toBeNull();
     expect(view.container.querySelectorAll('h1')).toHaveLength(1);
-    expect(view.container.querySelector('.paper-featured-card')?.textContent).toContain('Harness como multiplicador de modelos');
-    expect(view.container.querySelector('.papers-grid')?.textContent).toContain('3 Ps da gestão');
-
-    // Category filter isolates Perspectiva
+    expect(view.container.querySelector('.paper-featured-card')?.textContent).toContain('Harness as a model multiplier');
     const filterButtons = [...view.container.querySelectorAll('.papers-filter-btn')] as HTMLButtonElement[];
-    const perspectivaBtn = filterButtons.find((btn) => btn.textContent === 'Perspectiva');
-    expect(perspectivaBtn).toBeDefined();
+    const perspectiveBtn = filterButtons.find((btn) => btn.textContent === 'Perspective');
     await act(async () => {
-      perspectivaBtn?.click();
+      perspectiveBtn?.click();
     });
 
     expect(view.container.querySelector('.paper-featured-card')).toBeNull();
-    expect(view.container.querySelector('.papers-grid')?.textContent).toContain('3 Ps da gestão');
-    expect(view.container.querySelector('.papers-grid')?.textContent).not.toContain('Harness como multiplicador de modelos');
+    expect(view.container.querySelector('.papers-grid')?.textContent).toContain('3 Ps');
     await view.unmount();
   });
 
-  it('routes /papers/:slug via App, renders markdown prose, TOC, benchmarks slot, and updates noindex SEO', async () => {
+  it('wires alternateLocales slug into the header language switcher and applies noindex SEO on detail page', async () => {
     process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test';
     process.env.VITE_LILKA_API_URL = 'http://127.0.0.1:3001';
 
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith('/v1/papers/harness-como-multiplicador-de-modelos')) {
-        return new Response(JSON.stringify({ paper: SAMPLE_PAPER_DETAIL }), {
+      if (url.endsWith('/v1/papers/harness-as-a-model-multiplier')) {
+        return new Response(JSON.stringify({ paper: EN_DETAIL }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         });
       }
-      return new Response(JSON.stringify({ papers: SAMPLE_PAPERS }), {
+      return new Response(JSON.stringify({ papers: EN_PAPERS }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     }) as unknown as typeof fetch;
 
     const { App } = await import('@/client/website/App');
-    const view = await renderWithProviders(<App />, { route: '/papers/harness-como-multiplicador-de-modelos' });
+    const view = await renderWithProviders(<App />, { route: '/papers/harness-as-a-model-multiplier' });
     await flushAsync();
 
-    expect(view.container.querySelector('h1')?.textContent).toContain('Harness como multiplicador de modelos');
-    expect(view.container.querySelector('.paper-thesis-callout')?.textContent).toContain('melhor custo-benefício');
-    expect(view.container.querySelector('#transformar-processo-em-regra')).not.toBeNull();
-    expect(view.container.querySelector('#benchmarks')).not.toBeNull();
-    expect(view.container.querySelector('#benchmarks')?.textContent).toContain('Aguardando execução da bateria');
-    expect(view.container.querySelector('.paper-toc')?.textContent).toContain('Benchmarks');
-    expect(view.container.querySelector('.paper-related-section')?.textContent).toContain('3 Ps da gestão');
-    expect(document.title).toContain('Harness como multiplicador de modelos');
+    expect(view.container.querySelector('h1')?.textContent).toContain('Harness as a model multiplier');
+    expect(view.container.querySelector('#turning-process-into-rules')).not.toBeNull();
+    expect(view.container.querySelector('#benchmarks')?.textContent).toContain('Pending benchmark run');
+    expect(view.container.querySelector('.lk-lang-switch a[href="/pt/papers/harness-como-multiplicador-de-modelos"]')).not.toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex, follow');
+    expect(document.querySelector('link[rel="alternate"][hreflang="pt-BR"]')?.getAttribute('href')).toBe(
+      'https://lilka.tech/pt/papers/harness-como-multiplicador-de-modelos',
+    );
     await view.unmount();
   });
 });

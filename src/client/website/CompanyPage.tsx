@@ -1,73 +1,73 @@
+import { Link } from 'react-router-dom';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { SiteFooter } from './components/SiteFooter';
-import { SiteHeader } from './components/SiteHeader';
+import { preferredDownloadUrl, SiteHeader } from './components/SiteHeader';
 import { WebsiteBackground } from './components/WebsiteBackground';
-import { companyCopy } from './copy/company.en';
+import { getSiteCopy } from './copy';
+import { localizePath, type WebsiteLocale } from './i18n/routing';
+import './lilka-landing.css';
 import './pages.css';
 
-export function CompanyPage() {
+export function CompanyPage({ locale = 'en' }: { locale?: WebsiteLocale }) {
   const reduced = useReducedMotion();
-  const copy = companyCopy;
+  const copy = getSiteCopy(locale);
+  const { company } = copy;
+  const downloadUrl = preferredDownloadUrl();
 
   return (
-    <div className={`site-shell landing company-page${reduced ? ' is-reduced' : ''}`}>
+    <div className={`site-shell landing lilka-landing company-page${reduced ? ' is-reduced' : ''}`}>
       <WebsiteBackground reduced={reduced} />
-      <SiteHeader
-        links={[
-          { href: '/lilka', label: copy.nav.lilka },
-          { href: '/security', label: copy.nav.security },
-          { href: copy.contact.github, label: copy.nav.github, external: true },
-        ]}
-        cta={
-          <a className="landing-button landing-cta-interactive" href="/lilka">
-            {copy.hero.primaryCta}
-          </a>
-        }
-      />
+      <SiteHeader locale={locale} activeNav="company" />
 
       <main>
-        <section className="measure company-hero">
-          <p className="company-eyebrow">{copy.hero.eyebrow}</p>
-          <h1>{copy.hero.title}</h1>
-          <p className="company-lede">{copy.hero.subtitle}</p>
+        <section className="lk-shell company-hero">
+          <p className="company-eyebrow">{company.eyebrow}</p>
+          <h1>{company.title}</h1>
+          <p className="company-lede">{company.subtitle}</p>
           <div className="company-actions">
-            <a className="landing-button landing-cta-interactive" href="/lilka">
-              {copy.hero.primaryCta}
-            </a>
+            <Link className="lk-btn lk-btn--primary landing-cta-interactive" to={localizePath('/', locale)}>
+              {company.primaryCta}
+            </Link>
+            <Link className="lk-btn lk-btn--secondary" to={localizePath('/security', locale)}>
+              {company.secondaryCta}
+            </Link>
           </div>
-          <p className="company-note">{copy.hero.note}</p>
+          <p className="company-note">{company.note}</p>
         </section>
 
-        <section className="measure company-section company-thesis">
-          <p className="company-kicker">{copy.thesis.label}</p>
-          <h2>{copy.thesis.title}</h2>
-          {copy.thesis.paragraphs.map((paragraph) => (
+        <section className="lk-shell company-section company-thesis">
+          <p className="company-kicker">{company.thesis.label}</p>
+          <h2>{company.thesis.title}</h2>
+          {company.thesis.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
         </section>
 
-        <section className="measure company-section">
-          <p className="company-kicker">{copy.products.label}</p>
-          <h2>{copy.products.title}</h2>
+        <section className="lk-shell company-section">
+          <p className="company-kicker">{company.product.label}</p>
+          <h2>{company.product.title}</h2>
           <div className="company-product-grid">
-            {copy.products.items.map((product) => (
-              <article className="company-product-card" key={product.name}>
-                <span className="company-product-kind">{product.kind}</span>
-                <h3>{product.name}</h3>
-                <p>{product.description}</p>
-                <a className="landing-link" href={product.href}>
-                  {product.cta} →
+            <article className="company-product-card">
+              <span className="company-product-kind">{company.product.kind}</span>
+              <h3>{company.product.name}</h3>
+              <p>{company.product.description}</p>
+              <div className="company-actions">
+                <Link className="lk-btn lk-btn--secondary" to={localizePath('/', locale)}>
+                  {company.product.cta}
+                </Link>
+                <a className="company-inline-link" href={downloadUrl}>
+                  {copy.nav.download} →
                 </a>
-              </article>
-            ))}
+              </div>
+            </article>
           </div>
         </section>
 
-        <section className="measure company-section">
-          <p className="company-kicker">{copy.principles.label}</p>
-          <h2>{copy.principles.title}</h2>
+        <section className="lk-shell company-section">
+          <p className="company-kicker">{company.principles.label}</p>
+          <h2>{company.principles.title}</h2>
           <div className="company-principle-grid">
-            {copy.principles.items.map((principle) => (
+            {company.principles.items.map((principle) => (
               <article className="company-principle" key={principle.title}>
                 <h3>{principle.title}</h3>
                 <p>{principle.body}</p>
@@ -76,22 +76,33 @@ export function CompanyPage() {
           </div>
         </section>
 
-        <section className="measure company-section company-contact" id="contact">
-          <p className="company-kicker">{copy.contact.label}</p>
-          <h2>{copy.contact.title}</h2>
-          <p>{copy.contact.body}</p>
+        <section className="lk-shell company-section">
+          <p className="company-kicker">{company.license.label}</p>
+          <h2>{company.license.title}</h2>
+          <p>{company.license.body}</p>
           <div className="company-actions">
-            <a className="landing-button landing-cta-interactive" href={`mailto:${copy.contact.email}`}>
-              {copy.contact.email}
+            <Link className="company-inline-link" to="/terms">
+              {company.license.linkLabel} →
+            </Link>
+          </div>
+        </section>
+
+        <section className="lk-shell company-section company-contact" id="contact">
+          <p className="company-kicker">{company.contact.label}</p>
+          <h2>{company.contact.title}</h2>
+          <p>{company.contact.body}</p>
+          <div className="company-actions">
+            <a className="lk-btn lk-btn--secondary" href={`mailto:${company.contact.email}`}>
+              {company.contact.email}
             </a>
-            <a className="landing-link" href={copy.contact.github} rel="noreferrer">
-              GitHub →
+            <a className="company-inline-link" href={company.contact.github} rel="noreferrer">
+              {company.contact.githubLabel} →
             </a>
           </div>
         </section>
       </main>
 
-      <SiteFooter />
+      <SiteFooter locale={locale} />
     </div>
   );
 }

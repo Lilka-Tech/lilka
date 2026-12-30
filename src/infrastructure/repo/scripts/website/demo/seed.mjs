@@ -321,7 +321,7 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
 
   const agency = await trpc.mutate('lineRouter.createLine', {
     name: 'Feature Delivery Line',
-    description: 'Explore evidence, plan, build, review, ship. Review routes back to Plan via send_task.',
+    description: 'Explore evidence, plan, build, review, and pause at a human release gate. Review routes back to Plan via send_task.',
     projectId: project.id,
   });
   await trpc.mutate('projectRouter.linkAgency', { projectId: project.id, agencyId: agency.id }).catch(() => undefined);
@@ -338,18 +338,24 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
     {
       key: 'review',
       name: 'Review',
-      description: 'Diff versus plan. Approve, or return via send_task with findings.',
+      description: 'Diff versus plan. Approve to Release Sign-off, or return to Plan via send_task with findings.',
       agent: 'reviewer',
       stepKind: 'quality_gate',
       maxRetries: 3,
     },
-    { key: 'ship', name: 'Commit', description: 'Conventional Commit for approved diff. No push, no deletes.', agent: 'commit' },
+    {
+      key: 'ship',
+      name: 'Release Sign-off',
+      description: 'Human review gate preserving the worktree before committing or shipping.',
+      agent: 'commit',
+      stepKind: 'human_gate',
+    },
   ];
   const steps = {};
   for (const definition of stepDefinitions) {
     steps[definition.key] = await trpc.mutate('stationRouter.createStation', {
       agencyId: agency.id,
-      agentId: agents[definition.agent].id,
+      ...(definition.stepKind === 'human_gate' ? {} : { agentId: agents[definition.agent].id }),
       name: definition.name,
       description: definition.description,
       ...(definition.stepKind ? { stepKind: definition.stepKind } : {}),
@@ -364,14 +370,42 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
     collect: ['plan'],
     plan: ['execute'],
     execute: ['review'],
-    review: ['ship', 'execute'],
-    ...(finalStep ? { ship: ['completed'] } : {}),
+    review: ['ship', 'plan'],
+    ...(finalStep ? { ship: ['completed', 'plan'] } : {}),
   };
   for (const [from, targets] of Object.entries(flow)) {
     await trpc.mutate('stationRouter.updateStation', { id: steps[from].id, allowedNextStepIds: targets.map((key) => steps[key].id) });
   }
   await trpc.mutate('lineRouter.updateLine', { id: agency.id, entryStepId: steps.collect.id });
   log(`line: ${agency.id} (${Object.keys(steps).length} stations)`);
+
+  // Seed a Knowledge Lab with real repository docs so Harness > Knowledge looks populated.
+  try {
+    const lab = await trpc.mutate('knowledgeLabsRouter.createLab', {
+      projectId: project.id,
+      name: 'Harness Architecture',
+      description: 'Indexed routing invariants, ACL policies, and review checklists.',
+    });
+    const source1 = await trpc.mutate('knowledgeLabsRouter.addSource', {
+      labId: lab.id,
+      projectId: project.id,
+      sourceType: 'file',
+      name: 'Station routing rules',
+      uri: 'docs/routing.md',
+    });
+    const source2 = await trpc.mutate('knowledgeLabsRouter.addSource', {
+      labId: lab.id,
+      projectId: project.id,
+      sourceType: 'file',
+      name: 'Per-station ACL policy',
+      uri: 'docs/acl-policy.md',
+    });
+    await trpc.mutate('knowledgeLabsRouter.processSource', { id: source1.id, projectId: project.id }).catch(() => undefined);
+    await trpc.mutate('knowledgeLabsRouter.processSource', { id: source2.id, projectId: project.id }).catch(() => undefined);
+    log(`knowledge lab: ${lab.id}`);
+  } catch (error) {
+    log(`knowledge lab skipped: ${error.message}`);
+  }
 
   // Seed two non-running Line tasks so Workspace > Lines shows populated runs/tasks.
   for (const taskSeed of [

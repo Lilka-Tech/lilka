@@ -26,11 +26,25 @@ export class PaperSeedService implements OnApplicationBootstrap {
     for (const paper of INITIAL_PAPERS) {
       const existing = await this.papers.findBySlug(paper.slug);
       if (existing) {
+        let changed = false;
+        if (!existing.locale && paper.locale) {
+          existing.locale = paper.locale;
+          changed = true;
+        }
+        if (!existing.translationKey && paper.translationKey) {
+          existing.translationKey = paper.translationKey;
+          changed = true;
+        }
+        if (changed) {
+          await this.papers.save(existing);
+        }
         continue;
       }
 
       await this.papers.create({
         slug: paper.slug,
+        locale: paper.locale,
+        translationKey: paper.translationKey ?? null,
         title: paper.title,
         subtitle: paper.subtitle,
         summary: paper.summary,
@@ -46,7 +60,7 @@ export class PaperSeedService implements OnApplicationBootstrap {
         publishedAt: paper.publishedAt ? new Date(paper.publishedAt) : new Date(),
       });
       inserted += 1;
-      this.logger.info({ slug: paper.slug }, 'Seeded initial paper');
+      this.logger.info({ slug: paper.slug, locale: paper.locale }, 'Seeded initial paper');
     }
 
     return inserted;

@@ -1,47 +1,43 @@
-import { type ReactElement, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { CompanyPage } from './CompanyPage';
 import { ContributePage } from './ContributePage';
 import { ContributorsPage } from './ContributorsPage';
+import { parseWebsiteRoute } from './i18n/routing';
 import { LandingPage } from './LandingPage';
 import { LegalPage } from './LegalPage';
 import { PaperDetailPage } from './PaperDetailPage';
 import { PapersPage } from './PapersPage';
 import { SecurityPage } from './SecurityPage';
-import './landing.css';
 import './pages.css';
 import { applyPageSeo } from './seo';
 
-const STATIC_ROUTE_PAGES: Record<string, () => ReactElement> = {
-  '/papers': () => <PapersPage />,
-  '/company': () => <CompanyPage />,
-  '/contribute': () => <ContributePage />,
-  '/cla': () => <ContributePage />,
-  '/contributors': () => <ContributorsPage />,
-  '/security': () => <SecurityPage />,
-  '/privacy': () => <LegalPage kind="privacy" />,
-  '/retention': () => <LegalPage kind="retention" />,
-  '/terms': () => <LegalPage kind="terms" />,
-};
-
-function resolvePaperSlug(path: string): string | null {
-  if (!path.startsWith('/papers/')) return null;
-  const slug = path.slice('/papers/'.length);
-  return slug && !slug.includes('/') ? slug : null;
-}
-
 export function App() {
   const { pathname } = useLocation();
-  const path = pathname.replace(/\/$/, '') || '/';
+  const route = parseWebsiteRoute(pathname);
+
   useEffect(() => {
-    applyPageSeo(path);
-  }, [path]);
+    if (route.page !== 'paper-detail') {
+      applyPageSeo(pathname);
+    }
+  }, [pathname, route.page]);
 
-  const staticPage = STATIC_ROUTE_PAGES[path];
-  if (staticPage) return staticPage();
-
-  const paperSlug = resolvePaperSlug(path);
-  if (paperSlug) return <PaperDetailPage slug={paperSlug} />;
-
-  return <LandingPage />;
+  switch (route.page) {
+    case 'company':
+      return <CompanyPage locale={route.locale} />;
+    case 'security':
+      return <SecurityPage locale={route.locale} />;
+    case 'contributors':
+      return <ContributorsPage locale={route.locale} />;
+    case 'papers':
+      return <PapersPage locale={route.locale} />;
+    case 'paper-detail':
+      return <PaperDetailPage slug={route.slug} locale={route.locale} />;
+    case 'contribute':
+      return <ContributePage fromLocale={route.fromLocale} />;
+    case 'legal':
+      return <LegalPage kind={route.kind} fromLocale={route.fromLocale} />;
+    default:
+      return <LandingPage locale={route.locale} />;
+  }
 }

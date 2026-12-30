@@ -1,6 +1,13 @@
+import type { WebsiteLocale } from '../i18n/routing';
+
 export type PaperStatus = 'draft' | 'published';
 
 export type PaperBenchmarkStatus = 'pending' | 'partial' | 'complete';
+
+export interface PaperAlternateLocale {
+  locale: WebsiteLocale;
+  slug: string;
+}
 
 export interface PaperBenchmarkEntry {
   model: string;
@@ -26,6 +33,9 @@ export interface PaperBenchmarksBlock {
 export interface PaperSummary {
   id: string;
   slug: string;
+  locale: WebsiteLocale;
+  translationKey: string | null;
+  alternateLocales: PaperAlternateLocale[];
   title: string;
   subtitle: string;
   summary: string;
@@ -61,14 +71,15 @@ export class PapersApiError extends Error {
 async function parseErrorMessage(response: Response): Promise<string> {
   try {
     const payload = (await response.json()) as { error?: { message?: string }; message?: string };
-    return payload.error?.message || payload.message || `Erro HTTP ${response.status}`;
+    return payload.error?.message || payload.message || `HTTP ${response.status}`;
   } catch {
-    return `Erro HTTP ${response.status}`;
+    return `HTTP ${response.status}`;
   }
 }
 
-export async function fetchPapers(apiUrl: string, signal?: AbortSignal): Promise<PaperSummary[]> {
-  const response = await fetch(`${apiUrl.replace(/\/$/, '')}/v1/papers`, {
+export async function fetchPapers(apiUrl: string, locale: WebsiteLocale, signal?: AbortSignal): Promise<PaperSummary[]> {
+  const url = `${apiUrl.replace(/\/$/, '')}/v1/papers?locale=${encodeURIComponent(locale)}`;
+  const response = await fetch(url, {
     headers: { accept: 'application/json' },
     signal,
   });
@@ -93,16 +104,16 @@ export async function fetchPaperBySlug(apiUrl: string, slug: string, signal?: Ab
 
   const payload = (await response.json()) as { paper?: PaperDetail };
   if (!payload.paper) {
-    throw new PapersApiError('Paper não encontrado na resposta da API.', 404);
+    throw new PapersApiError('Paper not found in API response.', 404);
   }
   return payload.paper;
 }
 
-export function formatPaperDate(isoDate: string | null): string {
-  if (!isoDate) return 'Rascunho';
+export function formatPaperDate(isoDate: string | null, locale: WebsiteLocale, draftLabel = 'Draft'): string {
+  if (!isoDate) return draftLabel;
   const parsed = new Date(isoDate);
-  if (Number.isNaN(parsed.getTime())) return 'Rascunho';
-  return new Intl.DateTimeFormat('pt-BR', {
+  if (Number.isNaN(parsed.getTime())) return draftLabel;
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',

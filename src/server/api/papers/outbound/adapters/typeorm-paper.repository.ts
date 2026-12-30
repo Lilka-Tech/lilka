@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { FindOptionsWhere, Repository } from 'typeorm';
+import { type FindOptionsWhere, In, type Repository } from 'typeorm';
 import { PaperEntity } from '../../domain/entities/paper.entity';
 import { type ListPapersFilter, type NewPaperRecord, PaperRepository } from '../../domain/repositories/paper.repository';
 
@@ -32,6 +32,9 @@ export class TypeOrmPaperRepository extends PaperRepository {
     if (!filter.includeDrafts) {
       where.status = 'published';
     }
+    if (filter.locale) {
+      where.locale = filter.locale;
+    }
     if (filter.category) {
       where.category = filter.category;
     }
@@ -44,6 +47,15 @@ export class TypeOrmPaperRepository extends PaperRepository {
 
   findBySlug(slug: string): Promise<PaperEntity | null> {
     return this.repository.findOne({ where: { slug } });
+  }
+
+  findByTranslationKey(translationKey: string): Promise<PaperEntity[]> {
+    return this.repository.find({ where: { translationKey } });
+  }
+
+  async findByTranslationKeys(translationKeys: string[]): Promise<PaperEntity[]> {
+    if (translationKeys.length === 0) return [];
+    return this.repository.find({ where: { translationKey: In(translationKeys) } });
   }
 
   create(record: NewPaperRecord): Promise<PaperEntity> {

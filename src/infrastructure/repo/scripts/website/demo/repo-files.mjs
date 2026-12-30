@@ -1,7 +1,8 @@
 /**
- * Source files for the demo repository shown in website product tours and screenshots.
+ * Source files for the demo repository shown in website screenshots.
  * Represents a realistic harness engineering repository (`harness-engineer`) with
- * explicit routing, tool ACL validation, TypeScript hook packs, and unit tests.
+ * explicit routing, tool ACL validation, TypeScript hook packs, memories, commands,
+ * triggers, and unit tests. All content stays 100% in English for clean captures.
  */
 export const demoRepoName = 'harness-engineer';
 
@@ -35,16 +36,24 @@ Explicit agent harness, tool ACL validator, and Line routing runtime.
 
 ## Structure
 
-- \`src/routing/send-task.ts\` — validates formal \`send_task\` station transitions and retry bounds.
-- \`src/acl/check-permission.ts\` — evaluates per-station tool, file, and MCP allowlists.
-- \`src/hooks/evaluate-hooks.ts\` — executes scoped hook packs with \`Subproject > Project > User\` precedence.
-- \`.agents/hooks/\` — versioned TypeScript hook packs committed with the repository.
+- \`src/routing/send-task.ts\` validates formal \`send_task\` station transitions and retry bounds.
+- \`src/acl/check-permission.ts\` evaluates per-station tool, file, and MCP allowlists.
+- \`src/hooks/evaluate-hooks.ts\` executes scoped hook packs with \`Subproject > Project > User\` precedence.
+- \`.agents/\` holds versioned agents, Lines, hooks, commands, memories, and triggers in Git.
 `,
   'docs/routing.md': `# Station routing rules
 
 1. Every \`send_task\` payload must name an allowed next station from the Line graph.
-2. Quality-gate stations may route backward up to \`maxRetries\` before halting for review.
-3. Terminal stations close the run; downstream stations cannot re-open a completed task.
+2. Quality-gate stations route rejected diffs back to \`Plan\` up to \`maxRetries\` before halting.
+3. Human-gate stations pause the Line durably while preserving the isolated Git worktree.
+4. Terminal stations close the run; downstream stations cannot reopen a completed task.
+`,
+  'docs/acl-policy.md': `# Per-station ACL policy
+
+- Explorer and Planner stations remain strictly read-only.
+- Builder stations may write only inside approved repository paths.
+- Reviewer stations inspect diffs, run checks, and return structured evidence without write access.
+- Secrets live in local \`.agents/.env\` (mode 0600), mapped from non-secret refs in \`.agents/secrets.yaml\`.
 `,
   'src/routing/send-task.ts': `export interface StationEdge {
   from: string;
@@ -118,7 +127,7 @@ describe('validateTransition', () => {
   const edges = [
     { from: 'plan', allowedTargets: ['execute'] },
     { from: 'execute', allowedTargets: ['review'] },
-    { from: 'review', allowedTargets: ['plan', 'ship'], maxRetries: 2 },
+    { from: 'review', allowedTargets: ['plan', 'release-gate'], maxRetries: 2 },
   ];
 
   it('accepts an allowed handoff within retry budget', () => {
@@ -126,27 +135,50 @@ describe('validateTransition', () => {
   });
 
   it('rejects transitions missing from the Line graph', () => {
-    expect(validateTransition(edges, { fromStation: 'plan', toStation: 'ship', attempt: 1, summary: 'Skip QA' }).ok).toBe(false);
+    expect(validateTransition(edges, { fromStation: 'plan', toStation: 'release-gate', attempt: 1, summary: 'Skip QA' }).ok).toBe(false);
   });
 });
 `,
   '.agents/hooks/tool_calling_before/guard_destructive_shell.ts': `import { defineHook } from '@dotagents/sdk';
 
-const BLOCKED = [/\\brm\\s+-rf\\s+\\//i, /\\bgit\\s+push\\s+--force\\b/i];
+const BLOCKED = [
+  /\\brm\\s+-rf\\s+\\//i,
+  /\\bgit\\s+push\\s+--force\\b/i,
+];
 
 export default defineHook({
   name: 'guard_destructive_shell',
-  description: 'Blocks destructive shell commands before tool execution.',
+  description: 'Blocks destructive shell calls.',
   event: 'tool_calling_before',
   tags: ['safety', 'acl'],
-  match: { toolName: ['run_shell', 'bash'] },
+  match: {
+    toolName: ['run_shell', 'bash'],
+  },
   onFailure: 'continue',
   timeoutMs: 10_000,
   async run(event, ctx) {
-    const serialized = JSON.stringify(event.toolInput ?? {});
-    if (BLOCKED.some((pattern) => pattern.test(serialized))) {
-      return { block: { reason: \`Blocked destructive command for \${ctx.actor.name}.\` } };
+    const raw = JSON.stringify(event.toolInput ?? {});
+    if (BLOCKED.some((re) => re.test(raw))) {
+      return {
+        block: { reason: \`Blocked for \${ctx.actor.name}\` },
+      };
     }
+  },
+});
+`,
+  '.agents/hooks/session_start/inject_repo_rules.ts': `import { defineHook } from '@dotagents/sdk';
+
+export default defineHook({
+  name: 'inject_repo_rules',
+  description: 'Injects concise repository boundaries at session start.',
+  event: 'session_start',
+  tags: ['context', 'rules'],
+  onFailure: 'continue',
+  timeoutMs: 5_000,
+  async run() {
+    return {
+      appendContext: 'Follow ACL boundaries and cite evidence paths.',
+    };
   },
 });
 `,
@@ -154,15 +186,41 @@ export default defineHook({
 
 export default defineHook({
   name: 'audit_send_task',
-  description: 'Records station handoff telemetry and verification summary at session end.',
+  description: 'Records station handoff telemetry at session end.',
   event: 'session_end',
   tags: ['audit', 'lines'],
   onFailure: 'continue',
   timeoutMs: 10_000,
   async run(event, ctx) {
-    return { note: \`Audit recorded for \${ctx.actor.name} (\${event.event}).\` };
+    return { note: \`Audit logged: \${ctx.actor.name} (\${event.event})\` };
   },
 });
+`,
+  '.agents/memories/memory.md': `# Project Memory
+
+## Core conventions
+- Validate every \`send_task\` transition against \`allowedNextStepIds\`.
+- Keep Explorer, Planner, and Reviewer stations read-only.
+- Route rejected Review Gate outcomes back to \`Plan\` with exact file evidence.
+`,
+  '.agents/memories/architecture/routing.md': `# Routing invariants
+- Retry budget defaults to 3 attempts on quality gates.
+- Human gates preserve the isolated Git worktree until resolved via UI or CLI.
+`,
+  '.agents/commands/review-pr.md': `---
+name: review-pr
+description: Run an independent read-only PR review against repository contracts.
+---
+
+Inspect git diff, check ACL boundaries, run tests, and report verified findings by severity.
+`,
+  '.agents/triggers/nightly-harness-audit.md': `---
+name: nightly-harness-audit
+description: Audit hook precedence and station ACL drift nightly.
+schedule: "0 3 * * *"
+---
+
+Run read-only checks on \`.agents/hooks/\` and \`.agents/lines/\`.
 `,
   'tsconfig.json': `${JSON.stringify(
     {
@@ -225,7 +283,7 @@ describe('validateTransition', () => {
   const edges = [
     { from: 'plan', allowedTargets: ['execute'] },
     { from: 'execute', allowedTargets: ['review'], requireEvidence: true },
-    { from: 'review', allowedTargets: ['plan', 'ship'], maxRetries: 2 },
+    { from: 'review', allowedTargets: ['plan', 'release-gate'], maxRetries: 2 },
   ];
 
   it('accepts an allowed handoff within retry budget', () => {
@@ -239,7 +297,7 @@ describe('validateTransition', () => {
   });
 
   it('rejects transitions missing from the Line graph', () => {
-    expect(validateTransition(edges, { fromStation: 'plan', toStation: 'ship', attempt: 1, summary: 'Skip QA' }).ok).toBe(false);
+    expect(validateTransition(edges, { fromStation: 'plan', toStation: 'release-gate', attempt: 1, summary: 'Skip QA' }).ok).toBe(false);
   });
 });
 `,
