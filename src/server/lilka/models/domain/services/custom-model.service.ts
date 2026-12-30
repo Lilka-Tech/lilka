@@ -43,31 +43,41 @@ export class CustomModelService {
     return parsed.data;
   }
 
-  private validateSaveInput(input: { name: string; executionSequence?: ExecutionBackendEntry[]; routerConfig?: CustomModelRouterConfig | null }): {
+  private assertValidStrategy(name: string, sequence: ExecutionBackendEntry[] | null, router: CustomModelRouterConfig | null, restoreAuto: boolean): void {
+    const stepCount = sequence ? sequence.length : 0;
+    const hasNoTarget = !router && !restoreAuto && stepCount === 0;
+    if (router && stepCount > 0) throw new BadRequestException('Escolha sequência ou router para este modelo personalizado.');
+    if (!name || hasNoTarget || stepCount > 250) throw new BadRequestException('Informe um nome e pelo menos uma etapa.');
+    this.assertModelOnlySequence(sequence);
+  }
+
+  private assertModelOnlySequence(sequence: ExecutionBackendEntry[] | null): void {
+    if (sequence?.some((entry) => entry.type !== 'model')) throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
+  }
+
+  private validateSaveInput(
+    input: { name: string; executionSequence?: ExecutionBackendEntry[] | null; routerConfig?: CustomModelRouterConfig | null },
+    allowAutoPool: boolean,
+  ): {
     name: string;
-    sequence: ExecutionBackendEntry[];
+    sequence: ExecutionBackendEntry[] | null;
     router: CustomModelRouterConfig | null;
   } {
     const name = input.name.trim();
-    const sequence = input.executionSequence ?? [];
+    const restoreAuto = allowAutoPool && input.executionSequence === null;
+    const sequence = restoreAuto ? null : (input.executionSequence ?? []);
     const router = this.parseRouterConfig(input.routerConfig);
-    if (router && sequence.length) throw new BadRequestException('Escolha sequência ou router para este modelo personalizado.');
-    if (!name || (!router && !sequence.length) || sequence.length > 250) {
-      throw new BadRequestException('Informe um nome e pelo menos uma etapa.');
-    }
-    if (sequence.some((entry) => entry.type !== 'model')) {
-      throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
-    }
+    this.assertValidStrategy(name, sequence, router, restoreAuto);
     return { name, sequence, router };
   }
 
   async save(input: {
     id?: UUID;
     name: string;
-    executionSequence?: ExecutionBackendEntry[];
+    executionSequence?: ExecutionBackendEntry[] | null;
     routerConfig?: CustomModelRouterConfig | null;
   }): Promise<ModelEntity> {
-    const { name, sequence, router } = this.validateSaveInput(input);
+    if (!input.id) this.validateSaveInput(input, false);
     return runSerializedManagerTransaction(this.dataSource.manager, async (manager) => {
       const models = manager.getRepository(ModelEntity);
       let current: ModelEntity | null = null;
@@ -79,10 +89,11 @@ export class CustomModelService {
         if (!current) throw new NotFoundException('Modelo personalizado não encontrado.');
         if (![CUSTOM_MODELS_PROVIDER, 'lilka-free'].includes(current.provider.name)) throw new BadRequestException('Este modelo não é personalizado.');
       }
+      const { name, sequence, router } = this.validateSaveInput(input, Boolean(current && isLilkaFreeModel(current)));
       if (name.toLowerCase() === LILKA_FREE_MODEL_NAME.toLowerCase() && !isLilkaFreeModel(current))
         throw new BadRequestException('O nome Lilka Free é reservado ao modelo personalizado integrado.');
       if (router && isLilkaFreeModel(current)) throw new BadRequestException('Crie um modelo personalizado para configurar um router.');
-      const entries = router ? routerModelEntries(router) : sequence;
+      const entries = router ? routerModelEntries(router) : (sequence ?? []);
       if (entries.some((entry) => entry.type !== 'model')) {
         throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
       }

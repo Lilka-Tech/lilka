@@ -148,7 +148,7 @@ export class ModelsSeed {
 
     const catalogRule = getFreeProviderCatalogRule(providerConfig.name);
     if (catalogRule?.skipModelsFetch) {
-      return this.probeChatAuthDifferentiation(providerConfig, apiKey, catalogRule.staticModels?.[0]?.id ?? 'probe');
+      return this.probeChatAuthDifferentiation(providerConfig, apiKey, this.resolveProbeModelId(catalogRule));
     }
 
     const endpoint = this.resolveCandidateProbeEndpoint(providerConfig);
@@ -200,13 +200,17 @@ export class ModelsSeed {
     return status === 401 || status === 403;
   }
 
+  private resolveProbeModelId(rule: ReturnType<typeof getFreeProviderCatalogRule>): string {
+    return rule?.probeModel ?? rule?.staticModels?.[0]?.id ?? 'probe';
+  }
+
   private runPublicCatalogFallbackProbe(
     providerConfig: ProviderSeedConfig,
     apiKey: string,
     catalogRule: ReturnType<typeof getFreeProviderCatalogRule>,
   ): Promise<boolean> {
     if (!catalogRule?.publicModelsCatalog) return Promise.resolve(false);
-    return this.probeChatAuthDifferentiation(providerConfig, apiKey, catalogRule.staticModels?.[0]?.id ?? 'probe');
+    return this.probeChatAuthDifferentiation(providerConfig, apiKey, this.resolveProbeModelId(catalogRule));
   }
 
   private async runModelsAuthProbe(
@@ -286,7 +290,7 @@ export class ModelsSeed {
   ): Promise<{ ok: true; modelCount: number } | { ok: false; error: string } | null> {
     const catalogRule = getFreeProviderCatalogRule(providerConfig.name);
     if (!catalogRule?.skipModelsFetch || !apiKey?.trim()) return null;
-    const valid = await this.probeChatAuthDifferentiation(providerConfig, apiKey.trim(), catalogRule.staticModels?.[0]?.id ?? 'probe');
+    const valid = await this.probeChatAuthDifferentiation(providerConfig, apiKey.trim(), this.resolveProbeModelId(catalogRule));
     return valid
       ? { ok: true, modelCount: catalogRule.staticModels?.length ?? 0 }
       : { ok: false, error: 'Autenticação recusada. Revise as credenciais configuradas.' };
@@ -405,6 +409,18 @@ export class ModelsSeed {
     return this.fetchStandardProviderModels(providerConfig, rule, headers, queryAuth, apiKey, onFailure);
   }
 
+  private resolveStandardModelsRequest(
+    providerConfig: ProviderSeedConfig,
+    rule: ReturnType<typeof getFreeProviderCatalogRule>,
+    headers: Record<string, string>,
+    queryAuth?: Record<string, string>,
+    apiKey?: string,
+  ): { url: string; headers: Record<string, string>; query?: Record<string, string> } {
+    const url = rule?.modelsUrl ?? `${providerConfig.baseUrl}/models`;
+    if (rule?.modelsAuth === false) return { url, headers: {} };
+    return { url, headers, query: this.buildModelsQuery(providerConfig.name, queryAuth, apiKey) };
+  }
+
   private async fetchStandardProviderModels(
     providerConfig: ProviderSeedConfig,
     rule: ReturnType<typeof getFreeProviderCatalogRule>,
@@ -413,9 +429,8 @@ export class ModelsSeed {
     apiKey?: string,
     onFailure?: (message: string) => void,
   ): Promise<DiscoveredProviderModels | null> {
-    const url = rule?.modelsUrl ?? `${providerConfig.baseUrl}/models`;
-    const query = this.buildModelsQuery(providerConfig.name, queryAuth, apiKey);
-    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, query, onFailure);
+    const req = this.resolveStandardModelsRequest(providerConfig, rule, headers, queryAuth, apiKey);
+    const response = await this.requestProviderEndpoint(providerConfig.name, req.url, req.headers, req.query, onFailure);
     if (!response) return this.fallbackStaticModels(rule);
 
     const payload = this.asRecord(response);

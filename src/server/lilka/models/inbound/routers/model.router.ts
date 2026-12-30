@@ -75,7 +75,9 @@ export class ModelRouter {
     input: z.object({
       id: UuidSchema.optional(),
       name: z.string().trim().min(1),
-      executionSequence: ModelExecutionSequenceSchema.refine((entries) => entries.length <= 250).optional(),
+      executionSequence: ModelExecutionSequenceSchema.refine((entries) => entries.length <= 250)
+        .nullable()
+        .optional(),
       routerConfig: CustomModelRouterConfigSchema.nullable().optional(),
     }),
     output: ModelResponseSchema,

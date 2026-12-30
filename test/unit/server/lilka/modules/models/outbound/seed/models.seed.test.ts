@@ -163,3 +163,47 @@ it('distinguishes provider diagnostics without echoing secrets and keeps invalid
     expect(synced).toBe(false);
   }
 });
+
+it('omits Authorization header when fetching OpenCode Zen public catalog and discovers zero-cost models', async () => {
+  const logger = { info() {}, warn() {}, debug() {}, error() {} } as any;
+  const seenRequests: Array<{ url: string; headers?: Record<string, string>; query?: Record<string, string> }> = [];
+  const syncedNames: string[] = [];
+  const httpPort = {
+    get: async (options: { url: string; headers?: Record<string, string>; query?: Record<string, string> }) => {
+      seenRequests.push(options);
+      const hasAuth = Boolean(options.headers?.Authorization || options.headers?.authorization);
+      if (hasAuth) {
+        return [{ statusCode: 200, body: { object: 'list', data: [] } }, null];
+      }
+      return [
+        {
+          statusCode: 200,
+          body: {
+            object: 'list',
+            data: [
+              { id: 'big-pickle', cost: { text: { input: { price: 0 }, output: { price: 0 } } }, capabilities: { tools: { supported: true } } },
+              { id: 'paid-model', cost: { text: { input: { price: 1 }, output: { price: 2 } } }, capabilities: { tools: { supported: true } } },
+            ],
+          },
+        },
+        null,
+      ];
+    },
+  };
+  const syncUseCase = {
+    execute: async (_providerId: string, names: string[]) => {
+      syncedNames.push(...names);
+      return { created: names.length, removed: 0, deduplicated: 0 };
+    },
+  };
+  const seed = new ModelsSeed(logger, httpPort as any, syncUseCase as any, { findByProvider: async () => [] } as any);
+  const config = { name: ProviderName.OPENCODE_ZEN, baseUrl: 'https://opencode.ai/inference/openai/v1' };
+
+  const testResult = await seed.testProviderConnection(config, 'zen-secret-key');
+  expect(testResult).toEqual({ ok: true, modelCount: 1 });
+
+  await seed.seedModels('zen-provider', config, 'zen-secret-key');
+  expect(syncedNames).toEqual(['big-pickle']);
+  expect(seenRequests.every((req) => req.url === 'https://opencode.ai/zen/v1/models')).toBe(true);
+  expect(seenRequests.every((req) => !req.headers?.Authorization && !req.headers?.authorization)).toBe(true);
+});

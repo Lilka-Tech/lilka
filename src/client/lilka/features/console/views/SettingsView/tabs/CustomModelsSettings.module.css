@@ -1,7 +1,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .sectionHeader {
@@ -9,6 +9,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .sectionHeading {
@@ -16,6 +17,7 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .sectionTitle {
@@ -29,43 +31,47 @@
 .sectionSubtitle {
   font-size: 11px;
   color: var(--lk-fg-3);
-  opacity: 0.8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  opacity: 0.85;
 }
 
-.listPanel {
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.freeCard,
+.customCard {
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
   background: var(--lk-panel-solid);
   overflow: hidden;
 }
 
-.flexOne {
+.freeCard {
+  border-color: var(--lk-border-2, var(--lk-border));
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  flex-wrap: wrap;
+}
+
+.cardIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   flex: 1;
   min-width: 0;
 }
 
-.modelRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  transition: background 0.1s ease;
-}
-
-.modelRow + .modelRow {
-  border-top: 1px solid var(--lk-border);
-}
-
-.modelRow:hover {
-  background: var(--lk-bg-2);
-}
-
 .modelIcon {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
@@ -76,9 +82,23 @@
   flex-shrink: 0;
 }
 
+.cardMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .modelName {
-  display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--lk-fg);
   line-height: 1.3;
@@ -87,18 +107,109 @@
 .modelActions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.pillList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.pillItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--lk-r-xs);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.pillArrow {
+  color: var(--lk-fg-3);
+  font-size: 10px;
+}
+
+.morePill {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 4px;
 }
 
 .editor {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 14px;
   background: var(--lk-panel);
   border: 1px solid var(--lk-border);
-  border-radius: 8px;
+  border-radius: var(--lk-r-sm);
+}
+
+.editorHeaderGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+
+.editorField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+
+.stepsToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stepsFilterInput {
+  min-width: 180px;
+  max-width: 280px;
+  flex: 1;
+}
+
+.stepsScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.stepRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-1);
+}
+
+.stepIndex {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--lk-fg-2);
+  min-width: 82px;
 }
 
 .autoWidth {

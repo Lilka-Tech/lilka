@@ -256,3 +256,31 @@ it('validates keys for public-/models and static-only free providers via auth-di
   expect(await tester.testCandidateAuthentication({ name: ProviderName.ZAI, baseUrl: 'https://api.z.ai/api/paas/v4' }, 'bad-key')).toBe(false);
   expect(postHeaders.length).toBeGreaterThanOrEqual(4);
 });
+
+it('uses explicit probeModel for NVIDIA NIM and Vaaya public-/models chat auth differentiation', async () => {
+  const { ModelsSeed } = await import('@/server/lilka/models/outbound/seed/models.seed');
+  const seenModels: Array<{ url: string; model: string; auth: string }> = [];
+  const tester = new ModelsSeed(
+    logger,
+    {
+      get: async () => [{ statusCode: 200, body: { data: [] } }, null],
+      post: async (options: { url: string; headers: Record<string, string>; body: { model: string; messages: unknown[] } }) => {
+        expect(options.body.messages).toEqual([]);
+        const auth = options.headers.Authorization ?? '';
+        seenModels.push({ url: options.url, model: options.body.model, auth });
+        return [{ statusCode: auth === 'Bearer valid-key' ? 400 : 401 }, null];
+      },
+    } as never,
+    {} as never,
+    {} as never,
+  );
+
+  expect(await tester.testCandidateAuthentication({ name: ProviderName.NVIDIA_NIM, baseUrl: 'https://integrate.api.nvidia.com/v1' }, 'valid-key')).toBe(true);
+  expect(await tester.testCandidateAuthentication({ name: ProviderName.VAAYA, baseUrl: 'https://vaaya.ai/api/llm/v1' }, 'valid-key')).toBe(true);
+  expect(seenModels.map((entry) => entry.model)).toEqual([
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'vaaya/free',
+    'vaaya/free',
+  ]);
+});

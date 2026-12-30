@@ -5,7 +5,7 @@ import {
   isFreeModel,
   isFreeTierApiProvider,
 } from '@/server/lilka/providers/domain/services/free-provider-allowlist.config';
-import { filterFreeCatalogPayload } from '@/server/lilka/providers/domain/services/free-provider-catalog.config';
+import { filterFreeCatalogPayload, getFreeProviderCatalogRule } from '@/server/lilka/providers/domain/services/free-provider-catalog.config';
 import { buildFreeResourcePool } from '@/server/lilka/providers/domain/services/free-resource-pool';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
@@ -161,6 +161,43 @@ describe('free-provider-allowlist', () => {
       { id: 'anyrouter/free', contextWindow: undefined },
       { id: 'vendor/model:free', contextWindow: undefined },
     ]);
+
+    expect(
+      filterFreeCatalogPayload(ProviderName.ROUTEWAY, {
+        data: [
+          {
+            id: 'gemma-4-26b-a4b-it-chimerax:free',
+            context_length: 62000,
+            pricing: {
+              input: { unit: '1M tokens', price_per_million_t: 0.0 },
+              output: { unit: '1M tokens', price_per_million_t: 0.0 },
+              caching: { read: { unit: '1M tokens', price_per_million_t: 0.0 } },
+            },
+          },
+          {
+            id: 'vendor/nested-paid:free',
+            pricing: {
+              input: { unit: '1M tokens', price_per_million_t: 0.05 },
+              output: { unit: '1M tokens', price_per_million_t: 0.0 },
+            },
+          },
+          {
+            id: 'vendor/nested-missing:free',
+            pricing: {
+              input: { unit: '1M tokens' },
+              output: { unit: '1M tokens', price_per_million_t: 0.0 },
+            },
+          },
+        ],
+      }),
+    ).toEqual([{ id: 'gemma-4-26b-a4b-it-chimerax:free', contextWindow: 62000 }]);
+
+    expect(getFreeProviderCatalogRule(ProviderName.OPENCODE_ZEN)?.modelsAuth).toBe(false);
+    expect(getFreeProviderCatalogRule(ProviderName.NVIDIA_NIM)?.publicModelsCatalog).toBe(true);
+    expect(getFreeProviderCatalogRule(ProviderName.NVIDIA_NIM)?.probeModel).toBe('nvidia/nemotron-3.5-lightning-30b-a3b');
+    expect(getFreeProviderCatalogRule(ProviderName.VAAYA)?.probeModel).toBe('vaaya/free');
+    expect(getFreeProviderCatalogRule(ProviderName.ZENMUX)?.probeModel).toBe('z-ai/glm-4.7-flash-free');
+    expect(getFreeProviderCatalogRule(ProviderName.ANYROUTER)?.probeModel).toBe('anyrouter/free');
   });
 
   it('builds a strictly remote HTTP pool: includes keyless/keyed free providers and excludes local, non-curated and unconfigured template URLs', () => {

@@ -14,6 +14,10 @@ export type FreeProviderCatalogRule = {
   filterOnSync: boolean;
   /** Optional catalog endpoint when model listing lives on a different URL than inference. */
   modelsUrl?: string;
+  /** When false, omit auth headers/query when fetching `modelsUrl` (e.g. OpenCode Zen returns empty catalog with Bearer auth). */
+  modelsAuth?: boolean;
+  /** Explicit model ID to use when running auth-differentiation chat probes. */
+  probeModel?: string;
   /** True when the provider does not expose a `/models` endpoint (always uses `staticModels`). */
   skipModelsFetch?: boolean;
   /** True when `staticModels` may be used if `/models` is unavailable or returns empty. */
@@ -59,6 +63,8 @@ export const FREE_PROVIDER_CATALOG: readonly FreeProviderCatalogRule[] = [
     freeFilter: 'zero-cost-zen',
     filterOnSync: true,
     modelsUrl: 'https://opencode.ai/zen/v1/models',
+    modelsAuth: false,
+    probeModel: 'big-pickle',
     publicModelsCatalog: true,
   },
   {
@@ -86,6 +92,8 @@ export const FREE_PROVIDER_CATALOG: readonly FreeProviderCatalogRule[] = [
     provider: ProviderName.NVIDIA_NIM,
     freeFilter: 'allowlist',
     filterOnSync: false,
+    publicModelsCatalog: true,
+    probeModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
     staticModels: [
       { id: 'moonshotai/kimi-k3.1-pro', contextWindow: 1048576 },
       { id: 'nvidia/nemotron-3-ultra-550b-a55b', contextWindow: 1048576 },
@@ -118,6 +126,7 @@ export const FREE_PROVIDER_CATALOG: readonly FreeProviderCatalogRule[] = [
     freeFilter: 'suffix-free',
     filterOnSync: true,
     publicModelsCatalog: true,
+    probeModel: 'vaaya/free',
   },
   {
     provider: ProviderName.FREEINFERENCE,
@@ -187,6 +196,7 @@ export const FREE_PROVIDER_CATALOG: readonly FreeProviderCatalogRule[] = [
     freeFilter: 'zero-pricing',
     filterOnSync: true,
     publicModelsCatalog: true,
+    probeModel: 'z-ai/glm-4.7-flash-free',
   },
   {
     provider: ProviderName.ROUTEWAY,
@@ -199,6 +209,7 @@ export const FREE_PROVIDER_CATALOG: readonly FreeProviderCatalogRule[] = [
     freeFilter: 'suffix-free',
     filterOnSync: true,
     publicModelsCatalog: true,
+    probeModel: 'anyrouter/free',
   },
   {
     provider: ProviderName.ORCAROUTER,
@@ -290,14 +301,68 @@ function hasZeroPricingsField(raw: Record<string, unknown>): boolean {
   return tiers.length > 0 && tiers.every((tier) => parseNumericPrice(asRecord(tier)?.value) === 0);
 }
 
+const NESTED_PRICE_VALUE_KEYS = ['price_per_million_t', 'price', 'value', 'amount'] as const;
+
+function extractDirectPriceValues(record: Record<string, unknown>): number[] | null | undefined {
+  const presentKeys = NESTED_PRICE_VALUE_KEYS.filter((key) => record[key] !== null && record[key] !== undefined && record[key] !== '');
+  if (!presentKeys.length) return undefined;
+  const values: number[] = [];
+  for (const key of presentKeys) {
+    const parsed = parseNumericPrice(record[key]);
+    if (parsed === null) return null;
+    values.push(parsed);
+  }
+  return values;
+}
+
+function extractNestedRecordPrices(record: Record<string, unknown>, depth: number): number[] | null {
+  const direct = extractDirectPriceValues(record);
+  if (direct !== undefined) return direct;
+  const entries = Object.values(record).filter((value) => value !== null && value !== undefined && value !== '');
+  if (!entries.length) return null;
+  const values: number[] = [];
+  for (const entry of entries) {
+    const nested = extractPricingNumbers(entry, depth + 1);
+    if (nested === null) return null;
+    values.push(...nested);
+  }
+  return values;
+}
+
+function extractArrayPrices(items: readonly unknown[], depth: number): number[] | null {
+  if (!items.length) return null;
+  const values: number[] = [];
+  for (const item of items) {
+    const nested = extractPricingNumbers(item, depth + 1);
+    if (nested === null) return null;
+    values.push(...nested);
+  }
+  return values;
+}
+
+function extractPricingNumbers(value: unknown, depth = 0): number[] | null {
+  if (depth > 4) return null;
+  if (typeof value === 'number' || typeof value === 'string') {
+    const parsed = parseNumericPrice(value);
+    return parsed === null ? null : [parsed];
+  }
+  if (Array.isArray(value)) return extractArrayPrices(value, depth);
+  const record = asRecord(value);
+  return record ? extractNestedRecordPrices(record, depth) : null;
+}
+
+function isZeroPricingChannel(value: unknown): boolean {
+  const values = extractPricingNumbers(value);
+  return values !== null && values.length > 0 && values.every((n) => n === 0);
+}
+
 function hasZeroPricingField(raw: Record<string, unknown>): boolean {
   const pricing = asRecord(raw.pricing);
   if (pricing) {
-    const prompt = parseNumericPrice(pricing.prompt ?? pricing.input);
-    const completion = parseNumericPrice(pricing.completion ?? pricing.output);
-    if (prompt !== 0 || completion !== 0) return false;
+    if (!isZeroPricingChannel(pricing.prompt ?? pricing.input)) return false;
+    if (!isZeroPricingChannel(pricing.completion ?? pricing.output)) return false;
     const quoted = Object.values(pricing).filter((value) => value !== null && value !== undefined && value !== '');
-    return quoted.length > 0 && quoted.every((value) => parseNumericPrice(value) === 0);
+    return quoted.length > 0 && quoted.every(isZeroPricingChannel);
   }
   return hasZeroPricingsField(raw);
 }

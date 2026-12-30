@@ -476,7 +476,9 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     expect(modelStepSelect).toBeDefined();
     await view.type(modelStepSelect!, 'm-gen-1');
 
-    const saveCustomBtn = [...(customSection?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((btn) => btn.textContent?.includes('Salvar modelo'));
+    const saveCustomBtn = [...(customSection?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((btn) =>
+      btn.textContent?.includes(uiText('settings.customModels.saveModel')),
+    );
     expect(saveCustomBtn).toBeDefined();
     expect(saveCustomBtn?.disabled).toBe(false);
     await view.click(saveCustomBtn!);
