@@ -114,19 +114,16 @@ html:has(.lilka-landing) {
   height: 100%;
 }
 
-.lk-brand-wordmark--text {
-  display: inline-block;
-  font-family: var(--lk-display);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
+.lk-brand-wordmark--svg {
+  display: block;
+  height: 22px;
+  width: auto;
   color: var(--lk-ink);
-  text-transform: lowercase;
+  flex-shrink: 0;
 }
 
-.lk-brand.is-compact .lk-brand-wordmark--text {
-  font-size: 18px;
+.lk-brand.is-compact .lk-brand-wordmark--svg {
+  height: 17px;
 }
 
 /* ==========================================================================

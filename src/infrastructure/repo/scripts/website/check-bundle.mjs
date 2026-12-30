@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const root = 'dist/website';
 for (const file of [
   'index.html',
+  'favicon.ico',
   'robots.txt',
   'sitemap.xml',
   'legal/CLA.md',
@@ -12,6 +13,7 @@ for (const file of [
   'assets/fonts/IBMPlexSans.woff2',
   'assets/fonts/IBMPlexMono-Regular.woff2',
   'assets/fonts/IBMPlexMono-Medium.woff2',
+  'images/lilka-icon.png',
   'images/lilka-lines-current.png',
   'images/lilka-lines-current.webp',
   'images/lilka-workflow-current.png',

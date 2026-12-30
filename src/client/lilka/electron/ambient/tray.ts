@@ -11,9 +11,9 @@ export interface AmbientTrayCallbacks {
   onShowMainWindow: () => void;
 }
 
-// 18x18 monochrome template PNG icon (crisp circle+mic glyph for macOS Menu Bar).
+// 18x18 monochrome template PNG icon (Lilka `lk` monogram for macOS Menu Bar).
 const TRAY_ICON_DATA_URL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAZ0lEQVR4nO2Tyw2AMAxE30oK0AXTQBcswg40wRKYQBpIA7lL4B8gIfgQ8vK2Zcv25kSIAJ8C3iIAsQBs3uW12yEArwC8AtAD4C/g0x1e60D75C8h6q4z7Qngl5562wG8qL8hD7wA5K0Z8l1wV1AAAAAASUVORK5CYII=';
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAABHNCSVQICAgIfAhkiAAAAAFzUkdCAK7OHOkAAAD7SURBVDiNzdI/K8VhGMbxDzEoGcjgRRisUgbyLngJBoPFexAbA2UzSwYRZTkDq1UcddQJg78p/Sz3qbvT74djce56hue6r77P9dzPQ7fWEk6xl7RxnMSa+y1oEwUekzYVWoGFnwC9HWfvRtAknuLKlxiGvj9AjjCAK0zjodNEGVIPSLPV/A7USlvDXYI0AlIvM1dVDSvYD8gzduJapbURw2smbQyzeIveZ/pX81Wg9TC8xMkwEwmKeKXVBHrFRBloMZnOcZD27/HLYS3pNxhtBw3iNpla6zpBxOMcpv4Z+qEnmUawHJEbOMYuPtoOHcJ2zOweW7iomtn/1RdldUjwBg6EGQAAAABJRU5ErkJggg==';
 
 export class AmbientMenuTray {
   private tray: Tray | null = null;

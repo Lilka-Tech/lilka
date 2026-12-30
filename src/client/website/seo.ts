@@ -1,5 +1,6 @@
 export const SITE_ORIGIN = 'https://lilka.tech';
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/images/lilka-lines-current.png`;
+export const ORGANIZATION_LOGO = `${SITE_ORIGIN}/images/lilka-icon.png`;
 const STRUCTURED_DATA_ID = 'lilka-structured-data';
 
 export type PageSeo = {
@@ -27,7 +28,7 @@ const COMPANY_STRUCTURED_DATA: Record<string, unknown>[] = [
     '@type': 'Organization',
     name: 'Lilka Tech',
     url: SITE_ORIGIN,
-    logo: DEFAULT_OG_IMAGE,
+    logo: ORGANIZATION_LOGO,
     sameAs: [GITHUB_ORG],
   },
   {
@@ -54,7 +55,7 @@ const LILKA_STRUCTURED_DATA: Record<string, unknown>[] = [
     '@type': 'Organization',
     name: 'Lilka Tech',
     url: SITE_ORIGIN,
-    logo: DEFAULT_OG_IMAGE,
+    logo: ORGANIZATION_LOGO,
     sameAs: [GITHUB_ORG],
   },
   {

@@ -123,7 +123,7 @@ export function DownloadDialog({
         <header className="lk-modal-head">
           <div className="lk-modal-title-group">
             <div className="lk-modal-eyebrow">
-              <LilkaMark size="sm" tone="light" />
+              <LilkaMark size="sm" tone="chartreuse" />
               <span>{modal.tag}</span>
             </div>
             <h3 id="lk-download-modal-title">{modal.title}</h3>

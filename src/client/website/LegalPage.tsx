@@ -1,4 +1,4 @@
-import officialWordmark from '@brand/logo.png';
+import officialWordmark from '@brand/logo.svg';
 import { ArrowRight } from 'lucide-react';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { type LegalKind, legalDocuments, legalRelatedLinks, legalVersion } from './legal-content';

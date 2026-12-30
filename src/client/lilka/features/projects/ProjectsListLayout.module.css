@@ -26,18 +26,17 @@
 }
 
 .sidebarLogo {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 
 .sidebarWordmark {
-  font-family: var(--lk-ff-display);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  display: block;
+  height: 17px;
+  width: auto;
   color: var(--lk-fg);
+  flex-shrink: 0;
 }
 
 .sidebarNav {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Wordmark } from '@/client/lilka/components/atoms/Icon/customIcons/Wordmark';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { useAppToast } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
@@ -261,7 +262,7 @@ function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectV
     <aside className={`lk-projects-sidebar ${styles.sidebar}`} aria-label={uiText('components.projects.2ae76d')}>
       <div className={styles.sidebarBrand}>
         <Icon name="Logo" size="lg" className={styles.sidebarLogo} />
-        <span className={styles.sidebarWordmark}>lilka</span>
+        <Wordmark className={styles.sidebarWordmark} />
       </div>
       <nav className={styles.sidebarNav} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="Chat" label={uiText('home.title')} onClick={() => onSelectView('home')} active={view === 'home'} />

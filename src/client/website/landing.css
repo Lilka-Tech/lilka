@@ -93,15 +93,15 @@ html:has(.landing) {
   display: inline-flex;
   line-height: 0;
 }
-/* The wordmark PNG has transparent background; used as an alpha mask it renders cleanly in
+/* The wordmark SVG has transparent background; used as an alpha mask it renders cleanly in
    the active ink token on any surface with no second asset. */
 .landing-wordmark {
   display: block;
-  width: 60px;
+  width: 57px;
   height: 26px;
   background: var(--ink);
-  -webkit-mask-image: url("@brand/logo.png");
-  mask-image: url("@brand/logo.png");
+  -webkit-mask-image: url("@brand/logo.svg");
+  mask-image: url("@brand/logo.svg");
   -webkit-mask-mode: alpha;
   mask-mode: alpha;
   -webkit-mask-size: contain;
