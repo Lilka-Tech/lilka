@@ -8,14 +8,7 @@ mock.module('@/client/lilka/service', () => ({
   trpc: { lineRouter: { queryLineById: { useQuery: () => ({ data: agency, isLoading: false, isError: false }) } } },
 }));
 mock.module('@/client/lilka/features/chat/components/AgencyConfigDrawer', () => ({ AgencyConfigPanel: () => null }));
-for (const name of [
-  'AgencyExecutionsSection',
-  'AgencyFlowSection',
-  'AgencyOverviewSection',
-  'AgencyParticipantsSection',
-  'AgencyRulesSection',
-  'AgencyVariablesSection',
-]) {
+for (const name of ['AgencyFlowSection', 'AgencyOverviewSection', 'AgencyParticipantsSection', 'AgencyRulesSection', 'AgencyVariablesSection']) {
   mock.module(`@/client/lilka/features/workshop/editors/agencies/${name}`, () => ({ [name]: () => <span>Private editor content</span> }));
 }
 
@@ -55,6 +48,10 @@ it('does not mount foreign or global agency editors under a project URL', async 
     await render('project-a');
     expect(container.textContent).toContain('Private editor content');
     expect(container.textContent).toContain('Open execution');
+    const tabLabels = [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+    expect(tabLabels).toEqual(['Overview', 'Details', 'Workflow', 'Participants']);
+    expect(tabLabels).not.toContain('Runs');
+    expect(tabLabels).not.toContain('Versions');
     agency = { ...agency, projectId: null };
     await render('project-a');
     expect(container.textContent).toContain('Line not found');

@@ -205,8 +205,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       setSelectedId(initialTriggerId);
       return;
     }
-    if (!selected && triggers[0]) setSelectedId(triggers[0].id);
-  }, [initialTriggerId, isCreating, selected, triggers]);
+    if (!embedded && !selected && triggers[0]) setSelectedId(triggers[0].id);
+  }, [embedded, initialTriggerId, isCreating, selected, triggers]);
 
   useEffect(() => {
     if (isCreating) return;

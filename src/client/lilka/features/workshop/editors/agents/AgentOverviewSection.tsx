@@ -107,7 +107,13 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
           <span style={cardTitleStyle}>{uiText('components.identity.75d067')}</span>
-          <Button variant="ghost" size="sm" onClick={() => onNavigate('identity')} style={{ height: 24, fontSize: 11 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${uiText('chat.edit.2b5f23')} ${uiText('components.identity.75d067')}`}
+            onClick={() => onNavigate('identity')}
+            style={{ height: 24, fontSize: 11 }}
+          >
             {uiText('chat.edit.2b5f23')}
           </Button>
         </div>
@@ -140,7 +146,13 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
           <span style={cardTitleStyle}>{uiText('components.capabilities.a4a9d4')}</span>
-          <Button variant="ghost" size="sm" onClick={() => onNavigate('capabilities')} style={{ height: 24, fontSize: 11 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${uiText('components.manage.e6c8ac')} ${uiText('components.capabilities.a4a9d4')}`}
+            onClick={() => onNavigate('capabilities')}
+            style={{ height: 24, fontSize: 11 }}
+          >
             {uiText('components.manage.e6c8ac')}
           </Button>
         </div>
@@ -163,7 +175,13 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
           <span style={cardTitleStyle}>Prompt</span>
-          <Button variant="ghost" size="sm" onClick={() => onNavigate('prompt')} style={{ height: 24, fontSize: 11 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${uiText('chat.edit.2b5f23')} Prompt`}
+            onClick={() => onNavigate('prompt')}
+            style={{ height: 24, fontSize: 11 }}
+          >
             {uiText('chat.edit.2b5f23')}
           </Button>
         </div>
@@ -189,8 +207,8 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('capabilities')}>
               <Icon name="Tool" size="sm" /> {uiText('components.manage.capabilities.900372')}
             </button>
-            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('executions')}>
-              <Icon name="Play" size="sm" /> {uiText('workshop.view.executions.22e7b8')}
+            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('hooks')}>
+              <Icon name="Bolt" size="sm" /> Hooks
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('identity')}>
               <Icon name="Settings" size="sm" /> {uiText('components.configure.identity.dc2623')}

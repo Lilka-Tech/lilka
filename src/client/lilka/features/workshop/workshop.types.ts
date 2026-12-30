@@ -39,7 +39,6 @@ export const AGENT_SECTIONS: ResourceSectionDef[] = [
   { id: 'identity', label: uiText('components.identity.75d067'), icon: 'User', group: uiText('components.behavior.9d6e76') },
   { id: 'hooks', label: 'Hooks', icon: 'Bolt', group: uiText('components.behavior.9d6e76') },
   { id: 'capabilities', label: uiText('components.capabilities.a4a9d4'), icon: 'Tool', group: uiText('components.resources.fb7f24') },
-  { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
 ];
 
 export const AGENCY_SECTIONS: ResourceSectionDef[] = [
@@ -52,8 +51,6 @@ export const AGENCY_SECTIONS: ResourceSectionDef[] = [
     icon: 'Agents',
     group: 'Design',
   },
-  { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
-  { id: 'versions', label: uiText('chat.versions.0529ad'), icon: 'Clock', group: 'Runtime' },
 ];
 
 export const COMMAND_SECTIONS: ResourceSectionDef[] = [

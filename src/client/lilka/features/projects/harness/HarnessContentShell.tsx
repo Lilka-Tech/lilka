@@ -1,7 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { PageBreadcrumbs, PageHeader } from '@/client/lilka/components/shells/pageHeader';
 import { t as uiText } from '@/client/lilka/i18n';
 import { useOptionalActiveProject } from '../contexts/ActiveProjectContext';
+import { HarnessEditorChromeContext } from './HarnessEditorChromeContext';
 import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
@@ -62,22 +63,15 @@ export interface HarnessContentShellProps {
   onBreadcrumbSectionClick?: () => void;
 }
 
-export function HarnessContentShell({
+function HarnessBreadcrumbRow({
   section,
-  category,
-  description,
-  headerActions,
-  flush,
-  children,
-  sectionOptions = [],
-  onSectionSelect,
-  showSectionPicker = false,
-  compactBreadcrumbOnly = false,
+  scopeLabel,
   onBreadcrumbSectionClick,
-}: HarnessContentShellProps) {
-  const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
-  const activeProject = useOptionalActiveProject();
-  const scopeLabel = activeProject?.project?.name?.trim() || uiText('harness.scope.project');
+}: {
+  section: HarnessSectionDef;
+  scopeLabel: string;
+  onBreadcrumbSectionClick?: () => void;
+}) {
   const sectionCrumb = onBreadcrumbSectionClick ? (
     <button
       type="button"
@@ -97,7 +91,7 @@ export function HarnessContentShell({
     section.label
   );
 
-  const breadcrumbRow = (
+  return (
     <div className={styles.headerContext}>
       <PageBreadcrumbs segments={['Harness', sectionCrumb]} style={{ padding: 0, border: 0, background: 'transparent' }} />
       <span className={styles.scopePill} data-harness-scope-pill="true">
@@ -113,19 +107,106 @@ export function HarnessContentShell({
       </span>
     </div>
   );
+}
+
+function HarnessSectionSelect({
+  sectionId,
+  categoryLabel,
+  sectionOptions,
+  onSectionSelect,
+  showSectionPicker,
+}: {
+  sectionId: string;
+  categoryLabel: string;
+  sectionOptions: HarnessSectionDef[];
+  onSectionSelect: (section: HarnessSectionDef) => void;
+  showSectionPicker: boolean;
+}) {
+  return (
+    <select
+      className={`${styles.mobileSectionSelect} ${showSectionPicker ? styles.sectionPickerVisible : ''} lk-select lk-control-compact`}
+      value={sectionId}
+      onChange={(event) => {
+        const target = sectionOptions.find((option) => option.id === event.target.value);
+        if (target) onSectionSelect(target);
+      }}
+      aria-label={uiText('projects.select.section.of.eae7b8', { value0: categoryLabel })}
+    >
+      {sectionOptions.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function HarnessShellBody({ sectionLabel, isFlushMode, children }: { sectionLabel: string; isFlushMode: boolean; children: ReactNode }) {
+  const ariaLabel = uiText('projects.content.8d8208', { value0: sectionLabel });
+  if (isFlushMode) {
+    return (
+      <section style={contentFlushStyle} aria-label={ariaLabel}>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <section style={{ ...contentStyle, padding: undefined }} className={styles.content} aria-label={ariaLabel}>
+      <div style={{ ...contentInnerStyle, maxWidth: undefined }} className={styles.contentInner}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function HarnessContentShell({
+  section,
+  category,
+  description,
+  headerActions,
+  flush,
+  children,
+  sectionOptions = [],
+  onSectionSelect,
+  showSectionPicker = false,
+  compactBreadcrumbOnly = false,
+  onBreadcrumbSectionClick,
+}: HarnessContentShellProps) {
+  const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
+  const activeProject = useOptionalActiveProject();
+  const scopeLabel = activeProject?.project?.name?.trim() || uiText('harness.scope.project');
+  const [focusedEditorCount, setFocusedEditorCount] = useState(0);
+  const [compactBarSlot, setCompactBarSlot] = useState<HTMLDivElement | null>(null);
+
+  const enterFocusedEditor = useCallback(() => {
+    setFocusedEditorCount((count) => count + 1);
+  }, []);
+
+  const leaveFocusedEditor = useCallback(() => {
+    setFocusedEditorCount((count) => Math.max(0, count - 1));
+  }, []);
+
+  const chromeContextValue = useMemo(
+    () => ({
+      enterFocusedEditor,
+      leaveFocusedEditor,
+      compactBarSlot,
+      scopeLabel,
+      sourcePath: section.sourcePath,
+    }),
+    [enterFocusedEditor, leaveFocusedEditor, compactBarSlot, scopeLabel, section.sourcePath],
+  );
+
+  const isCompactMode = compactBreadcrumbOnly || focusedEditorCount > 0;
+  const isFlushMode = Boolean(flush || isCompactMode);
+  const breadcrumbRow = <HarnessBreadcrumbRow section={section} scopeLabel={scopeLabel} onBreadcrumbSectionClick={onBreadcrumbSectionClick} />;
 
   return (
     <div style={shellStyle} className={styles.shell} data-harness-content-shell>
-      {compactBreadcrumbOnly ? (
-        <div
-          style={{
-            padding: '8px 18px',
-            borderBottom: '1px solid var(--lk-border)',
-            background: 'var(--lk-bg)',
-            flexShrink: 0,
-          }}
-        >
-          {breadcrumbRow}
+      {isCompactMode ? (
+        <div className={styles.compactTopBar} data-harness-compact-bar="true">
+          {focusedEditorCount === 0 ? breadcrumbRow : null}
+          <div ref={setCompactBarSlot} className={styles.compactBarSlot} />
         </div>
       ) : (
         <PageHeader
@@ -137,41 +218,22 @@ export function HarnessContentShell({
           className={styles.header}
         >
           {sectionOptions.length > 1 && onSectionSelect ? (
-            <select
-              className={`${styles.mobileSectionSelect} ${showSectionPicker ? styles.sectionPickerVisible : ''} lk-select lk-control-compact`}
-              value={section.id}
-              onChange={(event) => {
-                const target = sectionOptions.find((option) => option.id === event.target.value);
-                if (target) onSectionSelect(target);
-              }}
-              aria-label={uiText('projects.select.section.of.eae7b8', { value0: categoryConfig?.label ?? category })}
-            >
-              {sectionOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <HarnessSectionSelect
+              sectionId={section.id}
+              categoryLabel={categoryConfig?.label ?? category}
+              sectionOptions={sectionOptions}
+              onSectionSelect={onSectionSelect}
+              showSectionPicker={showSectionPicker}
+            />
           ) : null}
         </PageHeader>
       )}
 
-      {/* Content */}
-      {flush ? (
-        <section style={contentFlushStyle} aria-label={uiText('projects.content.8d8208', { value0: section.label })}>
+      <HarnessEditorChromeContext.Provider value={chromeContextValue}>
+        <HarnessShellBody sectionLabel={section.label} isFlushMode={isFlushMode}>
           {children}
-        </section>
-      ) : (
-        <section
-          style={{ ...contentStyle, padding: undefined }}
-          className={styles.content}
-          aria-label={uiText('projects.content.8d8208', { value0: section.label })}
-        >
-          <div style={{ ...contentInnerStyle, maxWidth: undefined }} className={styles.contentInner}>
-            {children}
-          </div>
-        </section>
-      )}
+        </HarnessShellBody>
+      </HarnessEditorChromeContext.Provider>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSec
 import { HarnessContentShell } from './HarnessContentShell';
 import { HarnessRedirect } from './HarnessRedirect';
 import { HarnessSectionExplorer } from './HarnessSectionExplorer';
-import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
+import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef, isEditableMasterDetailSection } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
 import { HarnessBrowserContent } from './sections/HarnessBrowserContent';
@@ -288,18 +288,18 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
     );
   }
 
-  const isFocusedLineEditor = section.id === 'lines' && Boolean(resourceRoute.resourceId);
+  const isFocusedRouteEditor = isEditableMasterDetailSection(section.id) && Boolean(resourceRoute.resourceId);
   const isToolsWorkspace = section.id === 'tools';
-  const hideSectionSelect = section.id === 'lines' || isToolsWorkspace;
+  const hideSectionSelect = isFocusedRouteEditor || isToolsWorkspace;
 
   return (
     <HarnessContentShell
       section={section}
       category={category}
       description={description}
-      flush={isFocusedLineEditor || isToolsWorkspace}
-      compactBreadcrumbOnly={isFocusedLineEditor}
-      onBreadcrumbSectionClick={isFocusedLineEditor ? () => resourceRoute.onSelectResource(null) : undefined}
+      flush={isFocusedRouteEditor || isToolsWorkspace}
+      compactBreadcrumbOnly={isFocusedRouteEditor}
+      onBreadcrumbSectionClick={isFocusedRouteEditor ? () => resourceRoute.onSelectResource(null) : undefined}
       sectionOptions={hideSectionSelect ? [] : sections}
       onSectionSelect={hideSectionSelect ? undefined : onSectionSelect}
       showSectionPicker={hideSectionSelect ? false : showSectionPicker}

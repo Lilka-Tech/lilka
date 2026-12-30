@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { projectWorkspaceHeading, projectWorkspaceTabLabel } from '@/client/lilka/features/projects/projectWorkspacePresentation';
-import { AGENCY_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
+import { AGENCY_SECTIONS, AGENT_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
 import {
   projectLinesPath,
   projectLineTaskPath,
@@ -50,5 +50,7 @@ describe('project agencies workspace', () => {
 
   it('exposes agency details in Workshop so its name can be edited', () => {
     expect(AGENCY_SECTIONS.find((section) => section.id === 'details')?.label).toBe('Details');
+    expect(AGENCY_SECTIONS.map((section) => section.id)).toEqual(['overview', 'details', 'flow', 'participants']);
+    expect(AGENT_SECTIONS.map((section) => section.id)).toEqual(['overview', 'prompt', 'identity', 'hooks', 'capabilities']);
   });
 });

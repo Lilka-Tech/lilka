@@ -12,7 +12,6 @@ import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identi
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { AGENT_SECTIONS } from '../../workshop.types';
 import { AgentCapabilitiesSection } from './AgentCapabilitiesSection';
-import { AgentExecutionsSection } from './AgentExecutionsSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentOverviewSection } from './AgentOverviewSection';
 import { AgentPromptSection } from './AgentPromptSection';
@@ -99,6 +98,7 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
       resourceType="agents"
       resourceName={agent.name}
       resourceDescription={agent.description}
+      headerMeta={<AgentHeaderMeta agent={agent} />}
       sections={AGENT_SECTIONS}
       activeSection={validSection}
       onSectionChange={onSectionChange}
@@ -110,6 +110,46 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
     >
       <AgentEditorSection agent={agent} section={validSection} onSectionChange={onSectionChange} projectId={projectId} />
     </ResourceEditorShell>
+  );
+}
+
+function AgentHeaderMeta({ agent }: { agent: AgentResponse }) {
+  const permissions = agent.toolCallPermissions ?? [];
+  const skillsCount = new Set(permissions.filter((item) => item.kind === 'skill' && item.skillId).map((item) => item.skillId)).size;
+  const toolsCount = new Set(permissions.filter((item) => item.kind === 'tool' && item.toolId).map((item) => item.toolId)).size;
+  const mcpsCount = new Set(permissions.filter((item) => item.kind === 'mcp' && item.mcpId).map((item) => item.mcpId)).size;
+  const kindLabel =
+    agent.type === 'system' ? uiText('components.system.c00416') : agent.acpProvider || agent.type === 'acp_direct' ? 'ACP' : uiText('chat.user.f32c13');
+  const modelName = agent.type !== 'acp' && agent.model && typeof agent.model.name === 'string' ? agent.model.name : null;
+
+  const segments = [kindLabel, modelName, `${skillsCount} skills`, `${toolsCount} tools`, `${mcpsCount} MCPs`].filter((segment): segment is string =>
+    Boolean(segment),
+  );
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 6,
+        fontSize: 11,
+        color: 'var(--lk-fg-3)',
+        fontFamily: 'var(--lk-ff-mono)',
+        flexWrap: 'wrap',
+      }}
+    >
+      {segments.map((segment, index) => (
+        <span key={segment} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {index > 0 ? (
+            <span aria-hidden="true" style={{ opacity: 0.45 }}>
+              ·
+            </span>
+          ) : null}
+          <span>{segment}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -144,8 +184,6 @@ function AgentSectionContent({
       return <AgentIdentitySection agent={agent} projectId={projectId} />;
     case 'capabilities':
       return <AgentCapabilitiesSection agent={agent} />;
-    case 'executions':
-      return <AgentExecutionsSection agent={agent} projectId={projectId} />;
     default:
       return <AgentOverviewSection agent={agent} onNavigate={onSectionChange} />;
   }

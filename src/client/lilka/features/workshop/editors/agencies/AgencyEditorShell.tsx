@@ -13,13 +13,11 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { AGENCY_SECTIONS } from '../../workshop.types';
-import { AgencyExecutionsSection } from './AgencyExecutionsSection';
 import { AgencyFlowSection } from './AgencyFlowSection';
 import { AgencyOverviewSection } from './AgencyOverviewSection';
 import { AgencyParticipantsSection } from './AgencyParticipantsSection';
 import { AgencyRulesSection } from './AgencyRulesSection';
 import { AgencyVariablesSection } from './AgencyVariablesSection';
-import { AgencyVersionsSection } from './AgencyVersionsSection';
 
 interface AgencyEditorShellProps {
   agencyId: string;
@@ -234,10 +232,6 @@ function AgencySectionContent({
       return <AgencyVariablesSection agency={agency} onNavigate={onSectionChange} />;
     case 'rules':
       return <AgencyRulesSection agency={agency} onNavigate={onSectionChange} />;
-    case 'executions':
-      return <AgencyExecutionsSection agency={agency} />;
-    case 'versions':
-      return <AgencyVersionsSection agencyId={agencyId} />;
     default:
       return <AgencyOverviewSection agency={agency} onNavigate={onSectionChange} />;
   }

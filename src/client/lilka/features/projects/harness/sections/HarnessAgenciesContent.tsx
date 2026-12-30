@@ -164,24 +164,6 @@ export function HarnessAgenciesContent({
     />
   );
 
-  if (activeId) {
-    return (
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}
-        data-harness-line-editor
-      >
-        <AgencyEditorShell agencyId={activeId} section={activeSection} onSectionChange={changeSection} projectId={projectId} toast={toast} />
-      </div>
-    );
-  }
-
   return (
     <>
       <HarnessMasterDetail
@@ -211,7 +193,11 @@ export function HarnessAgenciesContent({
         listAriaLabel={uiText('workshop.agency.list.6321aa')}
         listContent={listContent}
         detailContent={detailContent}
-        hasSelection={false}
+        hasSelection={Boolean(activeId)}
+        selectedId={activeId}
+        onClearSelection={() => selectAgency(null)}
+        switcherOptions={agencies.map((agency) => ({ id: agency.id, label: agency.name }))}
+        onSwitchSelection={(id) => selectAgency(id)}
       />
 
       {showImportDialog ? (

@@ -474,7 +474,7 @@ export function HarnessToolsContent({
   );
 
   return (
-    <div className={styles.workspace} data-harness-tools-workspace>
+    <div className={selectedId ? styles.workspaceEditor : styles.workspace} data-harness-tools-workspace>
       <HarnessMasterDetail
         listTitle={uiText('console.tools.1edaef')}
         count={visibleToolCount}
