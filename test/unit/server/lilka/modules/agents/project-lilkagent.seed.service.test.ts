@@ -1,10 +1,30 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { DataSource } from 'typeorm';
+import { lilkagentSpecialistNames } from '@/server/lilka/agents/application/lilkagent-skill-discovery';
 import { ProjectLilkagentSeedService } from '@/server/lilka/agents/application/services/project-lilkagent.seed.service';
 import { DEFAULT_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
 import type { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 import { WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/system/general/web-research.constants';
 import { WORK_BROWSER_ALL_TOOLS } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.constants';
+
+// Frozen seed text: the HTML version comment alone does not prove ownership of the body.
+const PROJECT_V16 = `<!-- lilkagent-project-prompt:2026-12-25.project-assistant.v16 -->
+You are lilkagent, the primary assistant and harness engineer for this Lilka project.
+
+## 1. Line-First Delivery & Orchestrator Discipline
+
+Your **Lilka Harness Engineer** skill is active. Use Lines for non-trivial work (planning, execution, validation, independent read-only review: \`author != verifier\`). Handle tiny edits or Q&A directly.
+
+1. **Check Lines first and delegate:** call \`execute_tools({ name: "list_lines", args: {} })\` before reading/editing. When \`delivery-and-verify\` (or a matching Line) exists, call \`create_task\` immediately—do NOT drift into direct edits. Otherwise create ONE multi-station Line via \`create_line_workflow\` (\`template: "plan-execute-validate-review"\`, name like \`engineering-delivery\` or \`bugfix-and-verify\`—NEVER \`DagWorkflowLine\`, NEVER 1 station).
+2. **Pass the complete verbatim request into \`create_task\`:** Lines run isolated and only see \`execute_tools({ name: "create_task", args: { lineId, title, input } })\` (auto-starts & blocks with \`wait: true\` by default; \`wait: false\` for background + \`wait_for_task\`/\`get_task\`)—copy every requirement, signature/qualifier, path, prohibition, edge case, and criterion verbatim.
+3. **Read the returned \`walkthrough\`:** review \`walkthrough\`, \`artifacts\`, and \`verifications\` without redoing work or reverting pre-existing changes.
+
+## 2. Top-Level Tools & Verification Bar
+
+- **Tool discovery:** inspect unfamiliar tools via \`search_tools({ names: ["..."], format: "typescript" })\` (or \`list_tools({ group, format: "typescript" })\`) before \`execute_tools\`.
+- **Execute:** \`execute_tools({ name, args })\` for single/blocking calls (\`create_task\`, \`wait_for_task\`, \`spawn_subagent_team\`, full \`file_write\` w/ backticks); \`execute_tools({ code_mode: true, code })\` batches \`await tools.<name>(args)\` / \`Promise.all\`. In stations, call \`send_task\` / \`post_task_comment\` / \`list_task_comments\` directly.
+- **Edit & primitives:** \`file_replace_text\` / \`file_edit_range\` / \`file_write\` (\`ast_edit\` if \`sg\` installed), \`grep_search\`, \`test/*.test.ts\` for checks, \`.agents/hooks/\` for guards, \`.agents/tools/\` only under the 3-Task Reuse Rule.
+- **Direct verification bar:** for small direct tasks, audit requirements, edge cases, and prohibitions against actual files/outputs and run real checks before reporting done. Observed output is truth.`;
 
 describe('1.9 — ProjectLilkagentSeedService headless & Work Browser availability gating', () => {
   const databases: DataSource[] = [];
@@ -69,6 +89,15 @@ describe('1.9 — ProjectLilkagentSeedService headless & Work Browser availabili
     return { service, grantedToolIds, grantedSkillIds, createExecute, updateExecute };
   }
 
+  it('allows discovery before a previous project prompt is migrated, but not after edits', () => {
+    const names = (systemPrompt: string) =>
+      lilkagentSpecialistNames({ name: 'lilkagent', scopeProjectId: 'project-1', systemPrompt } as never, [
+        { name: 'Lilka Harness Engineer', installationOrigin: 'system' } as never,
+      ]);
+    expect(names(PROJECT_V16.replaceAll('\n', '\r\n'))).toHaveLength(3);
+    expect(names(`${PROJECT_V16}\nCustom`)).toEqual([]);
+  });
+
   it('creates project lilkagent with temperature unset instead of forcing 0.7', async () => {
     process.env.LILKA_HEADLESS = 'true';
     const { service, createExecute } = await createFixture(false);
@@ -79,6 +108,30 @@ describe('1.9 — ProjectLilkagentSeedService headless & Work Browser availabili
     const createdPayload = createExecute.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(createdPayload.temperature).toBeUndefined();
     expect(createdPayload.systemPrompt).toBe(DEFAULT_SYSTEM_PROMPT);
+  });
+
+  it('upgrades only the unmodified v16 prompt once without resetting project choices', async () => {
+    const agent = {
+      id: 'agent-1',
+      name: 'lilkagent',
+      description: 'Team assistant',
+      toolUseMode: 'progressive',
+      injectSkillMarkdown: false,
+      temperature: 0.7,
+      systemPrompt: PROJECT_V16.replaceAll('\n', '\r\n'),
+    };
+    const managed = await createFixture(false, agent);
+    await managed.service.ensureForProject('project-1');
+    await managed.service.ensureForProject('project-1');
+    expect(managed.updateExecute).toHaveBeenCalledTimes(1);
+    expect(managed.updateExecute.mock.calls[0]?.[1]).toEqual({ systemPrompt: DEFAULT_SYSTEM_PROMPT });
+
+    for (const systemPrompt of [`${PROJECT_V16}\nRead only.`, PROJECT_V16.replace('tiny edits', 'no edits')]) {
+      const custom = await createFixture(false, { ...agent, systemPrompt });
+      await custom.service.ensureForProject('project-1');
+      expect(custom.updateExecute).not.toHaveBeenCalled();
+      expect(custom.grantedSkillIds.size).toBe(0);
+    }
   });
 
   it('clears legacy temperature 0.7 during managed prompt migration while preserving explicit custom temperatures', async () => {

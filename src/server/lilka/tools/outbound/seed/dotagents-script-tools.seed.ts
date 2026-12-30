@@ -612,7 +612,13 @@ const stepToolSeed = (spec: StepToolSpec): ScriptToolSeed => ({
     pack: 'harness-control',
     description: spec.description,
     tags: ['harness-control', 'lines', 'stations'],
-    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['steps'], seed_version: 1 },
+    executor: {
+      type: 'bridge',
+      runtime: 'typescript',
+      entrypoint: `${spec.slug}.ts`,
+      capabilities: ['steps'],
+      seed_version: ['create_station', 'create_parallel_station', 'add_parallel_station', 'update_station'].includes(spec.slug) ? 4 : 3,
+    },
     parameters: spec.parameters,
   },
   source: `type Context = {
@@ -642,7 +648,7 @@ const agencyToolSeed = (spec: AgencyToolSpec): ScriptToolSeed => ({
       runtime: 'typescript',
       entrypoint: `${spec.slug}.ts`,
       capabilities: ['agencies'],
-      seed_version: spec.slug === 'create_line_workflow' ? 6 : 5,
+      seed_version: spec.slug === 'create_line_workflow' ? 7 : 5,
     },
     parameters: spec.parameters,
   },

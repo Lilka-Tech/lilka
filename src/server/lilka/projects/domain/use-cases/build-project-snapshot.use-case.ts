@@ -394,6 +394,7 @@ export class BuildProjectSnapshotUseCase {
             subAgencyRef: s.subAgencyId ? (agencyRefs.get(s.subAgencyId) ?? null) : null,
             allowedNextStepRefs: (s.allowedNextStepIds ?? []).map((id) => stepRefs.get(id as UUID)).filter((x): x is string => Boolean(x)),
             maxRetries: s.maxRetries,
+            stationConfig: s.stationConfig ?? undefined,
             parentRef: s.parentId ? (stepRefs.get(s.parentId) ?? null) : null,
           })),
         };

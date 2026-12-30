@@ -458,6 +458,7 @@ export class PortableConfigurationImportService {
           subAgencyRef: step.subAgencyRef,
           allowedNextStepRefs: step.allowedNextStepIds,
           maxRetries: step.maxRetries,
+          stationConfig: step.stationConfig,
           curationStage: step.curationStage,
           parentRef: step.parentId,
         })),

@@ -1,5 +1,8 @@
+import type { StationHarness } from '@/server/shared/types/agency.type';
+
 export interface DotAgentsMemoryRuntimeInput {
   eventName: string;
+  stationHarness?: Pick<StationHarness, 'userMemory' | 'projectMemory'>;
   projectId?: string | null;
   conversationId?: string | null;
   runId?: string | null;

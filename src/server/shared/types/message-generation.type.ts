@@ -76,6 +76,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  stationHarness?: import('./agency.type').StationHarness;
   /** Server-captured account assertion for this run; never supplied by the model. */
   memoryPrincipal?: string | null;
   activeModel?: import('./ai-provider.type').AiModelConfig | null;

@@ -137,6 +137,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       const memoryStartedAt = Date.now();
       const memory = await this.memoryRuntime.run({
         eventName,
+        ...(event.stationHarness ? { stationHarness: event.stationHarness } : {}),
         projectId: event.projectId,
         conversationId: event.conversationId,
         runId,

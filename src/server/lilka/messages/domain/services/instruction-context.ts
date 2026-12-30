@@ -69,22 +69,13 @@ function partitionOutsideCodeModeTools(directTools: ReadonlySet<string>, permitt
 function formatOutsideCodeModeHint(directTools: ReadonlySet<string>, permittedTools: ReadonlySet<string>, isLineWorkStation: boolean): string {
   const { directOnly, viaSingleCall } = partitionOutsideCodeModeTools(directTools, permittedTools, isLineWorkStation);
   const clauses = [
-    ...(directOnly.length > 0 ? [`call ${directOnly.join('/')} directly (never via execute_tools)`] : []),
-    ...(viaSingleCall.length > 0 ? [`call ${viaSingleCall.join('/')} via single-call execute_tools({ name, args }) outside code_mode`] : []),
+    ...(directOnly.length > 0 ? [`direct only (never via execute_tools): ${directOnly.join('/')}`] : []),
+    ...(viaSingleCall.length > 0 ? [`single-call execute_tools({ name, args }) outside code_mode only: ${viaSingleCall.join('/')}`] : []),
   ];
   return clauses.length > 0 ? ` (${clauses.join('; ')})` : '';
 }
 
-function shouldAddLineWorkflowAnchor(isLineWorkStation: boolean, permittedTools: ReadonlySet<string>): boolean {
-  return !isLineWorkStation && permittedTools.has('list_lines') && permittedTools.has('create_task');
-}
-
-function formatToolNamesDiscoveryLines(
-  discoverablePermitted: readonly string[],
-  outsideHint: string,
-  isLineWorkStation: boolean,
-  permittedTools: ReadonlySet<string>,
-): string[] {
+function formatToolNamesDiscoveryLines(discoverablePermitted: readonly string[], outsideHint: string): string[] {
   const lines: string[] = [];
   if (discoverablePermitted.length > 0) {
     lines.push(
@@ -95,11 +86,6 @@ function formatToolNamesDiscoveryLines(
     'Tool-names discovery is active: before calling any tool whose parameters you have not inspected yet, call search_tools({ names: ["tool_a", "tool_b"], format: "typescript" }) (or list_tools({ group, format: "typescript" })) to read its description and parameters.',
     `Then run a single tool with execute_tools({ name, args }), or chain multiple await tools.<name>(args) calls in sequence/parallel with execute_tools({ code_mode: true, code })${outsideHint}.`,
   ];
-  if (shouldAddLineWorkflowAnchor(isLineWorkStation, permittedTools)) {
-    guidanceParts.push(
-      'For any non-trivial or multi-requirement task, call list_lines first and delegate immediately via create_task (e.g. delivery-and-verify) with the complete verbatim requirements instead of editing files directly.',
-    );
-  }
   lines.push(guidanceParts.join(' '));
   return lines;
 }
@@ -121,7 +107,7 @@ function formatProgressiveDiscoveryLines(input: LilkaExecutionContextInput, dire
   }
 
   if (input.toolMode === 'tool_names') {
-    lines.push(...formatToolNamesDiscoveryLines(discoverablePermitted, outsideHint, isLineWorkStation, permittedTools));
+    lines.push(...formatToolNamesDiscoveryLines(discoverablePermitted, outsideHint));
     return lines;
   }
 

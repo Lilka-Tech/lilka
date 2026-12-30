@@ -1,5 +1,8 @@
+import type { StationHarness } from '@/server/shared/types/agency.type';
+
 export type TaskStepMessageContext = {
   id: string;
+  stationHarness?: StationHarness;
   name: string;
   description?: string | null;
   agentId: string;

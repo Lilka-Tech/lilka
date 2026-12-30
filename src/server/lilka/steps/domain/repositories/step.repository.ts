@@ -19,6 +19,15 @@ export type StepCreateData = {
   stationConfig?: StepStationConfig | null;
 };
 
+export type ParallelTaskDefinition = {
+  id?: string;
+  name: string;
+  description: string;
+  agentId: string;
+  maxRetries?: number;
+  stationConfig?: StepStationConfig | null;
+};
+
 export type StepUpdateData = {
   curationStage?: CurationStage | null;
   id: string;
@@ -37,7 +46,7 @@ export type StepUpdateData = {
   /** Transient editor input. Persisted as child steps, not as an entity column. */
   parallelAgentIds?: string[];
   /** Structured work items executed concurrently inside one flow step. */
-  parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>;
+  parallelTasks?: ParallelTaskDefinition[];
 };
 
 export abstract class StepRepository {

@@ -65,6 +65,7 @@ import {
   type SendTaskRouteCatalogEntry,
   validateSendTaskRoute,
 } from '../services/send-task-route-validation';
+import { resolveStationHarness, stationCapabilities, stationPermissions } from '../services/station-harness';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { isLocalOrLoopbackProvider, resolveFirstChunkTimeoutMs, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts } from '../services/stream-part-coalescence';
@@ -315,9 +316,20 @@ export class GenerateTaskStepMessageUseCase {
   private async executeForAgent(
     input: Parameters<GenerateTaskStepMessageUseCase['execute']>[0],
     step: Awaited<ReturnType<GenerateTaskStepMessageUseCase['resolveStepContext']>>,
-    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+    sourceAgent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
     observedStreamParts: StoredStreamPart[],
   ): ReturnType<GenerateTaskStepMessageUseCase['execute']> {
+    const stationHarness = step.agencyId || step.stationHarness ? resolveStationHarness(sourceAgent, step.stationHarness) : undefined;
+    const agent = stationHarness
+      ? {
+          ...sourceAgent,
+          injectUserMemory: stationHarness.userMemory,
+          injectProjectMemory: stationHarness.projectMemory,
+          injectKnowledgeContext: stationHarness.knowledge,
+          injectSkillMarkdown: stationHarness.skillMarkdown,
+          toolCallPermissions: stationPermissions(sourceAgent.toolCallPermissions ?? [], stationHarness),
+        }
+      : sourceAgent;
     const observedMetrics = new ObservedGenerationMetrics();
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
@@ -387,7 +399,7 @@ export class GenerateTaskStepMessageUseCase {
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
 
-    const parsedPrompt = [
+    const promptParts = [
       ...(input.content
         ? this.parseContentParts(input.content, taskPrompt)
         : input.inputSource === 'previous-step-output'
@@ -396,6 +408,11 @@ export class GenerateTaskStepMessageUseCase {
       ...resolvedPrompt.parts,
       ...attachmentParts,
     ];
+    const parsedPrompt = promptParts.filter((part) => {
+      if (!stationHarness || part.type !== 'file' || !part.url?.startsWith('skill://')) return true;
+      if (stationHarness.skillMarkdown === false) return false;
+      return !stationHarness.skillNames || agent.toolCallPermissions?.some(({ skill }) => skill && part.url === `skill://${skill.id}/SKILL.md`);
+    });
 
     const activeAccountId = userSettings.activeAccountId ?? null;
     const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(userSettings);
@@ -458,6 +475,7 @@ export class GenerateTaskStepMessageUseCase {
     const capturedContext = taskProjectId
       ? await this.contextHooks?.capture({
           projectId: taskProjectId,
+          stationHarness,
           agentId: step.agentId,
           taskId: input.taskId,
           generationRunId,
@@ -535,7 +553,7 @@ export class GenerateTaskStepMessageUseCase {
           abortSignal: input.abortSignal,
           traceId: taskTrace?.id,
         }),
-        capturedContext?.hasKnowledge
+        capturedContext?.hasKnowledge || stationHarness?.knowledge === false
           ? Promise.resolve({ context: '', citations: [] })
           : prepareKnowledgeContext(this.knowledgeContext, {
               agentId: step.agentId as UUID,
@@ -551,9 +569,10 @@ export class GenerateTaskStepMessageUseCase {
         throw new Error(`Agent ${agent.id} has no execution backend configured`);
       }
 
+      const { skills } = stationCapabilities(await this.capabilityResolver.resolve(step.agentId as UUID, taskProjectId ?? undefined), stationHarness);
+
       // Track the model entity that actually ran for cost calculation
       let usedModelEntity: ModelEntity | null | undefined;
-      const { skills } = await this.capabilityResolver.resolve(step.agentId as UUID);
       let lastError: unknown;
       continuationState = this.fallbackContinuation.createEmpty();
 
@@ -581,6 +600,7 @@ export class GenerateTaskStepMessageUseCase {
             usedModelEntity = null;
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
+              stationHarness,
               transcriptRetention: taskTrace ? transcriptRetention : undefined,
               resolveJournalTranscript,
               memoryPrincipal: privateMemoryPrincipal,
@@ -668,7 +688,7 @@ export class GenerateTaskStepMessageUseCase {
                 .filter(Boolean)
                 .join('\n')
                 .trim();
-              const resolvedCaps = await this.capabilityResolver.resolve(agent.id, input.projectId as UUID | undefined);
+              const resolvedCaps = stationCapabilities(await this.capabilityResolver.resolve(agent.id, input.projectId as UUID | undefined), stationHarness);
               const permittedMcpNames = resolvedCaps.toolPermissions.flatMap((p) =>
                 (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
               );
@@ -687,6 +707,7 @@ export class GenerateTaskStepMessageUseCase {
               const forceSendTaskOnly =
                 (input.forceSendTaskHandoff || input.forceCompletionMode) && completionMode !== 'quality_gate' && completionMode !== 'parallel_branch';
               resultStream = this.aiContract.generateStream({
+                stationHarness,
                 transcriptRetention: taskTrace ? transcriptRetention : undefined,
                 resolveJournalTranscript,
                 userProfileId: privateMemoryPrincipal ?? undefined,

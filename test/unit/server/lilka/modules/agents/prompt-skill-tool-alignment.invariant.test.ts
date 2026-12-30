@@ -1,24 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { DEFAULT_SYSTEM_PROMPT, DEFAULT_SYSTEM_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
+import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
 import {
   CORE_SKILL_DEFINITIONS,
   LILKA_HARNESS_ENGINEER_SKILL_NAME,
+  LILKA_SPECIALIST_SKILL_NAMES,
   LILKAGENT_CORE_SKILL_DEFINITIONS,
 } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 import { LILKA_HARNESS_ENGINEER_SKILL } from '@/server/lilka/skills/outbound/seed/harness-engineer.skill';
 import {
   LILKA_STATION_IMPLEMENTER_SKILL,
-  LILKA_STATION_IMPLEMENTER_SKILL_NAME,
   LILKA_STATION_PLANNER_SKILL,
-  LILKA_STATION_PLANNER_SKILL_NAME,
   LILKA_STATION_QUALITY_REVIEWER_SKILL,
-  LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME,
   LILKA_STATION_VALIDATOR_SKILL,
-  LILKA_STATION_VALIDATOR_SKILL_NAME,
   LILKA_SYSTEMATIC_DEBUGGER_SKILL,
-  LILKA_SYSTEMATIC_DEBUGGER_SKILL_NAME,
   STATION_SKILL_DEFINITIONS,
 } from '@/server/lilka/skills/outbound/seed/station-skills.seed';
 import { AGENCY_RUNTIME_CAPABILITY_REGISTRY } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
@@ -30,8 +25,6 @@ import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/co
 import { GLOBAL_LILKAGENT_PROMPT, GLOBAL_LILKAGENT_PROMPT_VERSION } from '@/server/shared/constants/lilkagent.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { isSubagentToolAvailable } from '@/server/shared/types/message-generation.type';
-
-const REPO_ROOT = resolve(__dirname, '../../../../../..');
 
 const RETIRED_SLUGS_AND_PARAMS = [
   'list_providers',
@@ -57,8 +50,9 @@ function buildAllRegisteredTools(): Map<string, { name: string; group: string }>
     const group = typeof seed.definition.pack === 'string' ? seed.definition.pack : seed.packSlug;
     catalog.set(seed.slug, { name: seed.slug, group });
   }
-  const codeTools = new CodeToolsProvider({ validatePath: async (p: string) => p, validateWritablePath: async (p: string) => p } as any).build();
-  const astTools = new AstGrepToolsProvider({ validatePath: async (p: string) => p, validateWritablePath: async (p: string) => p } as any).build();
+  const fileValidator = { validatePath: async (p: string) => p, validateWritablePath: async (p: string) => p } as never;
+  const codeTools = new CodeToolsProvider(fileValidator, {} as never, {} as never).build();
+  const astTools = new AstGrepToolsProvider(fileValidator).build();
   for (const [name, def] of Object.entries({ ...codeTools, ...astTools, ...MetaDiscoveryTools })) {
     catalog.set(name, { name, group: def.group });
   }
@@ -68,11 +62,15 @@ function buildAllRegisteredTools(): Map<string, { name: string; group: string }>
   return catalog;
 }
 
-async function computeProjectLilkagentPermittedTools(catalog: Map<string, { name: string; group: string }>): Promise<Set<string>> {
-  const granted = new Set<string>(['list_tools', 'search_tools', 'execute_tools']);
+async function computeLilkagentPermittedTools(catalog: Map<string, { name: string; group: string }>, scope: 'project' | 'global'): Promise<Set<string>> {
+  // Skill access is resolved from references at runtime, not granted as selectable tools by the seed.
+  const builder = new ToolSetBuilderService({ info() {} } as never);
+  const skillRefs = LILKAGENT_CORE_SKILL_DEFINITIONS.map(({ name }) => name);
+  const granted = new Set([...Object.keys(MetaDiscoveryTools), ...builder.extractSkillAccessNames({ skillRefs })]);
   const toolRows = [...catalog.values()].map((item) => ({ id: item.name, name: item.name, group: item.group }));
+  const agent = { id: `${scope}-lilkagent`, name: 'lilkagent', type: AgentType.INTERNAL, scopeProjectId: scope === 'project' ? 'proj-1' : null };
   const seed = new WorkspaceToolsPermissionsSeed(
-    { execute: async () => [{ id: 'proj-lilkagent', name: 'lilkagent', type: AgentType.INTERNAL, scopeProjectId: 'proj-1' }] } as never,
+    { execute: async () => [agent] } as never,
     { find: async () => [], findOne: async () => null, delete: async () => undefined } as never,
     {
       execute: async (input: { toolId: string }) => {
@@ -84,19 +82,33 @@ async function computeProjectLilkagentPermittedTools(catalog: Map<string, { name
     { values: () => toolRows } as never,
     { find: async () => [{ id: 'proj-1', localFolderPath: '/tmp/local-project', gitOrigins: [] }] } as never,
   );
-  await seed.seedPermissions('proj-lilkagent');
+  await seed.seedPermissions(agent.id);
   return granted;
 }
 
-/** Extracts snake_case tool-like identifiers inside inline code spans (excluding non-tool identifiers like `quality_gate`, `changes_required`). */
-function extractReferencedToolSlugs(markdown: string, knownToolNames: Set<string>): string[] {
+// Exclude protocol fields, station modes and browser errors, not unknown tools: a misspelling must fail catalog validation.
+const NON_TOOL_IDENTIFIERS = new Set([
+  'code_mode',
+  'tool_names',
+  'line_context',
+  'station_precheck_evidence',
+  'quality_gate',
+  'human_gate',
+  'changes_required',
+  'no_tab',
+  'stale_webcontents',
+  'execution_failed',
+  'webmcp_confirm_required',
+]);
+
+function extractReferencedToolSlugs(markdown: string): string[] {
   const matches = new Set<string>();
   const codeSpanRe = /`([^`]+)`/g;
   const identRe = /\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/g;
   for (const span of markdown.matchAll(codeSpanRe)) {
     for (const ident of span[1].matchAll(identRe)) {
       const candidate = ident[1];
-      if (knownToolNames.has(candidate)) {
+      if (!NON_TOOL_IDENTIFIERS.has(candidate)) {
         matches.add(candidate);
       }
     }
@@ -105,22 +117,12 @@ function extractReferencedToolSlugs(markdown: string, knownToolNames: Set<string
 }
 
 describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariants', () => {
-  const harnessSkillMd = readFileSync(resolve(REPO_ROOT, '.agents/skills/lilka-harness-engineer/SKILL.md'), 'utf8');
-  const architectSkillMd = readFileSync(resolve(REPO_ROOT, '.agents/skills/lilka-agent-agency-architect/SKILL.md'), 'utf8');
-
   it('contains zero retired slugs/params or removed concepts across prompts and skills', () => {
     const documents = [
       { name: 'GLOBAL_LILKAGENT_PROMPT', text: GLOBAL_LILKAGENT_PROMPT },
       { name: 'DEFAULT_SYSTEM_PROMPT', text: DEFAULT_SYSTEM_PROMPT },
-      { name: 'LILKA_HARNESS_ENGINEER_SKILL', text: LILKA_HARNESS_ENGINEER_SKILL },
-      { name: 'LILKA_STATION_PLANNER_SKILL', text: LILKA_STATION_PLANNER_SKILL },
-      { name: 'LILKA_STATION_IMPLEMENTER_SKILL', text: LILKA_STATION_IMPLEMENTER_SKILL },
-      { name: 'LILKA_STATION_VALIDATOR_SKILL', text: LILKA_STATION_VALIDATOR_SKILL },
-      { name: 'LILKA_STATION_QUALITY_REVIEWER_SKILL', text: LILKA_STATION_QUALITY_REVIEWER_SKILL },
-      { name: 'LILKA_SYSTEMATIC_DEBUGGER_SKILL', text: LILKA_SYSTEMATIC_DEBUGGER_SKILL },
+      ...CORE_SKILL_DEFINITIONS.map(({ name, description, content }) => ({ name, text: `${description}\n${content}` })),
       { name: 'PROGRESSIVE_TOOL_INSTRUCTIONS', text: InstructionTools[PROGRESSIVE_TOOL_INSTRUCTIONS_NAME].description },
-      { name: '.agents/skills/lilka-harness-engineer/SKILL.md', text: harnessSkillMd },
-      { name: '.agents/skills/lilka-agent-agency-architect/SKILL.md', text: architectSkillMd },
     ];
 
     const violations: string[] = [];
@@ -140,30 +142,41 @@ describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariant
     expect(violations).toEqual([]);
   });
 
-  it('keeps DEFAULT_SYSTEM_PROMPT (v16), GLOBAL_LILKAGENT_PROMPT (v10), and LILKA_HARNESS_ENGINEER_SKILL lean, Line-first, and aligned with top-level tools', () => {
-    expect(DEFAULT_SYSTEM_PROMPT_VERSION).toBe('2026-12-25.project-assistant.v16');
-    expect(GLOBAL_LILKAGENT_PROMPT_VERSION).toBe('2026-12-25.global-companion.v10');
+  it('prefers a suitable Line for authorized execution and makes specialists discoverable without inlining their procedures', () => {
+    expect(DEFAULT_SYSTEM_PROMPT_VERSION).toBe('2026-12-29.project-assistant.v17');
+    expect(GLOBAL_LILKAGENT_PROMPT_VERSION).toBe('2026-12-29.global-companion.v11');
     expect(DEFAULT_SYSTEM_PROMPT.length).toBeGreaterThanOrEqual(1_800);
-    expect(DEFAULT_SYSTEM_PROMPT.length).toBeLessThanOrEqual(2_500);
-    expect(GLOBAL_LILKAGENT_PROMPT.length).toBeLessThanOrEqual(2_500);
+    expect(DEFAULT_SYSTEM_PROMPT).not.toContain('run a concise `git_status`');
+    expect(DEFAULT_SYSTEM_PROMPT).toStartWith(`<!-- lilkagent-project-prompt:${DEFAULT_SYSTEM_PROMPT_VERSION} -->`);
+    expect(GLOBAL_LILKAGENT_PROMPT).toStartWith(`<!-- lilkagent-global-prompt:${GLOBAL_LILKAGENT_PROMPT_VERSION} -->`);
+    expect(DEFAULT_SYSTEM_PROMPT.endsWith(DEFAULT_SYSTEM_PROMPT_VERSION)).toBe(false);
+    expect(LILKAGENT_CORE_SKILL_DEFINITIONS.map(({ name }) => name)).toEqual([LILKA_HARNESS_ENGINEER_SKILL_NAME]);
+    for (const prompt of [DEFAULT_SYSTEM_PROMPT, GLOBAL_LILKAGENT_PROMPT]) {
+      expect(prompt.length).toBeLessThanOrEqual(2_500);
+      expect(prompt).toContain('general-purpose');
+      expect(prompt).toMatch(/honor .*chosen by the user or project/i);
+      expect(prompt).toMatch(/design or configuration does not authorize execution/i);
+      expect(prompt).toMatch(/strongly prefer `delivery-and-verify`.*when .*approvals fit/i);
+      expect(prompt).toMatch(/explain (?:missing decisions or checks|the gap).*alternative/i);
+      expect(prompt).toMatch(/in a station, (?:stay within your assignment|do only your assigned work)/i);
+      expect(prompt).not.toMatch(/delegate immediately|call `create_task` immediately|before reading\/editing|check Lines first/i);
+      expect(prompt.indexOf('delivery-and-verify')).toBeLessThan(prompt.indexOf('Top-Level Tools'));
+      expect(prompt).toContain('search_skills');
+      expect(prompt).toContain('read_skill');
+      for (const name of LILKA_SPECIALIST_SKILL_NAMES) {
+        const specialist = CORE_SKILL_DEFINITIONS.find((skill) => skill.name === name)!;
+        expect(prompt).toContain(name);
+        expect(prompt).not.toContain(specialist.content.split('\n')[0]);
+      }
+    }
+  });
+
+  it('keeps discovery, handoffs and role boundaries aligned across the generalist and station guides', () => {
     expect(LILKA_HARNESS_ENGINEER_SKILL.length).toBeGreaterThanOrEqual(4_000);
     expect(LILKA_HARNESS_ENGINEER_SKILL.length).toBeLessThanOrEqual(5_800);
-    expect(DEFAULT_SYSTEM_PROMPT).toContain('execute_tools({ name: "list_lines", args: {} })');
-    expect(GLOBAL_LILKAGENT_PROMPT).toContain('execute_tools({ name: "list_lines", args: {} })');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('execute_tools({ name: "list_lines", args: {} })');
-    expect(DEFAULT_SYSTEM_PROMPT).not.toContain('run a concise `git_status`');
-
-    // Raw version string must not leak into prompt body; HTML comment matches GLOBAL_LILKAGENT_PROMPT.
-    expect(DEFAULT_SYSTEM_PROMPT.startsWith(`<!-- lilkagent-project-prompt:${DEFAULT_SYSTEM_PROMPT_VERSION} -->`)).toBe(true);
-    expect(DEFAULT_SYSTEM_PROMPT.endsWith(DEFAULT_SYSTEM_PROMPT_VERSION)).toBe(false);
-
-    // Line-First mandate must appear before Top-Level Tools in both prompt and skill.
-    expect(DEFAULT_SYSTEM_PROMPT.indexOf('Line-First')).toBeGreaterThan(-1);
-    expect(DEFAULT_SYSTEM_PROMPT.indexOf('Line-First')).toBeLessThan(DEFAULT_SYSTEM_PROMPT.indexOf('Top-Level Tools'));
-    expect(LILKA_HARNESS_ENGINEER_SKILL.indexOf('Line-First')).toBeGreaterThan(-1);
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('Line-First');
     expect(LILKA_HARNESS_ENGINEER_SKILL.indexOf('Line-First')).toBeLessThan(LILKA_HARNESS_ENGINEER_SKILL.indexOf('Top-Level Discovery'));
-
-    for (const doc of [DEFAULT_SYSTEM_PROMPT, GLOBAL_LILKAGENT_PROMPT, LILKA_HARNESS_ENGINEER_SKILL, harnessSkillMd]) {
+    for (const doc of [DEFAULT_SYSTEM_PROMPT, GLOBAL_LILKAGENT_PROMPT, LILKA_HARNESS_ENGINEER_SKILL]) {
       expect(doc).toContain('list_tools');
       expect(doc).toContain('search_tools');
       expect(doc).toContain('execute_tools');
@@ -173,40 +186,43 @@ describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariant
       expect(doc).toContain('create_line_workflow');
       expect(doc).toContain('create_task');
       expect(doc).not.toContain('run_line');
-      expect(doc).toContain('engineering-delivery');
-      expect(doc).toContain('bugfix-and-verify');
-      expect(doc).toContain('DagWorkflowLine');
       expect(doc).toContain('execute_tools({ name: "create_task", args: { lineId, title, input } })');
     }
 
-    // Skill documents Lines 2.0 structured handoffs, preCheck, fail-closed gates, built-in station skills, and read-only reviewer without write shell.
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('Design, configuration and execution are distinct requests');
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('No edits or unrestricted shell');
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('`skills: []` opts out of inference');
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('`stationConfig.harness`');
+    for (const field of ['toolNames', 'skillNames', 'mcpNames', 'userMemory', 'projectMemory', 'knowledge', 'skillMarkdown']) {
+      expect(LILKA_HARNESS_ENGINEER_SKILL).toContain(`\`${field}\``);
+    }
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('restricts access, never grants it');
     expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('observations');
     expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('artifacts');
     expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('verification');
     expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('preCheck');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('onMaxRetriesExceeded');
-    for (const stationSkillName of [
-      LILKA_STATION_PLANNER_SKILL_NAME,
-      LILKA_STATION_IMPLEMENTER_SKILL_NAME,
-      LILKA_STATION_VALIDATOR_SKILL_NAME,
-      LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME,
-      LILKA_SYSTEMATIC_DEBUGGER_SKILL_NAME,
-    ]) {
-      expect(LILKA_HARNESS_ENGINEER_SKILL).toContain(stationSkillName);
-      expect(harnessSkillMd).toContain(stationSkillName);
+    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('onMaxRetriesExceeded: "fail"');
+    const routing = AGENCY_RUNTIME_CAPABILITY_REGISTRY.find(({ name }) => name === 'send_task')!;
+    expect(routing.exposedIn).toContain('handoff');
+    expect(routing.exposedIn).not.toContain('quality_gate');
+    expect(routing.exposedIn).not.toContain('parallel_branch');
+    for (const body of [LILKA_STATION_PLANNER_SKILL, LILKA_STATION_IMPLEMENTER_SKILL, LILKA_STATION_VALIDATOR_SKILL, LILKA_STATION_QUALITY_REVIEWER_SKILL]) {
+      expect(body).toContain('<line_context>');
+      expect(body).toContain('list_task_comments');
+      expect(body).toContain('call `send_task` directly');
+      expect(body).toContain('targetStepId');
+      expect(body).toContain('instruction');
+      expect(body).toMatch(/parallel branch.*return.*parent/i);
     }
+    expect(LILKA_STATION_PLANNER_SKILL).toContain('Stay read-only');
+    expect(LILKA_STATION_IMPLEMENTER_SKILL).toContain('does not authorize publishing');
+    expect(LILKA_STATION_VALIDATOR_SKILL).toContain('Do not repair the deliverable');
+    expect(LILKA_STATION_QUALITY_REVIEWER_SKILL).toMatch(/`quality_gate`: return only JSON.*`changes_required`.*`walkthrough`.*Do not call `send_task`/);
+    expect(LILKA_SYSTEMATIC_DEBUGGER_SKILL).toContain('For diagnosis only, stop');
+    expect(LILKA_SYSTEMATIC_DEBUGGER_SKILL).toContain('When a fix is authorized');
 
-    // Station skills are registered in CORE_SKILL_DEFINITIONS (system-seeded), excluded from lilkagent's Step-1 core list, and stay ultra-lean & domain-agnostic.
-    expect(LILKAGENT_CORE_SKILL_DEFINITIONS.map((item) => item.name)).toEqual([LILKA_HARNESS_ENGINEER_SKILL_NAME]);
-    expect(CORE_SKILL_DEFINITIONS.map((item) => item.name)).toEqual([
-      LILKA_HARNESS_ENGINEER_SKILL_NAME,
-      LILKA_STATION_PLANNER_SKILL_NAME,
-      LILKA_STATION_IMPLEMENTER_SKILL_NAME,
-      LILKA_STATION_VALIDATOR_SKILL_NAME,
-      LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME,
-      LILKA_SYSTEMATIC_DEBUGGER_SKILL_NAME,
-    ]);
     for (const def of STATION_SKILL_DEFINITIONS) {
+      expect(LILKA_HARNESS_ENGINEER_SKILL).toContain(def.name);
       expect(def.content.length).toBeGreaterThanOrEqual(1_100);
       expect(def.content.length).toBeLessThanOrEqual(2_100);
       expect(def.content.trim().split('\n').length).toBeLessThanOrEqual(32);
@@ -229,8 +245,7 @@ describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariant
 
   it('aligns DEFAULT_SYSTEM_PROMPT tool references with actual local project lilkagent depth-0 permissions', async () => {
     const catalog = buildAllRegisteredTools();
-    const knownToolNames = new Set(catalog.keys());
-    const permitted = await computeProjectLilkagentPermittedTools(catalog);
+    const permitted = await computeLilkagentPermittedTools(catalog, 'project');
 
     // Core code tools recommended by the prompt must be permitted to local project lilkagent.
     for (const requiredCodeTool of ['ast_edit', 'file_edit_range', 'grep_search', 'file_replace_text', 'file_write', 'file_list', 'git_status']) {
@@ -245,6 +260,8 @@ describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariant
       'use_branch',
       'execute',
       'cloud_admin',
+      'list_projects',
+      'delegate_to_project',
       'create_project',
       'list_hooks',
       'shell_ls',
@@ -272,19 +289,18 @@ describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariant
     expect(DEFAULT_SYSTEM_PROMPT).not.toMatch(/\bcheck_process\b/);
     expect(DEFAULT_SYSTEM_PROMPT).not.toMatch(/\bspawn_subagent\b(?!_team)/);
 
-    const referencedInRootPrompt = extractReferencedToolSlugs(DEFAULT_SYSTEM_PROMPT, knownToolNames);
-    const lineRuntimeOnly = new Set(['send_task', 'post_task_comment', 'list_task_comments']);
+    const referencedInRootPrompt = extractReferencedToolSlugs(DEFAULT_SYSTEM_PROMPT);
     for (const slug of referencedInRootPrompt) {
-      if (lineRuntimeOnly.has(slug)) continue;
-      expect(permitted.has(slug)).toBe(true);
+      if (catalog.get(slug)?.group === 'agency-runtime') continue;
+      expect(permitted).toContain(slug);
       expect(isSubagentToolAvailable(slug, { currentDepth: 0 })).toBe(true);
     }
   });
 
-  it('aligns LILKA_HARNESS_ENGINEER_SKILL and GLOBAL_LILKAGENT_PROMPT with live tool names and scoped permissions', async () => {
+  it('checks every skill against the live catalog and distinguishes global-only tools from local permissions', async () => {
     const catalog = buildAllRegisteredTools();
-    const knownToolNames = new Set(catalog.keys());
-    const permitted = await computeProjectLilkagentPermittedTools(catalog);
+    const permitted = await computeLilkagentPermittedTools(catalog, 'project');
+    const global = await computeLilkagentPermittedTools(catalog, 'global');
 
     expect(LILKA_HARNESS_ENGINEER_SKILL).not.toMatch(/\bawait_process\b/);
     expect(LILKA_HARNESS_ENGINEER_SKILL).not.toMatch(/\bcheck_process\b/);
@@ -296,34 +312,20 @@ describe('Track 4 — Prompt, Skill, Catalog, and Permission Alignment Invariant
 
     // Global prompt uses list_model_providers and every referenced tool exists in catalog.
     expect(GLOBAL_LILKAGENT_PROMPT).toContain('list_model_providers');
-    const globalRefs = extractReferencedToolSlugs(GLOBAL_LILKAGENT_PROMPT, knownToolNames);
+    const globalRefs = extractReferencedToolSlugs(GLOBAL_LILKAGENT_PROMPT);
     expect(globalRefs.length).toBeGreaterThan(10);
     for (const slug of globalRefs) {
-      expect(catalog.has(slug)).toBe(true);
+      expect(global).toContain(slug);
     }
 
-    // Every tool referenced in LILKA_HARNESS_ENGINEER_SKILL exists in the catalog,
-    // and non-desktop/non-global/non-runtime tools are permitted on local project lilkagent.
-    const specialScopeTools = new Set([
-      'send_task',
-      'post_task_comment',
-      'spawn_subagent',
-      'read_trigger_source',
-      'work_browser_execute',
-      'work_browser_handoff',
-      'work_browser_demonstrate',
-      // Global-only admin & delegation tools intentionally excluded from project lilkagent:
-      'delegate_to_project',
-      'cloud_admin',
-      'webhook_admin',
-      'managed_secret_admin',
-    ]);
-    const skillRefs = extractReferencedToolSlugs(LILKA_HARNESS_ENGINEER_SKILL, knownToolNames);
-    for (const slug of skillRefs) {
-      expect(catalog.has(slug)).toBe(true);
-      if (!specialScopeTools.has(slug)) {
-        expect(permitted.has(slug)).toBe(true);
-      }
+    for (const { name, content } of CORE_SKILL_DEFINITIONS) {
+      const unknown = extractReferencedToolSlugs(content).filter((slug) => !catalog.has(slug));
+      expect({ name, unknown }).toEqual({ name, unknown: [] });
+    }
+    for (const slug of extractReferencedToolSlugs(LILKA_HARNESS_ENGINEER_SKILL)) {
+      if (catalog.get(slug)?.group === 'agency-runtime') continue;
+      const globalOnly = slug === 'list_projects' || slug === 'delegate_to_project';
+      expect(globalOnly ? global : permitted).toContain(slug);
     }
   });
 });

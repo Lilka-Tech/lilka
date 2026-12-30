@@ -1,3 +1,5 @@
+import { STATION_CONFIG_SCHEMA, STATION_HARNESS_SCHEMA } from './dotagents-step-tools.data';
+
 export type AgencyToolSpec = {
   slug: string;
   description: string;
@@ -90,6 +92,7 @@ export const AGENCY_TOOL_SPECS: readonly AgencyToolSpec[] = [
             type: 'object',
             properties: {
               name: { type: 'string', description: 'Agent display name.' },
+              role: { type: 'string', description: 'Optional explicit station role for choosing a default skill, e.g. Executor or Implementer.' },
               description: { type: 'string', description: 'Functional summary of the agent role.' },
               systemPrompt: { type: 'string', description: 'Core behavioral instructions for the agent.' },
               toolIds: { type: 'array', items: { type: 'string' }, description: 'Tool UUIDs or canonical names (discover via list_assignable_tools).' },
@@ -124,8 +127,8 @@ export const AGENCY_TOOL_SPECS: readonly AgencyToolSpec[] = [
               name: { type: 'string', description: 'Unique station name within this Line.' },
               stationKind: {
                 type: 'string',
-                enum: ['normal', 'quality_gate'],
-                description: 'Station kind: "normal" (default) or "quality_gate".',
+                enum: ['normal', 'quality_gate', 'human_gate'],
+                description: 'Station kind: "normal" (default), "quality_gate" for a JSON verdict, or "human_gate" to pause for a human decision.',
               },
               description: { type: 'string', description: 'Instructions or objective for this station.' },
               agentName: { type: 'string', description: 'Name of an agent declared in `agents` or an existing agent in scope.' },
@@ -145,53 +148,8 @@ export const AGENCY_TOOL_SPECS: readonly AgencyToolSpec[] = [
                 type: 'integer',
                 description: 'Max retries (1..10). Defaults to 3 for quality_gate stations.',
               },
-              onMaxRetriesExceeded: {
-                type: 'string',
-                enum: ['fail', 'bypass'],
-                description: 'Policy when a quality_gate exhausts retries without passing: "fail" (default, fail-closed) or "bypass" (opt-in advisory gate).',
-              },
-              preCheck: {
-                type: 'object',
-                description:
-                  'Optional deterministic pre-check executed before the station model runs, with compact output injected in <station_precheck_evidence>.',
-                properties: {
-                  mode: {
-                    type: 'string',
-                    enum: ['auto'],
-                    description: 'Automatically detect and run project typecheck/test commands from workspace markers.',
-                  },
-                  command: { type: 'string', description: 'Shell command to execute in the task workspace before invoking the station.' },
-                  toolName: { type: 'string', description: 'Authorized tool name to execute before invoking the station.' },
-                  args: { type: 'object', description: 'Arguments passed to preCheck.toolName.' },
-                  timeoutMs: {
-                    type: 'integer',
-                    minimum: 1000,
-                    maximum: 300000,
-                    description: 'Execution timeout in milliseconds (1000..300000, defaults to 60000).',
-                  },
-                },
-              },
-              stationConfig: {
-                type: 'object',
-                description: 'Optional station configuration object containing onMaxRetriesExceeded and/or preCheck.',
-                properties: {
-                  onMaxRetriesExceeded: { type: 'string', enum: ['fail', 'bypass'] },
-                  preCheck: {
-                    type: 'object',
-                    properties: {
-                      mode: {
-                        type: 'string',
-                        enum: ['auto'],
-                        description: 'Automatically detect and run project typecheck/test commands from workspace markers.',
-                      },
-                      command: { type: 'string' },
-                      toolName: { type: 'string' },
-                      args: { type: 'object' },
-                      timeoutMs: { type: 'integer', minimum: 1000, maximum: 300000 },
-                    },
-                  },
-                },
-              },
+              ...STATION_CONFIG_SCHEMA.properties,
+              stationConfig: STATION_CONFIG_SCHEMA,
               parallelTasks: {
                 type: 'array',
                 description: 'At least 2 parallel branch tasks executed concurrently at this station.',
@@ -203,6 +161,8 @@ export const AGENCY_TOOL_SPECS: readonly AgencyToolSpec[] = [
                     agentName: { type: 'string', description: 'Name of the branch agent.' },
                     agentId: { type: 'string', description: 'Explicit UUID of the branch agent.' },
                     maxRetries: { type: 'integer', description: 'Optional branch max retries (1..10).' },
+                    harness: STATION_HARNESS_SCHEMA,
+                    stationConfig: STATION_CONFIG_SCHEMA,
                   },
                   required: ['name', 'description'],
                 },

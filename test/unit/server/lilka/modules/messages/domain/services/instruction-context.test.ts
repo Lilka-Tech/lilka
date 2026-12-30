@@ -182,7 +182,7 @@ describe('strict visibility and operational hint filtering', () => {
     expect(block.content).not.toContain('tool_00');
   });
 
-  it('instructs calling send_task directly (never via execute_tools) ONLY on Line work stations', () => {
+  it('marks send_task as direct only on Line work stations', () => {
     const stationBlock = lilkaExecutionInstructionBlock({
       agentName: 'Implementer',
       hasWorkspace: true,
@@ -192,7 +192,7 @@ describe('strict visibility and operational hint filtering', () => {
       isLineWorkStation: true,
     });
     expect(stationBlock.content).toContain('execute_tools({ code_mode: true, code })');
-    expect(stationBlock.content).toContain('call send_task directly (never via execute_tools)');
+    expect(stationBlock.content).toContain('direct only (never via execute_tools): send_task');
     expect(stationBlock.content).not.toContain('wait_for_task');
     expect(stationBlock.content).not.toContain('spawn_subagent');
   });
@@ -207,7 +207,7 @@ describe('strict visibility and operational hint filtering', () => {
       permittedToolNames: ['file_read', 'create_task', 'wait_for_task', 'spawn_subagent_team'],
       isLineWorkStation: false,
     });
-    expect(rootBlock.content).toContain('call create_task/wait_for_task/spawn_subagent_team via single-call execute_tools({ name, args }) outside code_mode');
+    expect(rootBlock.content).toContain('single-call execute_tools({ name, args }) outside code_mode only: create_task/wait_for_task/spawn_subagent_team');
     expect(rootBlock.content).not.toContain('send_task');
     expect(rootBlock.content).not.toMatch(/\bspawn_subagent\b/);
   });
@@ -235,8 +235,8 @@ describe('strict visibility and operational hint filtering', () => {
     expect(block.content).toContain(
       'Tool-names discovery is active: before calling any tool whose parameters you have not inspected yet, call search_tools({ names: ["tool_a", "tool_b"], format: "typescript" }) (or list_tools({ group, format: "typescript" })) to read its description and parameters.',
     );
-    expect(block.content).toContain('call send_task directly (never via execute_tools)');
-    expect(block.content).toContain('call create_task via single-call execute_tools({ name, args }) outside code_mode');
+    expect(block.content).toContain('direct only (never via execute_tools): send_task');
+    expect(block.content).toContain('single-call execute_tools({ name, args }) outside code_mode only: create_task');
     expect(block.content).not.toContain('Permitted tools (execute via execute_tools');
     expect(block.content).not.toContain('wait_for_task');
     expect(block.content).not.toContain('spawn_subagent');
@@ -254,32 +254,39 @@ describe('strict visibility and operational hint filtering', () => {
     expect(block.content).not.toContain('Available tool names (inspect description');
   });
 
-  it('adds the Line-workflow recency anchor in tool_names mode only outside Line work stations when list_lines and create_task are permitted', () => {
-    const expectedAnchor =
-      'For any non-trivial or multi-requirement task, call list_lines first and delegate immediately via create_task (e.g. delivery-and-verify) with the complete verbatim requirements instead of editing files directly.';
+  const permittedToolNames = ['file_read', 'file_write', 'list_lines', 'create_task'];
+  const proxies = ['list_tools', 'search_tools', 'execute_tools'];
+  // Discovery adds only the single-call restriction to the tool listing.
+  for (const [toolMode, toolNames, taskMentions] of [
+    ['tool_names', proxies, 2],
+    ['progressive', proxies, 2],
+    ['direct', permittedToolNames, 1],
+    ['none', [], 0],
+  ] as const) {
+    for (const agentName of ['lilkagent', 'VideoCritic']) {
+      it(`keeps ${toolMode} inventory neutral for ${agentName} across providers and station contexts`, () => {
+        for (const isAcpProvider of [false, true]) {
+          for (const isLineWorkStation of [false, true]) {
+            const { content } = lilkaExecutionInstructionBlock({
+              agentName,
+              isAcpProvider,
+              isLineWorkStation,
+              hasWorkspace: true,
+              toolMode,
+              toolNames: [...toolNames],
+              permittedToolNames,
+            });
+            expect(content).not.toMatch(/\bagenc(?:y|ies)\b|delivery-and-verify|delegat|non-trivial|call (?:list_lines|create_task)/i);
+            expect(content.match(/\blist_lines\b/g) ?? []).toHaveLength(toolMode === 'none' ? 0 : 1);
+            expect(content.match(/\bcreate_task\b/g) ?? []).toHaveLength(taskMentions);
+          }
+        }
+      });
+    }
+  }
 
-    const rootBlock = lilkaExecutionInstructionBlock({
-      agentName: 'lilkagent',
-      hasWorkspace: true,
-      toolMode: 'tool_names',
-      toolNames: ['list_tools', 'search_tools', 'execute_tools'],
-      permittedToolNames: ['file_read', 'file_write', 'list_lines', 'create_task'],
-      isLineWorkStation: false,
-    });
-    expect(rootBlock.content).toContain(expectedAnchor);
-    expect(rootBlock.content.toLowerCase()).not.toMatch(/\bagenc(?:y|ies)\b/);
-
-    const stationBlock = lilkaExecutionInstructionBlock({
-      agentName: 'Executor',
-      hasWorkspace: true,
-      toolMode: 'tool_names',
-      toolNames: ['list_tools', 'search_tools', 'execute_tools', 'send_task'],
-      permittedToolNames: ['file_read', 'file_write', 'list_lines', 'create_task'],
-      isLineWorkStation: true,
-    });
-    expect(stationBlock.content).not.toContain(expectedAnchor);
-
-    const missingCreateTaskBlock = lilkaExecutionInstructionBlock({
+  it('does not suggest task creation based on Line visibility', () => {
+    const block = lilkaExecutionInstructionBlock({
       agentName: 'lilkagent',
       hasWorkspace: true,
       toolMode: 'tool_names',
@@ -287,16 +294,7 @@ describe('strict visibility and operational hint filtering', () => {
       permittedToolNames: ['file_read', 'list_lines'],
       isLineWorkStation: false,
     });
-    expect(missingCreateTaskBlock.content).not.toContain(expectedAnchor);
-
-    const progressiveBlock = lilkaExecutionInstructionBlock({
-      agentName: 'lilkagent',
-      hasWorkspace: true,
-      toolMode: 'progressive',
-      toolNames: ['list_tools', 'search_tools', 'execute_tools'],
-      permittedToolNames: ['file_read', 'list_lines', 'create_task'],
-      isLineWorkStation: false,
-    });
-    expect(progressiveBlock.content).not.toContain(expectedAnchor);
+    expect(block.content).toContain('list_lines');
+    expect(block.content).not.toContain('create_task');
   });
 });

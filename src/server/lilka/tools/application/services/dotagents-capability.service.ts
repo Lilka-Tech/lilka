@@ -112,7 +112,7 @@ import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-
 import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
 import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
-import { CreateStepSchema, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { CreateStepSchema, type UpdateStepInput, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
@@ -241,6 +241,16 @@ function resolveStepAgencyId(ownerStep: { agencyId?: string | null } | null, inp
   return ownerStep?.agencyId ?? input.agencyId;
 }
 
+function parallelStationInput(agencyId: string, input: Record<string, unknown>) {
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  return {
+    agencyId,
+    name: name || 'Paralelo',
+    allowedNextStepIds: input.allowedNextStepIds as string[] | undefined,
+    stationConfig: CreateStepSchema.shape.stationConfig.parse(input.stationConfig),
+  };
+}
+
 function assertGlobalLineAccess(agency: AgencyEntity | null): AgencyEntity {
   if (!agency || agency.projectId != null) {
     throw new Error('Station operation denied: line does not belong to the global profile');
@@ -255,6 +265,8 @@ function assertProjectLineAccess(agency: AgencyEntity | null, projectId: string,
   throw new Error('Station operation denied: line does not belong to the active project');
 }
 
+export type LineDetail = ReturnType<typeof agencyDetail>;
+
 function agencyDetail(agency: AgencyEntity) {
   return {
     id: agency.id,
@@ -265,17 +277,24 @@ function agencyDetail(agency: AgencyEntity) {
     outputPath: agency.outputPath,
     outputFormat: agency.outputFormat,
     parentAgencyId: agency.parentAgencyId,
+    continuousLoop: agency.continuousLoop,
+    conversationProcessing: agency.conversationProcessing,
     steps: agency.steps?.map((step) => ({
       id: step.id,
       name: step.name,
       description: step.description,
       agencyId: step.agencyId,
       agentId: step.agentId,
+      agentName: step.agent?.name,
       subAgencyId: step.subAgencyId,
       parentId: step.parentId,
       stepKind: step.stepKind,
+      curationStage: step.curationStage,
       allowedNextStepIds: step.allowedNextStepIds,
+      returnStepId: step.returnStepId,
+      numberOfReexecutions: step.numberOfReexecutions,
       maxRetries: step.maxRetries,
+      stationConfig: step.stationConfig ?? null,
       parallelChildIds: step.parallelChildren?.map((child) => child.id),
     })),
     expectedVersion: agencyImprovementVersion(agency),
@@ -2062,9 +2081,11 @@ export class DotAgentsCapabilityService {
       input.agencyId = owningAgency.id;
     }
     await this.resolveOptionalSubAgencyId(input, projectId);
-    const publicInput = Object.fromEntries(Object.entries(input).filter(([key]) => !key.startsWith('__active')));
-    if (name === 'update_station' || name === 'update_step') UpdateStepSchema.parse(publicInput);
-    if (name === 'create_station' || name === 'create_step') CreateStepSchema.parse(publicInput);
+    let publicInput = Object.fromEntries(Object.entries(input).filter(([key]) => !key.startsWith('__active')));
+    const action = STEP_ACTION_ALIASES.get(name);
+    if (action === 'update_station') publicInput = UpdateStepSchema.parse(publicInput);
+    if (action === 'create_station') publicInput = CreateStepSchema.parse(publicInput);
+    if (action === 'create_parallel_station') input.parallelTasks = UpdateStepSchema.shape.parallelTasks.parse(input.parallelTasks);
 
     const result = await this.dispatchStepAction(name, input, publicInput);
     if (!isReadOnlyStepOp && owningAgency && owningAgency.projectId == null) {
@@ -2093,13 +2114,14 @@ export class DotAgentsCapabilityService {
       action: 'created',
       id: step.id,
       name: step.name,
+      stationConfig: step.stationConfig ?? null,
       navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
     };
   }
 
   private async updateStationRecord(payload: Record<string, unknown>): Promise<unknown> {
     const step = await this.updateStep.execute(payload as never);
-    return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name };
+    return { success: true, entity: 'step', action: 'updated', id: step?.id, name: step?.name, stationConfig: step?.stationConfig ?? null };
   }
 
   private async deleteStationRecord(stepId: unknown): Promise<unknown> {
@@ -2176,19 +2198,13 @@ export class DotAgentsCapabilityService {
   }
 
   private async createParallelStep(input: Record<string, unknown>): Promise<unknown> {
-    const tasks = Array.isArray(input.parallelTasks)
-      ? (input.parallelTasks as Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>)
-      : [];
+    const tasks = (input.parallelTasks as UpdateStepInput['parallelTasks']) ?? [];
     if (tasks.length < 2) throw new Error('A parallel station needs at least two branches.');
     const agencyId = String(input.agencyId);
     const agency = await this.queryAgency.execute(agencyId as never);
     await this.validateParallelBranchAgents(tasks, agency?.projectId);
 
-    const parent = await this.createStep.execute({
-      agencyId,
-      name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Paralelo',
-      allowedNextStepIds: input.allowedNextStepIds as string[] | undefined,
-    });
+    const parent = await this.createStep.execute(parallelStationInput(agencyId, input));
     try {
       await this.updateStep.execute({ id: parent.id, parallelTasks: tasks } as never);
     } catch (error) {
@@ -2203,6 +2219,7 @@ export class DotAgentsCapabilityService {
       action: 'created',
       id: parent.id,
       name: parent.name,
+      stationConfig: parent.stationConfig ?? null,
       parallelChildIds,
       navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
     };
@@ -2219,6 +2236,7 @@ export class DotAgentsCapabilityService {
       parentId: String(input.parentStepId),
       agentId,
       subAgencyId,
+      stationConfig: CreateStepSchema.shape.stationConfig.parse(input.stationConfig),
       description: typeof input.description === 'string' ? input.description : undefined,
     });
     return {
@@ -2228,6 +2246,7 @@ export class DotAgentsCapabilityService {
       id: step.id,
       name: step.name,
       parentId: input.parentStepId,
+      stationConfig: step.stationConfig ?? null,
       navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
     };
   }

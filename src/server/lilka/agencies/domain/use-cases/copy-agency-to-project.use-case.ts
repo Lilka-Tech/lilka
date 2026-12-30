@@ -198,6 +198,7 @@ export class CopyAgencyToProjectUseCase {
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,
           maxRetries: step.maxRetries,
+          stationConfig: step.stationConfig,
           numberOfReexecutions: step.numberOfReexecutions ?? undefined,
           stepKind: step.stepKind,
         });
@@ -223,6 +224,7 @@ export class CopyAgencyToProjectUseCase {
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,
           parentId: newParentId,
           maxRetries: step.maxRetries,
+          stationConfig: step.stationConfig,
           numberOfReexecutions: step.numberOfReexecutions ?? undefined,
           stepKind: step.stepKind,
         });

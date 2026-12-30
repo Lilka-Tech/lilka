@@ -52,6 +52,7 @@ export class StepContextAdapter implements StepContextContract {
 
     return {
       id: step.id,
+      stationHarness: step.stationConfig?.harness,
       name: step.name,
       description: step.description ?? null,
       agentId,

@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -13,13 +14,16 @@ import { NativeMemoryStoreService } from './native-memory-store.service';
 import { resolvePrivateMemoryPrincipal } from './private-memory-principal';
 
 export type BuildMemoryContextInput = {
+  agent?: Partial<Pick<AgentEntity, 'injectUserMemory' | 'injectProjectMemory'>>;
   userProfileId?: string | null;
   projectId?: string | null;
   conversationId?: string | null;
   query?: string;
   preserveEntries?: boolean;
-  /** Explicit hook retrieval, independent from principal injection toggles. */
+  /** Retrieve secondary documents instead of memory.md. */
   retrieval?: boolean;
+  /** Line hooks must also respect the scope's principal injection setting. */
+  respectScopeInjection?: boolean;
   abortSignal?: AbortSignal;
 };
 
@@ -40,20 +44,37 @@ export class MemoryContextService {
 
   async build(input: BuildMemoryContextInput): Promise<MemoryContextBundle> {
     input.abortSignal?.throwIfAborted();
-    const settings = await this.settings.execute();
-    const principal = resolvePrivateMemoryPrincipal(settings);
-    const userInjection = await this.store.readInjection({ backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: principal } });
-    const project = input.projectId ? await this.projects.findOneBy({ id: input.projectId as never }) : null;
-    const scopes = await Promise.all([
-      input.userProfileId && input.userProfileId === principal && (input.retrieval || userInjection)
-        ? this.readScope(MemoryScopeType.USER, principal, undefined, input)
-        : undefined,
-      project && (input.retrieval || project.injectMemoryContext !== false) ? this.readScope(MemoryScopeType.PROJECT, project.id, project, input) : undefined,
-    ]);
+    const { injectUserMemory, injectProjectMemory } = input.agent ?? {};
+    const userProfileId = injectUserMemory === false ? null : input.userProfileId;
+    const projectId = injectProjectMemory === false ? null : input.projectId;
+    if (!userProfileId && !projectId) return {};
+    const principal = resolvePrivateMemoryPrincipal(await this.settings.execute());
+    const independentRetrieval = input.retrieval && !input.respectScopeInjection;
+    const scopes = await this.readEnabledScopes({ ...input, userProfileId, projectId }, principal, independentRetrieval);
     input.abortSignal?.throwIfAborted();
     const currentPrincipal = resolvePrivateMemoryPrincipal(await this.settings.execute());
     input.abortSignal?.throwIfAborted();
-    if (currentPrincipal !== principal) {
+    return this.buildBundle(scopes, currentPrincipal === principal);
+  }
+
+  private async readEnabledScopes(input: BuildMemoryContextInput, principal: string, independentRetrieval?: boolean) {
+    const { userProfileId, projectId } = input;
+    const includeUser =
+      userProfileId &&
+      userProfileId === principal &&
+      (independentRetrieval ||
+        (await this.store.readInjection({ backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: principal } })));
+    const project = projectId ? await this.projects.findOneBy({ id: projectId as never }) : null;
+    return Promise.all([
+      includeUser ? this.readScope(MemoryScopeType.USER, principal, undefined, input) : undefined,
+      project && (independentRetrieval || project.injectMemoryContext !== false)
+        ? this.readScope(MemoryScopeType.PROJECT, project.id, project, input)
+        : undefined,
+    ]);
+  }
+
+  private buildBundle(scopes: (MemoryScopeContext | undefined)[], samePrincipal: boolean): MemoryContextBundle {
+    if (!samePrincipal) {
       return {
         warnings: scopes
           .filter((scope): scope is MemoryScopeContext => Boolean(scope))
@@ -66,12 +87,11 @@ export class MemoryContextService {
           })),
       };
     }
-    const [userMemory, projectMemory] = scopes;
+    const [userMemory, projectMemory] = scopes.map((scope) => (scope?.profile || scope?.entries.length ? scope : undefined));
     const warnings = scopes.flatMap((scope) => (scope?.degraded ? [scope.degraded] : []));
-    const attach = (scope?: MemoryScopeContext) => (scope?.profile || scope?.entries.length ? scope : undefined);
     return {
-      ...(attach(userMemory) ? { userMemory: attach(userMemory) } : {}),
-      ...(attach(projectMemory) ? { projectMemory: attach(projectMemory) } : {}),
+      ...(userMemory ? { userMemory } : {}),
+      ...(projectMemory ? { projectMemory } : {}),
       ...(warnings.length ? { warnings } : {}),
     };
   }

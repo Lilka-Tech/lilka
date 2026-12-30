@@ -30,6 +30,7 @@ import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import { DEFAULT_SYSTEM_PROMPT, DEFAULT_SYSTEM_PROMPT_VERSION } from '../../outbound/seed/agent-system.prompts';
+import { isPreviousManagedPrompt } from '../lilkagent-skill-discovery';
 
 const MANAGED_PROJECT_PROMPT_VERSION_RE = /(?:^|\n)(2026-\d{2}-\d{2}\.project-assistant\.v\d+)$/;
 
@@ -49,6 +50,15 @@ function shouldBindOfficialHookPack(bindings: { hookPack?: string | null; hooks?
 
 function formatErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function legacyDefaults(agent: { description?: string | null; temperature?: number | null }) {
+  return {
+    ...(!agent.description?.trim() ? { description: LILKAGENT_DESCRIPTION } : {}),
+    toolUseMode: AgentCapabilityMode.TOOL_NAMES,
+    injectSkillMarkdown: true,
+    ...(agent.temperature === 0.7 ? { temperature: null } : {}),
+  };
 }
 
 @Injectable()
@@ -79,20 +89,13 @@ export class ProjectLilkagentSeedService {
     const agents = await this.queryAgentsUseCase.execute(projectId as UUID);
     const existing = agents.find((agent) => agent.name.toLowerCase() === LILKAGENT_NAME.toLowerCase());
     if (existing) {
-      const managed = existing.systemPrompt?.trim() === DEFAULT_SYSTEM_PROMPT.trim() || this.shouldMigrateDefaultPrompt(existing.systemPrompt);
+      const prompt = existing.systemPrompt?.trim().replaceAll('\r\n', '\n') ?? '';
+      const migration = this.promptMigration(prompt);
+      const managed = prompt === DEFAULT_SYSTEM_PROMPT || migration !== null;
       await this.ensureCoreSkillsProvisioned(existing.id as UUID, String(projectId), managed);
-      if (this.shouldMigrateDefaultPrompt(existing.systemPrompt)) {
-        await this.updateAgentUseCase.execute(
-          existing.id,
-          {
-            description: LILKAGENT_DESCRIPTION,
-            systemPrompt: DEFAULT_SYSTEM_PROMPT,
-            toolUseMode: AgentCapabilityMode.TOOL_NAMES,
-            injectSkillMarkdown: true,
-            ...(existing.temperature === 0.7 ? { temperature: null } : {}),
-          },
-          { nativeIdentityMigration: true },
-        );
+      if (migration) {
+        const patch = { systemPrompt: DEFAULT_SYSTEM_PROMPT, ...(migration === 'legacy' ? legacyDefaults(existing) : {}) };
+        await this.updateAgentUseCase.execute(existing.id, patch, { nativeIdentityMigration: true });
       }
       await this.hookDefaults?.ensureForLilkagent(existing.id, String(projectId));
       await this.ensureProjectHookPackBinding(String(projectId));
@@ -191,11 +194,14 @@ export class ProjectLilkagentSeedService {
     });
   }
 
-  private shouldMigrateDefaultPrompt(systemPrompt?: string | null): boolean {
-    const trimmed = systemPrompt?.trim() ?? '';
-    if (!trimmed) return true;
-    const match = MANAGED_PROJECT_PROMPT_VERSION_RE.exec(trimmed);
-    return Boolean(match && match[1] !== DEFAULT_SYSTEM_PROMPT_VERSION);
+  private promptMigration(prompt: string): 'legacy' | 'prompt-only' | null {
+    if (!prompt) return 'legacy';
+    if (prompt === DEFAULT_SYSTEM_PROMPT) return null;
+    if (prompt.startsWith('<!-- lilkagent-project-prompt:')) {
+      return isPreviousManagedPrompt(prompt, 'project') ? 'prompt-only' : null;
+    }
+    const match = MANAGED_PROJECT_PROMPT_VERSION_RE.exec(prompt);
+    return match && match[1] !== DEFAULT_SYSTEM_PROMPT_VERSION ? 'legacy' : null;
   }
 
   private async ensureCoreSkillsProvisioned(agentId: UUID, projectId: string, provision = true): Promise<void> {

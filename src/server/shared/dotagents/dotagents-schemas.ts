@@ -7,6 +7,8 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { HookConditionSchema, HookEventNameSchema } from '@/server/shared/hooks/hook-contracts';
+import { StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
+import type { StepStationConfig } from '@/server/shared/types/agency.type';
 import { AgentCapabilityModelsSchema, normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import { omitDefaults, parseFrontmatterMarkdown, parseYamlObject, serializeFrontmatterMarkdown, serializeYamlObject } from './dotagents-yaml.codec';
 
@@ -361,6 +363,7 @@ export interface DotAgentsStep {
   sub_agency?: string | null;
   next?: string[];
   max_retries?: number;
+  station_config?: StepStationConfig | null;
   max_reexecutions?: number | null;
   curation_stage?: string | null;
   description?: string | null;
@@ -380,6 +383,7 @@ export const DotAgentsStepSchema: z.ZodType<DotAgentsStep> = z.lazy(() =>
       sub_agency: z.string().min(1).nullable().optional(),
       next: z.array(z.string().min(1)).default([]),
       max_retries: z.number().int().min(0).default(3),
+      station_config: StepStationConfigSchema.nullable().optional(),
       max_reexecutions: z.number().int().min(0).nullable().optional(),
       curation_stage: z.string().nullable().optional(),
       description: z.string().nullable().optional(),
@@ -427,11 +431,13 @@ const STEP_DEFAULTS: Record<string, unknown> = {
 };
 
 function pruneStep(step: DotAgentsStep): Record<string, unknown> {
-  const { parallel_children, ...rest } = step;
+  const { parallel_children, station_config, ...rest } = step;
   const pruned = omitDefaults(rest, STEP_DEFAULTS);
   pruned.id = step.id;
   pruned.name = step.name;
   if (step.next !== undefined) pruned.next = step.next;
+  // Empty allowlists are explicit restrictions, not omitted defaults.
+  if (station_config !== undefined) pruned.station_config = station_config;
   if (parallel_children && parallel_children.length > 0) {
     pruned.parallel_children = parallel_children.map(pruneStep);
   }

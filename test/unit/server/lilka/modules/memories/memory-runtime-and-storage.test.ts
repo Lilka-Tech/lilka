@@ -356,6 +356,9 @@ describe('memory-context-injection-quality.service', () => {
       expect(instructions).toContain('ref-123');
       expect(instructions).not.toContain('internal-id');
       expect(instructions).not.toContain('Do not inject');
+      const restricted = await service.build({ userProfileId: 'user', projectId: 'project', retrieval: true, respectScopeInjection: true });
+      expect(restricted).toEqual({});
+      expect(calls).toHaveLength(2);
     });
   });
 
@@ -745,6 +748,24 @@ describe('operational-memory-context.service', () => {
       expect(searches).toHaveLength(0);
       expect(result.userMemory?.profile).toMatchObject({ content: 'Principal user', version: 3 });
       expect(result.projectMemory?.entries).toEqual([]);
+    });
+    it('intersects effective agent flags with scope settings before reading either principal', async () => {
+      const { service, reads } = fixture();
+      const input = { userProfileId: 'user', projectId: 'project' };
+      const agent = { injectUserMemory: true, injectProjectMemory: true };
+      const blocked = { injectUserMemory: false, injectProjectMemory: false };
+      expect(await service.build({ ...input, agent: blocked })).toEqual({});
+      expect(reads).toHaveLength(0);
+      const user = await service.build({ ...input, agent: { ...agent, injectProjectMemory: false } });
+      const project = await service.build({ ...input, agent: { ...agent, injectUserMemory: false } });
+      expect(user.userMemory?.profile?.content).toBe('Principal user');
+      expect(user.projectMemory).toBeUndefined();
+      expect(project.userMemory).toBeUndefined();
+      expect(project.projectMemory?.profile?.content).toBe('Principal project');
+      expect(reads.map(({ input }) => input.scope.id)).toEqual(['user', 'project']);
+      const disabled = fixture({ userEnabled: false, projectEnabled: false });
+      expect(await disabled.service.build({ ...input, agent })).toEqual({});
+      expect(disabled.reads).toHaveLength(0);
     });
     it('respects each scope toggle and refuses a different account principal', async () => {
       const { service, reads } = fixture({ userEnabled: false });

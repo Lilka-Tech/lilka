@@ -32,6 +32,7 @@ import { resolveAutoExposedCapabilityTools } from '@/shared/models/model-pipelin
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { GenerationRunHookDiagnosticsService } from '../../domain/services/generation-run-hook-diagnostics.service';
 import { normalizeAgencyOutcomeLabel, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
+import { allowsStationTool, assertStationMemoryScope, stationPermissions } from '../../domain/services/station-harness';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import { validateAgentHarnessCapabilities } from './agent-harness-capabilities';
 
@@ -109,7 +110,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
     let options: ToolSetBuildOptions | undefined = initialOptions;
 
-    let permissions: ToolCallPermissionEntity[] = initialPermissions;
+    const harness = options?.stationHarness;
+    const permittedForStation = (name: string) => allowsStationTool(harness, name);
+    let permissions = stationPermissions(initialPermissions, harness);
     const curationAllowed = await this.curationPolicy?.allowedTools(options?.taskContext?.taskId);
     if (curationAllowed) {
       permissions = permissions.filter(
@@ -154,7 +157,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
     const permittedMcpNames = curationAllowed ? [] : this.domainService.extractPermittedMcpNames(permissions);
-    const skillNames = this.domainService.extractSkillAccessNames(options);
+    const skillNames = this.domainService.extractSkillAccessNames(options).filter(permittedForStation);
     const projectToolsAccess = resolveProjectDotAgentsAccess(permissions, permittedNames, this.createDefinitionLookup());
     const autoExposedCapability =
       !curationAllowed && (options?.toolUseMode as string | undefined) !== 'disabled' && options?.engineCapabilities?.supportsTools !== false
@@ -164,7 +167,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             deniedPacks: options?.deniedToolPacks?.length ? new Set(options.deniedToolPacks) : undefined,
           })
         : { toolNames: [], activePacks: [] };
-    const effectivePermittedNames = Array.from(new Set([...permittedNames, ...autoExposedCapability.toolNames]));
+    const autoToolNames = autoExposedCapability.toolNames.filter(permittedForStation);
+    const effectivePermittedNames = Array.from(new Set([...permittedNames, ...autoToolNames]));
     validateAgentHarnessCapabilities({
       capabilities: options?.engineCapabilities,
       modes: { tool: toolUseMode, skill: skillUseMode, mcp: mcpUseMode },
@@ -184,9 +188,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const includeDiscoveryMcp = permittedMcpNames.length > 0;
     const permittedNameSet = new Set(effectivePermittedNames);
     const isProjectToolAllowed = (name: string, definition: ToolDefinition): boolean =>
-      isProjectDotAgentsToolAllowed(name, definition, projectToolsAccess, permittedNameSet, curationAllowed);
+      permittedForStation(name) && isProjectDotAgentsToolAllowed(name, definition, projectToolsAccess, permittedNameSet, curationAllowed);
     const loadedProjectTools = projectToolsAccess !== 'none' ? await this.loadInitialProjectDotAgentsTools(options?.projectId, isProjectToolAllowed) : null;
-    const allowDynamicTool = (name: string) => (!curationAllowed || curationAllowed.has(name)) && projectToolsAccess !== 'none';
+    const allowDynamicTool = (name: string) => permittedForStation(name) && (!curationAllowed || curationAllowed.has(name)) && projectToolsAccess !== 'none';
     const hasInitialProjectTools = Boolean(loadedProjectTools && loadedProjectTools.tools.size > 0);
     const useDiscoveryForAgencyHelpers =
       progressiveNames.length > 0 || includeDiscoveryMcp || hasInitialProjectTools || options?.toolUseMode === AgentCapabilityMode.TOOL_NAMES;
@@ -462,7 +466,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           if (name === 'send_task') continue;
           reportedCatalog.push({ name, group: definition.group || 'agency-runtime' });
         }
-        for (const name of autoExposedCapability.toolNames) {
+        for (const name of autoToolNames) {
           const def = this.toolRegistry?.get(name);
           if (def && def.directExpose !== true) {
             reportedCatalog.push({ name, group: def.group || 'system' });
@@ -532,6 +536,17 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           // Discovery listing/search is read-only, but still requires a live authorized
           // task. Its catalog remains intersected with the original capabilities.
           await this.curationPolicy?.assertDispatch(options?.taskContext?.taskId, operation, options?.taskContext?.stepId ?? undefined);
+          return execute(...args);
+        };
+      }
+    }
+    if (harness) {
+      // Directly exposed tools do not go through the execute_tools argument transformer.
+      for (const [name, definition] of Object.entries(tools)) {
+        const execute = definition.execute;
+        if (!execute || !name.includes('memor')) continue;
+        definition.execute = (...args: Parameters<typeof execute>) => {
+          assertStationMemoryScope(harness, name, args[0]);
           return execute(...args);
         };
       }
@@ -684,6 +699,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
+    assertStationMemoryScope(options?.stationHarness, name, args);
     delete args.__activeMemoryPrincipal;
     if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) {
       args.__activeProjectId = options?.projectId ?? null;

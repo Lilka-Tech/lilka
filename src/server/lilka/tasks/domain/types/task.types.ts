@@ -3,6 +3,7 @@ import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
+import type { StepMaxRetriesExceededPolicy } from '@/server/shared/types/agency.type';
 import type { DomainLanguageModelUsage, MessageStreamChunk, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { SendTaskHandoff } from '@/server/shared/types/send-task-handoff.type';
 import type { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
@@ -112,9 +113,18 @@ export type LineTopologyStepSummary = {
   name: string;
   description?: string | null;
   stepKind?: StepKind;
+  /** Parallel membership, not a route to or from the branch. */
+  parentId?: string | null;
   returnStepId?: string | null;
   allowedNextStepIds?: string[];
   agentName?: string | null;
+  subAgencyName?: string | null;
+  qualityGate?: {
+    approvedStepId: string;
+    retryStepId: string | null;
+    maxRetries: number;
+    onMaxRetriesExceeded: StepMaxRetriesExceededPolicy;
+  };
 };
 
 export type AgentIdentitySnapshot = {

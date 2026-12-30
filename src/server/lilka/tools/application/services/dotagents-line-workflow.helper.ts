@@ -14,7 +14,8 @@ import { DOTAGENTS_LAYOUT, toDotAgentsSlug } from '@/server/shared/dotagents';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { PortableAgencyCodec } from '@/server/shared/portable/portable-resource.codecs';
-import type { StepMaxRetriesExceededPolicy, StepPreCheckConfig, StepStationConfig } from '@/server/shared/types/agency.type';
+import { StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
+import type { StationHarness, StepStationConfig } from '@/server/shared/types/agency.type';
 
 type LineScope = 'project' | 'global';
 
@@ -25,6 +26,7 @@ export const DEFAULT_DELIVERY_LINE_NAME = 'delivery-and-verify';
 const VALID_LINE_TEMPLATES = new Set<LineWorkflowTemplateName>(['plan-execute-validate-review', 'execute-and-review']);
 const PLANNER_ROLE_PATTERN = /\bplan(?:ner|ning)?\b|\bspec\b|analyst|requirements/i;
 const VALIDATOR_ROLE_PATTERN = /\bvalidat(?:or|ion)\b|\btest(?:er|ing)?\b|\bqa\b|\bverif(?:ier|ication)\b/i;
+const EXECUTOR_ROLE_PATTERN = /\b(?:execut(?:e|or|ion)|implement(?:er|ation)?)\b/i;
 
 const PLANNER_TOOLS = [
   'file_list',
@@ -54,23 +56,7 @@ const EXECUTOR_TOOLS = [
   'git_diff',
   'run_shell',
 ] as const;
-const VALIDATOR_TOOLS = [
-  'file_list',
-  'file_read',
-  'file_read_range',
-  'file_find',
-  'file_stat',
-  'file_diff',
-  'grep_search',
-  'file_write',
-  'file_replace_text',
-  'file_edit_range',
-  'file_delete',
-  'git_status',
-  'git_diff',
-  'run_shell',
-] as const;
-const QUALITY_REVIEWER_TOOLS = [
+const VERIFICATION_TOOLS = [
   'file_list',
   'file_read',
   'file_read_range',
@@ -80,28 +66,25 @@ const QUALITY_REVIEWER_TOOLS = [
   'grep_search',
   'git_status',
   'git_diff',
-  'run_shell',
 ] as const;
 
-interface LineWorkflowTemplateBlueprint {
-  agents: Record<string, unknown>[];
-  stations: Record<string, unknown>[];
-  entryStation: string;
+function readOnlyHarness(tools: readonly string[]): StationHarness {
+  return { toolNames: [...tools], mcpNames: [], userMemory: false };
 }
 
-function buildPlannerAgentSpec(): Record<string, unknown> {
+function buildPlannerAgentSpec() {
   return {
     name: 'Planner',
     description: 'Strictly read-only understanding and planning station that extracts a numbered Execution & Verification Plan.',
     systemPrompt:
-      'You are a strictly read-only understanding and planning station. Check list_task_comments for prior context and inspect the task brief, existing interfaces, baseline tests, and workspace/environment without modifying, creating, or deleting anything. Never invent stricter rejections or alter baseline behavior unless explicitly required. Extract a numbered Execution & Verification Plan covering REQ-1..N, PROHIBITION-1..M, PROTECTED-BOUNDARIES, EDGE-CASES (empty/duplicate/boundary/ordering/nested/failure interactions), and VALIDATION-PLAN, record durable notes via post_task_comment when relevant, and call send_task directly to Executor (or Failed with label "falha" on an unrecoverable blocker).',
+      'Stay read-only. Read the original task, list_task_comments and the relevant inputs and baseline. Separate observations from assumptions. Produce a numbered Execution & Verification Plan covering REQ-1..N, PROHIBITION-1..M, PROTECTED-BOUNDARIES, EDGE-CASES and VALIDATION-PLAN. Identify owners, decisions, expected results and observable evidence without inventing acceptance thresholds. Call send_task directly to Executor with the plan, risks and source references, or Failed with label "falha" for an unrecoverable blocker.',
     toolIds: [...PLANNER_TOOLS],
     toolUseMode: 'tool_names',
     defaultSkills: [LILKA_STATION_PLANNER_SKILL_NAME],
   };
 }
 
-function buildExecutorAgentSpec(nextStationName: 'Validator' | 'QualityReviewer'): Record<string, unknown> {
+function buildExecutorAgentSpec(nextStationName: 'Validator' | 'QualityReviewer') {
   const planReference = nextStationName === 'Validator' ? 'Original task and the Execution & Verification Plan' : 'Original task';
   return {
     name: 'Executor',
@@ -113,32 +96,32 @@ function buildExecutorAgentSpec(nextStationName: 'Validator' | 'QualityReviewer'
   };
 }
 
-function buildValidatorAgentSpec(): Record<string, unknown> {
+function buildValidatorAgentSpec() {
   return {
     name: 'Validator',
-    description: 'Independent adversarial testing and validation station that falsifies edge cases, constraints, and modes directly against Original task.',
+    description: 'Independent read-only validation of the delivered version against the original task and observable evidence.',
     systemPrompt:
-      'You are the independent adversarial testing and validation station. Check list_task_comments and re-read Original task directly as sovereign ground truth—never blindly mirror Planner or Executor assumptions. Inspect delivered code line-by-line and run adversarial checks covering empty/single/duplicate/boundary inputs, ordering/tie-breaking, nested/quoted/malformed inputs, concurrency/failure/rollback paths, exact error types, prohibitions, and multi-mode/build parity. Never rewrite core deliverable scope; record durable findings via post_task_comment, capture exact minimal reproducers for defects, leave zero temporary clutter, and call send_task directly to QualityReviewer (or back to Executor for clear defects, or Failed with label "falha" on an unrecoverable blocker).',
-    toolIds: [...VALIDATOR_TOOLS],
+      'Stay read-only. Read the original task and list_task_comments. Derive expected results independently. Inspect the delivered version, changes and <station_precheck_evidence> when available. Check success, failure, boundaries and prohibitions. Report expected and actual results per criterion, distinguishing failed from untested. Never repair the deliverable or claim an unobserved check passed. Call send_task directly to QualityReviewer with artifacts and verification, to Executor with a reproducer or missing checks, or to Failed with label "falha" for an unrecoverable blocker.',
+    toolIds: [...VERIFICATION_TOOLS],
     toolUseMode: 'tool_names',
     defaultSkills: [LILKA_STATION_VALIDATOR_SKILL_NAME],
   };
 }
 
-function buildQualityReviewerAgentSpec(): Record<string, unknown> {
+function buildQualityReviewerAgentSpec() {
   return {
     name: 'QualityReviewer',
     description:
       'Independent read-only adversarial quality and compliance reviewer that audits artifacts, validation evidence, and constraints and routes natively via send_task.',
     systemPrompt:
-      'You are an independent strictly read-only adversarial quality and compliance reviewer (author != verifier). Never edit, create, or delete project artifacts. Check list_task_comments and verify EVERY clause of Original task directly against delivered code and Validator evidence—challenge any assumption shared upstream (unrequested throws on valid empty inputs, reversed ordering, untouched edge cases) and run read-only adversarial probes via run_shell when risky logic appears. Mechanically grep every modified/created file for every prohibition before approving, never flag untouched Pre-existing uncommitted files, record durable findings via post_task_comment when relevant, and route natively via send_task: target Completed with label "concluído" and a REQUIRED substantive walkthrough (artifacts changed, validations run with real outcomes, requirements & constraints verified, caveats) when approved; target Executor with numbered defects and minimal fixes when rework is needed; or target Failed with label "falha" on an unrecoverable blocker.',
-    toolIds: [...QUALITY_REVIEWER_TOOLS],
+      'Stay independent and read-only. Read the original task, list_task_comments, the delivered version and validation evidence. Check each requirement, prohibition and protected boundary against the actual artifacts. Distinguish pre-existing work from introduced changes. Challenge shared assumptions and check that <station_precheck_evidence> and other results cover the right version and failure cases. Never approve on a summary alone. Call send_task directly to Completed with label "concluído" and a walkthrough of artifacts, checks, outcomes, constraints and caveats; to Executor with specific defects or missing evidence; or to Failed with label "falha" for an unrecoverable blocker.',
+    toolIds: [...VERIFICATION_TOOLS],
     toolUseMode: 'tool_names',
     defaultSkills: [LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME],
   };
 }
 
-function buildQualityReviewerStationSpec(): Record<string, unknown> {
+function buildQualityReviewerStationSpec() {
   return {
     name: 'QualityReviewer',
     stationKind: 'normal',
@@ -147,11 +130,11 @@ function buildQualityReviewerStationSpec(): Record<string, unknown> {
       'Independent read-only adversarial quality and compliance reviewer that routes via send_task to Completed (with walkthrough), Executor (rework), or Failed.',
     nextStations: ['Executor', 'completed', 'failed'],
     maxRetries: 3,
-    preCheck: { mode: 'auto' },
+    stationConfig: { harness: readOnlyHarness(VERIFICATION_TOOLS), preCheck: { mode: 'auto' } },
   };
 }
 
-function buildLineWorkflowTemplate(template: LineWorkflowTemplateName): LineWorkflowTemplateBlueprint {
+function buildLineWorkflowTemplate(template: LineWorkflowTemplateName) {
   if (template === 'plan-execute-validate-review') {
     return {
       agents: [buildPlannerAgentSpec(), buildExecutorAgentSpec('Validator'), buildValidatorAgentSpec(), buildQualityReviewerAgentSpec()],
@@ -160,6 +143,7 @@ function buildLineWorkflowTemplate(template: LineWorkflowTemplateName): LineWork
           name: 'Planner',
           stationKind: 'normal',
           agentName: 'Planner',
+          stationConfig: { harness: readOnlyHarness(PLANNER_TOOLS) },
           description: 'Read-only understanding, scoping, and numbered Execution & Verification Plan extraction.',
           nextStations: ['Executor', 'failed'],
         },
@@ -167,6 +151,7 @@ function buildLineWorkflowTemplate(template: LineWorkflowTemplateName): LineWork
           name: 'Executor',
           stationKind: 'normal',
           agentName: 'Executor',
+          stationConfig: { harness: { userMemory: false } },
           description: 'Execute and deliver all requirements, edge cases, protected boundaries, and prohibitions from the plan.',
           nextStations: ['Validator', 'failed'],
         },
@@ -174,6 +159,7 @@ function buildLineWorkflowTemplate(template: LineWorkflowTemplateName): LineWork
           name: 'Validator',
           stationKind: 'normal',
           agentName: 'Validator',
+          stationConfig: { harness: readOnlyHarness(VERIFICATION_TOOLS), preCheck: { mode: 'auto' } },
           description: 'Independent testing and validation of requirements, edge cases, constraints, and applicable modes.',
           nextStations: ['QualityReviewer', 'Executor', 'failed'],
         },
@@ -189,6 +175,7 @@ function buildLineWorkflowTemplate(template: LineWorkflowTemplateName): LineWork
         name: 'Executor',
         stationKind: 'normal',
         agentName: 'Executor',
+        stationConfig: { harness: { userMemory: false } },
         description: 'Execute and deliver all requirements, edge cases, protected boundaries, and prohibitions from the request.',
         nextStations: ['QualityReviewer', 'failed'],
       },
@@ -198,7 +185,7 @@ function buildLineWorkflowTemplate(template: LineWorkflowTemplateName): LineWork
   };
 }
 
-export function buildDefaultDeliveryLineInput(options?: { modelAgnostic?: boolean }): Record<string, unknown> {
+export function buildDefaultDeliveryLineInput(options?: { modelAgnostic?: boolean }) {
   const blueprint = buildLineWorkflowTemplate('plan-execute-validate-review');
   const agents = options?.modelAgnostic ? blueprint.agents.map((agent) => ({ ...agent, executionSequence: [] })) : blueprint.agents;
   return {
@@ -208,6 +195,8 @@ export function buildDefaultDeliveryLineInput(options?: { modelAgnostic?: boolea
     scope: 'global',
     template: 'plan-execute-validate-review',
     agents,
+    stations: blueprint.stations,
+    entryStation: blueprint.entryStation,
   };
 }
 
@@ -243,6 +232,7 @@ interface ParsedParallelTaskSpec {
   agentName?: string;
   agentId?: string;
   maxRetries?: number;
+  stationConfig?: StepStationConfig;
 }
 
 interface ParsedStationSpec {
@@ -316,6 +306,7 @@ interface ResolvedParallelTask {
   description: string;
   agentId: string;
   maxRetries?: number;
+  stationConfig?: StepStationConfig;
 }
 
 interface StationReferenceLookup {
@@ -364,6 +355,7 @@ function parseParallelTaskSpecs(raw: unknown, stationName: string): ParsedParall
       agentId,
       agentName,
       maxRetries: parseOptionalMaxRetries(entry.maxRetries, `parallel branch "${name}"`),
+      stationConfig: parseStationConfig(entry, name),
     };
   });
 }
@@ -422,81 +414,28 @@ function parseNextStations(raw: unknown, stationName: string): string[] | undefi
   return raw.map((entry) => String(entry).trim()).filter(Boolean);
 }
 
-function parseOnMaxRetriesExceeded(raw: unknown, stationName: string): StepMaxRetriesExceededPolicy | undefined {
-  if (raw === undefined) return undefined;
-  if (raw !== 'fail' && raw !== 'bypass') {
-    throw new Error(`Invalid onMaxRetriesExceeded "${String(raw)}" on station "${stationName}": expected "fail" or "bypass".`);
+function collectStationConfig(raw: Record<string, unknown>, stationName: string): Record<string, unknown> {
+  const nested = raw.stationConfig ?? {};
+  if (!isRecord(nested)) throw new Error(`Station "${stationName}" stationConfig must be an object.`);
+  if (raw.harness !== undefined && nested.harness !== undefined) {
+    throw new Error(`Station "${stationName}" must specify harness either directly or inside stationConfig, not both.`);
   }
-  return raw;
-}
-
-function parsePreCheckTimeoutMs(raw: unknown, stationName: string): number | undefined {
-  if (raw === undefined) return undefined;
-  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1_000 || raw > 1_800_000) {
-    throw new Error(`Invalid preCheck.timeoutMs on station "${stationName}": expected an integer between 1000 and 1800000.`);
-  }
-  return raw;
-}
-
-function parseOptionalPreCheckArgs(raw: unknown, stationName: string): Record<string, unknown> | undefined {
-  if (raw === undefined) return undefined;
-  if (!isRecord(raw)) throw new Error(`Station "${stationName}" preCheck.args must be an object.`);
-  return raw;
-}
-
-function parsePreCheckMode(raw: unknown, stationName: string): 'auto' | undefined {
-  if (raw === undefined) return undefined;
-  if (raw === 'auto') return 'auto';
-  throw new Error(`Invalid preCheck.mode "${String(raw)}" on station "${stationName}": expected "auto".`);
-}
-
-function parsePreCheckSource(raw: Record<string, unknown>, stationName: string): StepPreCheckConfig {
-  const config: StepPreCheckConfig = {};
-  const mode = parsePreCheckMode(raw.mode, stationName);
-  const command = optionalTrimmedString(raw.command);
-  const toolName = optionalTrimmedString(raw.toolName);
-  if (mode) config.mode = mode;
-  if (command) config.command = command;
-  if (toolName) config.toolName = toolName;
-  if (Object.keys(config).length === 0) {
-    throw new Error(`Station "${stationName}" preCheck must define mode: "auto", command, or toolName.`);
+  const config = { ...nested };
+  for (const key of Object.keys(StepStationConfigSchema.shape)) {
+    if (raw[key] !== undefined) config[key] = raw[key];
   }
   return config;
-}
-
-function parsePreCheckOptions(raw: Record<string, unknown>, stationName: string): Pick<StepPreCheckConfig, 'args' | 'timeoutMs'> {
-  const args = parseOptionalPreCheckArgs(raw.args, stationName);
-  const timeoutMs = parsePreCheckTimeoutMs(raw.timeoutMs, stationName);
-  return {
-    ...(args ? { args } : {}),
-    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-  };
-}
-
-function parsePreCheck(raw: unknown, stationName: string): StepPreCheckConfig | undefined {
-  if (raw === undefined) return undefined;
-  if (!isRecord(raw)) throw new Error(`Station "${stationName}" preCheck must be an object.`);
-  return {
-    ...parsePreCheckSource(raw, stationName),
-    ...parsePreCheckOptions(raw, stationName),
-  };
-}
-
-function readNestedStationConfig(raw: unknown, stationName: string): Record<string, unknown> | undefined {
-  if (raw === undefined) return undefined;
-  if (!isRecord(raw)) throw new Error(`Station "${stationName}" stationConfig must be an object.`);
-  return raw;
 }
 
 function parseStationConfig(raw: Record<string, unknown>, stationName: string): StepStationConfig | undefined {
-  const nested = readNestedStationConfig(raw.stationConfig, stationName);
-  const onMaxRetriesExceeded = parseOnMaxRetriesExceeded(raw.onMaxRetriesExceeded ?? nested?.onMaxRetriesExceeded, stationName);
-  const preCheck = parsePreCheck(raw.preCheck ?? nested?.preCheck, stationName);
-  if (onMaxRetriesExceeded === undefined && preCheck === undefined) return undefined;
-  const config: StepStationConfig = {};
-  if (onMaxRetriesExceeded !== undefined) config.onMaxRetriesExceeded = onMaxRetriesExceeded;
-  if (preCheck !== undefined) config.preCheck = preCheck;
-  return config;
+  const config = collectStationConfig(raw, stationName);
+  if (Object.keys(config).length === 0) return undefined;
+  const result = StepStationConfigSchema.safeParse(config);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  const field = issue.path.join('.') || 'stationConfig';
+  const mode = field === 'preCheck.mode' && isRecord(config.preCheck) ? ` "${String(config.preCheck.mode)}"` : '';
+  throw new Error(`Invalid ${field}${mode} on station "${stationName}": ${issue.message}`);
 }
 
 function parseStationSpec(raw: unknown, index: number, seenNames: Set<string>): ParsedStationSpec {
@@ -645,7 +584,9 @@ function globalLineDirectory(agency: Pick<AgencyEntity, 'id' | 'name'>): string 
   return join(resolveDotAgentsUserRoot(), DOTAGENTS_LAYOUT.linesDir, slug);
 }
 
-function resolvePortableStepExtras(step: StepEntity): { qualityGate?: { returnStepId: string }; curationStage?: StepEntity['curationStage'] } {
+type PortableStepSource = Omit<StepEntity, 'agency' | 'parallelChildren'>;
+
+function resolvePortableStepExtras(step: PortableStepSource): { qualityGate?: { returnStepId: string }; curationStage?: StepEntity['curationStage'] } {
   const extras: { qualityGate?: { returnStepId: string }; curationStage?: StepEntity['curationStage'] } = {};
   if (step.returnStepId) extras.qualityGate = { returnStepId: `step:${step.returnStepId}` };
   if (step.curationStage) extras.curationStage = step.curationStage;
@@ -656,7 +597,7 @@ function resolveStepMaxRetries(maxRetries: unknown): number {
   return typeof maxRetries === 'number' ? maxRetries : 3;
 }
 
-function serializePortableStep(step: StepEntity) {
+function serializePortableStep(step: PortableStepSource) {
   const agentId = resolveEntityRefId(step.agentId, step.agent);
   const subAgencyId = resolveEntityRefId(step.subAgencyId, step.subAgency);
   const parentId = resolveEntityRefId(step.parentId, step.parent);
@@ -671,12 +612,16 @@ function serializePortableStep(step: StepEntity) {
     parentId: formatScopedRef('step', parentId),
     allowedNextStepIds: nextStepIds.map((nextId) => `step:${nextId}`),
     maxRetries: resolveStepMaxRetries(step.maxRetries),
+    stationConfig: step.stationConfig ?? undefined,
     ...resolvePortableStepExtras(step),
   };
 }
 
-function buildPortableAgencyPayload(agency: AgencyEntity, steps: readonly StepEntity[]) {
-  return {
+export function serializeGlobalLine(
+  agency: Pick<AgencyEntity, 'id' | 'name' | 'description' | 'entryStepId' | 'conversationProcessing' | 'outputPath' | 'outputFormat'>,
+  steps: readonly PortableStepSource[],
+): string {
+  return PortableAgencyCodec.serialize({
     metadata: {
       id: agency.id,
       name: agency.name,
@@ -692,7 +637,7 @@ function buildPortableAgencyPayload(agency: AgencyEntity, steps: readonly StepEn
       },
       steps: steps.map(serializePortableStep),
     },
-  };
+  });
 }
 
 /**
@@ -703,7 +648,7 @@ export async function projectGlobalLineToDisk(agency: AgencyEntity, steps: reado
   try {
     const dir = globalLineDirectory(agency);
     await mkdir(dir, { recursive: true });
-    const serialized = PortableAgencyCodec.serialize(buildPortableAgencyPayload(agency, steps));
+    const serialized = serializeGlobalLine(agency, steps);
     const targetPath = join(dir, 'line.md');
     const tempPath = join(dir, `.line.md.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     await writeFile(tempPath, serialized, 'utf8');
@@ -806,7 +751,7 @@ function collectReusedAgents(steps: readonly StepEntity[]): Array<{ id: string; 
 }
 
 function buildCreateTaskNextStep(lineId: string): string {
-  return `Execute this Line now via execute_tools({ name: "create_task", args: { lineId: "${lineId}", title: "<short task title>", input: "<complete task brief>" } }). Do not implement directly after creating or selecting a Line.`;
+  return `Only if the user requested execution and this Line fits the task, use execute_tools({ name: "create_task", args: { lineId: "${lineId}", title: "<short task title>", input: "<complete task brief>" } }). Configuration alone does not start a task.`;
 }
 
 function normalizeLineLookupKey(value: string): string {
@@ -909,7 +854,7 @@ function collectStationRoleMatch(station: ParsedStationSpec, pattern: RegExp, na
 function collectParallelRoleMatches(station: ParsedStationSpec, pattern: RegExp, names: Set<string>): void {
   for (const branch of station.parallelTasks ?? []) {
     const branchKey = branch.agentName?.trim().toLowerCase();
-    if (branchKey && matchesAnyRolePattern([branch.agentName, branch.name, station.name], pattern)) {
+    if (branchKey && matchesAnyRolePattern([branch.agentName, branch.name], pattern)) {
       names.add(branchKey);
     }
   }
@@ -928,21 +873,11 @@ function defaultField<T>(spec: Record<string, unknown>, key: string, fallback: T
   return spec[key] === undefined ? { [key]: fallback } : {};
 }
 
-function selectDefaultStationSkillName(isQualityGateOnly: boolean, isPlanner: boolean, isValidator: boolean): string {
+function selectDefaultStationSkillName(isQualityGateOnly: boolean, isPlanner: boolean, isValidator: boolean, isExecutor: boolean): string | undefined {
   if (isQualityGateOnly) return LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME;
   if (isPlanner) return LILKA_STATION_PLANNER_SKILL_NAME;
   if (isValidator) return LILKA_STATION_VALIDATOR_SKILL_NAME;
-  return LILKA_STATION_IMPLEMENTER_SKILL_NAME;
-}
-
-function resolveDefaultStationSkills(
-  spec: Record<string, unknown>,
-  isQualityGateOnly: boolean,
-  isPlanner: boolean,
-  isValidator: boolean,
-): Record<string, string[]> {
-  if (spec.skills !== undefined || spec.skillIds !== undefined || spec.defaultSkills !== undefined) return {};
-  return { defaultSkills: [selectDefaultStationSkillName(isQualityGateOnly, isPlanner, isValidator)] };
+  return isExecutor ? LILKA_STATION_IMPLEMENTER_SKILL_NAME : undefined;
 }
 
 export function applyStationAgentDefaults(
@@ -950,18 +885,24 @@ export function applyStationAgentDefaults(
   qualityGateOnlyAgentNames: ReadonlySet<string>,
   plannerAgentNames: ReadonlySet<string> = new Set(),
   validatorAgentNames: ReadonlySet<string> = new Set(),
+  executorAgentNames: ReadonlySet<string> = new Set(),
 ): Record<string, unknown> {
   const rawName = typeof spec.name === 'string' ? spec.name.trim() : '';
   const nameKey = rawName.toLowerCase();
-  const isQualityGateOnly = qualityGateOnlyAgentNames.has(nameKey);
-  const isPlanner = !isQualityGateOnly && (plannerAgentNames.has(nameKey) || matchesRolePattern(rawName, PLANNER_ROLE_PATTERN));
-  const isValidator = !isQualityGateOnly && !isPlanner && (validatorAgentNames.has(nameKey) || matchesRolePattern(rawName, VALIDATOR_ROLE_PATTERN));
+  const role = optionalTrimmedString(spec.role) ?? rawName;
+  const skill = selectDefaultStationSkillName(
+    qualityGateOnlyAgentNames.has(nameKey),
+    plannerAgentNames.has(nameKey) || matchesRolePattern(role, PLANNER_ROLE_PATTERN),
+    validatorAgentNames.has(nameKey) || matchesRolePattern(role, VALIDATOR_ROLE_PATTERN),
+    executorAgentNames.has(nameKey) || matchesRolePattern(role, EXECUTOR_ROLE_PATTERN),
+  );
+  const explicitSkills = spec.skills !== undefined || spec.skillIds !== undefined || spec.defaultSkills !== undefined;
   return {
     ...spec,
     ...defaultField(spec, 'injectUserMemory', false),
     ...defaultField(spec, 'generativeUiEnabled', false),
     ...defaultField(spec, 'toolUseMode', 'tool_names'),
-    ...resolveDefaultStationSkills(spec, isQualityGateOnly, isPlanner, isValidator),
+    ...(skill && !explicitSkills ? { defaultSkills: [skill] } : {}),
   };
 }
 
@@ -975,12 +916,13 @@ async function ensureWorkflowAgents(
   const qualityGateOnlyAgentNames = collectQualityGateOnlyAgentNames(stations);
   const plannerAgentNames = collectRoleMatchedAgentNames(stations, PLANNER_ROLE_PATTERN);
   const validatorAgentNames = collectRoleMatchedAgentNames(stations, VALIDATOR_ROLE_PATTERN);
+  const executorAgentNames = collectRoleMatchedAgentNames(stations, EXECUTOR_ROLE_PATTERN);
   const list: EnsuredWorkflowAgent[] = [];
   const byName = new Map<string, EnsuredWorkflowAgent>();
   const byId = new Map<string, EnsuredWorkflowAgent>();
   for (const spec of specs) {
     const ensured = await deps.ensureAgent(
-      applyStationAgentDefaults(spec, qualityGateOnlyAgentNames, plannerAgentNames, validatorAgentNames),
+      applyStationAgentDefaults(spec, qualityGateOnlyAgentNames, plannerAgentNames, validatorAgentNames, executorAgentNames),
       ownerProjectId,
       callerAgentId,
     );
@@ -1055,6 +997,7 @@ async function resolveParallelBranchTask(branch: ParsedParallelTaskSpec, station
     agentId: branchAgentId,
   };
   if (branch.maxRetries !== undefined) task.maxRetries = branch.maxRetries;
+  if (branch.stationConfig !== undefined) task.stationConfig = branch.stationConfig;
   return task;
 }
 

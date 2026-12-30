@@ -97,6 +97,7 @@ import {
   type MidGenerationCompactionResult,
   MidGenerationCompactionService,
 } from '../../domain/services/mid-generation-compaction.service';
+import { allowsStationTool, stationCapabilities } from '../../domain/services/station-harness';
 import { drainSubagentStream, readSubagentEvent } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulSendTaskHandoff } from '../../domain/services/task-control-tool-result';
 import type { ToolLoopGuardDiagnostics } from '../../domain/services/tool-loop-guard';
@@ -311,7 +312,7 @@ export class AiAdapter implements AiContract {
       agentPath: [...new Set([...(child?.agentPath ?? params.subagentExecutionContext?.agentPath ?? []), agent.id])],
     };
     const compressionEnabled = !child;
-    const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+    const resolvedCapabilities = stationCapabilities(await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never), params.stationHarness);
     const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
     const customToolResolutions = new Map<string, CustomToolResolution>();
     const discoveredCatalogTools = new Map<string, string>();
@@ -323,6 +324,7 @@ export class AiAdapter implements AiContract {
       const built = child
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
+            stationHarness: params.stationHarness,
             memoryPrincipal: executionContext.userProfileId,
             activeModel: models[0]?.provider
               ? {
@@ -425,7 +427,7 @@ export class AiAdapter implements AiContract {
       agent.generativeUiEnabled !== false;
     const [promptContext, preBuiltTools, activeProject, activeRemoteBranchSession, curationAllowed] = await Promise.all([
       this.buildPromptContext(
-        agent,
+        params.stationHarness?.toolNames ? { ...agent, capabilityModels: null } : agent,
         resolvedCapabilities,
         params.agencyContext,
         params.memoryContext,
@@ -447,6 +449,7 @@ export class AiAdapter implements AiContract {
       this.resolveCurationAllowedTools(params.taskContext?.taskId),
     ]);
     const discoveryCatalog = resolveEffectiveDiscoveryCatalog({
+      stationHarness: params.stationHarness,
       resolvedCapabilities,
       preBuiltTools,
       customToolResolutions,
@@ -478,7 +481,7 @@ export class AiAdapter implements AiContract {
         toolNames: Object.keys(preBuiltTools),
         discoverableToolGroups: discoveryCatalog.discoverableToolGroups,
         permittedToolNames: discoveryCatalog.permittedToolNames,
-        isLineWorkStation: Boolean(params.taskContext?.agencyId && 'send_task' in preBuiltTools),
+        isLineWorkStation: Boolean(params.taskContext?.agencyId),
         isAcpProvider: false,
         toolMode: resolveExecutionToolMode(preBuiltTools, agent.toolUseMode),
         skillNames: effectiveSkills,
@@ -2134,6 +2137,7 @@ function isContextCompactionActivityEvent(chunk: TextStreamPart<ToolSet> | Conte
 }
 
 type EffectiveDiscoveryCatalogInput = {
+  stationHarness?: GenerateStreamParams['stationHarness'];
   resolvedCapabilities: ResolvedAgentCapabilities;
   preBuiltTools: ToolSet;
   customToolResolutions: ReadonlyMap<string, CustomToolResolution>;
@@ -2257,8 +2261,11 @@ function resolveEffectiveDiscoveryCatalog(input: EffectiveDiscoveryCatalogInput)
   }
 
   if (!input.curationAllowed && input.resolvedCapabilities.skills.length > 0) {
-    for (const skillTool of SKILL_ACCESS_TOOL_NAMES) permittedToolNames.add(skillTool);
-    discoverableGroups.add('skills');
+    for (const skillTool of SKILL_ACCESS_TOOL_NAMES) {
+      if (!allowsStationTool(input.stationHarness, skillTool)) continue;
+      permittedToolNames.add(skillTool);
+      discoverableGroups.add('skills');
+    }
   }
 
   return {

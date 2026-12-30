@@ -53,6 +53,7 @@ export const UpdateStepSchema = z
             description: z.string(),
             agentId: UuidSchema,
             maxRetries: z.number().int().min(1).max(10).optional(),
+            stationConfig: StepStationConfigSchema.nullable().optional(),
           })
           .strict(),
       )

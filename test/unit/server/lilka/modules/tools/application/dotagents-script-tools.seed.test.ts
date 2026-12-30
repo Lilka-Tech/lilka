@@ -254,6 +254,17 @@ describe('DotAgents script tool seeds (TS-first)', () => {
     }
   });
 
+  it('upgrades installed workflow and station writers to the scoped harness contract', () => {
+    const bySlug = new Map(DOTAGENTS_SCRIPT_TOOLS.map((tool) => [tool.slug, tool]));
+    for (const slug of ['create_line_workflow', 'create_station', 'update_station', 'create_parallel_station', 'add_parallel_station']) {
+      const source = renderDefinedToolSource(requireSeed(bySlug, slug));
+      expect(source).toContain(`@lilka-seed-version: ${slug === 'create_line_workflow' ? 7 : 4}`);
+      for (const field of ['stationConfig', 'harness', 'toolNames', 'skillNames', 'mcpNames', 'userMemory', 'projectMemory']) {
+        expect(source).toContain(field);
+      }
+    }
+  });
+
   it('exposes accurate schemas for create_task and task tools', () => {
     const bySlug = new Map(DOTAGENTS_SCRIPT_TOOLS.map((tool) => [tool.slug, tool]));
 

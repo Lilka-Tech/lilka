@@ -1,4 +1,5 @@
 import type { HookEventName } from '@/server/shared/hooks';
+import type { StationHarness } from '@/server/shared/types/agency.type';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { DotAgentsActor } from '@/shared/dotagents-sdk';
 import type { AgentCapabilityModelsConfig } from '@/shared/models/capability-defaults.schema';
@@ -71,6 +72,7 @@ export interface StableLifecycleEvent {
   parentRunId?: string;
   conversationId?: string;
   taskId?: string;
+  stationHarness?: Pick<StationHarness, 'userMemory' | 'projectMemory' | 'knowledge'>;
   trigger?: 'conversation' | 'child' | 'manual' | 'schedule' | 'event' | 'goal';
   triggerId?: string;
   fallback?: boolean;

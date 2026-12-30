@@ -72,6 +72,7 @@ export type AcpClientCapabilities = {
 export type AcpLiveConnectionHandle = unknown;
 
 export type OpenAcpConnectionParams = {
+  stationHarness?: import('@/server/shared/types/agency.type').StationHarness;
   readinessProbe?: boolean;
   acpCommand?: string | null;
   acpArgs?: string | null;
@@ -91,6 +92,7 @@ export type OpenAcpConnectionParams = {
 };
 
 export type AcpGenerateStreamParams = {
+  stationHarness?: import('@/server/shared/types/agency.type').StationHarness;
   transcriptRetention?: JournalTranscriptRetention;
   resolveJournalTranscript?: () => Promise<import('@/server/shared/types/message-generation.type').StoredStreamPart[]>;
   readinessProbe?: boolean;

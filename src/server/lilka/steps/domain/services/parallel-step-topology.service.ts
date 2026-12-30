@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { StepRepository } from '../repositories/step.repository';
+import { type ParallelTaskDefinition, StepRepository } from '../repositories/step.repository';
 
-export type ParallelTaskDefinition = { id?: string; name: string; description: string; agentId: string; maxRetries?: number };
+export type { ParallelTaskDefinition };
 
 /** Persists the agent children that make one step execute concurrently. */
 @Injectable()
@@ -27,27 +27,19 @@ export class ParallelStepTopologyService {
 
     for (const [index, task] of tasks.entries()) {
       const child = task.id ? children.find((candidate) => candidate.id === task.id) : children[index];
+      const data = {
+        parentId: parent.id,
+        agentId: task.agentId,
+        name: task.name,
+        description: task.description,
+        allowedNextStepIds: [],
+        maxRetries: task.maxRetries ?? parent.maxRetries,
+        ...(task.stationConfig !== undefined ? { stationConfig: task.stationConfig } : {}),
+      };
       if (child) {
-        await this.stepRepository.update({
-          id: child.id,
-          parentId: parent.id,
-          agentId: task.agentId,
-          subAgencyId: null,
-          name: task.name,
-          description: task.description,
-          allowedNextStepIds: [],
-          maxRetries: task.maxRetries ?? parent.maxRetries,
-        });
+        await this.stepRepository.update({ id: child.id, subAgencyId: null, ...data });
       } else {
-        await this.stepRepository.create({
-          agencyId: parent.agencyId,
-          parentId: parent.id,
-          agentId: task.agentId,
-          name: task.name,
-          description: task.description,
-          allowedNextStepIds: [],
-          maxRetries: task.maxRetries ?? parent.maxRetries,
-        });
+        await this.stepRepository.create({ agencyId: parent.agencyId, ...data });
       }
     }
     const retainedChildIds = new Set(tasks.map((task, index) => task.id ?? children[index]?.id).filter((id): id is string => Boolean(id)));

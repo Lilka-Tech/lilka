@@ -10,9 +10,21 @@ export type StepPreCheckConfig = {
   timeoutMs?: number;
 };
 
+/** Omitted fields inherit existing access. Empty lists and false explicitly restrict it. */
+export type StationHarness = {
+  toolNames?: string[];
+  skillNames?: string[];
+  mcpNames?: string[];
+  userMemory?: boolean;
+  projectMemory?: boolean;
+  knowledge?: boolean;
+  skillMarkdown?: boolean;
+};
+
 export type StepStationConfig = {
   onMaxRetriesExceeded?: StepMaxRetriesExceededPolicy;
   preCheck?: StepPreCheckConfig;
+  harness?: StationHarness;
 };
 
 export type SharedAgencyStep = {

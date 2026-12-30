@@ -1,46 +1,49 @@
 ---
 name: lilka-harness-engineer
-description: Use when configuring, extending, or diagnosing Lilka internals (storage boundaries, projects, agents,
-  Lines/stations, TypeScript Hook Packs, triggers, scheduled continuation, native memory, Work Browser, remote admin, or
-  context assembly).
+description: Use when configuring Lilka workspaces, agents or Line stations, choosing tools, memory, skills and hooks,
+  or diagnosing their runtime context.
 id: lilka-harness-engineer
 ---
 
 # Lilka Harness Engineer
 
-## 1. Line-First Crafting & Composition (`create_line_workflow` + `create_task`)
+## Line-First: Process Decomposition & Responsibility Separation
 
-- **Reuse or bootstrap once:** Lines are domain-agnostic collaborative station graphs (`./.agents/lines/` for projects, `~/.agents/lines/` with `scope: "global"`). Think through the process needed and separate distinct responsibilities across stations (NEVER create a 1-station Line). First check `execute_tools({ name: "list_lines", args: {} })` (`list_agents`); reuse pre-seeded 4-station `delivery-and-verify` (`Planner` -> `Executor` -> `Validator` -> `QualityReviewer`) or a matching Line, or create ONE permanent multi-station Line via `create_line_workflow` (`template: "plan-execute-validate-review"` or `"execute-and-review"`, generic workflow-role name like `engineering-delivery` or `bugfix-and-verify` — NEVER a single-task name like `DagWorkflowLine`), never passing `"execute"` in `toolIds`, then immediately invoke `execute_tools({ name: "create_task", args: { lineId, title, input } })` with the complete lossless request (Lines run in an isolated context and only see what `input` carries). `create_task` auto-starts and blocks by default (`wait: true`, returning `title`, `walkthrough`, `artifacts`, `verifications`, `steps`, `comments`); pass `wait: false` for background execution and follow up via `wait_for_task` / `get_task`.
-- **Structured handoffs, native routing, comments & mandatory walkthrough:** work stations hand off via `send_task({ instruction, targetStepId, observations, artifacts, verification, label?, walkthrough? })` and share durable notes via `list_task_comments` / `post_task_comment`. In `delivery-and-verify`, `QualityReviewer` is a strictly read-only `normal` station (zero file-write tools, read-only `run_shell`, `preCheck: { mode: "auto" }`, `maxRetries: 3`, `nextStations: ["Executor", "completed", "failed"]`) that decides natively via `send_task`: `Completed` (`label: "concluído"` + **REQUIRED** substantive `walkthrough`), `Executor` (rework), or `Failed` (`label: "falha"`). Optional `stationKind: "quality_gate"` stations remain available for automated JSON verdict gates (`returnStationId`, fail-closed `onMaxRetriesExceeded: "fail"` or opt-in `"bypass"`, do NOT call `send_task`).
-- **Built-in station skills:** `create_line_workflow` automatically attaches `Lilka Station Planner` (planning/spec), `Lilka Station Implementer` (execution), `Lilka Station Validator` (testing/validation), and `Lilka Station Quality Reviewer` (read-only adversarial review) when `skills`/`skillIds` are omitted (pass `skills: []` to opt out); attach `Lilka Systematic Debugger` explicitly for root-cause debugging stations, and browse all available system/workspace skills via `list_skills({})`.
-- **Manual Line edits & async tasks:** use `create_line`, `update_line` (`entryStationId`), `delete_line`, `list_stations`, `create_station`, `create_parallel_station`, `update_station` (`returnStationId`, `allowedNextStationIds`, `preCheck`, `onMaxRetriesExceeded`), `delete_station`, and `set_station_sub_line` for edits/branches/sub-lines; use `create_task({ lineId, title, input, wait: false })` + `wait_for_task` / `get_task` / `list_tasks` / `list_task_comments` for async control (`post_task_comment` inside stations, `post_task_comments` outside).
+For a Line, map the process first (see `Lilka Line Architect` when available). For each station write: **what comes in, what I own, what others own, what I deliver, how to prove it and who receives it**. For a standalone agent use the same contract without routing. NEVER create a 1-station Line.
 
-## 2. Top-Level Tools (`list_tools`, `search_tools`, `execute_tools`)
+Keep `lilkagent` general-purpose. Respect the user's chosen Line and project specialists. Otherwise strongly prefer `delivery-and-verify` for work that fits Planner → Executor → Validator → QualityReviewer. Use `execute_tools({ name: "list_lines", args: {} })` and `list_stations({ lineId })` to check actual responsibilities, routes and approval needs. A missing decision or an unsafe grant outweighs a name match. Explain the gap and propose a project-specific solution.
 
-- `list_tools({})` browses permitted groups; `list_tools({ group, format: "typescript" })` and `search_tools({ query, format: "typescript" })` (`group:`, `name:`, `tag:`, `mcp:`, or `names: [...]`) return compact TypeScript signatures by default.
-- `execute_tools({ name, args })` runs one tool (required for `create_task`, `wait_for_task`, `spawn_subagent_team`; preferred for `file_write` on full files/backticks); `execute_tools({ code_mode: true, code })` batches `await tools.<name>(args)` and `Promise.all([...])` calls only (never arbitrary scripts or direct FS I/O).
-- Prefer `file_replace_text` / `file_edit_range` / `file_write` (`ast_edit` for structural refactors when `sg` is available), and `grep_search` over shell grep (`run_shell` returns `{ output, stderr?, exitCode }`).
+Design, configuration and execution are distinct requests. For a design, return the map and resource choices. When creating a Line, use `create_line_workflow` with `name`, `description` and custom agents and stations unless `plan-execute-validate-review` or `execute-and-review` fits. Name the process (`engineering-delivery`, `bugfix-and-verify`), not the implementation (`DagWorkflowLine`).
 
-## 3. Choosing the Right Primitive
+### Per-agent tailoring
 
-- **Test (`test/*.test.ts`):** task- or feature-specific assertions — never promote single-task checks into `.agents/tools/`.
-- **Hook (`.agents/hooks/`):** non-bypassable lifecycle guards (`defineHookPack` / `defineHook`).
-- **Project Tool (`.agents/tools/`):** deterministic repo-wide primitives passing the **3-Task Reuse Rule** (3+ future tasks reuse unchanged).
-- **MCP Server:** external systems, stateful services, credentials, or third-party APIs.
-- **Skill (`.agents/skills/`):** reusable engineering judgment, checklists, and methodology.
-- **Command (`.agents/commands/`):** explicit user-invoked prompt shortcuts.
-- **Line + read-only reviewer:** structural `author != verifier` separation with isolated context, `<line_context>` participant visibility, and bounded `maxRetries`.
+For each role, specify required context, memory sources, skills, tools, guards and excluded actions. Start from an empty design, not a copy of the orchestrator. For every addition ask: **which decision or output would fail without it?** If another station owns that work, pass its evidence instead.
 
-## 4. Storage Boundaries & Per-Agent Tailoring
+- **Lilka Station Planner:** read the brief, baseline and relevant contracts; hand off criteria and risks. No edits.
+- **Lilka Station Implementer:** read the plan and sources, edit the assigned outputs and self-test. No approval or publishing.
+- **Lilka Station Validator:** read the criteria and exact artifact, run independent checks, return reproducers. No product fixes.
+- **Lilka Station Quality Reviewer:** read the artifact, diff and validation evidence, decide or request rework. No edits or unrestricted shell. Prefer a narrow check or `preCheck: { mode: "auto" }` where appropriate; inspect what ran.
+- Attach **Lilka Systematic Debugger** for diagnosis, not as permission to fix.
 
-- **Global (`~/.agents/`):** global `lilkagent` and global agents, Lines (`~/.agents/lines/`), skills, Hook Packs, tools, commands, USER memory (`~/.agents/memories/`), `config.yaml`, `projects.yaml`.
-- **Project (`./.agents/`):** optional project agents, Lines (`./.agents/lines/`), skills, Hook Packs, tools, commands, PROJECT memory (`./.agents/memories/`), `agents.md`.
-- **Runtime-only (`~/.config/lilkatech/lilka/`):** SQLite databases, keys, caches, worktrees, Electron state. Never override `__active*` IDs; use `request_user_config` / `request_secrets` for credentials; use `delegate_to_project` from `~/`.
-- **Per-agent tailoring (`create_agent` / `update_agent`):** discover tools via `list_assignable_tools` (minimal `toolIds`, never `"execute"` or `"list_tools"`), task-agnostic `systemPrompt`, `toolUseMode` (`"tool_names"` compact name array default on `lilkagent`, or `"progressive"` group-only discovery), `skills`, `mcpIds`, `hookPack`, optional `temperature`, and context flags (`injectProjectMemory`, `injectUserMemory`, `injectKnowledgeContext`, `injectSkillMarkdown`).
+For example, a caption reviewer needs the export, approved transcript, project caption rules and playback. Return timestamps to Editing. Do not grant rendering, publishing or personal memory.
 
-## 5. On-Demand Capabilities
+## Configure the workspace
 
-- **Hook Packs:** TS lifecycle packs (`list_hook_packs`, `create_hook_pack`, `save_pack_hook`, `toggle_pack_hook`, `set_agent_hook_pack`).
-- **Native Memory:** SQLite + Markdown in `~/.agents/memories/` (USER) and `./.agents/memories/` (PROJECT) via `memory_search`, `memory_read`, `memory_write`.
-- **Web & Subagent Teams:** `web_search`, `web_fetch`, and 3+ disjoint-file subtasks via `execute_tools({ name: "spawn_subagent_team", args: { ... } })`.
-- **Work Browser (Desktop):** `list_tools({ group: "work_browser" })` when running in Desktop mode.
+- Use `./.agents/lines/` for project workflows and `~/.agents/lines/` for global ones. From the global profile use `list_projects` and `delegate_to_project` for project work. Inspect `list_agents` and `get_agent({ id })` before editing. Avoid changing a shared agent to meet one station's needs.
+- With `create_agent` (`.agents/agents/`), put durable role boundaries in `systemPrompt`, the assignment in station `description` and case facts in task input. Check `list_models` for modality, context and tool support. Preserve `executionSequence` order; standalone ACP has no fallbacks.
+- Choose procedures (`.agents/skills/`) via `list_skills({ scope: "workspace" })`. Specify `skillIds` for custom roles; `skills: []` opts out of inference. Verify attachment separately from `injectSkillMarkdown`. Use `.agents/commands/` for shortcuts.
+- Select `toolIds` via `list_assignable_tools`. For deterministic operations reusable across three or more tasks unchanged (3-Task Reuse Rule), use `defineTool` in `.agents/tools/` with narrow inputs and explicit effects. Keep one-off checks in tests. Verify `list_mcps` and discovered operations; use `request_secrets` for credentials.
+- Use TypeScript Hook Packs (`defineHookPack`, `defineHook`) in `.agents/hooks/` for lifecycle guards. Check `list_hook_packs`, the agent binding, event and permitted effects. Test one matching and one unrelated event. Use triggers for scheduled or event-driven work, not as guards.
+- `update_agent` replaces each supplied list (`toolIds`, `skillIds`, `mcpIds`). Preserve unrelated grants, omit untouched lists and use `hookPack: null` only to unbind. Read back the result. Check the effective catalog, including project tools and ACP capabilities, not just saved IDs.
+
+## Verify context and handoff
+
+Check `<line_context>` for roles, evidence and permitted routes. Narrow the agent per station via `stationConfig.harness`: `toolNames`, `skillNames`, `mcpNames`, `userMemory`, `projectMemory`, `knowledge`, `skillMarkdown`. Omit to inherit; `[]` or `false` restricts access, never grants it. Preserve other settings when replacing `stationConfig`. Verify effective access before execution; keep transient state in handoffs.
+
+`execute_tools({ name: "create_task", args: { lineId, title, input } })` starts work in an isolated context. Include the full brief and approval boundaries. With `wait: false`, track the ID via `get_task` or `wait_for_task`. For mandatory gates set `onMaxRetriesExceeded: "fail"`.
+
+Routing stations call `send_task` directly with `targetStepId`, `instruction` and relevant `observations`, `artifacts` and `verification`. Use `post_task_comment` inside a station and `post_task_comments` with `taskId` outside. Check `walkthrough`, `verifications` and bypasses before claiming success.
+
+## Top-Level Discovery
+
+For `toolUseMode: "tool_names" | "progressive"`, inspect signatures via `search_tools({ names: ["..."], format: "typescript" })`; start progressive discovery with `list_tools` by group. Use `execute_tools({ name, args })` for blocking calls like `spawn_subagent_team`. Batch independent reads with `execute_tools({ code_mode: true, code })`, awaiting and returning results.

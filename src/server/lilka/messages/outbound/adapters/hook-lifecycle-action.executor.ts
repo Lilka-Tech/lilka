@@ -58,6 +58,12 @@ import { GenerateConversationStreamUseCase } from '../../domain/use-cases/genera
 const NO_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
 const PROJECT_CHRONICLE_LIMIT = 5;
 
+type DelegatedMemoryScope = 'none' | 'user' | 'project' | 'both' | undefined;
+
+function wantsDelegatedMemory(requested: DelegatedMemoryScope, scope: 'user' | 'project', enabled?: boolean): boolean {
+  return enabled !== false && (requested === scope || requested === 'both');
+}
+
 @Injectable()
 export class HookLifecycleActionExecutor {
   constructor(
@@ -105,12 +111,9 @@ export class HookLifecycleActionExecutor {
     const context = state.context as { query?: string; cwd?: string } | undefined;
     if (config.source.id === 'agents-md')
       return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string; taskId?: string } | undefined);
-    // Opt-out gate: the default injection hooks (project-memory / user-memory / knowledge) only
-    // run when the agent's corresponding toggle is on. The hook stays configured; it just yields
-    // no effect for agents that turned the injection off. `agents-md` is not gated by a toggle.
-    if (await this.isRetrievalSuppressed(config.source.id, scope.agent)) return {};
+    if (await this.isRetrievalSuppressed(config.source.id, scope.agent, event.stationHarness)) return {};
     const query = config.queryTemplate.replaceAll('{{prompt}}', context?.query ?? '');
-    const { value, section, warnings } = await this.resolveRetrievalSource(config.source.id, query, scope);
+    const { value, section, warnings } = await this.resolveRetrievalSource(config.source.id, query, scope, Boolean(event.stationHarness));
     return {
       ...(warnings?.length ? { metadata: { memoryWarnings: warnings } } : {}),
       ...(value
@@ -127,23 +130,26 @@ export class HookLifecycleActionExecutor {
     };
   }
 
-  /** Whether the agent's injection toggle disables this retrieval source. Unknown sources are never suppressed. */
-  private async isRetrievalSuppressed(sourceId: string, agentId: string): Promise<boolean> {
-    const toggleColumn = sourceId === 'knowledge' || sourceId === 'vector' ? 'injectKnowledgeContext' : null;
-    if (!toggleColumn || !agentId) return false;
+  /** Explicit memory hooks remain independent from principal injection outside a Line. */
+  private async isRetrievalSuppressed(sourceId: string, agentId: string, station: EmittableLifecycleEvent['stationHarness']): Promise<boolean> {
+    const { userMemory, projectMemory, knowledge } = station ?? {};
+    if (sourceId === 'user-memory') return userMemory === false;
+    if (['project-memory', 'project-chronicles'].includes(sourceId)) return projectMemory === false;
+    if (!['knowledge', 'vector'].includes(sourceId)) return false;
+    if (knowledge === false) return true;
+    if (!agentId) return false;
     const agent = await this.dataSource.getRepository(AgentEntity).findOne({
       where: { id: agentId as UUID },
-      select: { id: true, injectProjectMemory: true, injectUserMemory: true, injectKnowledgeContext: true },
+      select: { id: true, injectKnowledgeContext: true },
     });
-    // No agent row (e.g. user/project-scoped run): keep the historical always-on behavior.
-    if (!agent) return false;
-    return agent[toggleColumn] === false;
+    return agent?.injectKnowledgeContext === false;
   }
 
   private async resolveRetrievalSource(
     sourceId: string,
     query: string,
     scope: { user: string; project: string; agent: string },
+    respectScopeInjection: boolean,
   ): Promise<{ value: string; section: 'memory' | 'knowledge' | 'files'; warnings?: MemoryDegradation[] }> {
     if (sourceId === 'user-memory' || sourceId === 'project-memory') {
       const userMemory = sourceId === 'user-memory';
@@ -152,6 +158,7 @@ export class HookLifecycleActionExecutor {
         projectId: userMemory ? null : (scope.project as UUID),
         query,
         retrieval: true,
+        ...(respectScopeInjection ? { respectScopeInjection } : {}),
       });
       const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
       return {
@@ -170,7 +177,8 @@ export class HookLifecycleActionExecutor {
       });
       return { value, section: 'knowledge' };
     }
-    if (sourceId === 'project-chronicles') return { value: await this.loadProjectChronicles(scope.project, scope.user), section: 'memory' };
+    if (sourceId === 'project-chronicles')
+      return { value: await this.loadProjectChronicles(scope.project, scope.user, respectScopeInjection), section: 'memory' };
     if (sourceId === 'file')
       return {
         value: await this.files.readText(query, scope.project),
@@ -179,22 +187,27 @@ export class HookLifecycleActionExecutor {
     throw new Error('HOOK_RETRIEVAL_SOURCE_UNAVAILABLE');
   }
 
-  /**
-   * Renders the most recent project Chronicle days (latest revision per day) as a markdown timeline.
-   * Yields an empty string (no effect) when there is no project or Chronicles are disabled for it.
-   */
-  private async loadProjectChronicles(projectId: string, principalId: string): Promise<string> {
-    if (!projectId || projectId === NO_PROJECT_ID) return '';
-    const settings = this.moduleRef.get(UserSettingsContract, { strict: false });
-    const isCurrentPrincipal = async () => resolvePrivateMemoryPrincipal(await settings.getOrCreateDefault()) === principalId;
-    if (!(await isCurrentPrincipal())) return '';
+  private async canReadProjectChronicles(projectId: string, principalId: string, respectScopeInjection: boolean): Promise<boolean> {
     const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as UUID });
-    if (!project || (project.ownerId && project.ownerId !== principalId)) return '';
+    if (!project || (project.ownerId && project.ownerId !== principalId)) return false;
+    if (respectScopeInjection && project.injectMemoryContext === false) return false;
     const setting = await this.dataSource.getRepository(HistorySettingEntity).findOne({
       where: { principalId, scopeType: 'project', scopeId: projectId },
       select: { id: true, chroniclesEnabled: true },
     });
-    if (!setting?.chroniclesEnabled) return '';
+    return Boolean(setting?.chroniclesEnabled);
+  }
+
+  /**
+   * Renders the most recent project Chronicle days (latest revision per day) as a markdown timeline.
+   * Yields an empty string (no effect) when there is no project or Chronicles are disabled for it.
+   */
+  private async loadProjectChronicles(projectId: string, principalId: string, respectScopeInjection: boolean): Promise<string> {
+    if (!projectId || projectId === NO_PROJECT_ID) return '';
+    const settings = this.moduleRef.get(UserSettingsContract, { strict: false });
+    const isCurrentPrincipal = async () => resolvePrivateMemoryPrincipal(await settings.getOrCreateDefault()) === principalId;
+    if (!(await isCurrentPrincipal())) return '';
+    if (!(await this.canReadProjectChronicles(projectId, principalId, respectScopeInjection))) return '';
     // Several revisions can exist per day; over-fetch, then keep the newest revision of each day.
     const rows = await this.dataSource.getRepository(ChronicleEntity).find({
       where: { scopeType: MemoryStoreScopeType.PROJECT, scopeId: projectId },
@@ -296,7 +309,7 @@ export class HookLifecycleActionExecutor {
     config: Extract<HookActionConfig, { kind: 'transform' }>,
     event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
-    state: Record<string, unknown>,
+    _state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
     if (config.transform.id === 'memory-extraction') {
       return this.dispatchMemoryExtraction(action, config, event, scope);
@@ -373,7 +386,7 @@ export class HookLifecycleActionExecutor {
     const explicitModel = config.model ? await this.dataSource.getRepository(ModelEntity).findOneBy({ id: config.model.id as UUID }) : null;
     if (config.model && !explicitModel) throw new Error('HOOK_MODEL_NOT_FOUND');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
-    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
+    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope, event.stationHarness);
     // Activity can cancel an idle review while target/engine/memory lookups await.
     // Abort events are not replayed to listeners added after the cancellation.
     if (event.signal?.aborted) throw new Error('HOOK_AGENT_ACTION_CANCELLED');
@@ -456,7 +469,7 @@ export class HookLifecycleActionExecutor {
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
-    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
+    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope, event.stationHarness);
     const createTask = this.moduleRef.get(CreateTaskUseCase, { strict: false });
     const created = await createTask.execute({
       type: TaskType.AGENCY,
@@ -491,12 +504,13 @@ export class HookLifecycleActionExecutor {
    */
   private async withDelegatedMemory(
     prompt: string,
-    memoryScope: 'none' | 'user' | 'project' | 'both' | undefined,
+    memoryScope: DelegatedMemoryScope,
     scope: { user: string; project: string },
+    station: EmittableLifecycleEvent['stationHarness'],
   ): Promise<string> {
-    if (!memoryScope || memoryScope === 'none') return prompt;
-    const wantsUser = memoryScope === 'user' || memoryScope === 'both';
-    const wantsProject = memoryScope === 'project' || memoryScope === 'both';
+    const wantsUser = wantsDelegatedMemory(memoryScope, 'user', station?.userMemory);
+    const wantsProject = wantsDelegatedMemory(memoryScope, 'project', station?.projectMemory);
+    if (!wantsUser && !wantsProject) return prompt;
     const bundle = await this.memories.buildContext({
       userProfileId: wantsUser ? scope.user : null,
       projectId: wantsProject ? (scope.project as UUID) : null,

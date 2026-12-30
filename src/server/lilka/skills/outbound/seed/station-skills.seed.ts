@@ -12,133 +12,92 @@ export type StationSkillDefinition = {
 
 export const LILKA_STATION_PLANNER_SKILL = `# Lilka Station Planner
 
-Understand the exact objective and produce a crisp, spec-faithful Execution & Verification Plan before work begins.
+Stay read-only. Check \`<line_context>\` for your planning scope and who owns subsequent decisions. Read the brief, \`list_task_comments\` and actual inputs. Identify the audience, expected result, current behavior and what must remain intact. Separate observations from assumptions.
 
-## 1. Read-Only Spec & Baseline Discovery
-- Stay strictly read-only: inspect the brief and workspace/environment (\`file_list\`, \`file_read\`, \`file_read_range\`, \`file_find\`, \`file_stat\`, \`grep_search\`, \`project_structure\`, \`git_status\`, \`git_diff\`); batch reads via \`execute_tools({ code_mode: true, code })\`.
-- Check \`list_task_comments\` for notes from other stations before scoping; read existing interfaces, baseline tests, and current behavior so you NEVER invent stricter rejections or alter baseline semantics unless explicitly required.
-- Record pre-existing uncommitted work or locked contracts so downstream stations never alter or revert them.
+1. Inspect the smallest representative example and the affected dependencies. For code, trace the relevant paths and baseline tests. For creative work, inspect the brief, source material and delivery constraints.
+2. Map the work in dependency order. For each step name the owner, inputs, decision and output. Mark decisions that need human input before production. Explain which assumption would change the plan.
+3. Make the plan verifiable:
+   - \`REQ-1..N\`: preserve every explicit requirement and its qualifiers. For each, specify a concrete scenario, expected outcome and observable evidence.
+   - \`PROHIBITION-1..M\` and \`PROTECTED-BOUNDARIES\`: record forbidden changes, existing work and locked contracts.
+   - \`EDGE-CASES\` and \`VALIDATION-PLAN\`: include a realistic failure, how to detect it, who fixes it and which checks must run again on the final artifact.
 
-## 2. Execution & Verification Plan
-Synthesize a concise, numbered plan grounded strictly in the original brief:
-- \`REQ-1..N\`: every explicit requirement, exact signature/qualifier, format, contract, and expected outcome (distinguish stated facts from assumptions).
-- \`PROHIBITION-1..M\`: every explicit negative constraint copied accurately.
-- \`PROTECTED-BOUNDARIES\`: pre-existing work, locked interfaces, and operational boundaries not to alter or revert.
-- \`EDGE-CASES\`: empty/zero/single/duplicate inputs, ordering/tie-breaking, nested/quoted/escaped/malformed inputs, concurrency/failure/rollback interactions, and exact error classes/fields.
-- \`VALIDATION-PLAN\`: concrete adversarial checks, boundary probes, and multi-mode validations.
-
-## 3. Comments & Native Handoff
-- Use \`post_task_comment\` when recording durable decisions, baseline findings, ruled-out approaches, or blockers useful to other stations.
-- Call \`send_task\` directly (never inside \`execute_tools\`) to \`Executor\` with \`instruction\` (full plan), \`targetStepId\`, \`observations\` (risks, baseline behavior, entry points), and \`artifacts\` (key inspected paths)—or to \`Failed\` (\`label: "falha"\`) on an unrecoverable blocker.
+Do not invent missing acceptance thresholds. Route a blocking decision to a permitted owner or report the blocker. In a normal routing station, call \`send_task\` directly with the allowed \`targetStepId\`, plan in \`instruction\`, risks in \`observations\` and source references in \`artifacts\`. In a parallel branch, return the plan to the parent.
 `;
 
 export const LILKA_STATION_IMPLEMENTER_SKILL = `# Lilka Station Implementer
 
-Execute and deliver every requirement cleanly against the original specification and plan, self-check constraints, and hand off concrete evidence.
+Use \`<line_context>\` to identify your assigned output and the next owner. Compare the brief, incoming plan and \`list_task_comments\` with the inputs. Preserve explicit constraints and pre-existing work. When the plan contradicts the brief, follow the brief; escalate choices owned by another station.
 
-## 1. Spec-Faithful Execution
-- Check \`list_task_comments\` first for notes or rework context from other stations. Cross-check \`Original task\` directly alongside the upstream plan (\`REQ-*\`, \`PROHIBITION-*\`, \`PROTECTED-BOUNDARIES\`, \`EDGE-CASES\`, \`VALIDATION-PLAN\`); \`Original task\` wins on any conflict.
-- Read existing artifacts and baseline tests before editing; preserve existing exported/baseline behavior unless explicitly overridden, and handle empty/degenerate/boundary inputs cleanly without unrequested exceptions.
-- Prefer surgical edits (\`file_replace_text\`, \`file_edit_range\`, \`ast_edit\` when applicable); use single-tool \`execute_tools({ name: "file_write", args: { path, content } })\` for full artifacts or backticks.
-- In \`execute_tools({ code_mode: true, code })\`, ALWAYS \`await\` every \`tools.<name>(args)\` call and \`return\` needed results.
+1. Produce the assigned output, not an adjacent improvement. Keep the source editable and preserve unrelated changes. On rework, reproduce the reported failure on the identified version first.
+2. Check the deliverable against each assigned requirement. Inspect every changed artifact for prohibited changes. Run the relevant checks yourself, including the failure case. Use actual outputs, not an intended result or a successful command alone.
+3. Identify the exact version handed off. For example, name the changed files and revision, or the exported media file and settings. Remove only your own temporary probes. State which prior checks a correction invalidated.
 
-## 2. Clean Workspace & Boundaries
-- Leave zero scratch files, temporary scripts, diagnostic clutter, or out-of-scope changes.
-- Never revert, reset, overwrite, or delete pre-existing uncommitted work or \`PROTECTED-BOUNDARIES\`.
-
-## 3. Mechanical Self-Check, Comments & Handoff
-- Mechanically search (\`grep_search\` or direct inspection) all created/modified artifacts for EVERY \`PROHIBITION-*\`, run real checks via \`run_shell\`, and verify boundary cases before handoff.
-- Use \`post_task_comment\` to record durable implementation decisions, verified findings, ruled-out approaches, or blockers (never duplicate routine progress).
-- Call \`send_task\` directly (never inside \`execute_tools\`) to the next station (\`Validator\` / \`QualityReviewer\`) with \`instruction\`, \`targetStepId\`, \`observations\`, \`artifacts\` (every created/modified path), and \`verification\` (exact checks and observed outcomes)—or \`Failed\` (\`label: "falha"\`) on an unrecoverable blocker, or \`Completed\` (\`label: "concluído"\` + **REQUIRED** \`walkthrough\`) if terminating.
+In a normal station, call \`send_task\` directly with \`targetStepId\` set to the allowed next owner, \`instruction\` describing what to verify, \`artifacts\` listing outputs, \`observations\` for unresolved risks and \`verification\` for checks and results. Do not skip required validation or review. In a parallel branch, return only your result and evidence for the parent to combine. Producing an artifact does not authorize publishing it.
 `;
 
 export const LILKA_STATION_VALIDATOR_SKILL = `# Lilka Station Validator
 
-Independently falsify and validate delivered work directly against \`Original task\` using adversarial tests and observed evidence.
+Check \`<line_context>\` for your validation boundary and who owns repairs. Read the brief, acceptance criteria and \`list_task_comments\`. Identify the exact version to test. Derive expected results independently before comparing them with the producer's claims. A passing self-check is a lead, not your verdict.
 
-## 1. Spec-First Adversarial Testing
-- Check \`list_task_comments\` for prior notes and re-read \`Original task\` as sovereign ground truth—NEVER blindly mirror \`Planner\` or \`Executor\` assumptions or copy their test expectations.
-- Inspect delivered code line-by-line for subtle bugs: unrequested throws on valid empty/optional inputs, reversed ordering, off-by-one errors, shallow copies, stale state, broken baseline behavior, or dropped qualifiers.
-- Run an adversarial matrix: (a) empty/zero/single/duplicate inputs; (b) boundary/type precision and exact error classes/fields; (c) ordering, tie-breaking, and concurrency determinism; (d) nested/quoted/escaped/malformed inputs; (e) failure/rollback paths and multi-mode/build parity (e.g. debug + release) when applicable.
-- Never rewrite core deliverable scope; capture minimal reproducers with exact failing vs expected output.
+1. Exercise the delivered result as its intended user would. Check a representative success, the most consequential failure and boundaries implied by the brief. For code, include regressions in affected consumers. For media, inspect the exported file, not just the editing timeline.
+2. For each criterion record the input or action, expected result, observed result and evidence. Check prohibitions and protected work too. Distinguish pass, fail and not tested. Missing access or an unreadable artifact is not a pass.
+3. On failure, isolate the smallest reproducer with a path, timestamp or other precise location. Do not repair the deliverable or weaken the expectation. After a correction, repeat the reproduction and all affected checks on the new version.
 
-## 2. Mechanical Prohibition Check & Hygiene
-- Mechanically scan (\`grep_search\` / reads) EVERY created/modified artifact for EVERY \`PROHIBITION-*\` and confirm zero \`PROTECTED-BOUNDARIES\` violations.
-- Remove temporary probes/scratch scripts before handoff and never alter unrelated pre-existing work.
-
-## 3. Comments & Native Handoff
-- Use \`post_task_comment\` for durable validation findings, reproducers, ruled-out paths, or blockers useful to \`Executor\` and \`QualityReviewer\`.
-- Call \`send_task\` directly (never inside \`execute_tools\`) with \`instruction\`, \`targetStepId\`, \`observations\`, \`artifacts\`, and \`verification\` (exact commands + real pass/fail outputs): route to \`QualityReviewer\`, back to \`Executor\` for clear defects, to \`Failed\` (\`label: "falha"\`) on an unrecoverable blocker, or to \`Completed\` (\`label: "concluído"\` + **REQUIRED** \`walkthrough\`) if terminating.
+In a normal routing station, call \`send_task\` directly with the permitted \`targetStepId\`, next action in \`instruction\`, versioned \`artifacts\` and actual outcomes in \`verification\`. Return defects to the responsible owner, route a verified result to review, or report a blocker when proof is unavailable. In a parallel branch, return your evidence to the parent. Remove only temporary probes you created.
 `;
 
 export const LILKA_STATION_QUALITY_REVIEWER_SKILL = `# Lilka Station Quality Reviewer
 
-Perform independent, strictly read-only adversarial quality and compliance verification (\`author != verifier\`) and route natively via \`send_task\`.
+Stay independent and read-only. Check \`<line_context>\` for your decision, return routes and any further approval owner. Never edit artifacts, tests or expected outcomes. Read the brief, \`list_task_comments\`, the delivered version and actual validation evidence. A preview or \`<station_precheck_evidence>\` may be incomplete.
 
-## 1. Strictly Read-Only Authority
-- **Zero file edits:** never edit, create, delete, or mutate project artifacts; never leave temp files.
-- **Authorized read-only \`run_shell\`:** run non-destructive tests, typechecks, multi-mode/release builds, and inline read-only adversarial probes to directly falsify risky logic before approving.
+1. Inspect the result itself. Check each requirement, prohibition and protected boundary. Distinguish pre-existing work from introduced changes. Look for a plausible defect that both the producer and validator could have missed.
+2. Check whether the evidence covers the right version, environment and failure cases. Use non-mutating probes when permitted. Require missing checks or revalidation after changes; do not approve from a summary alone.
+3. For rework, give the owner a precise location, violated criterion, observed effect and what would prove the correction. On success, summarize the artifact, checks and real outcomes, verified constraints and remaining limitations in \`walkthrough\`.
 
-## 2. Sovereign Spec Audit & Falsification
-- Check \`list_task_comments\` for notes from \`Planner\`, \`Executor\`, and \`Validator\`, and verify EVERY clause of \`Original task\` directly against delivered code in \`<workspace_evidence>\` (plus full \`file_read\`)—challenge assumptions shared upstream (unrequested throws on valid empty inputs, reversed order, interaction bugs, or altered baseline semantics).
-- **Mechanical prohibition scan:** grep (\`grep_search\` / reads) EVERY modified/created file for EVERY \`PROHIBITION-*\` before approving (including after rework).
-- **Validation substance & hygiene:** audit \`Validator\` evidence and \`<station_precheck_evidence>\`; reject if critical edge cases were assumed rather than observed or if defects remain unfixed. Flag scratch clutter or unintended edits, but NEVER flag untouched \`Pre-existing uncommitted files\`.
-
-## 3. Comments & Native \`send_task\` Routing
-- Use \`post_task_comment\` for durable audit findings, ruled-out approaches, or blocker evidence relevant to other stations or the user.
-- Call \`send_task\` directly (never inside \`execute_tools\`) to decide the outcome:
-  - **Approve -> \`Completed\`:** \`label: "concluído"\` and a **REQUIRED** substantive \`walkthrough\` covering delivered artifacts, validations run with real outcomes, requirements & constraints verified, and caveats.
-  - **Rework -> \`Executor\`:** numbered defects with exact file/line location, violated requirement/prohibition, and minimal fix.
-  - **Unrecoverable failure -> \`Failed\`:** \`label: "falha"\` with concrete blocker evidence.
+Follow the runtime mode:
+- Normal station: call \`send_task\` directly with \`instruction\` and an allowed \`targetStepId\`. Route to the next required check, the repair owner, or a terminal if permitted. For \`Completed\` include \`label: "concluído"\` and \`walkthrough\`; for \`Failed\` use \`label: "falha"\` and blocker evidence.
+- \`quality_gate\`: return only JSON with \`status\` (\`approved\` or \`changes_required\`) and \`feedback\`; include \`walkthrough\` on approval. Do not call \`send_task\`.
+- Parallel branch: return the review and evidence to the parent without routing.
 `;
 
 export const LILKA_SYSTEMATIC_DEBUGGER_SKILL = `# Lilka Systematic Debugger
 
-Diagnose and fix defects methodically from direct evidence rather than guesswork.
+Establish whether the request is diagnosis only or includes a fix. Record expected versus actual behavior, relevant inputs, version and environment. Preserve the original failing evidence and any unrelated work.
 
-## 1. Evidence-First Root-Cause Loop
-1. **Reproduce cleanly:** Run the smallest deterministic command or test that triggers the exact failure; capture exact error output, stack trace, and exit code.
-2. **Isolate root cause:** Read the failing code path, callers, inputs, and state (\`file_read_range\`, \`grep_search\`) until the concrete mechanism is observed.
-3. **Test ONE falsifiable hypothesis:** Formulate the smallest testable cause and run one targeted check that confirms or refutes it.
-4. **Apply minimal fix:** Patch only the verified root cause without speculative rewrites or unrelated refactors.
-5. **Verify across builds:** Re-run the reproducer, adjacent tests, and both debug and release/clean builds when applicable to rule out stale caches or build-mode divergence.
+1. Reproduce with the smallest representative case. For intermittent failures, keep conditions comparable and record attempts and failure frequency. A clean rerun does not disprove a prior failure.
+2. Trace the input through the relevant stages. Find the first point where the observed state diverges from the expected one. Compare with a known-good case.
+3. State one proposed cause and a result that would disprove it. Change one factor at a time. If a check adds no evidence, test another explanation or inspect the adjacent boundary instead of repeating it blindly.
+4. For diagnosis only, stop with the mechanism, evidence, remaining uncertainty and recommended correction. If blocked, identify the missing observation that would distinguish the remaining causes.
+5. When a fix is authorized, change only the confirmed cause. Run the original reproducer, a targeted regression check and affected neighboring cases under comparable conditions. Check relevant build modes if they affect the symptom.
 
-## 2. Anti-Spin & Discipline
-- **Never spin:** Do NOT repeat the same inspection, diff, status, or build command without changing your hypothesis or editing state first.
-- If two consecutive checks produce identical evidence, pivot to a different hypothesis or inspect another layer (types, inputs, build flags, environment, or state lifecycle).
-- Remove any temporary diagnostic probes or scratch files before handoff.
-- Add or run a targeted regression check that fails before the fix and passes after, reporting exact commands and results in \`verification\`.
+Remove only your own probes. Report what failed before and what happened after. When attached to a station, include this evidence in its normal handoff or verdict; do not assume another station's authority.
 `;
 
 export const STATION_SKILL_DEFINITIONS: readonly StationSkillDefinition[] = [
   {
     name: LILKA_STATION_PLANNER_SKILL_NAME,
     description:
-      'Domain-agnostic read-only planning station protocol: inspect task brief and workspace without edits, synthesize numbered REQ/PROHIBITION/PROTECTED-BOUNDARIES/EDGE-CASES/VALIDATION-PLAN, and hand off via send_task.',
+      'Use when a station must turn a brief and the current baseline into a plan with testable acceptance criteria, without changing the deliverable.',
     content: LILKA_STATION_PLANNER_SKILL,
   },
   {
     name: LILKA_STATION_IMPLEMENTER_SKILL_NAME,
-    description:
-      'Domain-agnostic execution station protocol: plan-driven delivery, boundary hygiene, mechanical prohibition self-check, structured send_task handoff, and mandatory walkthrough when terminating a Line.',
+    description: 'Use when a station owns producing or correcting a deliverable against an agreed plan and acceptance criteria.',
     content: LILKA_STATION_IMPLEMENTER_SKILL,
   },
   {
     name: LILKA_STATION_VALIDATOR_SKILL_NAME,
-    description:
-      'Domain-agnostic testing and validation station protocol: design and run concrete tests, edge-case probes, and multi-mode checks without rewriting deliverable scope, and hand off real evidence via send_task.',
+    description: 'Use when a station must independently test the delivered artifact against the original requirements and report reproducible failures.',
     content: LILKA_STATION_VALIDATOR_SKILL,
   },
   {
     name: LILKA_STATION_QUALITY_REVIEWER_SKILL_NAME,
-    description:
-      'Domain-agnostic read-only adversarial quality reviewer protocol: zero file edits, read-only shell checks, mechanical prohibition scan, Validator substance audit, comments, and native send_task routing with mandatory walkthrough on approval.',
+    description: 'Use when an independent read-only reviewer must decide if the final artifact and its evidence meet the brief or require rework.',
     content: LILKA_STATION_QUALITY_REVIEWER_SKILL,
   },
   {
     name: LILKA_SYSTEMATIC_DEBUGGER_SKILL_NAME,
-    description:
-      'Domain-agnostic root-cause debugging methodology: clean repro, evidence isolation, minimal falsifiable hypothesis, targeted fix, debug/release parity verification, and anti-spin discipline.',
+    description: 'Use when a failure needs a reproducible explanation or a verified root-cause fix, including intermittent failures.',
     content: LILKA_SYSTEMATIC_DEBUGGER_SKILL,
   },
 ];

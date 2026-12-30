@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, In, IsNull } from 'typeorm';
+import { normalizeResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '../../domain/entities/skill.entity';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
@@ -10,6 +11,7 @@ import { QuerySkillByNameUseCase } from '../../domain/use-cases/query-skill-by-n
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
 import { LILKA_HARNESS_ENGINEER_SKILL } from './harness-engineer.skill';
+import { SPECIALIST_SKILL_DEFINITIONS } from './specialist-skills.seed';
 import {
   LILKA_STATION_IMPLEMENTER_SKILL_NAME,
   LILKA_STATION_PLANNER_SKILL_NAME,
@@ -35,25 +37,22 @@ type CoreSkillDefinition = {
 
 export const LILKA_HARNESS_ENGINEER_SKILL_NAME = 'Lilka Harness Engineer';
 
-export const RETIRED_CORE_SKILL_NAMES = [
-  'Lilka Memory Expert',
-  'Lilka Agent & Agency Architect',
-  'Lilka Work Browser',
-  'Lilka Workspace Manager',
-  'Lilka Station Spec Analyst',
-] as const;
+export const LILKA_SPECIALIST_SKILL_NAMES: readonly string[] = SPECIALIST_SKILL_DEFINITIONS.map(({ name }) => name);
+
+export const RETIRED_CORE_SKILL_NAMES = ['Lilka Agent & Agency Architect', 'Lilka Workspace Manager', 'Lilka Station Spec Analyst'] as const;
 
 export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
   {
     name: LILKA_HARNESS_ENGINEER_SKILL_NAME,
     description:
-      'Authoritative operational guide to Lilka resources: workspace configuration, agents, Lines, TypeScript Hook Packs, triggers, scheduled continuation, native memory, skills, MCPs, Marketplace packages, and context assembly.',
+      'Use when configuring Lilka workspaces, agents or Line stations, choosing tools, memory, skills and hooks, or diagnosing their runtime context.',
     content: LILKA_HARNESS_ENGINEER_SKILL,
   },
+  ...SPECIALIST_SKILL_DEFINITIONS,
   ...STATION_SKILL_DEFINITIONS,
 ];
 
-/** Core skills automatically attached to `lilkagent` (excludes station-only skills to keep Step-1 lean). */
+/** Specialists and station skills are available on demand, not part of the generalist's initial context. */
 export const LILKAGENT_CORE_SKILL_DEFINITIONS: readonly CoreSkillDefinition[] = CORE_SKILL_DEFINITIONS.filter(
   (definition) => definition.name === LILKA_HARNESS_ENGINEER_SKILL_NAME,
 );
@@ -73,10 +72,29 @@ export class CoreSkillsSeed {
   ) {}
 
   async runBootstrap() {
+    // Global names are unique across origins, including case and whitespace variants.
+    const reserved = await this.reservedGlobalNames();
     for (const definition of CORE_SKILL_DEFINITIONS) {
+      if (reserved.has(normalizeResourceName(definition.name))) {
+        this.logger.warn(`Skipping core skill with an existing non-template name: ${definition.name}`);
+        continue;
+      }
       await this.upsertCoreSkill(definition);
     }
     await this.cleanupRetiredCoreSkills();
+  }
+
+  private async reservedGlobalNames(): Promise<Set<string>> {
+    if (!this.dataSource?.isInitialized) return new Set();
+    const globals = await this.dataSource.getRepository(SkillEntity).find({
+      where: { originProjectId: IsNull() },
+      select: { name: true, installationOrigin: true, originCapabilityId: true, clonedFromSkillId: true },
+    });
+    return new Set(
+      globals
+        .filter((skill) => skill.installationOrigin !== 'system' || skill.originCapabilityId || skill.clonedFromSkillId)
+        .map((skill) => normalizeResourceName(skill.name)),
+    );
   }
 
   private async upsertCoreSkill(definition: CoreSkillDefinition): Promise<void> {
@@ -93,10 +111,9 @@ export class CoreSkillsSeed {
       return;
     }
 
-    if (existing.installationOrigin !== 'system' || existing.description !== definition.description) {
+    if (existing.description !== definition.description) {
       const [, error] = await this.updateSkillUseCase.execute({
         id: existing.id,
-        installationOrigin: 'system',
         description: definition.description,
       });
       if (error) throw error;
@@ -125,6 +142,8 @@ export class CoreSkillsSeed {
     const retired = await this.dataSource.getRepository(SkillEntity).find({
       where: {
         installationOrigin: 'system',
+        originProjectId: IsNull(),
+        clonedFromSkillId: IsNull(),
         originCapabilityId: IsNull(),
         name: In([...RETIRED_CORE_SKILL_NAMES]),
       },

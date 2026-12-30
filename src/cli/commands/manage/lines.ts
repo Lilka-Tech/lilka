@@ -121,6 +121,7 @@ function serializeLineStation(step: NonNullable<AgencyEntity['steps']>[number]) 
     subAgencyId: orNull(step.subAgencyId),
     parentId: orNull(step.parentId),
     maxRetries: step.maxRetries,
+    stationConfig: step.stationConfig ?? undefined,
     allowedNextStepIds: step.allowedNextStepIds ?? [],
     description: orNull(step.description),
   };

@@ -1,6 +1,117 @@
 import { describe, expect, it } from 'bun:test';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
+import { StepContextAdapter } from '@/server/lilka/messages/outbound/adapters/step-context.adapter';
+
+for (const type of ['model', 'acp'] as const) {
+  it(`narrows the same agent independently per station, including hooks and explicit skills (${type})`, async () => {
+    const model = { id: 'backend', name: 'fixture' };
+    const skill = { id: 'skill-id', name: 'Edit' };
+    const permissions = [
+      { kind: 'tool', tool: { name: 'file_write' } },
+      { kind: 'mcp', mcp: { name: 'render' } },
+      { kind: 'skill', skill },
+    ];
+    const shared = Object.freeze({
+      id: 'agent',
+      name: 'Shared',
+      injectUserMemory: false,
+      injectProjectMemory: true,
+      injectKnowledgeContext: true,
+      injectSkillMarkdown: true,
+      toolCallPermissions: permissions,
+      resolvedExecutionSequence: [{ type, entity: model }],
+    });
+    const ceiling = { userMemory: true, projectMemory: false, knowledge: false, toolNames: [], skillNames: [], mcpNames: [] };
+    const steps = new StepContextAdapter(
+      {
+        execute: async (id: string) => ({
+          id,
+          agentId: shared.id,
+          agencyId: 'line',
+          name: id,
+          stationConfig: id === 'Review' ? { harness: ceiling } : undefined,
+        }),
+      } as never,
+      { execute: async () => ({ name: 'Film', description: 'Produce an export', steps: [] }) } as never,
+      { resolveFinalStepId: () => null, resolveFailStepId: () => null } as never,
+    );
+    const calls: any[] = [];
+    const hooks: unknown[] = [];
+    let retrievals = 0;
+    const backend = {
+      generateStream: async function* (params: any) {
+        calls.push(params);
+        yield { type: 'text-delta', text: 'ok' };
+        return { text: 'ok', streamParts: [] };
+      },
+    };
+    const runner = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
+      logger: { info() {}, warn() {}, error() {} },
+      fallbackContinuation: new FallbackContinuationService(),
+      stepContextService: steps,
+      agentService: { queryAgentById: async () => shared },
+      capabilityResolver: { resolve: async () => ({ skills: [skill], toolPermissions: permissions }) },
+      contextHooks: {
+        capture: async ({ stationHarness }: any) => {
+          hooks.push(stationHarness);
+          return {};
+        },
+      },
+      knowledgeContext: {
+        prepareContext: async () => {
+          retrievals++;
+          return { context: 'linked knowledge', citations: [] };
+        },
+      },
+      memoryContext: { buildContext: async ({ agent }: any) => ({ project: agent.injectProjectMemory, user: agent.injectUserMemory }) },
+      promptDirectiveResolver: {
+        resolve: async (prompt: string) => ({
+          prompt,
+          parts: [{ type: 'file', url: 'skill://skill-id/SKILL.md', textPreview: 'editing procedure' }],
+        }),
+      },
+      localAttachmentResolver: { resolve: async () => [] },
+      userSettingsService: { getOrCreateDefault: async () => ({ id: 'user', defaultTimeout: 30000 }) },
+      userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
+      streamIdlePauseTracker: { clear() {}, isPaused: () => false },
+      acpUserPromptCoordinator: { hasPending: () => false },
+      messagesRepository: {
+        createUserTaskMessage: async () => ({ id: 'user-msg' }),
+        createAssistantTaskMessage: async () => ({ id: 'agent-msg' }),
+        updateMessage: async () => {},
+      },
+      streamCollector: {
+        collect: async (stream: AsyncGenerator) => {
+          await stream.next();
+          return (await stream.next()).value;
+        },
+      },
+      aiContract: backend,
+      acpStream: backend,
+    }) as GenerateTaskStepMessageUseCase;
+    for (const stepId of ['Review', 'Edit']) await runner.execute({ stepId, taskId: 'task', projectId: 'p', input: 'Brief' });
+    const [review, edit] = calls;
+    expect(hooks[0]).toMatchObject({ userMemory: false, projectMemory: false, knowledge: false });
+    expect(hooks[1]).toMatchObject({ userMemory: false, projectMemory: true, knowledge: true });
+    expect(retrievals).toBe(1);
+    expect(review.agent.toolCallPermissions).toEqual([]);
+    expect(review.memoryContext).toEqual({ project: false, user: false });
+    expect(review.knowledgeContext).toBe('');
+    expect(review.agencyContext).toContain('Current station: Review');
+    expect(JSON.stringify(review.parsedPrompt ?? review.userPrompt)).not.toContain('editing procedure');
+    expect(edit.agent.toolCallPermissions).toEqual(permissions);
+    expect(edit.memoryContext).toEqual({ project: true, user: false });
+    expect(edit.knowledgeContext).toBe('linked knowledge');
+    expect(JSON.stringify(edit.parsedPrompt ?? edit.userPrompt)).toContain('editing procedure');
+    if (type === 'acp') {
+      expect(review.skills).toEqual([]);
+      expect(review.permittedMcps).toEqual([]);
+      expect(edit.skills).toEqual([skill]);
+      expect(edit.permittedMcps[0].name).toBe('render');
+    }
+  });
+}
 
 describe('GenerateTaskStepMessageUseCase', () => {
   describe('workflow_transition domain (D6)', () => {

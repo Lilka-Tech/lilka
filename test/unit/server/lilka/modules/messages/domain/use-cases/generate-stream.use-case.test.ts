@@ -159,7 +159,8 @@ describe('GenerateTaskStepMessageUseCase', () => {
     expect(capturedSystemPrompt).toBe('Write the response');
     expect(capturedAgencyContext).toContain('<line_context>');
     expect(capturedAgencyContext).toContain('Line: Delivery team');
-    expect(capturedAgencyContext).toContain('1. Draft [YOU ARE HERE] -> 2. Review -> Completed');
+    expect(capturedAgencyContext).toContain('1. Draft [YOU ARE HERE] -> Review');
+    expect(capturedAgencyContext).not.toContain('Review -> Completed');
     expect(capturedAgencyContext).toContain('Current station: Draft');
     expect(capturedAgencyContext).toContain('- Review (step-2) [owner: Reviewer] — Review the response');
     expect(capturedAgencyContext).not.toContain('Responsibility: Write the response');

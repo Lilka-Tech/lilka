@@ -12,5 +12,6 @@ export abstract class MemoryContextContract {
     conversationId?: UUID | null;
     query: string;
     retrieval?: boolean;
+    respectScopeInjection?: boolean;
   }): Promise<MemoryContextBundle>;
 }

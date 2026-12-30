@@ -30,6 +30,7 @@ import {
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
+import { StepStationConfigSchema } from './station-config.schema';
 
 const RemovedTopologyFieldSchema = z
   .any()
@@ -438,6 +439,7 @@ export const StepSnapshotSchema = z
     subAgencyRef: RefSchema.nullable().optional(),
     allowedNextStepRefs: BoundedRefsSchema.default([]),
     maxRetries: z.number().int().nonnegative(),
+    stationConfig: StepStationConfigSchema.nullable().optional(),
     parentRef: RefSchema.nullable().optional(),
   })
   .strict();

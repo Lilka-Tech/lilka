@@ -674,6 +674,39 @@ describe('AcpStreamAdapter', () => {
     expect(customResolutions).toBe(0);
   });
 
+  it('keeps station limits when the ACP bridge refreshes live agent permissions', async () => {
+    const adapter: any = createAcpStreamAdapter();
+    const grants = ['file_read', 'file_write'].map((name) => ({ kind: ToolCallPermissionKind.TOOL, tool: { name } }));
+    const agent = createAgent({ toolCallPermissions: grants });
+    const station = { toolNames: ['file_read'], skillNames: [], mcpNames: [] };
+    let current = grants;
+    adapter.agentCapabilityResolver = { resolve: async () => ({ skills: [{ id: 's', name: 'editing' }], toolPermissions: current }) };
+    adapter.toolSetBuilder = {
+      buildToolSet: async (permissions: typeof grants, options: any) => {
+        expect(options.stationHarness).toEqual(station);
+        expect(options.skillRefs).toEqual([]);
+        return Object.fromEntries(
+          permissions.map(({ tool }) => [tool.name, { description: tool.name, inputSchema: { type: 'object' }, execute: async () => 'ok' }]),
+        );
+      },
+    };
+    const bridge = await adapter.createWorkspaceBridge(agent, undefined, {}, undefined, ...Array(10).fill(undefined), station);
+    expect(bridge.toolNames).toEqual(['file_read']);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map((item: any) => [item.name, item.value]));
+    const headers = { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'content-type': 'application/json' };
+    const call = (name: string) => fetch(`${env.LILKA_WORKSPACE_URL}/execute`, { method: 'POST', headers, body: JSON.stringify({ name, arguments: {} }) });
+    try {
+      expect((await call('file_read')).status).toBe(200);
+      expect((await call('file_write')).status).toBe(400);
+      current = [grants[1]];
+      expect((await call('file_read')).status).toBe(400);
+      expect((await call('file_write')).status).toBe(400);
+    } finally {
+      await bridge.close();
+    }
+  });
+
   it('exposes actual discovery proxies and rechecks live permissions without Action Surface', async () => {
     const adapter: any = createAcpStreamAdapter();
     let live: any = {

@@ -5,6 +5,7 @@ import { DEFAULT_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/agent
 import {
   CORE_SKILL_DEFINITIONS,
   LILKA_HARNESS_ENGINEER_SKILL_NAME,
+  LILKA_SPECIALIST_SKILL_NAMES,
   LILKAGENT_CORE_SKILL_DEFINITIONS,
 } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 
@@ -73,10 +74,11 @@ describe('native project assistant provisioning', () => {
     expect(f.create.execute).toHaveBeenCalledWith(expect.objectContaining({ name: 'lilkagent', scopeProjectId: 'project-1', injectSkillMarkdown: true }), {
       nativeIdentityMigration: true,
     });
-    expect(CORE_SKILL_DEFINITIONS).toHaveLength(6);
+    expect(CORE_SKILL_DEFINITIONS).toHaveLength(9);
     expect(LILKAGENT_CORE_SKILL_DEFINITIONS).toHaveLength(1);
     expect(f.permissions.size).toBe(1);
     expect(f.permissions.has(LILKA_HARNESS_ENGINEER_SKILL_NAME)).toBe(true);
+    for (const name of LILKA_SPECIALIST_SKILL_NAMES) expect(f.permissions.has(name)).toBe(false);
     expect(f.query.execute).toHaveBeenCalledWith(LILKA_HARNESS_ENGINEER_SKILL_NAME, null, true);
   });
 

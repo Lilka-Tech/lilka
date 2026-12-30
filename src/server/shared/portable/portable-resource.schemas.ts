@@ -8,6 +8,7 @@ import {
   PortableModelRequirementSchema,
   ProviderSnapshotSchema,
 } from '@/server/shared/schemas/project-snapshot.schema';
+import { StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
@@ -129,6 +130,7 @@ export const PortableAgencyStepSchema = z
     parentId: PortableIdSchema.nullable().default(null),
     allowedNextStepIds: z.array(PortableIdSchema).default([]),
     maxRetries: z.number().int().min(0).default(3),
+    stationConfig: StepStationConfigSchema.nullable().optional(),
     qualityGate: JsonValueSchema.optional(),
     curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
   })

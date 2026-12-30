@@ -53,6 +53,7 @@ export interface WorkspaceStepSummary {
   returnStationId: string | null;
   returnStepId: string | null;
   maxRetries: number;
+  stationConfig?: StepEntity['stationConfig'];
   isParallelContainer: boolean;
   parallelChildIds: string[];
 }
@@ -122,6 +123,10 @@ export interface WorkspaceModelSummary {
   contextWindow: number | null;
 }
 
+function stepReference(relation: { id: string; name: string } | null | undefined, fallbackId: string | null | undefined) {
+  return { id: relation?.id ?? fallbackId ?? null, name: relation?.name ?? null };
+}
+
 @Injectable()
 export class WorkspaceToolsMappers {
   mapModelSummary(model: ModelEntity): WorkspaceModelSummary {
@@ -175,6 +180,9 @@ export class WorkspaceToolsMappers {
   }
 
   mapStepSummary(step: StepEntity): WorkspaceStepSummary {
+    const parent = stepReference(step.parent, step.parentId);
+    const agent = stepReference(step.agent, step.agentId);
+    const subAgency = stepReference(step.subAgency, step.subAgencyId);
     const parallelChildIds = (step.parallelChildren ?? []).map((child) => child.id);
     const stepKind = step.stepKind ?? 'normal';
     const allowedNextStepIds = step.allowedNextStepIds ?? [];
@@ -185,17 +193,18 @@ export class WorkspaceToolsMappers {
       description: step.description,
       stationKind: stepKind,
       stepKind,
-      parentId: step.parent?.id ?? step.parentId ?? null,
-      agentId: step.agent?.id ?? step.agentId ?? null,
-      agentName: step.agent?.name ?? null,
-      subAgencyId: step.subAgency?.id ?? step.subAgencyId ?? null,
-      subAgencyName: step.subAgency?.name ?? null,
+      parentId: parent.id,
+      agentId: agent.id,
+      agentName: agent.name,
+      subAgencyId: subAgency.id,
+      subAgencyName: subAgency.name,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
       allowedNextStepIds,
       allowedNextStationIds: allowedNextStepIds,
       returnStationId: returnStepId,
       returnStepId,
       maxRetries: step.maxRetries,
+      stationConfig: step.stationConfig ?? null,
       isParallelContainer: parallelChildIds.length > 0,
       parallelChildIds,
     };

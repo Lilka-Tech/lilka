@@ -91,6 +91,26 @@ async function execute(adapter: AiAdapter, overrides: Record<string, unknown> = 
 }
 
 describe('AiAdapter System 2 direct capabilities', () => {
+  it('intersects live grants with the station before building native tools and prompt blocks', async () => {
+    const provider = modelFixture();
+    const { adapter, resolver, builds } = adapterFixture(provider.model);
+    const read = { kind: 'tool', tool: { name: 'file_read' } };
+    resolver.resolve = async () => ({
+      skills: ['Review', 'Produce'].map((name) => ({ id: name, name, description: name, files: [{ path: 'SKILL.md', content: `${name}_BODY` }] })) as never,
+      toolPermissions: [read, { kind: 'tool', tool: { name: 'file_write' } }, { kind: 'mcp', mcp: { name: 'publisher' } }] as never,
+      mcpIds: [],
+    });
+    const stationHarness = { toolNames: ['file_read', 'absent_tool'], skillNames: ['Review'], mcpNames: [] };
+    await execute(adapter, { stationHarness, agent: { ...base.agent, injectSkillMarkdown: true } });
+    expect(builds[0].permissions).toEqual([read]);
+    expect(builds[0].options.stationHarness).toEqual(stationHarness);
+    const prompt = JSON.stringify(provider.requests[0].prompt);
+    expect(prompt).toContain('Review_BODY');
+    expect(prompt).not.toContain('Produce_BODY');
+    expect(prompt).not.toContain('publisher');
+    expect(prompt).not.toContain('absent_tool');
+  });
+
   it('streams prose without injecting an Action Surface or making a choice request', async () => {
     const provider = modelFixture();
     const fixture = adapterFixture(provider.model, { status: { description: 'Read status', inputSchema: { type: 'object' }, execute: async () => 'ok' } });

@@ -5,6 +5,7 @@ export type SkillInstructionSource = {
   id?: string;
   name: string;
   description: string;
+  discoveryOnly?: boolean;
   files?: Array<{ path: string; content?: string | null }>;
 };
 
@@ -52,7 +53,7 @@ export function buildDirectSkillInstructionBlocks(
   });
   const candidates = uniqueSkills.map((skill) => ({
     skill,
-    conditions: readSkillLearningConditions(skill.files ?? []),
+    conditions: skill.discoveryOnly ? null : readSkillLearningConditions(skill.files ?? []),
   }));
   const applicable = candidates.filter(
     ({ conditions }) =>
@@ -75,6 +76,12 @@ export function buildDirectSkillInstructionBlocks(
       throw new Error(`SKILL_PRECEDENCE_UNRESOLVED: ${conditions.domain}`);
   }
   return selected.map(({ skill, conditions }, index) => {
+    if (skill.discoveryOnly) {
+      return {
+        source: `skill:${skill.id ?? index}`,
+        content: `## ${skill.name}\n\n${skill.description}\n\nOn demand: execute_tools({ name: "read_skill", args: { ref: ${JSON.stringify(skill.id ?? skill.name)} } })`,
+      };
+    }
     const skillMarkdown = includeSkillMarkdown || conditions ? selectSkillMarkdown(skill) : undefined;
     const content = skillMarkdown?.content;
     if (conditions && !content?.trim()) throw new Error(`SKILL_REQUIRED_UNAVAILABLE: ${skill.name}`);
@@ -100,11 +107,14 @@ export function buildDirectSkillInstructionBlocks(
 export function formatDirectSkillInstructions(skills: SkillInstructionSource[], options: DirectSkillInstructionOptions = {}): string {
   if (!skills.length) return '';
 
-  const names = skills.map((skill) => skill.name).join(', ');
+  const names = skills
+    .filter((skill) => !skill.discoveryOnly)
+    .map((skill) => skill.name)
+    .join(', ');
 
   const blocks = buildDirectSkillInstructionBlocks(skills, options).map((block) => block.content);
 
-  return ['Available skills on this agent:', `The following skills are attached directly to this agent: ${names}.`, ...blocks].join('\n\n');
+  return ['Available skills on this agent:', ...(names ? [`The following skills are attached directly to this agent: ${names}.`] : []), ...blocks].join('\n\n');
 }
 
 /** Only actual skill bodies delivered in the user prompt replace system skill blocks. */

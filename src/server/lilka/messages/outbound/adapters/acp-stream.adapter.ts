@@ -46,6 +46,7 @@ import { FileValidationService } from '@/server/shared/modules/filesystem/file-v
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
+import type { StationHarness } from '@/server/shared/types/agency.type';
 import type {
   AssistantGenerationResult,
   DomainLanguageModelUsage,
@@ -81,6 +82,7 @@ import {
 import type { JournalTranscriptRetention } from '../../domain/services/journal-transcript-retention';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { PersistedSubagentService } from '../../domain/services/persisted-subagent.service';
+import { stationCapabilities, stationPermissions } from '../../domain/services/station-harness';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { isEphemeralStreamPartType } from '../../domain/services/stream-part-coalescence';
 import type { StructuredPublicationDefinition } from '../../domain/services/structured-publication-session';
@@ -519,6 +521,7 @@ function resolveGitMetadataPaths(workspaceRoot: string): string[] {
 }
 
 export type OpenAcpConnectionParams = {
+  stationHarness?: StationHarness;
   readinessProbe?: boolean;
   structuredPublication?: StructuredPublicationDefinition;
   isolatedEvaluation?: boolean;
@@ -542,6 +545,7 @@ export type OpenAcpConnectionParams = {
 };
 
 type AcpStreamParams = {
+  stationHarness?: StationHarness;
   transcriptRetention?: JournalTranscriptRetention;
   resolveJournalTranscript?: () => Promise<StoredStreamPart[]>;
   admissionTeamId?: string;
@@ -659,12 +663,15 @@ export class AcpStreamAdapter {
     if (params.isolatedEvaluation && !params.structuredPublication) throw new Error('Isolated ACP requires structured publication');
     const privateCuration = Boolean(await this.curationPolicy?.allowedTools(params.taskId));
     const isolated = !!params.isolatedEvaluation;
-    const skills = privateCuration || isolated ? [] : suppliedSkills;
-    const permittedMcps = privateCuration || isolated ? [] : (params.permittedMcps ?? []);
-    // Private evidence gets an ephemeral session, never a borrowed conversation's
-    // accumulated context/capabilities. Leave the borrowed connection untouched.
-    const existingConnection = privateCuration || isolated ? undefined : suppliedConnection;
-    const keepAlive = privateCuration || isolated ? false : requestedKeepAlive;
+    const { stationHarness } = params;
+    const skills = privateCuration || isolated ? [] : stationCapabilities({ skills: suppliedSkills, toolPermissions: [] }, stationHarness).skills;
+    const permittedMcps =
+      privateCuration || isolated ? [] : (params.permittedMcps ?? []).filter((mcp) => !stationHarness?.mcpNames || stationHarness.mcpNames.includes(mcp.name));
+    // Never inherit the prior station's context, grants or live workspace bridge.
+    const ephemeral = privateCuration || isolated || !!stationHarness;
+    const existingConnection = ephemeral ? undefined : suppliedConnection;
+    const keepAlive = ephemeral ? false : requestedKeepAlive;
+    const nativePermissionPolicy = isolated || stationHarness?.toolNames ? 'deny' : params.nativePermissionPolicy;
     const [toolAfterPlan, activeProject] = await Promise.all([
       Promise.resolve(EMPTY_TOOL_AFTER_PLAN),
       isolated || params.readinessProbe ? Promise.resolve(null) : this.resolveActiveProject(params.projectId),
@@ -674,6 +681,7 @@ export class AcpStreamAdapter {
       existingConnection ??
       (await this.openConnection({
         agent,
+        stationHarness,
         userPrompt,
         taskId: params.taskId,
         workspaceCwd: params.workspaceCwd,
@@ -688,7 +696,7 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
-        nativePermissionPolicy: isolated ? 'deny' : params.nativePermissionPolicy,
+        nativePermissionPolicy,
         readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
         structuredPublication: params.structuredPublication,
@@ -759,6 +767,7 @@ export class AcpStreamAdapter {
         lilkaExecutionInstructionBlock({
           agentName: agent.name,
           project: activeProject,
+          isLineWorkStation: !!orchestration,
           hasWorkspace: Boolean(params.workspaceCwd ?? connection.requestContext.workspaceCwd),
           workspacePath: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
           toolNames: connection.workspaceBridge?.toolNames ?? [],
@@ -787,6 +796,7 @@ export class AcpStreamAdapter {
       });
       const replacement = await this.openConnection({
         agent,
+        stationHarness,
         taskId: params.taskId,
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
@@ -800,7 +810,7 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
-        nativePermissionPolicy: params.isolatedEvaluation ? 'deny' : params.nativePermissionPolicy,
+        nativePermissionPolicy,
         readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
         structuredPublication: params.structuredPublication,
@@ -1597,6 +1607,7 @@ export class AcpStreamAdapter {
             params.skills,
             params.abortSignal,
             params.subagentExecutionContext,
+            params.stationHarness,
           );
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
@@ -2595,10 +2606,11 @@ export class AcpStreamAdapter {
     suppliedSkills: SkillWithFiles[] = [],
     abortSignal?: AbortSignal,
     subagentExecutionContext?: import('../../domain/contracts/subagent-executor.contract').SubagentExecutionContext,
+    stationHarness?: StationHarness,
   ): Promise<AcpWorkspaceBridge | null> {
     if (taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(taskId);
-    const toolPermissions = (agent.toolCallPermissions ?? []).filter(
+    const toolPermissions = stationPermissions(agent.toolCallPermissions ?? [], stationHarness).filter(
       (permission) =>
         !curationAllowed ||
         (permission.kind === ToolCallPermissionKind.TOOL &&
@@ -2621,11 +2633,15 @@ export class AcpStreamAdapter {
       .map((permission) => (permission.tool?.kind === 'custom' ? customTools.get(permission.tool.runtimeName ?? '')?.name : permission.tool?.name))
       .filter((name): name is string => Boolean(name));
 
-    const initialCapabilities = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
+    const resolveCurrentGrants = async () => {
+      const live = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
+      return stationCapabilities(live ?? { toolPermissions, skills: suppliedSkills }, stationHarness);
+    };
+    const initialCapabilities = await resolveCurrentGrants();
     const availableCount =
       permittedToolNames.length +
-      (initialCapabilities?.skills.length ?? suppliedSkills.length) +
-      (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
+      initialCapabilities.skills.length +
+      initialCapabilities.toolPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
     const crossHarnessService = this.moduleRef
       ? (() => {
           try {
@@ -2642,7 +2658,7 @@ export class AcpStreamAdapter {
             this.moduleRef.get(AdvisorExecutorContract, { strict: false }),
             this.moduleRef.get(UserSettingsContract, { strict: false }),
             { ...agent },
-            async () => (await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID))?.toolPermissions ?? toolPermissions,
+            async () => (await resolveCurrentGrants()).toolPermissions,
             (chunk) => enqueueToolInput?.(chunk),
             this.moduleRef.get(ExecutionTraceService, { strict: false }),
             this.moduleRef.get(SubagentMessageDispatcherContract, { strict: false }),
@@ -2656,13 +2672,14 @@ export class AcpStreamAdapter {
           context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null; generationRunId?: string; abortSignal?: AbortSignal } = {},
         ): Promise<DomainToolSet> => {
           const taskId = context.taskId;
-          const live = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
+          const live = await resolveCurrentGrants();
           const allowed = await this.curationPolicy?.allowedTools(taskId);
-          const permissions = (live?.toolPermissions ?? toolPermissions).filter(
+          const permissions = live.toolPermissions.filter(
             (permission) => !allowed || (permission.kind === ToolCallPermissionKind.TOOL && !!permission.tool?.name && allowed.has(permission.tool.name)),
           );
-          const skills = allowed ? [] : (live?.skills ?? suppliedSkills);
+          const skills = allowed ? [] : live.skills;
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
+            stationHarness,
             memoryPrincipal: context.memoryPrincipal ?? null,
             conversationId: context.conversationId,
             toolUseMode: resolveAgentToolUseMode(agent.toolUseMode),
@@ -2683,7 +2700,7 @@ export class AcpStreamAdapter {
               files: skill.files?.map((file) => ({ path: file.path, content: file.content })),
             })),
           });
-          if (!allowed && delegation) {
+          if (!allowed && !stationHarness?.toolNames && delegation) {
             Object.assign(
               tools,
               await delegation.tools({
@@ -2697,7 +2714,7 @@ export class AcpStreamAdapter {
                 ancestry: subagentExecutionContext,
               }),
             );
-          } else if (!allowed && crossHarnessService) {
+          } else if (!allowed && !stationHarness?.toolNames && crossHarnessService) {
             Object.assign(
               tools,
               await crossHarnessService.buildDelegationTools({

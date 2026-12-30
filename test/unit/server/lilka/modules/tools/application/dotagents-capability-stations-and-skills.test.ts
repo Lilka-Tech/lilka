@@ -504,9 +504,10 @@ describe('Global ~/.agents/lines/ support & atomic create_line_workflow', () => 
       scope: 'project',
     });
     expect(created.lineId).toBe(created.id);
-    expect(created.nextStep).toBe(
-      `Execute this Line now via execute_tools({ name: "create_task", args: { lineId: "${created.id}", title: "<short task title>", input: "<complete task brief>" } }). Do not implement directly after creating or selecting a Line.`,
-    );
+    expect(created.nextStep).toContain('Only if the user requested execution');
+    expect(created.nextStep).toContain(`execute_tools({ name: "create_task", args: { lineId: "${created.id}"`);
+    expect(created.nextStep).toContain('Configuration alone does not start a task.');
+    expect(harness.ensureAgent.mock.calls[0][0].defaultSkills).toEqual([LILKA_STATION_IMPLEMENTER_SKILL_NAME]);
     expect(created.agents).toEqual([
       { id: '00000000-0000-4000-a000-000000000099', name: 'Implementer', action: 'reused' },
       expect.objectContaining({ name: 'AdversarialReviewer', action: 'created', grantedToolCount: 1 }),
@@ -539,7 +540,7 @@ describe('Global ~/.agents/lines/ support & atomic create_line_workflow', () => 
       entryStationId: implStation.id,
       completedStationId: created.completedStationId,
       failedStationId: created.failedStationId,
-      nextStep: `Execute this Line now via execute_tools({ name: "create_task", args: { lineId: "${created.id}", title: "<short task title>", input: "<complete task brief>" } }). Do not implement directly after creating or selecting a Line.`,
+      nextStep: created.nextStep,
     });
     expect(reused.stations).toHaveLength(2);
 
@@ -876,6 +877,42 @@ describe('Global ~/.agents/lines/ support & atomic create_line_workflow', () => 
     await expect(api.agencies.delete('proj-1', '')).rejects.toThrow(/Either id or lineId is required/);
   });
 
+  it('create_line_workflow preserves explicit empty lists and false flags on creation, reuse and portable line.md round-trip', async () => {
+    const harness = createInMemoryLineHarness();
+    const api = harness.service.build(['agencies']);
+    const restrictions = {
+      toolNames: [],
+      skillNames: [],
+      mcpNames: [],
+      userMemory: false,
+      projectMemory: false,
+      knowledge: false,
+      skillMarkdown: false,
+    };
+    const input = {
+      name: 'RestrictedLine',
+      description: 'Keep explicit restrictions distinct from inherited defaults',
+      agents: [{ name: 'Archivist', role: 'Curator', description: 'Catalogs records', systemPrompt: 'Catalog' }],
+      stations: [
+        { name: 'Collect', agentName: 'Archivist', harness: structuredClone(restrictions) },
+        { name: 'Catalog', agentName: 'Archivist', stationConfig: { harness: structuredClone(restrictions), preCheck: { mode: 'auto' } } },
+      ],
+    };
+    const created = await api.agencies.createWorkflow(null, input);
+    const reused = await api.agencies.createWorkflow(null, input);
+    expect(reused.action).toBe('reused');
+    expect(harness.ensureAgent.mock.calls[0][0]).not.toHaveProperty('defaultSkills');
+    const parsed = PortableAgencyCodec.parse(await readFile(join(agentsHome, 'lines', 'restrictedline', 'line.md'), 'utf8'));
+    const configs = [{ harness: restrictions }, { harness: restrictions, preCheck: { mode: 'auto' } }];
+    for (const [index, config] of configs.entries()) {
+      const station = created.stations[index];
+      expect(station.stationConfig).toEqual(config);
+      expect(harness.steps.get(station.id).stationConfig).toEqual(config);
+      expect(reused.stations[index].stationConfig).toEqual(config);
+      expect(parsed.config.steps.find((step) => step.id === `step:${station.id}`)?.stationConfig).toEqual(config);
+    }
+  });
+
   it('persists stationConfig (onMaxRetriesExceeded + preCheck), defaults station agents to injectUserMemory=false and generativeUiEnabled=false, and exposes stationConfig schemas', async () => {
     const harness = createInMemoryLineHarness();
     const api = harness.service.build(['agencies', 'steps'], { projectId: 'proj-1', agentId: 'caller-1' });
@@ -915,8 +952,8 @@ describe('Global ~/.agents/lines/ support & atomic create_line_workflow', () => 
       name: 'Builder',
       injectUserMemory: false,
       generativeUiEnabled: false,
-      defaultSkills: [LILKA_STATION_IMPLEMENTER_SKILL_NAME],
     });
+    expect(harness.ensureAgent.mock.calls[0][0]).not.toHaveProperty('defaultSkills');
     expect('reasoningEffort' in harness.ensureAgent.mock.calls[0][0]).toBe(false);
     expect(harness.ensureAgent.mock.calls[1][0]).toMatchObject({
       name: 'AdvisoryReviewer',
@@ -935,8 +972,8 @@ describe('Global ~/.agents/lines/ support & atomic create_line_workflow', () => 
         { name: 'CustomReviewer', description: 'Reviews with explicit skillIds', systemPrompt: 'Review', skillIds: ['custom-skill-1'] },
       ],
       stations: [
-        { name: 'Build', agentName: 'OptOutBuilder' },
-        { name: 'Gate', stationKind: 'quality_gate', agentName: 'CustomReviewer', returnStation: 'Build' },
+        { name: 'Execute', agentName: 'OptOutBuilder' },
+        { name: 'Gate', stationKind: 'quality_gate', agentName: 'CustomReviewer', returnStation: 'Execute' },
       ],
     });
     expect(harness.ensureAgent.mock.calls[2][0]).toMatchObject({ name: 'OptOutBuilder', skills: [] });
@@ -992,7 +1029,8 @@ describe('Global ~/.agents/lines/ support & atomic create_line_workflow', () => 
     expect(agentProps.reasoningEffort).toBeDefined();
     expect(stationProps.onMaxRetriesExceeded).toBeDefined();
     expect(stationProps.preCheck).toBeDefined();
-    expect(stationProps.stationConfig).toBeDefined();
+    expect(stationProps.harness).toMatchObject({ properties: { toolNames: { type: 'array' }, userMemory: { type: 'boolean' } } });
+    expect(stationProps.stationConfig).toMatchObject({ properties: { harness: stationProps.harness } });
 
     const createStationSpec = STEP_TOOL_SPECS.find((spec) => spec.slug === 'create_station');
     const updateStationSpec = STEP_TOOL_SPECS.find((spec) => spec.slug === 'update_station');

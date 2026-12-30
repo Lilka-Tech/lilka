@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
+import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from '@/server/lilka/tasks/domain/services/step-preparation.service';
 import { StepStateManager } from '@/server/lilka/tasks/domain/services/step-state-manager.service';
 import { TaskCancellationHandler } from '@/server/lilka/tasks/domain/services/task-cancellation-handler.service';
 import { TaskProgressPublisher } from '@/server/lilka/tasks/domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from '@/server/lilka/tasks/domain/services/task-step-traversal.service';
+import type { TaskStepMessageInput } from '@/server/lilka/tasks/domain/types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from '@/server/lilka/tasks/domain/use-cases/types';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -68,6 +70,18 @@ type MockStepOutput =
 
 function routeTo(targetStepId: string, output: string, label?: string): MockStepOutput {
   return { output, sendTasks: [{ instruction: output, targetStepId, ...(label ? { label } : {}) }] };
+}
+
+function renderOrientation(call: TaskStepMessageInput): string {
+  const formatter = Object.create(GenerateTaskStepMessageUseCase.prototype);
+  const current = call.lineTopologySteps?.find((step) => step.id === call.stepId);
+  return formatter.formatAgencySystemContext({
+    ...call,
+    stepName: current?.name,
+    stepDescription: current?.description,
+    allowedNextStepIds: current?.allowedNextStepIds,
+    agencyWorkflow: { name: 'Delivery', description: 'Deliver the verified output.', members: [] },
+  });
 }
 
 function createService(
@@ -358,6 +372,8 @@ describe('TaskStepTraversalService', () => {
     expect(result.taskOutcome?.output).toContain('Still failing');
     expect(result.output).toContain('[falha]');
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa']);
+    expect(renderOrientation(calls[1])).toContain('retry limit: 0; exhausted -> Failed');
+    expect(renderOrientation(calls[1])).not.toContain('changes_required (retry)');
     expect(runtime.stepExecutions.find((record) => record.stepId === 'qa')?.validation).toMatchObject({
       status: 'changes_requested',
       feedback: 'Still failing',
@@ -403,6 +419,7 @@ describe('TaskStepTraversalService', () => {
       failureCode: 'QUALITY_GATE_BYPASSED',
     });
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'finalize']);
+    expect(renderOrientation(calls[1])).toContain('retry limit: 0; exhausted -> bypass to approved route');
     expect(calls[2].input).toContain('liberada por bypass');
     expect(calls[2].input).toContain('Still failing');
     expect(runtime.stepExecutions.find((record) => record.stepId === 'qa')?.validation).toMatchObject({
@@ -743,6 +760,10 @@ describe('TaskStepTraversalService', () => {
       ['inner-work', 'subagency_terminal'],
       ['close', 'task_terminal'],
     ]);
+    expect(renderOrientation(calls[0])).toContain('Inner work [YOU ARE HERE] -> Completed');
+    expect(renderOrientation(calls[0])).not.toContain('Delegate -> Close');
+    expect(renderOrientation(calls[1])).toContain('Delegate (sub-Line: Child)');
+    expect(renderOrientation(calls[1])).not.toContain('Inner work');
     expect(runtime.stepExecutions.find((record) => record.stepId === 'delegate')?.status).toBe('completed');
     expect(runtime.stepExecutions.find((record) => record.stepId === 'inner-work')?.invocationPath?.[0]).toMatchObject({ wrapperStepId: 'delegate' });
   });
@@ -855,6 +876,24 @@ describe('TaskStepTraversalService', () => {
     ]);
   });
 
+  it('describes both alternatives without requiring a valid verdict route from an unvisited gate', async () => {
+    const choose = { ...implementStep, name: 'Choose', allowedNextStepIds: ['qa', 'finalize'] };
+    const ambiguousGate = { ...qaStep, allowedNextStepIds: ['finalize', 'final'] };
+    const { service, calls } = createService({
+      implement: [routeTo('finalize', 'Ready to close')],
+      finalize: [routeTo('final', 'Closed', 'concluído')],
+    });
+    const steps = [ambiguousGate, finalizeStep, choose, terminalFinalStep, terminalFailStep];
+    const result = await service.executeStepSequence(createRuntime(), steps, 'input', defaultSequenceOptions);
+    expect(result.taskOutcome?.output).toBe('Closed');
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'finalize']);
+    const context = renderOrientation(calls[0]);
+    expect(context).toContain('Topology: configured routes (entry: Choose)');
+    expect(context).toContain('Choose [YOU ARE HERE] -> alternatives: QA | Finalize');
+    expect(context).toContain('QA (quality gate) — configured: Finalize | Completed');
+    expect(context).not.toContain('QA (quality gate) — approved');
+  });
+
   it('joins parallel branches once in persisted child order and hands off one combined payload', async () => {
     const parallel: ExecutableAgencyStep = {
       id: 'parallel',
@@ -879,10 +918,68 @@ describe('TaskStepTraversalService', () => {
     });
 
     expect(result.taskOutcome?.output).toBe('joined');
+    expect(renderOrientation(calls.find((call) => call.stepId === 'z-child'))).toContain('First [YOU ARE HERE] + Second; join at Reviewers -> Finalize');
     expect(calls.filter((call) => call.stepId === 'finalize')).toHaveLength(1);
     expect(calls.find((call) => call.stepId === 'finalize')?.input).toBe(
       'Resultados paralelos de Reviewers:\n\n[First]\nfirst output\n\n[Second]\nsecond output',
     );
+  });
+
+  it('carries the prepared parent and siblings through branch generation, then sends the merged result to one gate and preserves its nudge context', async () => {
+    const sharedAgent = { id: 'agent-1', name: 'Reviewer', systemPrompt: 'PRIVATE AGENT PROMPT' };
+    const prepared = new StepPreparationService().prepareExecutableSteps([
+      { id: 'checks', name: 'Checks', allowedNextStepIds: ['gate'] },
+      { id: 'audio', name: 'Audio', parentId: 'checks', agent: sharedAgent, description: 'Measure levels.', allowedNextStepIds: [] },
+      { id: 'captions', name: 'Captions', parentId: 'checks', agent: sharedAgent, description: 'Verify timing.', allowedNextStepIds: [] },
+      { id: 'unused', name: 'No agent', parentId: 'checks', allowedNextStepIds: [] },
+      { ...qaStep, id: 'gate', name: 'Approval', returnStepId: 'checks', allowedNextStepIds: ['final'] },
+      terminalFinalStep,
+      terminalFailStep,
+    ]);
+    const walkthrough = 'Checked export-v2.mp4: measured audio levels and verified subtitle timing against the brief. Both checks passed.';
+    const { service, calls } = createService({
+      audio: ['Levels OK'],
+      captions: ['Timing OK'],
+      gate: ['{"status":"approved","feedback":"Both OK"}', JSON.stringify({ status: 'approved', feedback: 'Both OK', walkthrough })],
+    });
+    const runtime = createRuntime();
+    runtime.task.collaborationProtocolVersion = 3;
+    const result = await service.executeStepSequence(
+      runtime,
+      prepared.filter((step) => !step.parentId),
+      'Check export-v2.mp4',
+      {
+        ...defaultSequenceOptions,
+        initialStepId: 'checks',
+      },
+    );
+    expect(result.taskOutcome?.label).toBe('concluído');
+    const audio = calls.find((call) => call.stepId === 'audio');
+    const captions = calls.find((call) => call.stepId === 'captions');
+    expect(audio.completionMode).toBe('parallel_branch');
+    expect(audio.input).toBe('Check export-v2.mp4');
+    expect(JSON.stringify(audio.lineTopologySteps)).not.toContain('PRIVATE AGENT PROMPT');
+    const context = renderOrientation(audio);
+    expect(context).toContain('Checks (parallel parent) — branches: Audio [YOU ARE HERE] + Captions; join at Checks -> Approval');
+    expect(context).toContain('Audio (agent: Reviewer) [YOU ARE HERE] — Measure levels.');
+    expect(context).toContain('Captions (agent: Reviewer) — Verify timing.');
+    expect(context).toContain('Responsibility: Measure levels.');
+    expect(context).toContain('parallel parent Checks');
+    expect(context).toContain('Parallel siblings: Captions.');
+    expect(context).not.toContain('Allowed next stations:');
+    expect(context).not.toContain('No agent');
+    expect(context.split('</line_context>')[0]).not.toContain('send_task');
+    expect(renderOrientation(captions)).toContain('Audio + Captions [YOU ARE HERE]');
+    const gates = calls.filter((call) => call.stepId === 'gate');
+    expect(gates).toHaveLength(2);
+    expect(gates[0].input).toContain('[Audio]\nLevels OK');
+    expect(gates[0].input).toContain('[Captions]\nTiming OK');
+    for (const gate of gates) {
+      const gateContext = renderOrientation(gate);
+      expect(gateContext).toContain('Approval [YOU ARE HERE] (quality gate) — approved -> Completed; changes_required (retry) -> Checks');
+      expect(gateContext).toContain('Current station: Approval (kind: quality_gate, attempt: 1/3)');
+      expect(gateContext).not.toContain('Allowed next stations:');
+    }
   });
 
   it('sets completionMode to quality_gate for quality_gate stations', async () => {
@@ -1007,6 +1104,10 @@ describe('TaskStepTraversalService', () => {
     expect(result.bypasses).toHaveLength(0);
     expect(result.taskOutcome?.label).toBe('concluído');
     expect(calls.map((call) => call.stepId)).toEqual(['impl', 'gate-a', 'impl', 'gate-a', 'gate-b', 'impl', 'gate-a', 'gate-b']);
+    expect(renderOrientation(calls[3])).toContain(
+      'CorrectnessGate [YOU ARE HERE] (quality gate) — approved -> ContractsGate; changes_required (retry) -> Implementer',
+    );
+    expect(renderOrientation(calls[3])).toContain('ContractsGate (quality gate) — approved -> Completed; changes_required (retry) -> Implementer');
   });
 
   it('allows a normal reviewer with [implement, final] to loop back or finish at Completed using EN aliases under protocol v3', async () => {

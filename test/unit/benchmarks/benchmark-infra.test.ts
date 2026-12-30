@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { LILKA_HARNESS_ENGINEER_SKILL } from '../../../src/server/lilka/skills/outbound/seed/harness-engineer.skill';
+import { SPECIALIST_SKILL_DEFINITIONS } from '../../../src/server/lilka/skills/outbound/seed/specialist-skills.seed';
+import { LILKA_STATION_QUALITY_REVIEWER_SKILL, STATION_SKILL_DEFINITIONS } from '../../../src/server/lilka/skills/outbound/seed/station-skills.seed';
 import {
   analyzeRuns,
   computeEffectiveCostUsd,
@@ -104,11 +106,12 @@ describe('test/benchmarks/config.yaml', () => {
   });
 });
 
-describe('LILKA_HARNESS_ENGINEER_SKILL anti-leakage and SDK fidelity', () => {
+describe('Lilka system skills anti-leakage and SDK fidelity', () => {
   it('replaces benchmark-only skill override and contains zero leakage terms while using real Lilka APIs', () => {
     expect(existsSync(path.resolve('test/benchmarks/skills/lilka-meta/SKILL.md'))).toBe(false);
     const content = LILKA_HARNESS_ENGINEER_SKILL;
-    const lower = content.toLowerCase();
+    const guides = [...SPECIALIST_SKILL_DEFINITIONS, ...STATION_SKILL_DEFINITIONS];
+    const lower = [content, ...guides.map((guide) => `${guide.description}\n${guide.content}`)].join('\n').toLowerCase();
 
     const forbiddenTerms = [
       'swe-bench',
@@ -145,50 +148,49 @@ describe('LILKA_HARNESS_ENGINEER_SKILL anti-leakage and SDK fidelity', () => {
     // Progressive discovery & Code Mode guidance
     expect(content).toContain('progressive discovery');
     expect(content).toContain('search_tools');
-    expect(content).toContain('execute');
-    expect(content).toContain('execute_tool');
+    expect(content).toContain('execute_tools({ name, args })');
+    expect(content).toContain('execute_tools({ code_mode: true, code })');
     expect(content).toContain('create_task');
     expect(content).not.toContain('run_line');
-    expect(content).toContain('await tools.');
+    expect(content).toContain('awaiting and returning results');
 
     // Capability placement & reuse-first discipline
     expect(content).toContain('3-Task Reuse Rule');
     expect(content).toContain('defineHookPack');
     expect(content).toContain('defineHook');
 
-    // Verified Lilka Line authoring & execution APIs
+    // Line authoring belongs to the architect; the generalist handles authorized execution.
+    const architect = SPECIALIST_SKILL_DEFINITIONS.find(({ name }) => name === 'Lilka Line Architect')!;
+    expect(content).toContain(architect.name);
+    expect(architect.content).toContain('Lilka Harness Engineer');
+    expect(architect.content).toContain('create_line_workflow');
+    expect(architect.content).toContain('create_station');
+    expect(architect.content).toContain('update_station');
+    expect(architect.content).toContain('update_line');
+    expect(architect.content).toContain('quality_gate');
+    expect(architect.content).toContain('`returnStation`');
+    expect(architect.content).toContain('allowedNextStationIds');
+    expect(architect.content).toContain('entryStationId');
+    expect(architect.content).toContain('maxRetries');
+    expect(architect.content).toContain('changes_required');
+    expect(LILKA_STATION_QUALITY_REVIEWER_SKILL).toContain('list_task_comments');
+    expect(LILKA_STATION_QUALITY_REVIEWER_SKILL).toMatch(/quality_gate.*Do not call `send_task`/);
+    expect(LILKA_STATION_QUALITY_REVIEWER_SKILL).toMatch(/Parallel branch.*without routing/);
     expect(content).toContain('list_lines');
     expect(content).toContain('list_agents');
     expect(content).toContain('list_tools');
-    expect(content).toContain('create_line');
-    expect(content).toContain('create_station');
-    expect(content).toContain('create_parallel_station');
-    expect(content).toContain('update_station');
-    expect(content).toContain('update_line');
-    expect(content).toContain('quality_gate');
-    expect(content).toContain('returnStationId');
-    expect(content).toContain('allowedNextStationIds');
-    expect(content).toContain('entryStationId');
-    expect(content).toContain('maxRetries');
-    expect(content).toContain('changes_required');
-    expect(content).toMatch(/do NOT call `?send_task`?/);
-    expect(content).toContain('create_task');
     expect(content).toContain('lineId');
     expect(content).toContain('wait_for_task');
     expect(content).toContain('get_task');
-    expect(content).toContain('list_task_comments');
     expect(content).toContain('send_task');
 
-    // Real Lilka workspace tool names (no fabricated aliases)
-    expect(content).toContain('run_shell');
-    expect(content).toContain('output');
-    expect(content).toContain('stderr');
-    expect(content).toContain('exitCode');
-    expect(content).toContain('file_write');
-    expect(content).toContain('file_edit_range');
-    expect(content).toContain('file_replace_text');
-    expect(content).not.toContain('run_command');
-    expect(content).not.toContain('write_file');
+    // Real Lilka workspace, browser and memory operations, not fabricated aliases.
+    expect(content).toContain('list_assignable_tools');
+    expect(content).toContain('update_agent');
+    expect(SPECIALIST_SKILL_DEFINITIONS.find(({ name }) => name === 'Lilka Work Browser')?.content).toContain('work_browser_call_page_tool');
+    expect(SPECIALIST_SKILL_DEFINITIONS.find(({ name }) => name === 'Lilka Memory Expert')?.content).toContain('memory_write');
+    expect(lower).not.toContain('run_command');
+    expect(lower).not.toContain('write_file');
   });
 });
 

@@ -786,7 +786,7 @@ export class TaskStepTraversalService {
     const orientation: StepOrientationMetadata = {
       ...(taskTitle ? { taskTitle } : {}),
       entryStepId,
-      lineTopologySteps: this.buildLineTopologySummaries(steps),
+      lineTopologySteps: this.buildLineTopologySummaries(steps, stepDistances, continuousLoop ? null : finalStepId, failStepId),
       continuousLoop,
     };
     let routedToChildTasks = false;
@@ -908,6 +908,7 @@ export class TaskStepTraversalService {
               step,
               result,
               gateResult,
+              orientation: stepOrientation,
               nudgedAttempts,
             })
           : gateResult.passed
@@ -1603,16 +1604,69 @@ export class TaskStepTraversalService {
     return runtime.agencyStack.length > 1;
   }
 
-  private buildLineTopologySummaries(steps: readonly ExecutableAgencyStep[]): LineTopologyStepSummary[] {
-    return steps.map((candidate) => ({
-      id: candidate.id,
-      name: candidate.name,
-      description: candidate.description ?? null,
-      stepKind: candidate.stepKind ?? 'normal',
-      returnStepId: candidate.returnStepId ?? null,
-      allowedNextStepIds: candidate.allowedNextStepIds ?? [],
-      agentName: candidate.agent?.name ?? candidate.subAgency?.name ?? null,
-    }));
+  private summarizeTopologyStep(step: ExecutableAgencyStep, parentId: string | null): LineTopologyStepSummary {
+    return {
+      id: step.id,
+      name: step.name,
+      description: step.description ?? null,
+      stepKind: step.stepKind ?? 'normal',
+      parentId,
+      returnStepId: step.returnStepId ?? null,
+      allowedNextStepIds: step.allowedNextStepIds ?? [],
+      agentName: step.agent?.name ?? null,
+      subAgencyName: step.subAgency?.name ?? null,
+    };
+  }
+
+  private isStandaloneQualityGate(step: ExecutableAgencyStep, parentId: string | null): boolean {
+    return !parentId && isQualityGateStepKind(step.stepKind) && !step.parallelChildren?.length && !step.subAgency?.id;
+  }
+
+  private buildLineTopologySummaries(
+    steps: ExecutableAgencyStep[],
+    stepDistances: Map<string, number>,
+    finalStepId: string | null,
+    failStepId: string | null,
+  ): LineTopologyStepSummary[] {
+    const summaries = new Map<string, LineTopologyStepSummary>();
+    const visit = (step: ExecutableAgencyStep, parentId: string | null) => {
+      if (summaries.has(step.id)) return;
+      const summary = this.summarizeTopologyStep(step, parentId);
+      summaries.set(step.id, summary);
+      if (this.isStandaloneQualityGate(step, parentId)) {
+        summary.qualityGate = this.summarizeQualityGate(steps, step, stepDistances, finalStepId, failStepId);
+      }
+      for (const child of step.parallelChildren ?? []) {
+        if (this.prep.isExecutableStep(child)) visit(child, step.id);
+      }
+    };
+    for (const step of steps) visit(step, step.parentId ?? null);
+    return [...summaries.values()];
+  }
+
+  private summarizeQualityGate(
+    steps: ExecutableAgencyStep[],
+    step: ExecutableAgencyStep,
+    stepDistances: Map<string, number>,
+    finalStepId: string | null,
+    failStepId: string | null,
+  ): LineTopologyStepSummary['qualityGate'] {
+    // Use the same decisions as execution, including legacy graphs without returnStepId.
+    let approvedStepId: string;
+    try {
+      approvedStepId = this.resolveQualityGateForwardStepId(steps, step, finalStepId, failStepId, stepDistances);
+    } catch {
+      // Orientation must not fail a run because of a gate it may never visit.
+      return undefined;
+    }
+    const maxRetries = step.maxRetries ?? 0;
+    const retryIndex = maxRetries > 0 ? this.resolveQualityGateRetryIndex(steps, steps.indexOf(step), step, stepDistances) : -1;
+    return {
+      approvedStepId,
+      retryStepId: steps[retryIndex]?.id ?? null,
+      maxRetries,
+      onMaxRetriesExceeded: step.stationConfig?.onMaxRetriesExceeded ?? 'fail',
+    };
   }
 
   private attachSendTaskMetadata(runtime: ExecutionRuntime, stepId: string, attempt: number, route: PendingStepRoute): void {
@@ -1654,6 +1708,7 @@ export class TaskStepTraversalService {
     step: ExecutableAgencyStep;
     result: StepRunResult;
     gateResult: import('../../domain/use-cases/types').QualityGateResult;
+    orientation: StepOrientationMetadata;
     nudgedAttempts: Set<string>;
   }): Promise<string> {
     const existing = this.trimNonEmptyString(input.gateResult.walkthrough);
@@ -1663,7 +1718,7 @@ export class TaskStepTraversalService {
     const protocolVersion = input.runtime.task.collaborationProtocolVersion ?? 1;
     if (protocolVersion >= 3 && !input.nudgedAttempts.has(nudgeKey)) {
       input.nudgedAttempts.add(nudgeKey);
-      const nudged = await this.nudgeTerminalQualityGateWalkthrough(input.runtime, input.step, input.result, input.gateResult.feedback);
+      const nudged = await this.nudgeTerminalQualityGateWalkthrough(input.runtime, input.step, input.result, input.gateResult.feedback, input.orientation);
       if (nudged) return nudged;
     }
 
@@ -1675,6 +1730,7 @@ export class TaskStepTraversalService {
     step: ExecutableAgencyStep,
     result: StepRunResult,
     feedback: string,
+    orientation: StepOrientationMetadata,
   ): Promise<string | undefined> {
     try {
       const nudgeResult = await this.executeAgentStep(
@@ -1696,6 +1752,7 @@ export class TaskStepTraversalService {
         result.stepVisitId,
         'quality_gate',
         runtime.task.collaborationProtocolVersion ?? 3,
+        { ...orientation, attempt: result.attempt, maxAttempts: this.resolveStepMaxAttempts(step) },
       );
       const extracted = this.trimNonEmptyString(this.qualityGateEvaluator.extractWalkthrough(nudgeResult.output));
       if (extracted && extracted.length >= MIN_TERMINAL_WALKTHROUGH_CHARS) return extracted;

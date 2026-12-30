@@ -21,9 +21,12 @@ import {
 import { DefaultLinesSeed } from '@/server/lilka/tools/outbound/bootstrap/default-lines.seed';
 import { AGENCY_TOOL_SPECS } from '@/server/lilka/tools/outbound/seed/dotagents-agency-tools.data';
 import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/tools/workspace-mappers';
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 import { PortableAgencyCodec } from '@/server/shared/portable/portable-resource.codecs';
 
-const FORBIDDEN_REVIEWER_WRITE_TOOLS = ['file_write', 'file_replace_text', 'file_edit_range', 'ast_edit', 'file_delete'] as const;
+const VERIFICATION_TOOLS = ['file_list', 'file_read', 'file_read_range', 'file_find', 'file_stat', 'file_diff', 'grep_search', 'git_status', 'git_diff'];
+const VERIFICATION_CONFIG = { harness: { toolNames: VERIFICATION_TOOLS, mcpNames: [], userMemory: false }, preCheck: { mode: 'auto' } };
+const V3_MARKER = { version: 3, seeded: [DEFAULT_DELIVERY_LINE_NAME] };
 
 function buildInMemoryStep(id: string, data: Record<string, unknown>) {
   const nonNullish = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined && value !== null));
@@ -53,7 +56,11 @@ function createInMemoryWorkflowHarness() {
   let stepSeq = 0;
   let agentSeq = 0;
 
-  const listAgencySteps = (agencyId: string) => [...steps.values()].filter((step) => step.agencyId === agencyId);
+  const listAgencySteps = (agencyId: string) =>
+    [...steps.values()]
+      .filter((step) => step.agencyId === agencyId)
+      .sort(compareAgencySteps)
+      .map((step) => ({ ...step, agent: agents.get(step.agentId) }));
 
   const ensureAgent = mock(async (spec: Record<string, unknown>, targetProjectId: string | null, callerAgentId: string | null) => {
     const name = String(spec.name ?? '').trim();
@@ -174,10 +181,33 @@ function createInMemoryWorkflowHarness() {
     updateStep: deps.updateStep,
     queryAgents: deps.queryAgents,
     queryAgentById: deps.queryAgentById,
-    agentCapability: { ensureAgent },
+    agentCapability: {
+      ensureAgent,
+      build: () => ({ list: deps.queryAgents.execute, get: (_projectId: null, id: string) => agents.get(id) }),
+    },
   }) as DotAgentsCapabilityService;
 
   return { deps, capabilityService, agencies, steps, agents, ensureAgent };
+}
+
+async function createLegacyLine(agentsHome: string, version: 1 | 2) {
+  const harness = createInMemoryWorkflowHarness();
+  const defaults = buildDefaultDeliveryLineInput({ modelAgnostic: true });
+  const stations = defaults.stations.map((station) => {
+    const legacy = { ...station, stationConfig: undefined };
+    if (version === 2) return legacy;
+    return station.name === 'QualityReviewer'
+      ? { ...legacy, stationKind: 'quality_gate', nextStations: ['completed'], returnStation: 'Executor' }
+      : { ...legacy, nextStations: station.nextStations.slice(0, 1) };
+  });
+  await createLineWorkflow(harness.deps, null, { ...defaults, stations });
+  // v1/v2 kept the review policy in the database but omitted it from line.md.
+  const reviewer = [...harness.steps.values()].find((step) => step.name === 'QualityReviewer');
+  reviewer.stationConfig = { preCheck: { mode: 'auto' }, ...(version === 1 ? { onMaxRetriesExceeded: 'fail' } : {}) };
+  const markerPath = join(agentsHome, '.default-lines-seed.json');
+  const linePath = join(agentsHome, 'lines', DEFAULT_DELIVERY_LINE_NAME, 'line.md');
+  await Bun.write(markerPath, JSON.stringify({ version, seeded: [DEFAULT_DELIVERY_LINE_NAME] }));
+  return { ...harness, markerPath, linePath, reviewer };
 }
 
 describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', () => {
@@ -291,14 +321,13 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     expect(executorStation.allowedNextStepIds).toEqual([validatorStation.id, created.failedStationId]);
     expect(validatorStation.stationKind).toBe('normal');
     expect(validatorStation.allowedNextStepIds).toEqual([reviewerStation.id, executorStation.id, created.failedStationId]);
+    expect(validatorStation.stationConfig).toEqual(VERIFICATION_CONFIG);
 
     expect(reviewerStation.stationKind).toBe('normal');
     expect(reviewerStation.returnStepId).toBeNull();
     expect(reviewerStation.allowedNextStepIds).toEqual([executorStation.id, created.completedStationId, created.failedStationId]);
     expect(reviewerStation.maxRetries).toBe(3);
-    expect(reviewerStation.stationConfig).toEqual({
-      preCheck: { mode: 'auto' },
-    });
+    expect(reviewerStation.stationConfig).toEqual(VERIFICATION_CONFIG);
 
     const ensuredSpecs = harness.ensureAgent.mock.calls.map((call) => call[0]);
     expect(ensuredSpecs.map((spec) => spec.name)).toEqual(['Planner', 'Executor', 'Validator', 'QualityReviewer']);
@@ -328,9 +357,7 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
       'git_status',
       'git_diff',
     ]);
-    for (const forbidden of [...FORBIDDEN_REVIEWER_WRITE_TOOLS, 'run_shell']) {
-      expect(plannerTools).not.toContain(forbidden);
-    }
+    expect(plannerStation.stationConfig).toEqual({ harness: { toolNames: plannerTools, mcpNames: [], userMemory: false } });
 
     // Executor has full execution toolset (15 curated tools)
     expect(executorAgent.toolIds).toEqual([
@@ -351,40 +378,10 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
       'run_shell',
     ]);
 
-    // Validator has testing & validation toolset (14 curated tools)
-    expect(validatorAgent.toolIds).toEqual([
-      'file_list',
-      'file_read',
-      'file_read_range',
-      'file_find',
-      'file_stat',
-      'file_diff',
-      'grep_search',
-      'file_write',
-      'file_replace_text',
-      'file_edit_range',
-      'file_delete',
-      'git_status',
-      'git_diff',
-      'run_shell',
-    ]);
-
-    // QualityReviewer has 10 strictly read-only tools (run_shell ok, ZERO file-write tools)
-    const reviewerTools = reviewerAgent.toolIds as string[];
-    expect(reviewerTools).toEqual([
-      'file_list',
-      'file_read',
-      'file_read_range',
-      'file_find',
-      'file_stat',
-      'file_diff',
-      'grep_search',
-      'git_status',
-      'git_diff',
-      'run_shell',
-    ]);
-    for (const forbidden of FORBIDDEN_REVIEWER_WRITE_TOOLS) {
-      expect(reviewerTools).not.toContain(forbidden);
+    for (const agent of [validatorAgent, reviewerAgent]) {
+      expect(agent.toolIds).toEqual(VERIFICATION_TOOLS);
+      expect(agent.toolIds).not.toContain('run_shell');
+      expect(agent.toolIds).not.toContain('file_write');
     }
     expect(created.nextStep).toContain('execute_tools({ name: "create_task"');
     expect(created.nextStep).not.toContain('run_line');
@@ -407,15 +404,14 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     expect(reviewerStation.returnStepId).toBeNull();
     expect(reviewerStation.allowedNextStepIds).toEqual([executorStation.id, created.completedStationId, created.failedStationId]);
     expect(reviewerStation.maxRetries).toBe(3);
-    expect(reviewerStation.stationConfig).toEqual({
-      preCheck: { mode: 'auto' },
-    });
+    expect(reviewerStation.stationConfig).toEqual(VERIFICATION_CONFIG);
 
     // Caller override merged onto template Executor while keeping template tools and QualityReviewer
     const ensuredSpecs = harness.ensureAgent.mock.calls.map((call) => call[0]);
     expect(ensuredSpecs.map((spec) => spec.name)).toEqual(['Executor', 'QualityReviewer']);
     expect(ensuredSpecs[0].reasoningEffort).toBe(0.75);
     expect(Array.isArray(ensuredSpecs[0].toolIds) && (ensuredSpecs[0].toolIds as string[]).includes('file_write')).toBe(true);
+    expect(ensuredSpecs[1].toolIds).toEqual(VERIFICATION_TOOLS);
     expect('reasoningEffort' in ensuredSpecs[1]).toBe(false);
 
     // Invalid template, invalid preCheck.mode, and omitted stations+template fail cleanly
@@ -454,6 +450,20 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     expect(customCalls[1][0].defaultSkills).toEqual([LILKA_STATION_VALIDATOR_SKILL_NAME]);
   });
 
+  it('createLineWorkflow honors empty tool and skill overrides instead of restoring the template grants', async () => {
+    const harness = createInMemoryWorkflowHarness();
+    await createLineWorkflow(harness.deps, 'proj-1', {
+      name: 'RestrictedDelivery',
+      description: 'Explicit opt-out from the Executor grants',
+      template: 'execute-and-review',
+      agents: [{ name: 'Executor', tools: [], skills: [], injectUserMemory: false }],
+    });
+    const [executor] = harness.ensureAgent.mock.calls[0];
+    expect(executor).toMatchObject({ name: 'Executor', tools: [], skills: [], injectUserMemory: false });
+    expect(executor).not.toHaveProperty('toolIds');
+    expect(executor).not.toHaveProperty('defaultSkills');
+  });
+
   it('DefaultLinesSeed seeds 4-station delivery-and-verify once with model-agnostic agents, is idempotent, and does not resurrect after deletion', async () => {
     const harness = createInMemoryWorkflowHarness();
     const logger = { warn: mock(() => undefined) };
@@ -489,7 +499,7 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     const markerPath = join(agentsHome, '.default-lines-seed.json');
     expect(existsSync(markerPath)).toBe(true);
     const marker = JSON.parse(await readFile(markerPath, 'utf8'));
-    expect(marker).toEqual({ version: 2, seeded: [DEFAULT_DELIVERY_LINE_NAME] });
+    expect(marker).toEqual(V3_MARKER);
 
     // Second run is a no-op (idempotent)
     const createCountAfterFirstRun = (harness.deps.createAgency.execute as ReturnType<typeof mock>).mock.calls.length;
@@ -508,7 +518,7 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it('DefaultLinesSeed records marker if delivery-and-verify already exists globally and handles non-fatal bootstrap errors without writing marker', async () => {
+  it('DefaultLinesSeed records the marker without replacing an existing global Line with the same name', async () => {
     const harness = createInMemoryWorkflowHarness();
     const api = harness.capabilityService.build(['agencies']) as any;
     await api.agencies.create(null, { name: DEFAULT_DELIVERY_LINE_NAME, description: 'User customized global line' });
@@ -519,11 +529,12 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     // Did not overwrite user's existing Line and wrote marker
     expect(harness.ensureAgent).not.toHaveBeenCalled();
     const markerPath = join(agentsHome, '.default-lines-seed.json');
-    expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual({ version: 2, seeded: [DEFAULT_DELIVERY_LINE_NAME] });
+    expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual(V3_MARKER);
+    expect([...harness.agencies.values()]).toMatchObject([{ description: 'User customized global line' }]);
+  });
 
-    // Simulate a partial test harness where createWorkflow fails (e.g. unseeded tools):
-    // must log a warning, never throw, and NOT record the marker
-    await rm(markerPath, { force: true });
+  it('DefaultLinesSeed warns on failed creation and leaves the marker absent for retry', async () => {
+    const markerPath = join(agentsHome, '.default-lines-seed.json');
     const failingLogger = { warn: mock(() => undefined) };
     const failingCapabilities = {
       build: () => ({
@@ -542,94 +553,63 @@ describe('4-Station Domain-Agnostic Default Line, Templates & Uniform Effort', (
     expect(existsSync(markerPath)).toBe(false);
   });
 
-  it('DefaultLinesSeed converges legacy v1 seeded delivery-and-verify in place to v2 curated stations & agents without resurrecting deleted lines', async () => {
-    const updatedStations: Array<Record<string, unknown>> = [];
-    const updatedAgents: Array<Record<string, unknown>> = [];
-    const legacyDetail = {
-      id: 'legacy-line-1',
-      name: DEFAULT_DELIVERY_LINE_NAME,
-      steps: [
-        { id: 'st-planner', name: 'Planner', stepKind: 'normal', agentId: 'ag-planner', parentId: null },
-        { id: 'st-executor', name: 'Executor', stepKind: 'normal', agentId: 'ag-executor', parentId: null },
-        { id: 'st-validator', name: 'Validator', stepKind: 'normal', agentId: 'ag-validator', parentId: null },
-        { id: 'st-reviewer', name: 'QualityReviewer', stepKind: 'quality_gate', agentId: 'ag-reviewer', parentId: null },
-        { id: 'st-completed', name: 'Completed', stepKind: 'final', agentId: null, parentId: null },
-        { id: 'st-failed', name: 'Failed', stepKind: 'fail', agentId: null, parentId: null },
-      ],
-    };
+  for (const version of [1, 2] as const) {
+    it(`DefaultLinesSeed upgrades stock v${version} harnesses in place without changing routing or the review policy`, async () => {
+      const { capabilityService, steps, markerPath, linePath, reviewer } = await createLegacyLine(agentsHome, version);
+      const before = structuredClone([...steps.values()]);
+      await new DefaultLinesSeed(capabilityService).runBootstrap();
 
-    const markerPath = join(agentsHome, '.default-lines-seed.json');
-    await Bun.write(markerPath, JSON.stringify({ version: 1, seeded: [DEFAULT_DELIVERY_LINE_NAME] }));
+      expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual(V3_MARKER);
+      const parsed = PortableAgencyCodec.parse(await readFile(linePath, 'utf8'));
+      for (const step of before.filter((step) => step.agentId)) {
+        const updated = steps.get(step.id);
+        expect(updated).toEqual({ ...step, stationConfig: updated.stationConfig });
+        expect(updated.stationConfig).toMatchObject({ harness: { userMemory: false } });
+        expect(parsed.config.steps.find((item) => item.id === `step:${step.id}`)?.stationConfig).toEqual(updated.stationConfig);
+        if (step.name === 'Validator') expect(updated.stationConfig).toEqual(VERIFICATION_CONFIG);
+      }
+      expect(steps.get(reviewer.id).stationConfig).toEqual({
+        ...VERIFICATION_CONFIG,
+        ...(version === 1 ? { onMaxRetriesExceeded: 'fail' } : {}),
+      });
+    });
 
-    const stubCapabilities = {
-      build: () => ({
-        agencies: {
-          list: async () => [{ id: legacyDetail.id, name: DEFAULT_DELIVERY_LINE_NAME }],
-          get: async () => legacyDetail,
-          createWorkflow: mock(async () => undefined),
-        },
-        steps: {
-          execute: async (_name: string, payload: Record<string, unknown>) => {
-            updatedStations.push(payload);
-            return payload;
-          },
-        },
-        agents: {
-          update: async (_projectId: string | null, payload: Record<string, unknown>) => {
-            updatedAgents.push(payload);
-            return payload;
-          },
-        },
-      }),
-    } as unknown as DotAgentsCapabilityService;
+    it(`DefaultLinesSeed does not recreate a deleted v${version} Line during upgrade`, async () => {
+      const harness = createInMemoryWorkflowHarness();
+      const markerPath = join(agentsHome, '.default-lines-seed.json');
+      await Bun.write(markerPath, JSON.stringify({ version, seeded: [DEFAULT_DELIVERY_LINE_NAME] }));
+      await new DefaultLinesSeed(harness.capabilityService).runBootstrap();
+      expect(harness.deps.createAgency.execute).not.toHaveBeenCalled();
+      expect(existsSync(join(agentsHome, 'lines', DEFAULT_DELIVERY_LINE_NAME, 'line.md'))).toBe(false);
+      expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual(V3_MARKER);
+    });
+  }
 
-    const seed = new DefaultLinesSeed(stubCapabilities);
-    await seed.runBootstrap();
-
-    expect(updatedStations).toEqual([
-      { id: 'st-planner', allowedNextStationIds: ['st-executor', 'st-failed'] },
-      { id: 'st-executor', allowedNextStationIds: ['st-validator', 'st-failed'] },
-      { id: 'st-validator', allowedNextStationIds: ['st-reviewer', 'st-executor', 'st-failed'] },
-      expect.objectContaining({
-        id: 'st-reviewer',
-        stationKind: 'normal',
-        returnStationId: null,
-        allowedNextStationIds: ['st-executor', 'st-completed', 'st-failed'],
-        maxRetries: 3,
-        stationConfig: { preCheck: { mode: 'auto' } },
-      }),
-    ]);
-    expect(updatedAgents).toHaveLength(4);
-    const updatedReviewerAgent = updatedAgents.find((agent) => agent.id === 'ag-reviewer');
-    expect(updatedReviewerAgent?.toolIds).toEqual([
-      'file_list',
-      'file_read',
-      'file_read_range',
-      'file_find',
-      'file_stat',
-      'file_diff',
-      'grep_search',
-      'git_status',
-      'git_diff',
-      'run_shell',
-    ]);
-    expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual({ version: 2, seeded: [DEFAULT_DELIVERY_LINE_NAME] });
-
-    // If user deleted a v1 seeded Line, upgrading to v2 MUST NOT resurrect it
-    await Bun.write(markerPath, JSON.stringify({ version: 1, seeded: [DEFAULT_DELIVERY_LINE_NAME] }));
-    const createWorkflowSpy = mock(async () => undefined);
-    const deletedCapabilities = {
-      build: () => ({
-        agencies: {
-          list: async () => [],
-          createWorkflow: createWorkflowSpy,
-        },
-      }),
-    } as unknown as DotAgentsCapabilityService;
-    await new DefaultLinesSeed(deletedCapabilities).runBootstrap();
-    expect(createWorkflowSpy).not.toHaveBeenCalled();
-    expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual({ version: 2, seeded: [DEFAULT_DELIVERY_LINE_NAME] });
+  it('DefaultLinesSeed preserves a custom station policy even with an unchanged legacy projection', async () => {
+    const { capabilityService, steps, reviewer, markerPath, linePath } = await createLegacyLine(agentsHome, 2);
+    reviewer.stationConfig.harness = { toolNames: [], userMemory: false };
+    const before = structuredClone(steps);
+    const original = await readFile(linePath, 'utf8');
+    await new DefaultLinesSeed(capabilityService).runBootstrap();
+    expect(steps).toEqual(before);
+    expect(await readFile(linePath, 'utf8')).toBe(original);
+    expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual(V3_MARKER);
   });
+
+  for (const change of ['edited', 'deleted']) {
+    it(`DefaultLinesSeed respects a manually ${change} line.md even when the stored graph is stock`, async () => {
+      const { capabilityService, steps, markerPath, linePath } = await createLegacyLine(agentsHome, 2);
+      const before = structuredClone(steps);
+      const edited = `${await readFile(linePath, 'utf8')}\nLocal instructions\n`;
+      if (change === 'edited') await Bun.write(linePath, edited);
+      else await rm(linePath);
+      await new DefaultLinesSeed(capabilityService).runBootstrap();
+      expect(steps).toEqual(before);
+      if (change === 'edited') expect(await readFile(linePath, 'utf8')).toBe(edited);
+      else expect(existsSync(linePath)).toBe(false);
+      expect(JSON.parse(await readFile(markerPath, 'utf8'))).toEqual(V3_MARKER);
+    });
+  }
 
   it('exposes 4-station & 2-station templates, preCheck.mode, relaxed required fields, and updated maxRetries docs in create_line_workflow schema with zero legacy agency wording', () => {
     const input = buildDefaultDeliveryLineInput({ modelAgnostic: true });

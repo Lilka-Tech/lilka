@@ -20,6 +20,23 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderAdapter', () => {
+  it('checks explicit memory access per station before invoking a shared memory reader', async () => {
+    const adapter = createAdapter() as any;
+    const scopes: string[] = [];
+    adapter.discoveryService.execute = async (_name: string, args: { scopeType: string }) => {
+      scopes.push(args.scopeType);
+      return { ok: true };
+    };
+    const grants = [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'memory_read', kind: 'builtin' } }];
+    const tools = await adapter.buildToolSet(grants, { stationHarness: { userMemory: false } });
+    const read = (scopeType: string) => tools.execute_tools.execute({ name: 'memory_read', args: { scopeType, path: 'memory.md' } });
+    await expect(read('user')).rejects.toThrow('Station does not permit');
+    expect(await read('project')).toEqual({ ok: true });
+    expect(scopes).toEqual(['project']);
+    const restricted = await adapter.buildToolSet(grants, { stationHarness: { projectMemory: false, userMemory: false } });
+    expect(progressiveKeys(restricted)).toEqual([]);
+  });
+
   it('dispatches every native memory tool with server project/task/principal and discards model forgeries', async () => {
     const adapter = createAdapter() as any;
     const calls: any[] = [];
@@ -1168,6 +1185,21 @@ export default defineTool({
           error: 'Permission denied for tool "greet_repo"',
         });
         expect(await readOnlyTools.execute_tools.execute({ name: 'inspect_repo', args: {} })).toEqual({ status: 'clean' });
+
+        const stationCatalog: string[] = [];
+        const scoped = (await adapter.buildToolSet(
+          ['file_read', 'file_write'].map((name) => ({ kind: ToolCallPermissionKind.TOOL, tool: { name, kind: 'builtin' } })) as never,
+          {
+            projectId,
+            stationHarness: { toolNames: ['file_read', 'inspect_repo'] },
+            onDiscoveryCatalogTools: (entries) => stationCatalog.push(...entries.map((entry) => entry.name)),
+          },
+        )) as Record<string, any>;
+        expect(stationCatalog).toEqual(['inspect_repo']);
+        expect(await scoped.execute_tools.execute({ name: 'inspect_repo', args: {} })).toEqual({ status: 'clean' });
+        for (const name of ['file_write', 'greet_repo']) {
+          expect(await scoped.execute_tools.execute({ name, args: {} })).toEqual({ error: `Permission denied for tool "${name}"` });
+        }
 
         // Write-capable agent executes `greet_repo` without requiring a DB ToolEntity row for `greet_repo`
         const writeTools = (await adapter.buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_write', kind: 'builtin' } }] as any, {

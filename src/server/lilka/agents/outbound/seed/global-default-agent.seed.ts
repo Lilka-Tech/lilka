@@ -14,7 +14,6 @@ import { LILKAGENT_CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound
 import {
   GLOBAL_LILKAGENT_DESCRIPTION,
   GLOBAL_LILKAGENT_PROMPT,
-  GLOBAL_LILKAGENT_PROMPT_VERSION,
   LEGACY_GLOBAL_LILKAGENT_PROMPT,
   LILKAGENT_DESCRIPTION,
   LILKAGENT_NAME,
@@ -29,6 +28,7 @@ import { isDefaultHooksDisabled } from '@/server/shared/helpers/cli-runtime-flag
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
+import { isPreviousManagedPrompt } from '../../application/lilkagent-skill-discovery';
 import { AgentEntity } from '../../domain/entities/agent.entity';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
@@ -36,10 +36,9 @@ import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case
 
 export { GLOBAL_LILKAGENT_PROMPT };
 
-const GLOBAL_PROMPT_VERSION_RE = /^<!--\s*lilkagent-global-prompt:([^\s]+)\s*-->/;
+const LEGACY_GLOBAL_PROMPT_VERSION_RE = /^<!--\s*lilkagent-global-prompt:2026-\d{2}-\d{2}\.global-companion\.v[1-9]\s*-->/;
 const LEGACY_PROJECT_ASSISTANT_VERSION_RE = /(?:^|\n)2026-\d{2}-\d{2}\.project-assistant\.v\d+$/;
-const LEGACY_GLOBAL_PROMPT_MARKERS = ['2026-10-17.project-assistant.v6', 'Lilka Agent & Agency Architect', 'Lilka Workspace Manager'] as const;
-const RETIRED_LILKAGENT_SKILL_RE = /^lilka-(?:memory-expert|agent-agency-architect|work-browser|workspace-manager)(?:-\d+)?$|^lilka-harness-engineer-\d+$/i;
+const RETIRED_LILKAGENT_SKILL_RE = /^lilka-(?:agent-agency-architect|workspace-manager)(?:-\d+)?$|^lilka-harness-engineer-\d+$/i;
 const RETIRED_LILKAGENT_TOOL_SLUGS = new Set([
   'list_steps',
   'create_step',
@@ -132,8 +131,9 @@ export class GlobalDefaultAgentSeed {
   private async upgradeExistingGlobalAgent(existing: AgentEntity): Promise<void> {
     const patch: Partial<AgentEntity> = {};
     const currentPrompt = existing.systemPrompt?.trim() ?? '';
-    if (this.shouldUpgradePrompt(currentPrompt)) {
-      patch.systemPrompt = GLOBAL_LILKAGENT_PROMPT;
+    const migration = this.promptMigration(currentPrompt);
+    if (migration) patch.systemPrompt = GLOBAL_LILKAGENT_PROMPT;
+    if (migration === 'legacy') {
       patch.toolUseMode = AgentCapabilityMode.TOOL_NAMES;
       patch.injectSkillMarkdown = true;
       if (existing.temperature === 0.7) {
@@ -148,20 +148,21 @@ export class GlobalDefaultAgentSeed {
       await this.updateAgent.execute(existing.id, patch, { nativeIdentityMigration: true });
     }
     if (existing.id) {
-      await this.attachCoreSkillsIfEmpty(existing.id as UUID);
+      // An empty selection on an already provisioned companion can be an explicit revocation.
+      if (migration === 'legacy') await this.attachCoreSkillsIfEmpty(existing.id as UUID);
       await this.hookDefaults?.ensureForGlobalLilkagent(existing.id);
       await this.ensureDefaultHookPackBinding();
     }
     await this.reprojectGlobalLilkagentFile();
   }
 
-  private shouldUpgradePrompt(trimmedPrompt: string): boolean {
-    if (!trimmedPrompt) return true;
-    if (trimmedPrompt === LEGACY_GLOBAL_LILKAGENT_PROMPT.trim()) return true;
-    const match = GLOBAL_PROMPT_VERSION_RE.exec(trimmedPrompt);
-    if (match) return match[1] !== GLOBAL_LILKAGENT_PROMPT_VERSION;
-    if (LEGACY_PROJECT_ASSISTANT_VERSION_RE.test(trimmedPrompt)) return true;
-    return LEGACY_GLOBAL_PROMPT_MARKERS.some((marker) => trimmedPrompt.includes(marker));
+  private promptMigration(prompt: string): 'legacy' | 'prompt-only' | null {
+    if (prompt === GLOBAL_LILKAGENT_PROMPT) return null;
+    if (!prompt || prompt === LEGACY_GLOBAL_LILKAGENT_PROMPT.trim() || LEGACY_GLOBAL_PROMPT_VERSION_RE.test(prompt)) return 'legacy';
+    if (prompt.startsWith('<!-- lilkagent-global-prompt:')) {
+      return isPreviousManagedPrompt(prompt, 'global') ? 'prompt-only' : null;
+    }
+    return LEGACY_PROJECT_ASSISTANT_VERSION_RE.test(prompt) ? 'legacy' : null;
   }
 
   private async reprojectGlobalLilkagentFile(): Promise<void> {
@@ -186,7 +187,8 @@ export class GlobalDefaultAgentSeed {
       return;
     }
 
-    const needsPromptUpgrade = this.shouldUpgradePrompt(doc.systemPrompt.trim());
+    const migration = this.promptMigration(doc.systemPrompt.trim());
+    const needsPromptUpgrade = migration !== null;
     const currentDescription = doc.frontmatter.description?.trim() ?? '';
     const needsDescriptionUpgrade = !currentDescription || currentDescription === LILKAGENT_DESCRIPTION.trim();
 
@@ -201,11 +203,11 @@ export class GlobalDefaultAgentSeed {
     const cleanedTools = currentTools.filter((slug) => !RETIRED_LILKAGENT_TOOL_SLUGS.has(slug));
     const toolsChanged = cleanedTools.length !== currentTools.length;
     const currentToolMode = doc.frontmatter.capabilities?.tools?.mode;
-    const needsToolModeUpgrade = (needsPromptUpgrade || toolsChanged) && (!currentToolMode || currentToolMode === AgentCapabilityMode.DISCOVERY);
+    const needsToolModeUpgrade = (migration === 'legacy' || toolsChanged) && (!currentToolMode || currentToolMode === AgentCapabilityMode.DISCOVERY);
     const currentHookPack = doc.frontmatter.hook_pack?.trim() ?? '';
     const hasCustomPerEventHooks = Object.values(doc.frontmatter.hooks ?? {}).some((value) => Boolean(value));
     const needsHookPackUpgrade = currentHookPack === 'default-safety' || (!currentHookPack && !hasCustomPerEventHooks);
-    const shouldStripLegacyTemperature = needsPromptUpgrade && doc.frontmatter.parameters?.temperature === 0.7;
+    const shouldStripLegacyTemperature = migration === 'legacy' && doc.frontmatter.parameters?.temperature === 0.7;
 
     if (!needsPromptUpgrade && !needsDescriptionUpgrade && !skillsChanged && !toolsChanged && !needsToolModeUpgrade && !needsHookPackUpgrade) return;
 
@@ -221,7 +223,7 @@ export class GlobalDefaultAgentSeed {
       ...(nextParameters ? { parameters: nextParameters } : {}),
       ...(needsDescriptionUpgrade ? { description: GLOBAL_LILKAGENT_DESCRIPTION } : {}),
       ...(needsHookPackUpgrade ? { hook_pack: LILKA_HOOKS_PACK_SLUG } : {}),
-      ...(needsPromptUpgrade && doc.frontmatter.context
+      ...(migration === 'legacy' && doc.frontmatter.context
         ? {
             context: {
               ...doc.frontmatter.context,

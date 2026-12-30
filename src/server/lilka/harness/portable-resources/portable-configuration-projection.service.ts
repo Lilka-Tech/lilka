@@ -226,6 +226,7 @@ export class PortableConfigurationProjectionService {
               parentId: step.parentRef ?? null,
               allowedNextStepIds: step.allowedNextStepRefs,
               maxRetries: step.maxRetries,
+              stationConfig: step.stationConfig,
               curationStage: step.curationStage,
             })),
           },

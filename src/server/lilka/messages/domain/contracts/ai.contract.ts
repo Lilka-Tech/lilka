@@ -51,6 +51,7 @@ export abstract class AiContract {
     onProviderRequest?: () => void | Promise<void>;
   }): Promise<{ fields: Record<string, unknown>; usage?: DomainLanguageModelUsage }>;
   abstract generateStream(data: {
+    stationHarness?: import('@/server/shared/types/agency.type').StationHarness;
     transcriptRetention?: JournalTranscriptRetention;
     resolveJournalTranscript?: () => Promise<import('@/server/shared/types/message-generation.type').StoredStreamPart[]>;
     agent: AgentEntity;

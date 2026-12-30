@@ -749,6 +749,7 @@ export class ApplyProjectSnapshotUseCase {
           stepKind: step.stepKind as never,
           curationStage: step.curationStage,
           maxRetries: step.maxRetries,
+          stationConfig: step.stationConfig,
           agentId: step.agentRef ? this.requiredMapping(ids, step.agentRef, 'step agent') : undefined,
         };
         const created = existingStepId ? await this.steps.update({ id: existingStepId, ...stepPayload }) : await this.steps.create(stepPayload);
