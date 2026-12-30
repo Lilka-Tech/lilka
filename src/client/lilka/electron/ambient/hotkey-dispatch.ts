@@ -19,6 +19,7 @@ export type NormalizedHotkeyCommand =
   | 'handoffToggle'
   | 'handoffPttStart'
   | 'handoffPttStop'
+  | 'handoffPttToggle'
   | 'handoffInterruptTurn'
   | 'handoffStop'
   | 'ignore';
@@ -39,6 +40,7 @@ const RUST_TO_COMMAND = new Map<string, NormalizedHotkeyCommand>([
   ['handoff_toggle', 'handoffToggle'],
   ['handoff_ptt_start', 'handoffPttStart'],
   ['handoff_ptt_stop', 'handoffPttStop'],
+  ['handoff_ptt_toggle', 'handoffPttToggle'],
   ['handoff_interrupt_turn', 'handoffInterruptTurn'],
   ['handoff_stop', 'handoffStop'],
   ['annotate_key_down', 'ignore'],

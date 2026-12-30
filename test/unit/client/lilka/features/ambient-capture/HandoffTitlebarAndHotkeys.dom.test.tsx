@@ -3,9 +3,14 @@ import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import type { Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { captureHotkeyFromKeyboardEvent } from '@/client/lilka/features/ambient-capture/macos-hotkey-capture';
+import {
+  buildBindingFromNativeCapture,
+  captureHotkeyFromKeyboardEvent,
+  formatHotkeyShortcutBadge,
+} from '@/client/lilka/features/ambient-capture/macos-hotkey-capture';
 import { DEFAULT_AMBIENT_CAPTURE_CONFIG } from '@/shared/models/ambient-capture.schema';
 
+let nativeCaptureListener: ((ev: Record<string, unknown>) => void) | null = null;
 const triggeredActions: string[] = [];
 const savedConfigPatches: Array<Record<string, unknown>> = [];
 let mockLiveState: { mode: string; detail?: Record<string, unknown> } = { mode: 'idle' };
@@ -88,6 +93,7 @@ const mountedRoots: Array<{ root: Root; host: HTMLElement }> = [];
 let happyWindow: Window | null = null;
 
 beforeEach(() => {
+  nativeCaptureListener = null;
   triggeredActions.length = 0;
   savedConfigPatches.length = 0;
   mockLiveState = { mode: 'idle' };
@@ -97,6 +103,12 @@ beforeEach(() => {
     ambient: {
       getState: async () => mockLiveState,
       onFloatingState: () => () => undefined,
+      onHotkeyCaptured: (cb: (ev: Record<string, unknown>) => void) => {
+        nativeCaptureListener = cb;
+        return () => {
+          if (nativeCaptureListener === cb) nativeCaptureListener = null;
+        };
+      },
       triggerAction: async (action: string) => {
         triggeredActions.push(action);
         return { ok: true };
@@ -126,19 +138,38 @@ afterEach(async () => {
 });
 
 describe('captureHotkeyFromKeyboardEvent', () => {
-  it('captures macOS CGKeyCodes with modifiers, supports function keys, cancels on Escape, and rejects bare letter keys', () => {
+  it('captures any key without modifier requirement, standalone modifiers as pending, combos, native events, and Escape cancel', () => {
     expect(captureHotkeyFromKeyboardEvent({ code: 'Escape', key: 'Escape', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toEqual({
       status: 'cancel',
     });
 
-    expect(captureHotkeyFromKeyboardEvent({ code: 'AltLeft', key: 'Alt', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false })).toEqual({
+    expect(captureHotkeyFromKeyboardEvent({ code: 'AltRight', key: 'Alt', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false }, 'hold')).toEqual({
       status: 'pending',
-      preview: '⌥ …',
+      preview: 'Right ⌥',
+      pendingBinding: {
+        keyCode: 0x3d,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        fn: false,
+        trigger: 'hold',
+        displayLabel: 'Right ⌥',
+      },
     });
 
-    expect(captureHotkeyFromKeyboardEvent({ code: 'KeyK', key: 'k', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toEqual({
-      status: 'invalid',
-      reason: 'require_modifier',
+    expect(captureHotkeyFromKeyboardEvent({ code: 'KeyK', key: 'k', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }, 'double_tap')).toEqual({
+      status: 'captured',
+      binding: {
+        keyCode: 0x28,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        fn: false,
+        trigger: 'double_tap',
+        displayLabel: 'K',
+      },
     });
 
     expect(captureHotkeyFromKeyboardEvent({ code: 'KeyK', key: 'k', ctrlKey: false, altKey: false, shiftKey: true, metaKey: true })).toEqual({
@@ -149,6 +180,8 @@ describe('captureHotkeyFromKeyboardEvent', () => {
         option: false,
         control: false,
         shift: true,
+        fn: false,
+        trigger: 'tap',
         displayLabel: '⇧⌘ K',
       },
     });
@@ -161,9 +194,42 @@ describe('captureHotkeyFromKeyboardEvent', () => {
         option: false,
         control: false,
         shift: false,
+        fn: false,
+        trigger: 'tap',
         displayLabel: 'F8',
       },
     });
+
+    const nativeFn = buildBindingFromNativeCapture(
+      { keyCode: 0x3f, command: false, option: false, control: false, shift: false, fn: true, isModifierOnly: true, cancelled: false },
+      'hold',
+    );
+    expect(nativeFn).toEqual({
+      status: 'captured',
+      binding: {
+        keyCode: 0x3f,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        fn: false,
+        trigger: 'hold',
+        displayLabel: 'Fn',
+      },
+    });
+
+    expect(
+      formatHotkeyShortcutBadge({
+        keyCode: 0x3f,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        fn: false,
+        trigger: 'double_tap',
+        displayLabel: 'Fn',
+      }),
+    ).toBe('2× Fn');
   });
 });
 
@@ -242,28 +308,75 @@ describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
           option: false,
           control: false,
           shift: true,
+          fn: false,
+          trigger: 'tap',
           displayLabel: '⇧⌘ K',
         },
       },
     });
     expect(triggeredActions).toContain('hotkey_capture_end');
 
-    // Switch to Transcription tab for dictation shortcut validation
+    // Change gesture for Handoff shortcut to double_tap
+    const doubleTapBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-trigger-handoff-double_tap"]');
+    expect(doubleTapBtn).not.toBeNull();
+    await act(async () => doubleTapBtn!.click());
+    expect(savedConfigPatches[1]).toMatchObject({
+      handoff: { hotkey: { trigger: 'double_tap' } },
+    });
+
+    // Dedicated Handoff voice shortcut captures standalone modifier via native capture event with default trigger = hold
+    const voiceConfigureBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-configure-handoffVoice"]');
+    expect(voiceConfigureBtn).not.toBeNull();
+    await act(async () => voiceConfigureBtn!.click());
+    expect(nativeCaptureListener).not.toBeNull();
+    await act(async () => {
+      nativeCaptureListener!({
+        keyCode: 0x3d,
+        command: false,
+        option: true,
+        control: false,
+        shift: false,
+        fn: false,
+        isModifierOnly: true,
+        cancelled: false,
+      });
+    });
+    expect(savedConfigPatches[2]).toMatchObject({
+      handoff: {
+        voiceHotkey: {
+          keyCode: 0x3d,
+          option: false,
+          trigger: 'hold',
+          displayLabel: 'Right ⌥',
+        },
+      },
+    });
+
+    // Switch to Transcription tab: bare key is now accepted, and standalone modifier commits on keyup
     const transcriptionTab = host.querySelector<HTMLButtonElement>('[data-testid="handoff-settings-tab-transcription"]');
     expect(transcriptionTab).not.toBeNull();
     await act(async () => transcriptionTab!.click());
 
-    // Rejecting bare key shows validation hint and stays in capture mode until Escape cancels cleanly
     const dictationConfigureBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-configure-dictation"]');
     expect(dictationConfigureBtn).not.toBeNull();
     await act(async () => dictationConfigureBtn!.click());
-
     await act(async () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'AltRight', key: 'Alt', altKey: true, bubbles: true }));
     });
-    expect(savedConfigPatches).toHaveLength(1);
-    expect(host.querySelector('[data-testid="hotkey-cancel-dictation"]')).not.toBeNull();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'AltRight', key: 'Alt', bubbles: true }));
+    });
+    expect(savedConfigPatches[3]).toMatchObject({
+      dictationMode: 'hold',
+      dictationHotkey: {
+        keyCode: 0x3d,
+        trigger: 'hold',
+        displayLabel: 'Right ⌥',
+      },
+    });
 
+    // Escape still cancels capture cleanly
+    await act(async () => dictationConfigureBtn!.click());
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
     });
@@ -277,6 +390,6 @@ describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
     const clearAnnotateBtn = host.querySelector<HTMLButtonElement>('[data-testid="hotkey-clear-annotate"]');
     expect(clearAnnotateBtn).not.toBeNull();
     await act(async () => clearAnnotateBtn!.click());
-    expect(savedConfigPatches[1]).toEqual({ annotateHotkey: null });
+    expect(savedConfigPatches[4]).toEqual({ annotateHotkey: null });
   });
 });

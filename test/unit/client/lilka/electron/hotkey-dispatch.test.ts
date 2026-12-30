@@ -37,6 +37,7 @@ describe('Rust <-> Electron hotkey action dispatch contract', () => {
     expect(mapRustHotkeyAction('handoff_toggle')).toBe('handoffToggle');
     expect(mapRustHotkeyAction('handoff_ptt_start')).toBe('handoffPttStart');
     expect(mapRustHotkeyAction('handoff_ptt_stop')).toBe('handoffPttStop');
+    expect(mapRustHotkeyAction('handoff_ptt_toggle')).toBe('handoffPttToggle');
     expect(mapRustHotkeyAction('handoff_interrupt_turn')).toBe('handoffInterruptTurn');
     expect(mapRustHotkeyAction('handoff_stop')).toBe('handoffStop');
     expect(mapRustHotkeyAction('annotate_key_down')).toBe('ignore');

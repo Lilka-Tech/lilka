@@ -7,6 +7,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import styles from './HandoffTitlebarMenu.module.css';
+import { formatHotkeyShortcutBadge } from './macos-hotkey-capture';
 
 interface TitlebarActionSpec {
   readonly id: 'transcribe' | 'handoff' | 'annotate';
@@ -85,7 +86,7 @@ export function HandoffTitlebarMenu() {
       label: uiText('handoff.titlebar.transcribe'),
       icon: 'Mic',
       active: isDictating,
-      shortcut: cfg ? (cfg.dictationHotkey?.displayLabel ?? null) : '⌥ Space',
+      shortcut: cfg ? formatHotkeyShortcutBadge(cfg.dictationHotkey) : '⌥ Space',
       startAction: 'dictation_start',
       stopAction: 'dictation_stop',
     },
@@ -94,7 +95,7 @@ export function HandoffTitlebarMenu() {
       label: uiText('handoff.titlebar.handoff'),
       icon: 'Zap',
       active: isHandoffActive,
-      shortcut: cfg ? (cfg.handoff?.hotkey?.displayLabel ?? null) : '⌃ Space',
+      shortcut: cfg ? formatHotkeyShortcutBadge(cfg.handoff?.hotkey) : '⌃ Space',
       startAction: 'handoff_start',
       stopAction: 'handoff_stop',
     },
@@ -103,7 +104,7 @@ export function HandoffTitlebarMenu() {
       label: uiText('handoff.titlebar.annotate'),
       icon: 'Pencil',
       active: isAnnotating,
-      shortcut: cfg ? (cfg.annotateHotkey?.displayLabel ?? null) : '⌥⇧ A',
+      shortcut: cfg ? formatHotkeyShortcutBadge(cfg.annotateHotkey) : '⌥⇧ A',
       startAction: 'annotate_start',
       stopAction: 'annotate_stop',
     },

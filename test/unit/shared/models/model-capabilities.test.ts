@@ -109,20 +109,64 @@ describe('model-capabilities', () => {
     expect(inferInteractionKindFromModalities(['text'], ['decision:choice'])).toBe('choice');
   });
 
-  it('grants live capability for any-to-any tags, audio+visual inputs, and known realtime/omni families', () => {
+  it('grants live capability strictly for any-to-any, audio+visual->audio omni, and known realtime/live families', () => {
     expect(modelHasCapability({ pipelineTag: 'any-to-any', interactionKind: 'generative' }, 'live')).toBe(true);
-    expect(modelHasCapability({ interactionKind: 'generative', inputModalities: ['text', 'image', 'audio'], outputModalities: ['text'] }, 'live')).toBe(true);
-    expect(modelHasCapability({ interactionKind: 'generative', inputModalities: ['text', 'video', 'audio'], outputModalities: ['text'] }, 'live')).toBe(true);
+    expect(
+      modelHasCapability({ interactionKind: 'generative', inputModalities: ['text', 'image', 'audio'], outputModalities: ['text', 'audio'] }, 'live'),
+    ).toBe(true);
+    expect(
+      modelHasCapability({ interactionKind: 'generative', inputModalities: ['text', 'video', 'audio'], outputModalities: ['text', 'audio'] }, 'live'),
+    ).toBe(true);
     expect(modelHasCapability({ name: 'gemini-live-2.5-flash-preview', interactionKind: 'generative' }, 'live')).toBe(true);
     expect(modelHasCapability({ name: 'gemini-2.0-flash-live-001', interactionKind: 'generative' }, 'live')).toBe(true);
     expect(modelHasCapability({ name: 'gpt-realtime', interactionKind: 'generative' }, 'live')).toBe(true);
     expect(modelHasCapability({ name: 'Qwen/Qwen3-Omni-30B-A3B-Instruct', interactionKind: 'generative' }, 'live')).toBe(true);
     expect(modelHasCapability({ name: 'gemini-2.5-flash-native-audio-preview', interactionKind: 'generative' }, 'live')).toBe(true);
 
-    // Non-live models must not be falsely flagged
+    // Regular text-output multimodal LLMs, :batch variants, choice routers, and media models must NOT be flagged live
     expect(modelHasCapability({ name: 'gpt-4o', interactionKind: 'generative', inputModalities: ['text', 'image'], outputModalities: ['text'] }, 'live')).toBe(
       false,
     );
+    expect(
+      modelHasCapability(
+        {
+          name: 'google/gemini-2.5-flash-lite',
+          interactionKind: 'generative',
+          inputModalities: ['text', 'image', 'audio', 'video'],
+          outputModalities: ['text'],
+        },
+        'live',
+      ),
+    ).toBe(false);
+    expect(
+      modelHasCapability(
+        {
+          name: 'openai/gpt-6.3-astra:batch',
+          interactionKind: 'generative',
+          inputModalities: ['text', 'image', 'audio'],
+          outputModalities: ['text', 'audio'],
+        },
+        'live',
+      ),
+    ).toBe(false);
+    expect(
+      modelHasCapability(
+        {
+          name: 'typesafe/jev-router',
+          interactionKind: 'choice',
+          inputModalities: ['text', 'image', 'audio', 'video'],
+          outputModalities: ['decision:choice', 'decision:noul', 'decision:score'],
+        },
+        'live',
+      ),
+    ).toBe(false);
+    expect(modelHasCapability({ name: 'typesafe/jev-router', interactionKind: 'choice', inputModalities: ['text', 'image'] }, 'image_input')).toBe(false);
+    expect(
+      modelHasCapability(
+        { name: 'google/lyria-3-pro-preview', interactionKind: 'media', inputModalities: ['text', 'image'], outputModalities: ['text', 'audio'] },
+        'text_generation',
+      ),
+    ).toBe(false);
     expect(
       modelHasCapability({ name: 'whisper-1', interactionKind: 'transcription', inputModalities: ['audio'], outputModalities: ['transcription'] }, 'live'),
     ).toBe(false);

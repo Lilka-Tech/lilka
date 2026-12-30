@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import {
   classifyModelOrigin,
   formatExplicitModelLabel,
+  getEligibleModelsForHandoffPiece,
+  partitionHandoffVisionModels,
   resolveHandoffSlotState,
   type SlotCatalogModel,
   type SlotProviderInfo,
@@ -117,5 +119,97 @@ describe('handoff-model-slots', () => {
     expect(unconfigured.status).toBe('unconfigured');
     expect(unconfigured.selectValue).toBe('');
     expect(unconfigured.canClear).toBe(false);
+  });
+
+  it('strictly filters engine piece models and places dedicated VLMs ahead of general multimodal LLMs', () => {
+    const noisyCatalog: readonly SlotCatalogModel[] = [
+      {
+        id: 'm-jev',
+        name: 'typesafe/jev-router',
+        interactionKind: 'choice',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['decision:choice', 'decision:noul', 'decision:score'],
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-gemini-text',
+        name: 'google/gemini-2.5-flash-lite',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text'],
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-live',
+        name: 'qwen/qwen3.8-omni-flash',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text'],
+        pipelineTag: 'any-to-any',
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-vl',
+        name: 'nvidia/nemotron-3.5-super-vl:free',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'video'],
+        outputModalities: ['text'],
+        provider: { id: 'p-kilo', name: 'kilo-gateway' },
+      },
+      {
+        id: 'm-img-gen',
+        name: 'google/gemini-nano-banana-3',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text', 'image'],
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-auto',
+        name: 'openrouter/auto',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text', 'image'],
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-batch',
+        name: 'openai/gpt-6.3-astra:batch',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio'],
+        outputModalities: ['text', 'audio'],
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-lyria',
+        name: 'google/lyria-3-pro-preview',
+        interactionKind: 'media',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text', 'audio'],
+        pipelineTag: 'text-to-audio',
+        provider: { id: 'p-or', name: 'openrouter' },
+      },
+      {
+        id: 'm-tts',
+        name: 'hexgrad/kokoro-82m:free',
+        interactionKind: 'media',
+        inputModalities: ['text'],
+        outputModalities: ['audio'],
+        pipelineTag: 'text-to-speech',
+        provider: { id: 'p-vaaya', name: 'vaaya' },
+      },
+    ];
+
+    expect(getEligibleModelsForHandoffPiece('decisions', noisyCatalog).map((m) => m.id)).toEqual(['m-jev']);
+    expect(getEligibleModelsForHandoffPiece('live', noisyCatalog).map((m) => m.id)).toEqual(['m-live']);
+    expect(getEligibleModelsForHandoffPiece('voiceTts', noisyCatalog).map((m) => m.id)).toEqual(['m-tts']);
+    expect(getEligibleModelsForHandoffPiece('llm', noisyCatalog).map((m) => m.id)).toEqual(['m-vl', 'm-gemini-text', 'm-live']);
+
+    const visionEligible = getEligibleModelsForHandoffPiece('image', noisyCatalog);
+    expect(visionEligible.map((m) => m.id)).toEqual(['m-vl', 'm-gemini-text', 'm-live']);
+
+    const partitioned = partitionHandoffVisionModels(visionEligible);
+    expect(partitioned.dedicated.map((m) => m.id)).toEqual(['m-vl']);
+    expect(partitioned.multimodal.map((m) => m.id)).toEqual(['m-gemini-text', 'm-live']);
   });
 });

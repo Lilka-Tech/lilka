@@ -123,6 +123,17 @@ pub fn set_hotkey_handoff_active(active: bool) {
 }
 
 #[napi(catch_unwind)]
+pub fn set_hotkey_capture_mode(active: bool) -> napi::Result<()> {
+    hotkey_tap::set_tap_capture_mode(active).map_err(napi::Error::from_reason)
+}
+
+#[napi(catch_unwind)]
+pub fn drain_captured_keys_json() -> String {
+    serde_json::to_string(&hotkey_tap::drain_tap_captured_keys())
+        .unwrap_or_else(|_| "[]".to_string())
+}
+
+#[napi(catch_unwind)]
 pub fn drain_hotkey_events_json() -> String {
     serde_json::to_string(&hotkey_tap::drain_tap_events()).unwrap_or_else(|_| "[]".to_string())
 }

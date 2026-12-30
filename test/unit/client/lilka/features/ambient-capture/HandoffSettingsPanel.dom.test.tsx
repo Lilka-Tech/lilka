@@ -51,6 +51,33 @@ const catalogModels = [
     pipelineTag: 'any-to-any',
     provider: { id: 'p-google', name: 'google' },
   },
+  {
+    id: 'm-vl-dedicated',
+    name: 'qwen/qwen3-vl-8b-instruct',
+    interactionKind: 'generative',
+    inputModalities: ['text', 'image'],
+    outputModalities: ['text'],
+    pipelineTag: 'image-text-to-text',
+    provider: { id: 'p-openrouter', name: 'openrouter' },
+  },
+  {
+    id: 'm-gemini-http',
+    name: 'google/gemini-2.5-flash-lite',
+    interactionKind: 'generative',
+    inputModalities: ['text', 'image', 'audio', 'video'],
+    outputModalities: ['text'],
+    pipelineTag: null,
+    provider: { id: 'p-openrouter', name: 'openrouter' },
+  },
+  {
+    id: 'm-music',
+    name: 'google/lyria-3-pro-preview',
+    interactionKind: 'media',
+    inputModalities: ['text', 'image'],
+    outputModalities: ['text', 'audio'],
+    pipelineTag: 'text-to-audio',
+    provider: { id: 'p-openrouter', name: 'openrouter' },
+  },
 ];
 
 const mcpServers = [
@@ -272,6 +299,28 @@ function setNativeValue(element: HTMLInputElement | HTMLSelectElement, value: st
   element.dispatchEvent(new window.Event('change', { bubbles: true }));
 }
 
+const expectSelectOptionValues = (root: ParentNode, slotKey: string) => {
+  const select = root.querySelector(`select[data-slot-select="${slotKey}"]`) as HTMLSelectElement | null;
+  return [...(select?.querySelectorAll('option') ?? [])].map((opt) => opt.value);
+};
+
+function assertSlotFilteringAndGroups(container: HTMLElement) {
+  // Zero opaque "default" option: slots either display the real resolved model or explicit Unconfigured / Disabled
+  expect(expectSelectOptionValues(container, 'decisions')).toEqual(['disabled', 'm-jev']);
+  expect(expectSelectOptionValues(container, 'llm')).toEqual(['disabled', 'm-live', 'm-llm-vision', 'm-gemini-http', 'm-vl-dedicated']);
+  expect(expectSelectOptionValues(container, 'image')).toEqual(['', 'disabled', 'm-vl-dedicated', 'm-live', 'm-llm-vision', 'm-gemini-http']);
+  expect(expectSelectOptionValues(container, 'voiceTts')).toEqual(['', 'disabled', 'm-live', 'm-tts']);
+  expect(expectSelectOptionValues(container, 'live')).toEqual(['', 'disabled', 'm-live']);
+  expect(container.querySelector('select[data-slot-select="voiceStt"]')).toBeNull();
+
+  // Dedicated VLMs appear inside the first optgroup ahead of multimodal LLMs
+  const imageGroups = [...(container.querySelectorAll('select[data-slot-select="image"] optgroup') ?? [])];
+  expect(imageGroups.map((group) => group.getAttribute('label'))).toEqual([
+    uiText('handoff.slotGroup.dedicatedVision'),
+    uiText('handoff.slotGroup.multimodalVision'),
+  ]);
+}
+
 describe('HandoffSettingsPanel', () => {
   beforeEach(() => {
     currentConfig = structuredClone(DEFAULT_HANDOFF_CONFIG);
@@ -331,18 +380,7 @@ describe('HandoffSettingsPanel', () => {
       expect(topologyCard?.textContent).toContain(uiText('handoff.topology.ready'));
       expect(topologyCard?.textContent).toContain('No Image or Live visual model is configured.');
 
-      const optionValues = (slotKey: string) => {
-        const select = container.querySelector(`select[data-slot-select="${slotKey}"]`) as HTMLSelectElement | null;
-        return [...(select?.querySelectorAll('option') ?? [])].map((opt) => opt.value);
-      };
-
-      // Zero opaque "default" option: slots either display the real resolved model or explicit Unconfigured / Disabled
-      expect(optionValues('decisions')).toEqual(['disabled', 'm-jev']);
-      expect(optionValues('llm')).toEqual(['disabled', 'm-llm-vision', 'm-live']);
-      expect(optionValues('image')).toEqual(['', 'disabled', 'm-llm-vision', 'm-live']);
-      expect(optionValues('voiceTts')).toEqual(['', 'disabled', 'm-tts', 'm-live']);
-      expect(optionValues('live')).toEqual(['', 'disabled', 'm-live']);
-      expect(container.querySelector('select[data-slot-select="voiceStt"]')).toBeNull();
+      assertSlotFilteringAndGroups(container);
 
       // Origin lines show Local / Remote API + Console > Models when inherited
       expect(container.querySelector('[data-testid="handoff-slot-origin-decisions"]')?.textContent).toContain('Local');

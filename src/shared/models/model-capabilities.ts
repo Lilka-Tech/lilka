@@ -101,9 +101,14 @@ function hasDedicatedNonTextOutputs(outputs: ReadonlySet<string>, hasDecisionOut
   return hasDecisionOutput || NON_TEXT_OUTPUT_MODALITIES.some((modality) => outputs.has(modality));
 }
 
-function supportsLiveCapability(model: ModelCapabilitySubject, caps: ReadonlySet<ModelCapability>): boolean {
+export function isBatchOnlyModelName(name?: string | null): boolean {
+  return typeof name === 'string' && /:batch$/i.test(name.trim());
+}
+
+function supportsLiveCapability(model: ModelCapabilitySubject, caps: ReadonlySet<ModelCapability>, kind: string): boolean {
+  if (kind !== 'generative' || isBatchOnlyModelName(model.name)) return false;
   if (normalizeSimplePipelineTag(model.pipelineTag) === 'any-to-any') return true;
-  if (caps.has('audio_input') && (caps.has('image_input') || caps.has('video_input'))) return true;
+  if (caps.has('audio_input') && caps.has('audio_generation') && (caps.has('image_input') || caps.has('video_input'))) return true;
   return typeof model.name === 'string' && LIVE_MODEL_NAME_PATTERN.test(model.name);
 }
 
@@ -129,12 +134,14 @@ export function resolveModelCapabilities(model: ModelCapabilitySubject): Readonl
   const hasDecisionOutput = [...outputs].some((value) => value.startsWith('decision:'));
 
   addInteractionCapabilities(caps, kind, outputs, hasDecisionOutput);
-  addModalityCapabilities(caps, inputs, INPUT_CAPABILITY_PAIRS);
+  if (kind !== 'choice' && kind !== 'embedding') {
+    addModalityCapabilities(caps, inputs, INPUT_CAPABILITY_PAIRS);
+  }
   addModalityCapabilities(caps, outputs, OUTPUT_CAPABILITY_PAIRS);
 
-  const supportsText = (kind === 'generative' && !hasDedicatedNonTextOutputs(outputs, hasDecisionOutput)) || (kind === 'media' && outputs.has('text'));
+  const supportsText = kind === 'generative' && !hasDedicatedNonTextOutputs(outputs, hasDecisionOutput);
   if (supportsText) caps.add('text_generation');
-  if (supportsLiveCapability(model, caps)) caps.add('live');
+  if (supportsLiveCapability(model, caps, kind)) caps.add('live');
 
   return caps;
 }

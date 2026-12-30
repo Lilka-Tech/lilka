@@ -182,6 +182,34 @@ function initPreload() {
         ipcRenderer.on('ambient-navigate', handler);
         return () => ipcRenderer.removeListener('ambient-navigate', handler);
       },
+      onHotkeyCaptured: (
+        listener: (event: {
+          keyCode: number;
+          command: boolean;
+          option: boolean;
+          control: boolean;
+          shift: boolean;
+          fn: boolean;
+          isModifierOnly: boolean;
+          cancelled: boolean;
+        }) => void,
+      ) => {
+        const handler = (
+          _event: IpcRendererEvent,
+          captured: {
+            keyCode: number;
+            command: boolean;
+            option: boolean;
+            control: boolean;
+            shift: boolean;
+            fn: boolean;
+            isModifierOnly: boolean;
+            cancelled: boolean;
+          },
+        ) => listener(captured);
+        ipcRenderer.on('ambient-hotkey-captured', handler);
+        return () => ipcRenderer.removeListener('ambient-hotkey-captured', handler);
+      },
     },
     handoff: {
       start: () => ipcRenderer.invoke('handoff-start'),

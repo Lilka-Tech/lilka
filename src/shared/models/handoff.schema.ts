@@ -37,13 +37,18 @@ export const HandoffSlotsPatchSchema = z.object({
   live: HandoffSlotValueSchema.optional(),
 });
 
+export const HotkeyTriggerModeSchema = z.enum(['tap', 'double_tap', 'hold']);
+export type HotkeyTriggerMode = z.infer<typeof HotkeyTriggerModeSchema>;
+
 export const HandoffHotkeyBindingSchema = z.object({
   keyCode: z.number().int().min(0).max(255),
   command: z.boolean().default(false),
   option: z.boolean().default(false),
   control: z.boolean().default(false),
   shift: z.boolean().default(false),
-  displayLabel: z.string().trim().min(1).max(40).optional(),
+  fn: z.boolean().default(false),
+  trigger: HotkeyTriggerModeSchema.default('tap'),
+  displayLabel: z.string().trim().min(1).max(60).optional(),
 });
 export type HandoffHotkeyBinding = z.infer<typeof HandoffHotkeyBindingSchema>;
 
@@ -62,8 +67,11 @@ export const HandoffConfigSchema = z.object({
     option: false,
     control: true,
     shift: false,
+    fn: false,
+    trigger: 'tap',
     displayLabel: '⌃ Space',
   }),
+  voiceHotkey: HandoffHotkeyBindingSchema.nullable().default(null),
   voiceInputMode: HandoffVoiceInputModeSchema.default('vad'),
   outputMode: HandoffOutputModeSchema.default('text'),
   confirmationPolicy: HandoffConfirmationPolicySchema.default('strict'),
@@ -91,6 +99,7 @@ export type HandoffConfig = z.infer<typeof HandoffConfigSchema>;
 export const HandoffConfigPatchSchema = z.object({
   enabled: z.boolean().optional(),
   hotkey: HandoffHotkeyBindingSchema.nullable().optional(),
+  voiceHotkey: HandoffHotkeyBindingSchema.nullable().optional(),
   voiceInputMode: HandoffVoiceInputModeSchema.optional(),
   outputMode: HandoffOutputModeSchema.optional(),
   confirmationPolicy: HandoffConfirmationPolicySchema.optional(),

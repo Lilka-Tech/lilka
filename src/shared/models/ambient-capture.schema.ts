@@ -1,14 +1,16 @@
 import { z } from 'zod';
-import { DEFAULT_HANDOFF_CONFIG, HandoffConfigPatchSchema, HandoffConfigSchema } from './handoff.schema';
+import {
+  DEFAULT_HANDOFF_CONFIG,
+  HandoffConfigPatchSchema,
+  HandoffConfigSchema,
+  HandoffHotkeyBindingSchema,
+  type HotkeyTriggerMode,
+  HotkeyTriggerModeSchema,
+} from './handoff.schema';
 
-export const HotkeyBindingSchema = z.object({
-  keyCode: z.number().int().min(0).max(255),
-  command: z.boolean().default(false),
-  option: z.boolean().default(false),
-  control: z.boolean().default(false),
-  shift: z.boolean().default(false),
-  displayLabel: z.string().trim().min(1).max(40).optional(),
-});
+export { type HotkeyTriggerMode, HotkeyTriggerModeSchema };
+
+export const HotkeyBindingSchema = HandoffHotkeyBindingSchema;
 
 export type HotkeyBinding = z.infer<typeof HotkeyBindingSchema>;
 
@@ -44,6 +46,8 @@ export const AmbientCaptureConfigSchema = z.object({
     option: true,
     control: false,
     shift: false,
+    fn: false,
+    trigger: 'hold',
     displayLabel: '⌥ Space',
   }),
   dictationMode: DictationModeSchema.default('hold'),
@@ -54,6 +58,8 @@ export const AmbientCaptureConfigSchema = z.object({
     option: true,
     control: false,
     shift: true,
+    fn: false,
+    trigger: 'tap',
     displayLabel: '⌥⇧ A',
   }),
   meetingToggleHotkey: HotkeyBindingSchema.nullable().default({
@@ -62,6 +68,8 @@ export const AmbientCaptureConfigSchema = z.object({
     option: true,
     control: false,
     shift: true,
+    fn: false,
+    trigger: 'tap',
     displayLabel: '⌥⇧ M',
   }),
   pasteLastHotkey: HotkeyBindingSchema.nullable().default({
@@ -70,6 +78,8 @@ export const AmbientCaptureConfigSchema = z.object({
     option: true,
     control: false,
     shift: true,
+    fn: false,
+    trigger: 'tap',
     displayLabel: '⌥⇧ V',
   }),
   preferredMicDevice: z.string().trim().min(1).max(200).nullable().default(null),
@@ -124,7 +134,22 @@ export type AmbientCaptureConfigPatch = z.infer<typeof AmbientCaptureConfigPatch
 export const DEFAULT_AMBIENT_CAPTURE_CONFIG: AmbientCaptureConfig = AmbientCaptureConfigSchema.parse({});
 
 export function normalizeAmbientCaptureConfig(input: unknown): AmbientCaptureConfig {
-  const parsed = AmbientCaptureConfigSchema.safeParse(input ?? {});
+  let candidate = input ?? {};
+  if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+    const record = candidate as Record<string, unknown>;
+    const dictationHotkey = record.dictationHotkey;
+    if (dictationHotkey && typeof dictationHotkey === 'object' && !Array.isArray(dictationHotkey) && !('trigger' in dictationHotkey)) {
+      const legacyTrigger: HotkeyTriggerMode = record.dictationMode === 'toggle' ? 'tap' : 'hold';
+      candidate = {
+        ...record,
+        dictationHotkey: {
+          ...(dictationHotkey as Record<string, unknown>),
+          trigger: legacyTrigger,
+        },
+      };
+    }
+  }
+  const parsed = AmbientCaptureConfigSchema.safeParse(candidate);
   return parsed.success ? parsed.data : DEFAULT_AMBIENT_CAPTURE_CONFIG;
 }
 

@@ -22,6 +22,8 @@ interface NativeAddon extends HandoffNativeAddon {
   setHotkeyAnnotateRecording(active: boolean): void;
   setHotkeyAnnotateDrawing(active: boolean): void;
   setHotkeyDictationActive(active: boolean): void;
+  setHotkeyCaptureMode(active: boolean): void;
+  drainCapturedKeysJson(): string;
   drainHotkeyEventsJson(): string;
   listAudioProcessesJson(): string;
   startScreenRecording(outputPath: string, displayId?: number | null, excludePid?: number | null): void;
@@ -182,6 +184,7 @@ export class AmbientDesktopController {
   private currentState: FloatingBarPayload = { mode: 'idle' };
   private cachedConfig: AmbientCaptureConfig | null = null;
   private hotkeyTimer: ReturnType<typeof setInterval> | null = null;
+  private capturePollTimer: ReturnType<typeof setInterval> | null = null;
   private passiveTimer: ReturnType<typeof setInterval> | null = null;
   private meterTimer: ReturnType<typeof setInterval> | null = null;
   private toastHideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -241,10 +244,12 @@ export class AmbientDesktopController {
     if (this.stopped) return;
     this.stopped = true;
     if (this.hotkeyTimer) clearInterval(this.hotkeyTimer);
+    if (this.capturePollTimer) clearInterval(this.capturePollTimer);
     if (this.passiveTimer) clearInterval(this.passiveTimer);
     if (this.meterTimer) clearInterval(this.meterTimer);
     if (this.toastHideTimer) clearTimeout(this.toastHideTimer);
     this.hotkeyTimer = null;
+    this.capturePollTimer = null;
     this.passiveTimer = null;
     this.meterTimer = null;
     this.toastHideTimer = null;
@@ -349,6 +354,7 @@ export class AmbientDesktopController {
           meetingToggle: config.meetingToggleHotkey,
           pasteLast: config.pasteLastHotkey,
           handoff: config.handoff?.hotkey ?? null,
+          handoffVoice: config.handoff?.voiceHotkey ?? null,
           dictationMode: config.dictationMode,
         }),
       );
@@ -403,6 +409,7 @@ export class AmbientDesktopController {
       handoffToggle: () => this.handoff.toggleSession(),
       handoffPttStart: () => this.handoff.startPtt(),
       handoffPttStop: () => this.handoff.stopPtt(),
+      handoffPttToggle: () => this.handoff.togglePtt(),
       handoffInterruptTurn: () => {
         this.handoff.interruptTurn();
         return undefined;
@@ -1035,10 +1042,18 @@ export class AmbientDesktopController {
       [
         'hotkey_capture_start',
         () => {
-          try {
-            this.addon?.stopHotkeyTap();
-          } catch {
-            // Ignore tap pause errors.
+          this.stopCapturePolling();
+          if (this.addon) {
+            try {
+              this.addon.setHotkeyCaptureMode(true);
+              this.startCapturePolling();
+            } catch {
+              try {
+                this.addon.stopHotkeyTap();
+              } catch {
+                // Ignore tap pause errors.
+              }
+            }
           }
           return { ok: true };
         },
@@ -1046,6 +1061,12 @@ export class AmbientDesktopController {
       [
         'hotkey_capture_end',
         async () => {
+          this.stopCapturePolling();
+          try {
+            this.addon?.setHotkeyCaptureMode(false);
+          } catch {
+            // Ignore capture exit errors.
+          }
           await this.syncHotkeyConfigFromServer();
           return { ok: true };
         },
@@ -1192,6 +1213,45 @@ export class AmbientDesktopController {
       'handoff-tts-ended',
     ];
     for (const channel of channels) ipcMain.removeHandler(channel);
+  }
+
+  private startCapturePolling(): void {
+    this.stopCapturePolling();
+    if (!this.addon) return;
+    this.capturePollTimer = setInterval(() => {
+      if (!this.addon) return;
+      try {
+        const captured = JSON.parse(this.addon.drainCapturedKeysJson()) as Array<{
+          keyCode: number;
+          command: boolean;
+          option: boolean;
+          control: boolean;
+          shift: boolean;
+          fn: boolean;
+          isModifierOnly: boolean;
+          cancelled: boolean;
+        }>;
+        for (const ev of captured) {
+          for (const win of BrowserWindow.getAllWindows()) {
+            if (win.isDestroyed() || !win.isResizable()) continue;
+            try {
+              win.webContents.send('ambient-hotkey-captured', ev);
+            } catch {
+              // Ignore teardown errors.
+            }
+          }
+        }
+      } catch {
+        // Ignore transient capture polling errors.
+      }
+    }, 35);
+  }
+
+  private stopCapturePolling(): void {
+    if (this.capturePollTimer) {
+      clearInterval(this.capturePollTimer);
+      this.capturePollTimer = null;
+    }
   }
 
   private async callTrpcQuery(procedure: string, input?: unknown): Promise<unknown> {

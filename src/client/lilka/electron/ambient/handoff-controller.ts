@@ -477,6 +477,9 @@ export class HandoffDesktopController {
   }
 
   async togglePtt(): Promise<{ ok: boolean }> {
+    if (!this.active) {
+      return this.startPtt();
+    }
     const config = this.getHandoffConfig();
     if (config.voiceInputMode === 'vad') {
       if (this.vadRunning) {

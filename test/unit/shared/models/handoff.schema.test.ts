@@ -19,8 +19,11 @@ describe('handoff.schema', () => {
       option: false,
       control: true,
       shift: false,
+      fn: false,
+      trigger: 'tap',
       displayLabel: '⌃ Space',
     });
+    expect(parsed.voiceHotkey).toBeNull();
     expect(parsed.voiceInputMode).toBe('vad');
     expect(parsed.outputMode).toBe('text');
     expect(parsed.confirmationPolicy).toBe('strict');
@@ -49,14 +52,50 @@ describe('handoff.schema', () => {
     expect(ambient).toEqual(DEFAULT_AMBIENT_CAPTURE_CONFIG);
     expect(ambient.handoff).toEqual(DEFAULT_HANDOFF_CONFIG);
     expect(ambient.dictationMode).toBe('hold');
+    expect(ambient.dictationHotkey?.trigger).toBe('hold');
     expect(ambient.cleanupMode).toBe('auto');
     expect(ambient.meetingDetectionEnabled).toBe(true);
   });
 
-  it('accepts custom HandoffConfig overrides and validates bounds', () => {
+  it('migrates legacy dictationHotkey without trigger using dictationMode', async () => {
+    const { normalizeAmbientCaptureConfig } = await import('@/shared/models/ambient-capture.schema');
+    const holdCfg = normalizeAmbientCaptureConfig({
+      dictationMode: 'hold',
+      dictationHotkey: { keyCode: 0x31, command: false, option: true, control: false, shift: false, displayLabel: '⌥ Space' },
+    });
+    expect(holdCfg.dictationHotkey?.trigger).toBe('hold');
+    expect(holdCfg.dictationHotkey?.fn).toBe(false);
+
+    const toggleCfg = normalizeAmbientCaptureConfig({
+      dictationMode: 'toggle',
+      dictationHotkey: { keyCode: 0x31, command: false, option: true, control: false, shift: false, displayLabel: '⌥ Space' },
+    });
+    expect(toggleCfg.dictationHotkey?.trigger).toBe('tap');
+  });
+
+  it('accepts custom HandoffConfig overrides including voiceHotkey and double_tap/hold triggers', () => {
     const custom = HandoffConfigSchema.parse({
       enabled: false,
-      hotkey: null,
+      hotkey: {
+        keyCode: 0x3f,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        fn: false,
+        trigger: 'double_tap',
+        displayLabel: 'Fn',
+      },
+      voiceHotkey: {
+        keyCode: 0x3d,
+        command: false,
+        option: false,
+        control: false,
+        shift: false,
+        fn: false,
+        trigger: 'hold',
+        displayLabel: 'Right ⌥',
+      },
       voiceInputMode: 'vad',
       outputMode: 'voice',
       confirmationPolicy: 'balanced',
@@ -71,7 +110,9 @@ describe('handoff.schema', () => {
     });
 
     expect(custom.enabled).toBe(false);
-    expect(custom.hotkey).toBeNull();
+    expect(custom.hotkey?.trigger).toBe('double_tap');
+    expect(custom.voiceHotkey?.keyCode).toBe(0x3d);
+    expect(custom.voiceHotkey?.trigger).toBe('hold');
     expect(custom.voiceInputMode).toBe('vad');
     expect(custom.outputMode).toBe('voice');
     expect(custom.confirmationPolicy).toBe('balanced');

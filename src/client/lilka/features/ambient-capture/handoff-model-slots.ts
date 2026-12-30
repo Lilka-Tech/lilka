@@ -1,6 +1,6 @@
 import { providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import type { HandoffPieceId, HandoffPiecePreflightStatus } from '@/shared/models/handoff.schema';
-import type { ModelCapabilitySubject } from '@/shared/models/model-capabilities';
+import { isBatchOnlyModelName, type ModelCapabilitySubject, modelHasCapability, normalizeModalityList } from '@/shared/models/model-capabilities';
 
 export type ModelOriginKind = 'local' | 'remote' | 'acp';
 
@@ -225,4 +225,94 @@ export function resolveHandoffSlotState({
     errorReason: hasPreflightFailure ? (preflight?.reason ?? null) : null,
     canClear: true,
   };
+}
+
+const DEDICATED_VISION_NAME_PATTERN =
+  /(?:^|[/_.-])(?:vl|vision|pixtral|llava|bakllava|moondream|minicpm[-_]?v|internvl|florence|blip|trocr|donut|nougat|olmocr|dots\.ocr|ui[-_]?tars|uground|os[-_]?atlas|showui|aria[-_]?ui)(?:$|[/_.:-])/i;
+
+const GENERIC_AUTO_ROUTER_PATTERN = /(?:^|\/)(?:auto|auto[-_](?:beta|code|chat|coding|reasoning)|free)(?:$|:)/i;
+
+const MUSIC_OR_SFX_AUDIO_PATTERN =
+  /(?:^|[/_-])(?:lyria|musicgen|audiogen|stable[-_]?audio|riffusion|ace[-_]?step|mmaudio|audio[-_]?ldm|eleven[-_]?sfx|sound[-_]?effects)(?:$|[/_.-])/i;
+
+export function isDedicatedVisionModel(model: Pick<SlotCatalogModel, 'name' | 'pipelineTag'>): boolean {
+  const tag = model.pipelineTag?.trim().toLowerCase() ?? '';
+  if (tag === 'image-to-text') return true;
+  return DEDICATED_VISION_NAME_PATTERN.test(model.name.trim());
+}
+
+const AUTO_ROUTER_PROVIDERS = new Set(['openrouter', 'kimchi', 'kilo-gateway', 'vaaya']);
+const AUTO_ROUTER_EXACT_PROVIDERS = new Set(['free-auto', 'custom-models']);
+const AUTO_ROUTER_NAMES = new Set(['openrouter/free', 'openrouter/auto']);
+
+export function isGenericAutoRouterModel(model: Pick<SlotCatalogModel, 'name' | 'provider'>): boolean {
+  const provider = model.provider?.name?.trim().toLowerCase() ?? '';
+  const name = model.name.trim().toLowerCase();
+  if (AUTO_ROUTER_EXACT_PROVIDERS.has(provider) || AUTO_ROUTER_NAMES.has(name) || name.startsWith('openrouter/auto-')) return true;
+  return AUTO_ROUTER_PROVIDERS.has(provider) && GENERIC_AUTO_ROUTER_PATTERN.test(name);
+}
+
+export function isMusicOrSfxAudioModel(model: Pick<SlotCatalogModel, 'name' | 'pipelineTag'>): boolean {
+  const tag = model.pipelineTag?.trim().toLowerCase() ?? '';
+  if (tag === 'text-to-audio') return true;
+  return MUSIC_OR_SFX_AUDIO_PATTERN.test(model.name.trim());
+}
+
+function isEligibleLlmModel(model: SlotCatalogModel): boolean {
+  if (model.interactionKind === 'media') return false;
+  const outputs = new Set(normalizeModalityList(model.outputModalities));
+  return !outputs.has('image') && !outputs.has('video') && modelHasCapability(model, 'text_generation');
+}
+
+function isEligibleVisionModel(model: SlotCatalogModel): boolean {
+  if ((model.interactionKind && model.interactionKind !== 'generative') || isGenericAutoRouterModel(model)) return false;
+  return (
+    modelHasCapability(model, 'image_input') &&
+    modelHasCapability(model, 'text_generation') &&
+    !modelHasCapability(model, 'image_generation') &&
+    !modelHasCapability(model, 'video_generation')
+  );
+}
+
+function isEligibleTtsModel(model: SlotCatalogModel): boolean {
+  return modelHasCapability(model, 'audio_generation') && !isMusicOrSfxAudioModel(model);
+}
+
+function isEligibleLiveModel(model: SlotCatalogModel): boolean {
+  return modelHasCapability(model, 'live') && !isGenericAutoRouterModel(model);
+}
+
+const PIECE_ELIGIBILITY_PREDICATES: Record<Exclude<HandoffPieceId, 'voiceStt'>, (model: SlotCatalogModel) => boolean> = {
+  decisions: (model) => modelHasCapability(model, 'decisions'),
+  llm: isEligibleLlmModel,
+  image: isEligibleVisionModel,
+  voiceTts: isEligibleTtsModel,
+  live: isEligibleLiveModel,
+};
+
+export function isModelEligibleForHandoffPiece(model: SlotCatalogModel, piece: Exclude<HandoffPieceId, 'voiceStt'>): boolean {
+  if (isBatchOnlyModelName(model.name)) return false;
+  return PIECE_ELIGIBILITY_PREDICATES[piece](model);
+}
+
+export function getEligibleModelsForHandoffPiece(piece: Exclude<HandoffPieceId, 'voiceStt'>, models: readonly SlotCatalogModel[]): SlotCatalogModel[] {
+  return models
+    .filter((model) => isModelEligibleForHandoffPiece(model, piece))
+    .sort((left, right) => formatExplicitModelLabel(left).localeCompare(formatExplicitModelLabel(right)));
+}
+
+export function partitionHandoffVisionModels(models: readonly SlotCatalogModel[]): {
+  dedicated: SlotCatalogModel[];
+  multimodal: SlotCatalogModel[];
+} {
+  const dedicated: SlotCatalogModel[] = [];
+  const multimodal: SlotCatalogModel[] = [];
+  for (const model of models) {
+    if (isDedicatedVisionModel(model)) dedicated.push(model);
+    else multimodal.push(model);
+  }
+  const byLabel = (left: SlotCatalogModel, right: SlotCatalogModel) => formatExplicitModelLabel(left).localeCompare(formatExplicitModelLabel(right));
+  dedicated.sort(byLabel);
+  multimodal.sort(byLabel);
+  return { dedicated, multimodal };
 }

@@ -21,12 +21,13 @@ import type {
   HandoffTopologySummary,
   HandoffVoiceInputMode,
 } from '@/shared/models/handoff.schema';
-import { type ModelCapability, modelHasCapability } from '@/shared/models/model-capabilities';
 import styles from './HandoffSettingsPanel.module.css';
 import {
   formatExplicitModelLabel,
   type GlobalCapabilitySlotsSnapshot,
+  getEligibleModelsForHandoffPiece,
   type ModelOriginKind,
+  partitionHandoffVisionModels,
   type ResolvedHandoffSlot,
   resolveHandoffSlotState,
   type SlotCatalogModel,
@@ -50,16 +51,7 @@ interface DesktopProbeResult {
 
 type HandoffConfigPatch = Partial<HandoffConfig>;
 
-const HANDOFF_SLOT_SPECS: readonly {
-  readonly key: Exclude<HandoffPieceId, 'voiceStt'>;
-  readonly capability: ModelCapability;
-}[] = [
-  { key: 'decisions', capability: 'decisions' },
-  { key: 'llm', capability: 'text_generation' },
-  { key: 'image', capability: 'image_input' },
-  { key: 'voiceTts', capability: 'audio_generation' },
-  { key: 'live', capability: 'live' },
-];
+const HANDOFF_SLOT_KEYS: readonly Exclude<HandoffPieceId, 'voiceStt'>[] = ['decisions', 'llm', 'image', 'voiceTts', 'live'];
 
 function getPieceLabel(piece: HandoffPieceId): string {
   switch (piece) {
@@ -314,6 +306,66 @@ function SlotDiagnosticRow({
   return null;
 }
 
+function VisionOptGroups({ dedicated, multimodal }: { dedicated: readonly SlotCatalogModel[]; multimodal: readonly SlotCatalogModel[] }) {
+  return (
+    <>
+      <optgroup label={uiText('handoff.slotGroup.dedicatedVision')}>
+        {dedicated.map((model) => (
+          <option key={model.id} value={model.id}>
+            {formatExplicitModelLabel(model)}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label={uiText('handoff.slotGroup.multimodalVision')}>
+        {multimodal.map((model) => (
+          <option key={model.id} value={model.id}>
+            {formatExplicitModelLabel(model)}
+          </option>
+        ))}
+      </optgroup>
+    </>
+  );
+}
+
+function resolveSlotOptionExtras(resolved: ResolvedHandoffSlot, eligible: readonly SlotCatalogModel[]) {
+  const inEligible = (id: string) => eligible.some((model) => model.id === id);
+  const missingId = resolved.status === 'unavailable' && resolved.selectValue && !inEligible(resolved.selectValue) ? resolved.selectValue : null;
+  const extraModel = resolved.selectedModel && !inEligible(resolved.selectedModel.id) ? resolved.selectedModel : null;
+  return { missingId, extraModel, emptyLabel: resolved.runtimeModelLabel || uiText('handoff.slotOption.unconfigured') };
+}
+
+function ModelSlotOptions({
+  piece,
+  resolved,
+  eligible,
+}: {
+  piece: Exclude<HandoffPieceId, 'voiceStt'>;
+  resolved: ResolvedHandoffSlot;
+  eligible: readonly SlotCatalogModel[];
+}) {
+  const visionGroups = useMemo(() => (piece === 'image' ? partitionHandoffVisionModels(eligible) : null), [eligible, piece]);
+  const showVisionGroups = Boolean(visionGroups?.dedicated.length && visionGroups?.multimodal.length);
+  const { missingId, extraModel, emptyLabel } = resolveSlotOptionExtras(resolved, eligible);
+
+  return (
+    <>
+      {resolved.selectValue === '' ? <option value="">{emptyLabel}</option> : null}
+      <option value="disabled">{uiText('handoff.slotOption.disabled')}</option>
+      {missingId ? <option value={missingId}>{`${uiText('handoff.slotStatus.unavailable')} (${missingId})`}</option> : null}
+      {extraModel ? <option value={extraModel.id}>{formatExplicitModelLabel(extraModel)}</option> : null}
+      {showVisionGroups && visionGroups ? (
+        <VisionOptGroups dedicated={visionGroups.dedicated} multimodal={visionGroups.multimodal} />
+      ) : (
+        eligible.map((model) => (
+          <option key={model.id} value={model.id}>
+            {formatExplicitModelLabel(model)}
+          </option>
+        ))
+      )}
+    </>
+  );
+}
+
 function ModelSlotCard({
   piece,
   resolved,
@@ -334,9 +386,6 @@ function ModelSlotCard({
   const selectId = useId();
   const label = getPieceLabel(piece);
   const originMeta = formatSlotOriginMeta(resolved);
-  const needsMissingOption = resolved.status === 'unavailable' && resolved.selectValue !== '' && !eligible.some((model) => model.id === resolved.selectValue);
-  const needsResolvedOption = resolved.selectedModel !== null && !eligible.some((model) => model.id === resolved.selectedModel?.id);
-  const emptyOptionLabel = resolved.runtimeModelLabel && resolved.selectValue === '' ? resolved.runtimeModelLabel : uiText('handoff.slotOption.unconfigured');
 
   return (
     <div className={styles.slotCard} data-status={resolved.status} data-testid={`handoff-slot-card-${piece}`}>
@@ -356,17 +405,7 @@ function ModelSlotCard({
         data-slot-select={piece}
         onChange={(event) => onSlotChange(piece, event.target.value || 'disabled')}
       >
-        {resolved.selectValue === '' ? <option value="">{emptyOptionLabel}</option> : null}
-        <option value="disabled">{uiText('handoff.slotOption.disabled')}</option>
-        {needsMissingOption ? <option value={resolved.selectValue}>{`${uiText('handoff.slotStatus.unavailable')} (${resolved.selectValue})`}</option> : null}
-        {needsResolvedOption && resolved.selectedModel ? (
-          <option value={resolved.selectedModel.id}>{formatExplicitModelLabel(resolved.selectedModel)}</option>
-        ) : null}
-        {eligible.map((model) => (
-          <option key={model.id} value={model.id}>
-            {formatExplicitModelLabel(model)}
-          </option>
-        ))}
+        <ModelSlotOptions piece={piece} resolved={resolved} eligible={eligible} />
       </FormSelect>
 
       <SlotDiagnosticRow
@@ -403,11 +442,8 @@ function ComposableSlotsSection({
 }) {
   const modelsByPiece = useMemo(() => {
     const map = new Map<HandoffPieceId, SlotCatalogModel[]>();
-    for (const spec of HANDOFF_SLOT_SPECS) {
-      map.set(
-        spec.key,
-        models.filter((model) => modelHasCapability(model, spec.capability)),
-      );
+    for (const key of HANDOFF_SLOT_KEYS) {
+      map.set(key, getEligibleModelsForHandoffPiece(key, models));
     }
     return map;
   }, [models]);
@@ -426,7 +462,7 @@ function ComposableSlotsSection({
       </Inline>
 
       <div className={styles.slotGrid}>
-        {HANDOFF_SLOT_SPECS.map(({ key }) => {
+        {HANDOFF_SLOT_KEYS.map((key) => {
           const resolved = resolveHandoffSlotState({
             piece: key,
             rawBinding: slots[key],

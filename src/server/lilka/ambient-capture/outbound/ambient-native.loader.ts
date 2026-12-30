@@ -188,6 +188,8 @@ export interface AmbientNativeAddon {
   setHotkeyAnnotateDrawing(active: boolean): void;
   setHotkeyDictationActive(active: boolean): void;
   setHotkeyHandoffActive(active: boolean): void;
+  setHotkeyCaptureMode(active: boolean): void;
+  drainCapturedKeysJson(): string;
   drainHotkeyEventsJson(): string;
   startHumanInterruptWatch(ignoredPids?: number[] | null): void;
   updateHumanInterruptIgnoredPids(ignoredPids: number[]): void;

@@ -204,6 +204,18 @@ export interface ElectronAPI {
     onOverlayConfig: (listener: (cfg: { interactive: boolean; tool?: string }) => void) => () => void;
     onOverlayClear: (listener: () => void) => () => void;
     onNavigate: (listener: (routePath: string) => void) => () => void;
+    onHotkeyCaptured?: (
+      listener: (event: {
+        keyCode: number;
+        command: boolean;
+        option: boolean;
+        control: boolean;
+        shift: boolean;
+        fn: boolean;
+        isModifierOnly: boolean;
+        cancelled: boolean;
+      }) => void,
+    ) => () => void;
   };
   handoff?: {
     start: () => Promise<{ ok: boolean }>;

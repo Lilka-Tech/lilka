@@ -49,6 +49,29 @@ const DEFAULT_UNAVAILABLE_AI: AppleIntelligenceAvailability = {
   reason: 'Ambient native module is not loaded on this host.',
 };
 
+function resolveTriggerForDictationMode(mode: AmbientCaptureConfig['dictationMode'], currentTrigger: AmbientCaptureConfig['dictationHotkey']) {
+  if (mode === 'hold') return 'hold' as const;
+  return currentTrigger?.trigger === 'double_tap' ? ('double_tap' as const) : ('tap' as const);
+}
+
+function syncDictationHotkeyAndMode(current: AmbientCaptureConfig, patch: Partial<AmbientCaptureConfigPatch>) {
+  if (patch.dictationHotkey && patch.dictationMode === undefined) {
+    return {
+      dictationHotkey: patch.dictationHotkey,
+      dictationMode: patch.dictationHotkey.trigger === 'hold' ? ('hold' as const) : ('toggle' as const),
+    };
+  }
+  const dictationHotkey = patch.dictationHotkey !== undefined ? patch.dictationHotkey : current.dictationHotkey;
+  const dictationMode = patch.dictationMode ?? current.dictationMode;
+  if (patch.dictationMode !== undefined && patch.dictationHotkey === undefined && current.dictationHotkey) {
+    return {
+      dictationMode,
+      dictationHotkey: { ...current.dictationHotkey, trigger: resolveTriggerForDictationMode(dictationMode, current.dictationHotkey) },
+    };
+  }
+  return { dictationHotkey, dictationMode };
+}
+
 @Injectable()
 export class AmbientSettingsService {
   constructor(
@@ -64,9 +87,12 @@ export class AmbientSettingsService {
   async updateConfig(patch: Partial<AmbientCaptureConfigPatch>): Promise<AmbientCaptureConfig> {
     const settings = await this.getSettings.execute();
     const current = normalizeAmbientCaptureConfig(settings.ambientCaptureConfig);
+    const { dictationHotkey, dictationMode } = syncDictationHotkeyAndMode(current, patch);
     const merged = AmbientCaptureConfigSchema.parse({
       ...current,
       ...patch,
+      dictationMode,
+      dictationHotkey,
       meetingAppPolicies: {
         ...current.meetingAppPolicies,
         ...(patch.meetingAppPolicies ?? {}),

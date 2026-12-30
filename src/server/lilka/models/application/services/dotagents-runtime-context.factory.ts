@@ -57,7 +57,7 @@ import {
   type CapabilityModelSlot,
   resolveCascadedModelSlot,
 } from '@/shared/models/capability-defaults.schema';
-import { type ModelCapability, modelHasCapability, modelSupportsTextChat } from '@/shared/models/model-capabilities';
+import { isBatchOnlyModelName, type ModelCapability, modelHasCapability, modelSupportsTextChat } from '@/shared/models/model-capabilities';
 
 export type LocalWhisperRunner = (req: { path: string; model: string; language?: string }) => Promise<{
   sourcePath: string;
@@ -532,15 +532,7 @@ export class DotAgentsRuntimeContextFactory {
       relations: { provider: true },
     });
 
-    const eligible = allGenerative.filter((candidate) => {
-      if (!candidate.provider || excluded.has(candidate.id)) return false;
-      const providerName = candidate.provider.name.toLowerCase();
-      if (providerName === 'custom-models' || providerName === ProviderName.WHISPER_LOCAL || providerName === ProviderName.TYPESAFE) return false;
-      if (!modelHasCapability(candidate, requiredCapability)) return false;
-      const hasKey = Boolean(extractProviderApiKey(candidate.provider));
-      if (candidate.provider.configurationRequired && !hasKey) return false;
-      return Boolean(candidate.provider.baseUrl?.trim());
-    });
+    const eligible = allGenerative.filter((candidate) => isEligibleFallbackTextCandidate(candidate, excluded, requiredCapability));
 
     eligible.sort((a, b) => scoreFallbackModelCandidate(b) - scoreFallbackModelCandidate(a));
 
@@ -1205,7 +1197,7 @@ function inferLiveRealtimeProtocol(providerName: string, modelName: string, base
   const provider = providerName.trim().toLowerCase();
   const model = modelName.trim();
 
-  if (GEMINI_LIVE_PROVIDERS.has(provider) && /live|native[-_]?audio|2\.0|2\.5|3/i.test(model)) {
+  if (GEMINI_LIVE_PROVIDERS.has(provider) && /live|native[-_]?audio/i.test(model)) {
     return 'gemini_live_ws';
   }
   if (OPENAI_REALTIME_PROVIDERS.has(provider) && /realtime/i.test(model)) {
@@ -1215,6 +1207,29 @@ function inferLiveRealtimeProtocol(providerName: string, modelName: string, base
     return 'omni_ws';
   }
   return 'omni_http';
+}
+
+const EXCLUDED_FALLBACK_PROVIDERS = new Set<string>(['custom-models', ProviderName.WHISPER_LOCAL, ProviderName.TYPESAFE]);
+
+function matchesFallbackCapability(candidate: ModelEntity, requiredCapability: 'text_generation' | 'image_input'): boolean {
+  if (!modelHasCapability(candidate, requiredCapability)) return false;
+  if (requiredCapability !== 'image_input') return true;
+  return (
+    modelHasCapability(candidate, 'text_generation') && !modelHasCapability(candidate, 'image_generation') && !modelHasCapability(candidate, 'video_generation')
+  );
+}
+
+function isEligibleFallbackTextCandidate(
+  candidate: ModelEntity,
+  excluded: ReadonlySet<string>,
+  requiredCapability: 'text_generation' | 'image_input',
+): boolean {
+  const provider = candidate.provider;
+  if (!provider || excluded.has(candidate.id)) return false;
+  if (EXCLUDED_FALLBACK_PROVIDERS.has(provider.name.toLowerCase()) || isBatchOnlyModelName(candidate.name)) return false;
+  if (!matchesFallbackCapability(candidate, requiredCapability)) return false;
+  if (provider.configurationRequired && !extractProviderApiKey(provider)) return false;
+  return Boolean(provider.baseUrl?.trim());
 }
 
 function scoreFallbackModelCandidate(model: ModelEntity): number {
