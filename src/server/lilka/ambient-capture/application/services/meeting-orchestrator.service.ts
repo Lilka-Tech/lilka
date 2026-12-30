@@ -11,7 +11,7 @@ import { type TranscriptionSegment, TranscriptionService, type WhisperModel } fr
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { MeetingAudioScope } from '@/shared/models/ambient-capture.schema';
-import { sanitizeExternalLabel } from '../../domain/meetings/meeting-catalog';
+import { resolveCanonicalBundleId, sanitizeExternalLabel } from '../../domain/meetings/meeting-catalog';
 import { MeetingDetectorMachine, type MeetingOffer, type PassiveAudioObservation } from '../../domain/meetings/meeting-detector';
 import { buildMeetingClipboardPrompt, resolveGlobalMeetingsRoot, resolveProjectAgentsRoot } from '../../domain/meetings/meeting-prompt.builder';
 import {
@@ -158,25 +158,55 @@ export class MeetingOrchestratorService {
   async observePassiveActivity(observations: readonly PassiveAudioObservation[]): Promise<{ transition: string }> {
     const config = await this.settings.getConfig();
     if (!config.meetingDetectionEnabled && !this.activeSession) return { transition: 'disabled' };
-    const transition = this.detector.observe(observations, config.meetingAppPolicies, Date.now());
-    if (transition.type === 'offer') {
-      await this.autoStartDetectedMeeting(transition.offer);
+    const transition = this.detector.observe(observations, config.meetingAppPolicies, Date.now(), config.meetingDetectionMode);
+    if (transition.type === 'offer') return this.handleDetectedOffer(transition.offer, transition.policy, config);
+    this.emitNonOfferTransition(transition);
+    return { transition: transition.type };
+  }
+
+  private async handleDetectedOffer(
+    offer: MeetingOffer,
+    policy: 'auto' | 'ask',
+    config: Awaited<ReturnType<AmbientSettingsService['getConfig']>>,
+  ): Promise<{ transition: string }> {
+    if (policy === 'auto') {
+      await this.autoStartDetectedMeeting(offer);
       return { transition: 'auto_started' };
     }
+    this.events.emit({ type: 'meeting.offer', offer });
+    this.events.emit({
+      type: 'ambient.state',
+      state: 'meeting_offer',
+      detail: {
+        ...offer,
+        defaultProjectId: config.defaultMeetingProjectId ?? config.lastMeetingProjectId ?? null,
+      },
+    });
+    return { transition: 'offer' };
+  }
+
+  private emitNonOfferTransition(
+    transition:
+      | { type: 'none' }
+      | { type: 'withdraw_offer'; offerId: string }
+      | { type: 'call_ended_during_recording'; providerKey: string; sourceLabel: string },
+  ): void {
     if (transition.type === 'withdraw_offer') {
       this.events.emit({ type: 'meeting.offer_withdrawn', offerId: transition.offerId });
       if (!this.activeSession) this.events.emit({ type: 'ambient.state', state: 'idle' });
     } else if (transition.type === 'call_ended_during_recording') {
       this.events.emit({ type: 'meeting.call_ended', providerKey: transition.providerKey, sourceLabel: transition.sourceLabel });
     }
-    return { transition: transition.type };
   }
 
   private async autoStartDetectedMeeting(offer: MeetingOffer): Promise<void> {
     if (this.activeSession) return;
     try {
+      const windowTitle = offer.windowTitle?.trim();
+      const title = windowTitle && windowTitle.toLowerCase() !== offer.sourceLabel.toLowerCase() ? `${offer.sourceLabel} · ${windowTitle}` : null;
       await this.startMeeting({
-        projectId: null,
+        projectId: undefined,
+        title,
         offerId: offer.offerId,
         providerKey: offer.providerKey,
         automatic: true,
@@ -277,7 +307,8 @@ export class MeetingOrchestratorService {
   }
 
   async startMeeting(input: StartMeetingInput): Promise<MeetingSessionStatus> {
-    const project = await this.resolveOptionalStartProject(input.projectId);
+    const config = await this.settings.getConfig();
+    const project = await this.resolveOptionalStartProject(input.projectId, config.defaultMeetingProjectId);
     const addon = loadAmbientNativeAddon();
     if (!addon) throw new BadRequestException('Captura nativa de áudio de reunião está disponível apenas no macOS.');
 
@@ -285,7 +316,6 @@ export class MeetingOrchestratorService {
     const bundleDir = await this.allocateMeetingBundleDir(recordingId, project);
     const micWavPath = join(bundleDir, 'mic.wav');
     const sourceWavPath = join(bundleDir, 'source.wav');
-    const config = await this.settings.getConfig();
     const safeScopeLabel = sanitizeExternalLabel(input.scope.label, 'Reunião', 100);
     const title = this.resolveMeetingTitle(input.title, safeScopeLabel);
 
@@ -408,9 +438,9 @@ export class MeetingOrchestratorService {
     };
     this.finishedMeetings.set(session.recordingId, finishedRecord);
 
-    const recording = session.projectId ? await this.attachRecordingToProject(finishedRecord, session.projectId) : null;
+    const { recording, projectName } = await this.finalizeMeetingProjectAttachment(finishedRecord, session.projectId);
     const copiedToClipboard = copyTextNatively(clipboardPrompt);
-    this.emitMeetingFinished(finishedRecord, copiedToClipboard);
+    this.emitMeetingFinished(finishedRecord, copiedToClipboard, projectName);
 
     return {
       recordingId: session.recordingId,
@@ -422,6 +452,33 @@ export class MeetingOrchestratorService {
       recording,
       transcriptMarkdown,
       notesMarkdown,
+    };
+  }
+
+  private async finalizeMeetingProjectAttachment(
+    record: FinishedMeetingRecord,
+    projectId: string | null,
+  ): Promise<{ recording: RecordingEntity | null; projectName: string | null }> {
+    if (!projectId) return { recording: null, projectName: null };
+    const [recording, project] = await Promise.all([this.attachRecordingToProject(record, projectId), this.projectRepository.findById(projectId)]);
+    return { recording, projectName: project?.name ?? null };
+  }
+
+  private async confirmExistingMeetingProject(record: FinishedMeetingRecord, projectId: string): Promise<AssignMeetingProjectResult> {
+    const existingProject = await this.projectRepository.findById(projectId);
+    const copiedToClipboard = copyTextNatively(record.clipboardPrompt);
+    this.events.emit({
+      type: 'ambient.state',
+      state: 'result_toast',
+      detail: { id: record.meetingId, title: record.title, copiedToClipboard, projectName: existingProject?.name ?? null },
+    });
+    return {
+      meetingId: record.meetingId,
+      projectId: record.projectId,
+      bundleDir: record.bundleDir,
+      clipboardPrompt: record.clipboardPrompt,
+      copiedToClipboard,
+      recordingId: record.meetingId,
     };
   }
 
@@ -441,6 +498,8 @@ export class MeetingOrchestratorService {
         recordingId: null,
       };
     }
+
+    if (record.projectId === projectId) return this.confirmExistingMeetingProject(record, projectId);
 
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException('Projeto selecionado para a reunião não foi encontrado.');
@@ -473,12 +532,19 @@ export class MeetingOrchestratorService {
     };
   }
 
-  private async resolveOptionalStartProject(projectId: string | null | undefined) {
+  private async resolveOptionalStartProject(projectId: string | null | undefined, defaultProjectId?: string | null) {
     if (this.activeSession) throw new BadRequestException('Já existe uma gravação de reunião em andamento.');
-    if (!projectId?.trim()) return null;
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new NotFoundException('Projeto selecionado para a reunião não foi encontrado.');
-    return project;
+    if (projectId === null) return null;
+    if (typeof projectId === 'string') {
+      if (!projectId.trim()) return null;
+      const project = await this.projectRepository.findById(projectId);
+      if (!project) throw new NotFoundException('Projeto selecionado para a reunião não foi encontrado.');
+      return project;
+    }
+    if (defaultProjectId?.trim()) {
+      return (await this.projectRepository.findById(defaultProjectId)) ?? null;
+    }
+    return null;
   }
 
   private async allocateMeetingBundleDir(
@@ -580,7 +646,7 @@ export class MeetingOrchestratorService {
     return recording;
   }
 
-  private emitMeetingFinished(record: FinishedMeetingRecord, copiedToClipboard: boolean): void {
+  private emitMeetingFinished(record: FinishedMeetingRecord, copiedToClipboard: boolean, projectName: string | null = null): void {
     this.events.emit({
       type: 'meeting.finished',
       recordingId: record.meetingId,
@@ -600,6 +666,7 @@ export class MeetingOrchestratorService {
         clipboardPrompt: record.clipboardPrompt,
         copiedToClipboard,
         projectId: record.projectId,
+        projectName,
       },
     });
   }
@@ -677,9 +744,10 @@ export class MeetingOrchestratorService {
     const matched = new Set<number>();
     if (scope.pid && scope.pid > 0) matched.add(scope.pid);
     if (scope.bundleId) {
-      const targetBundle = scope.bundleId.toLowerCase();
+      const targetCanonical = resolveCanonicalBundleId(scope.bundleId, scope.label).toLowerCase();
       for (const proc of this.settings.listAudioProcesses()) {
-        if (proc.bundleId.toLowerCase() === targetBundle && proc.pid > 0) matched.add(proc.pid);
+        const procCanonical = resolveCanonicalBundleId(proc.bundleId, proc.appName).toLowerCase();
+        if (procCanonical === targetCanonical && proc.pid > 0) matched.add(proc.pid);
       }
     }
     return [...matched];

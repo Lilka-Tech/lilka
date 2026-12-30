@@ -12,7 +12,16 @@ import { TranscriptionSettingsBody } from '@/client/lilka/features/settings/Tran
 import { t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
-import type { AmbientCaptureConfig, AmbientCaptureConfigPatch, CleanupMode, HotkeyBinding, HotkeyTriggerMode } from '@/shared/models/ambient-capture.schema';
+import type {
+  AmbientCaptureConfig,
+  AmbientCaptureConfigPatch,
+  CleanupMode,
+  HotkeyBinding,
+  HotkeyTriggerMode,
+  MeetingDetectionMode,
+  MeetingPolicy,
+} from '@/shared/models/ambient-capture.schema';
+import { MEETING_CATALOG_PROVIDERS, type MeetingCatalogProvider } from '@/shared/models/meeting-catalog';
 import styles from './AmbientCaptureSettingsSection.module.css';
 import { HandoffSettingsPanel } from './HandoffSettingsPanel';
 import { buildBindingFromNativeCapture, captureHotkeyFromKeyboardEvent, formatHotkeyShortcutBadge } from './macos-hotkey-capture';
@@ -66,7 +75,7 @@ function buildHotkeyRowMap(cfg: AmbientCaptureConfig): Record<HotkeyRowId, Hotke
     annotate: makeHotkeyRow('annotate', uiText('handoff.titlebar.annotate'), cfg.annotateHotkey, 'tap', (binding) => ({
       annotateHotkey: binding,
     })),
-    meeting: makeHotkeyRow('meeting', 'Reunião', cfg.meetingToggleHotkey, 'tap', (binding) => ({
+    meeting: makeHotkeyRow('meeting', uiText('handoff.titlebar.meetings'), cfg.meetingToggleHotkey, 'tap', (binding) => ({
       meetingToggleHotkey: binding,
     })),
     pasteLast: makeHotkeyRow('pasteLast', 'Colar último ditado', cfg.pasteLastHotkey, 'tap', (binding) => ({
@@ -584,7 +593,101 @@ function DictationControlsPanel({
   );
 }
 
-function AnnotateAndMeetingPanels({
+function AnnotateSettingsPanel({
+  cfg,
+  onPatch,
+  rows,
+  recorder,
+  onTriggerChange,
+}: {
+  cfg: AmbientCaptureConfig;
+  onPatch: PatchFn;
+  rows: Record<HotkeyRowId, HotkeyRowSpec>;
+  recorder: ReturnType<typeof useHotkeyRecorder>;
+  onTriggerChange: (row: HotkeyRowSpec, trigger: HotkeyTriggerMode) => void;
+}) {
+  const [templateDraft, setTemplateDraft] = useState<string | null>(null);
+
+  return (
+    <Panel radius={12} elevated padding={16}>
+      <Stack gap={12}>
+        <Text as="h3" size={14} weight={600}>
+          Captura anotada
+        </Text>
+        <HotkeyRecorderRow
+          row={rows.annotate}
+          isRecording={recorder.recordingId === rows.annotate.id}
+          preview={recorder.preview}
+          error={recorder.error}
+          onStart={recorder.startRecording}
+          onCancel={recorder.cancelRecording}
+          onClear={(target) => onPatch(target.toPatch(null))}
+          onTriggerChange={onTriggerChange}
+        />
+        <Toggle on={cfg.autoRunImageInput} onChange={(checked) => onPatch({ autoRunImageInput: checked })} label="Análise automática de imagem (imageInput)" />
+        <Toggle on={cfg.autoRunVideoInput} onChange={(checked) => onPatch({ autoRunVideoInput: checked })} label="Análise automática de vídeo (videoInput)" />
+        <Toggle on={cfg.copyPromptAfterAnnotate} onChange={(checked) => onPatch({ copyPromptAfterAnnotate: checked })} label="Copiar prompt ao encerrar" />
+        <Stack gap={6}>
+          <Text size={12} weight={600}>
+            Template do prompt (opcional)
+          </Text>
+          <textarea
+            className={styles.textarea}
+            value={templateDraft ?? cfg.clipboardPromptTemplate ?? ''}
+            onChange={(e) => setTemplateDraft(e.target.value)}
+            placeholder="Vazio = padrão Lilka ({{summaryPath}}, {{transcriptPath}}, {{contactSheetPath}})"
+          />
+        </Stack>
+        {templateDraft !== null ? (
+          <Inline gap={8}>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                onPatch({
+                  clipboardPromptTemplate: templateDraft.trim() || null,
+                });
+                setTemplateDraft(null);
+              }}
+            >
+              Salvar template
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setTemplateDraft(null)}>
+              Cancelar
+            </Button>
+          </Inline>
+        ) : null}
+      </Stack>
+    </Panel>
+  );
+}
+
+const MEETING_MODE_OPTIONS: readonly { readonly mode: MeetingDetectionMode; readonly labelKey: string }[] = [
+  { mode: 'auto', labelKey: 'handoff.meetings.mode.auto' },
+  { mode: 'ask', labelKey: 'handoff.meetings.mode.ask' },
+];
+
+function formatMeetingProviderChannel(provider: MeetingCatalogProvider): string {
+  const channelLabel =
+    provider.channel === 'desktop'
+      ? uiText('handoff.meetings.channel.desktop')
+      : provider.channel === 'browser'
+        ? uiText('handoff.meetings.channel.browser')
+        : uiText('handoff.meetings.channel.both');
+  const domainHint = provider.domains?.[0];
+  return domainHint ? `${channelLabel} · ${domainHint}` : channelLabel;
+}
+
+function buildMeetingProviderRows(policies: Record<string, MeetingPolicy>): MeetingCatalogProvider[] {
+  const knownKeys = new Set(MEETING_CATALOG_PROVIDERS.map((entry) => entry.providerKey));
+  const customEntries: MeetingCatalogProvider[] = Object.keys(policies)
+    .filter((key) => !knownKeys.has(key))
+    .sort()
+    .map((key) => ({ providerKey: key, label: key, channel: 'desktop' }));
+  return [...MEETING_CATALOG_PROVIDERS, ...customEntries];
+}
+
+function MeetingsSettingsPanel({
   cfg,
   onPatch,
   rows,
@@ -598,73 +701,21 @@ function AnnotateAndMeetingPanels({
   onTriggerChange: (row: HotkeyRowSpec, trigger: HotkeyTriggerMode) => void;
 }) {
   const utils = trpc.useUtils();
+  const modeGroupName = useId();
+  const projects = trpc.projectRouter.queryProjects.useQuery().data ?? [];
   const setPolicy = trpc.ambientCaptureRouter.setMeetingPolicy.useMutation({
     onSuccess: () => utils.ambientCaptureRouter.getConfig.invalidate(),
   });
-  const [templateDraft, setTemplateDraft] = useState<string | null>(null);
-  const policies = Object.entries(cfg.meetingAppPolicies ?? {});
+  const policies = cfg.meetingAppPolicies ?? {};
+  const providers = buildMeetingProviderRows(policies);
+  const inheritLabel = cfg.meetingDetectionMode === 'auto' ? uiText('handoff.meetings.policy.inheritAuto') : uiText('handoff.meetings.policy.inheritAsk');
 
   return (
     <Stack gap={16}>
       <Panel radius={12} elevated padding={16}>
         <Stack gap={12}>
           <Text as="h3" size={14} weight={600}>
-            Captura anotada
-          </Text>
-          <HotkeyRecorderRow
-            row={rows.annotate}
-            isRecording={recorder.recordingId === rows.annotate.id}
-            preview={recorder.preview}
-            error={recorder.error}
-            onStart={recorder.startRecording}
-            onCancel={recorder.cancelRecording}
-            onClear={(target) => onPatch(target.toPatch(null))}
-            onTriggerChange={onTriggerChange}
-          />
-          <Toggle
-            on={cfg.autoRunImageInput}
-            onChange={(checked) => onPatch({ autoRunImageInput: checked })}
-            label="Análise automática de imagem (imageInput)"
-          />
-          <Toggle on={cfg.autoRunVideoInput} onChange={(checked) => onPatch({ autoRunVideoInput: checked })} label="Análise automática de vídeo (videoInput)" />
-          <Toggle on={cfg.copyPromptAfterAnnotate} onChange={(checked) => onPatch({ copyPromptAfterAnnotate: checked })} label="Copiar prompt ao encerrar" />
-          <Stack gap={6}>
-            <Text size={12} weight={600}>
-              Template do prompt (opcional)
-            </Text>
-            <textarea
-              className={styles.textarea}
-              value={templateDraft ?? cfg.clipboardPromptTemplate ?? ''}
-              onChange={(e) => setTemplateDraft(e.target.value)}
-              placeholder="Vazio = padrão Lilka ({{summaryPath}}, {{transcriptPath}}, {{contactSheetPath}})"
-            />
-          </Stack>
-          {templateDraft !== null ? (
-            <Inline gap={8}>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  onPatch({
-                    clipboardPromptTemplate: templateDraft.trim() || null,
-                  });
-                  setTemplateDraft(null);
-                }}
-              >
-                Salvar template
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setTemplateDraft(null)}>
-                Cancelar
-              </Button>
-            </Inline>
-          ) : null}
-        </Stack>
-      </Panel>
-
-      <Panel radius={12} elevated padding={16}>
-        <Stack gap={12}>
-          <Text as="h3" size={14} weight={600}>
-            Reuniões
+            {uiText('handoff.meetings.title')}
           </Text>
           <HotkeyRecorderRow
             row={rows.meeting}
@@ -678,38 +729,101 @@ function AnnotateAndMeetingPanels({
           />
           <Toggle
             on={cfg.meetingDetectionEnabled}
+            data-testid="meeting-detection-toggle"
             onChange={(checked) => onPatch({ meetingDetectionEnabled: checked })}
-            label="Detectar e gravar reuniões automaticamente"
+            label={uiText('handoff.meetings.detectionToggle')}
           />
-          {policies.length > 0 ? (
-            <Stack gap={6}>
-              <Text size={12} weight={600}>
-                Exceções por app
+          {cfg.meetingDetectionEnabled ? (
+            <div className={styles.modeRow}>
+              <Text size={12} tone="secondary">
+                {uiText('handoff.meetings.modeLabel')}
               </Text>
-              {policies.map(([providerKey, policy]) => (
-                <div key={providerKey} className={styles.listRow}>
-                  <span>{providerKey}</span>
-                  <Inline gap={6}>
-                    <span className={styles.permStatus} data-granted={String(policy === 'ask')}>
-                      {policy === 'ask' ? 'Perguntar' : 'Nunca'}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setPolicy.mutate({
-                          providerKey,
-                          policy: policy === 'ask' ? 'never' : 'ask',
-                        })
-                      }
-                    >
-                      Alternar
-                    </Button>
-                  </Inline>
-                </div>
-              ))}
-            </Stack>
+              <fieldset className={styles.triggerGroup}>
+                <legend className={styles.srOnly}>{uiText('handoff.meetings.modeAria')}</legend>
+                {MEETING_MODE_OPTIONS.map((option) => {
+                  const inputId = `${modeGroupName}-${option.mode}`;
+                  const checked = cfg.meetingDetectionMode === option.mode;
+                  return (
+                    <label key={option.mode} htmlFor={inputId} className={styles.triggerOption} data-checked={String(checked)}>
+                      <input
+                        id={inputId}
+                        type="radio"
+                        name={modeGroupName}
+                        value={option.mode}
+                        checked={checked}
+                        data-testid={`meeting-mode-${option.mode}`}
+                        className={styles.srOnly}
+                        onChange={() => onPatch({ meetingDetectionMode: option.mode })}
+                      />
+                      {uiText(option.labelKey as never)}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            </div>
           ) : null}
+          <Text size={11} tone="secondary">
+            {uiText('handoff.meetings.detectionHelp')}
+          </Text>
+          <FormSelect
+            data-testid="meeting-default-project-select"
+            label={uiText('handoff.meetings.projectLabel')}
+            helperText={uiText('handoff.meetings.projectHelp')}
+            value={cfg.defaultMeetingProjectId ?? ''}
+            onChange={(e) => onPatch({ defaultMeetingProjectId: e.target.value || null })}
+          >
+            <option value="">{uiText('handoff.meetings.projectGlobal')}</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </FormSelect>
+        </Stack>
+      </Panel>
+
+      <Panel radius={12} elevated padding={16}>
+        <Stack gap={12}>
+          <Stack gap={4}>
+            <Text as="h3" size={14} weight={600}>
+              {uiText('handoff.meetings.sourcesTitle')}
+            </Text>
+            <Text size={12} tone="secondary">
+              {uiText('handoff.meetings.sourcesDescription')}
+            </Text>
+          </Stack>
+          <Stack gap={6}>
+            {providers.map((provider) => {
+              const displayName = provider.providerKey === 'browser_call' ? uiText('handoff.meetings.otherBrowserCalls') : provider.label;
+              const currentPolicy = policies[provider.providerKey] ?? '';
+              return (
+                <div key={provider.providerKey} className={styles.listRow} data-testid={`meeting-provider-row-${provider.providerKey}`}>
+                  <div className={styles.providerMeta}>
+                    <span className={styles.providerTitle}>{displayName}</span>
+                    <span className={styles.providerSub}>{formatMeetingProviderChannel(provider)}</span>
+                  </div>
+                  <select
+                    className={styles.policySelect}
+                    data-testid={`meeting-policy-${provider.providerKey}`}
+                    aria-label={uiText('handoff.meetings.policyAria', { name: displayName })}
+                    value={currentPolicy}
+                    onChange={(e) => {
+                      const nextValue = e.target.value;
+                      setPolicy.mutate({
+                        providerKey: provider.providerKey,
+                        policy: nextValue ? (nextValue as MeetingPolicy) : null,
+                      });
+                    }}
+                  >
+                    <option value="">{inheritLabel}</option>
+                    <option value="auto">{uiText('handoff.meetings.policy.auto')}</option>
+                    <option value="ask">{uiText('handoff.meetings.policy.ask')}</option>
+                    <option value="never">{uiText('handoff.meetings.policy.never')}</option>
+                  </select>
+                </div>
+              );
+            })}
+          </Stack>
         </Stack>
       </Panel>
     </Stack>
@@ -723,7 +837,80 @@ const HANDOFF_TABS: readonly {
   { id: 'handoff', label: () => uiText('handoff.tab.handoff') },
   { id: 'transcription', label: () => uiText('handoff.tab.transcription') },
   { id: 'annotate', label: () => uiText('handoff.tab.annotate') },
+  { id: 'meetings', label: () => uiText('handoff.tab.meetings') },
 ];
+
+function resolveTabNextIndex(key: string, index: number, length: number): number | null {
+  if (key === 'ArrowRight') return (index + 1) % length;
+  if (key === 'ArrowLeft') return (index - 1 + length) % length;
+  if (key === 'Home') return 0;
+  if (key === 'End') return length - 1;
+  return null;
+}
+
+function HandoffTabPanelBody({
+  activeTab,
+  cfg,
+  onPatch,
+  rows,
+  recorder,
+  onTriggerChange,
+}: {
+  activeTab: HandoffSettingsTab;
+  cfg: AmbientCaptureConfig;
+  onPatch: PatchFn;
+  rows: Record<HotkeyRowId, HotkeyRowSpec>;
+  recorder: ReturnType<typeof useHotkeyRecorder>;
+  onTriggerChange: (row: HotkeyRowSpec, trigger: HotkeyTriggerMode) => void;
+}) {
+  if (activeTab === 'handoff') {
+    return (
+      <Stack gap={16}>
+        <HandoffSettingsPanel
+          hotkeySlot={
+            <Stack gap={8}>
+              <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label="Ativar atalhos globais" />
+              <HotkeyRecorderRow
+                row={rows.handoff}
+                isRecording={recorder.recordingId === rows.handoff.id}
+                preview={recorder.preview}
+                error={recorder.error}
+                onStart={recorder.startRecording}
+                onCancel={recorder.cancelRecording}
+                onClear={(target) => onPatch(target.toPatch(null))}
+                onTriggerChange={onTriggerChange}
+              />
+              <HotkeyRecorderRow
+                row={rows.handoffVoice}
+                isRecording={recorder.recordingId === rows.handoffVoice.id}
+                preview={recorder.preview}
+                error={recorder.error}
+                onStart={recorder.startRecording}
+                onCancel={recorder.cancelRecording}
+                onClear={(target) => onPatch(target.toPatch(null))}
+                onTriggerChange={onTriggerChange}
+              />
+            </Stack>
+          }
+        />
+        <PermissionsPanel />
+      </Stack>
+    );
+  }
+  if (activeTab === 'transcription') {
+    return (
+      <Stack gap={16}>
+        <TranscriptionSettingsBody />
+        <DictationControlsPanel cfg={cfg} onPatch={onPatch} rows={rows} recorder={recorder} onTriggerChange={onTriggerChange} />
+        <CleanupSettingsPanel cfg={cfg} onPatch={onPatch} />
+      </Stack>
+    );
+  }
+  if (activeTab === 'annotate') {
+    return <AnnotateSettingsPanel cfg={cfg} onPatch={onPatch} rows={rows} recorder={recorder} onTriggerChange={onTriggerChange} />;
+  }
+  return <MeetingsSettingsPanel cfg={cfg} onPatch={onPatch} rows={rows} recorder={recorder} onTriggerChange={onTriggerChange} />;
+}
 
 export function AmbientCaptureSettingsSection({
   activeTab: controlledTab,
@@ -766,11 +953,7 @@ export function AmbientCaptureSettingsSection({
   });
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex: number | null = null;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % HANDOFF_TABS.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + HANDOFF_TABS.length) % HANDOFF_TABS.length;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = HANDOFF_TABS.length - 1;
+    const nextIndex = resolveTabNextIndex(event.key, index, HANDOFF_TABS.length);
     if (nextIndex === null) return;
     event.preventDefault();
     const target = HANDOFF_TABS[nextIndex];
@@ -780,18 +963,13 @@ export function AmbientCaptureSettingsSection({
   };
 
   if (configQuery.isError) {
-    return (
-      <InlineStatus compact>
-        Erro ao carregar configurações: {configQuery.error instanceof Error ? configQuery.error.message : 'erro desconhecido'}
-      </InlineStatus>
-    );
+    const reason = configQuery.error instanceof Error ? configQuery.error.message : 'erro desconhecido';
+    return <InlineStatus compact>Erro ao carregar configurações: {reason}</InlineStatus>;
   }
 
   if (configQuery.isLoading || !cfg || !rows) {
     return <InlineStatus compact>Carregando configurações do Handoff…</InlineStatus>;
   }
-
-  const activeTabId = `${baseId}-tab-${activeTab}`;
 
   return (
     <div className={styles.stack}>
@@ -820,47 +998,8 @@ export function AmbientCaptureSettingsSection({
         })}
       </div>
 
-      <div role="tabpanel" aria-labelledby={activeTabId} className={styles.tabPanel}>
-        {activeTab === 'handoff' ? (
-          <Stack gap={16}>
-            <HandoffSettingsPanel
-              hotkeySlot={
-                <Stack gap={8}>
-                  <Toggle on={cfg.enabled} onChange={(checked) => onPatch({ enabled: checked })} label="Ativar atalhos globais" />
-                  <HotkeyRecorderRow
-                    row={rows.handoff}
-                    isRecording={recorder.recordingId === rows.handoff.id}
-                    preview={recorder.preview}
-                    error={recorder.error}
-                    onStart={recorder.startRecording}
-                    onCancel={recorder.cancelRecording}
-                    onClear={(target) => onPatch(target.toPatch(null))}
-                    onTriggerChange={onTriggerChange}
-                  />
-                  <HotkeyRecorderRow
-                    row={rows.handoffVoice}
-                    isRecording={recorder.recordingId === rows.handoffVoice.id}
-                    preview={recorder.preview}
-                    error={recorder.error}
-                    onStart={recorder.startRecording}
-                    onCancel={recorder.cancelRecording}
-                    onClear={(target) => onPatch(target.toPatch(null))}
-                    onTriggerChange={onTriggerChange}
-                  />
-                </Stack>
-              }
-            />
-            <PermissionsPanel />
-          </Stack>
-        ) : activeTab === 'transcription' ? (
-          <Stack gap={16}>
-            <TranscriptionSettingsBody />
-            <DictationControlsPanel cfg={cfg} onPatch={onPatch} rows={rows} recorder={recorder} onTriggerChange={onTriggerChange} />
-            <CleanupSettingsPanel cfg={cfg} onPatch={onPatch} />
-          </Stack>
-        ) : (
-          <AnnotateAndMeetingPanels cfg={cfg} onPatch={onPatch} rows={rows} recorder={recorder} onTriggerChange={onTriggerChange} />
-        )}
+      <div role="tabpanel" aria-labelledby={`${baseId}-tab-${activeTab}`} className={styles.tabPanel}>
+        <HandoffTabPanelBody activeTab={activeTab} cfg={cfg} onPatch={onPatch} rows={rows} recorder={recorder} onTriggerChange={onTriggerChange} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import {
   type AmbientCaptureConfig,
   type AmbientCaptureConfigPatch,
   AmbientCaptureConfigSchema,
+  type MeetingPolicy,
   normalizeAmbientCaptureConfig,
 } from '@/shared/models/ambient-capture.schema';
 import type { CapabilityModelSlot } from '@/shared/models/capability-defaults.schema';
@@ -115,14 +116,24 @@ export class AmbientSettingsService {
     return merged;
   }
 
-  async setMeetingPolicy(providerKey: string, policy: 'ask' | 'never'): Promise<AmbientCaptureConfig> {
-    const current = await this.getConfig();
-    return this.updateConfig({
-      meetingAppPolicies: {
-        ...current.meetingAppPolicies,
-        [providerKey]: policy,
-      },
+  async setMeetingPolicy(providerKey: string, policy: MeetingPolicy | null): Promise<AmbientCaptureConfig> {
+    const settings = await this.getSettings.execute();
+    const current = normalizeAmbientCaptureConfig(settings.ambientCaptureConfig);
+    const nextPolicies: Record<string, MeetingPolicy> = { ...current.meetingAppPolicies };
+    if (policy === null) {
+      delete nextPolicies[providerKey];
+    } else {
+      nextPolicies[providerKey] = policy;
+    }
+    const merged = AmbientCaptureConfigSchema.parse({
+      ...current,
+      meetingAppPolicies: nextPolicies,
     });
+    await this.updateSettings.execute({
+      id: settings.id,
+      ambientCaptureConfig: merged,
+    });
+    return merged;
   }
 
   async rememberLastMeetingProject(projectId: string): Promise<void> {

@@ -287,6 +287,21 @@ function ActiveNonHandoffBanner({ mode }: { mode: string }) {
       </div>
     );
   }
+  if (mode === 'meeting_recording') {
+    return (
+      <div className={styles.activityBanner} role="status" aria-live="polite">
+        <Inline gap={8} align="center">
+          <Chip tone="run">Reunião gravando</Chip>
+          <Text size={12} tone="secondary">
+            Gravando microfone e áudio da chamada. Clique em Finalizar quando terminar.
+          </Text>
+        </Inline>
+        <Button size="sm" variant="primary" onClick={() => triggerAmbientAction('meeting_stop')}>
+          Finalizar reunião
+        </Button>
+      </div>
+    );
+  }
   if (mode === 'processing') {
     return (
       <div className={styles.activityBanner} role="status" aria-live="polite">

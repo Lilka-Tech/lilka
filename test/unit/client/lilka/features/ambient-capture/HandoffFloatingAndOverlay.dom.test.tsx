@@ -303,4 +303,125 @@ describe('HandoffFloatingPanel & HandoffOverlayLayer', () => {
       await browser.happyDOM.close();
     }
   });
+
+  it('renders meeting_offer with project binding and call-ended countdown keep-recording control', async () => {
+    const browser = setupDom();
+    const startMeetingCalls: Array<Record<string, unknown>> = [];
+    const keepRecordingCalls: number[] = [];
+    let stateListener: ((state: { mode: string; detail?: Record<string, unknown> }) => void) | null = null;
+    let commandListener: ((payload: { command: string }) => void) | null = null;
+    (browser as unknown as { electronAPI?: unknown }).electronAPI = {
+      isElectron: true,
+      ambient: {
+        getState: async () => ({
+          mode: 'meeting_offer',
+          detail: {
+            offerId: 'offer-1',
+            providerKey: 'meet.google.com',
+            sourceLabel: 'Google Meet',
+            bundleId: 'company.thebrowser.dia',
+            pid: 321,
+            windowTitle: 'Weekly Sync',
+            defaultProjectId: '11111111-1111-4111-8111-111111111111',
+          },
+        }),
+        onFloatingState: (cb: (state: { mode: string; detail?: Record<string, unknown> }) => void) => {
+          stateListener = cb;
+          return () => {
+            stateListener = null;
+          };
+        },
+        onFloatingMeter: () => () => undefined,
+        onFloatingCommand: (cb: (payload: { command: string }) => void) => {
+          commandListener = cb;
+          return () => {
+            commandListener = null;
+          };
+        },
+        triggerAction: async () => ({ ok: true }),
+      },
+    };
+    mock.module('@/client/lilka/service', () => ({
+      trpc: {
+        ambientCaptureRouter: {
+          startMeeting: {
+            useMutation: () => ({
+              mutateAsync: async (input: Record<string, unknown>) => {
+                startMeetingCalls.push(input);
+                return { active: true };
+              },
+              isPending: false,
+            }),
+          },
+          stopMeeting: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+          dismissMeetingOffer: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+          neverOfferForProvider: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+          keepRecordingAfterCallEnd: {
+            useMutation: () => ({
+              mutateAsync: async () => {
+                keepRecordingCalls.push(1);
+                return { ok: true };
+              },
+              isPending: false,
+            }),
+          },
+          assignCaptureProject: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+          assignMeetingProject: { useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }) },
+        },
+        projectRouter: {
+          queryProjects: {
+            useQuery: () => ({ data: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Lilka Core' }] }),
+          },
+        },
+      },
+    }));
+
+    const [{ createRoot }, { FloatingBarApp }] = await Promise.all([
+      import('react-dom/client'),
+      import('@/client/lilka/features/ambient-capture/FloatingBarApp'),
+    ]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(<FloatingBarApp />);
+      });
+      expect(container.textContent).toContain('Reunião detectada · Google Meet');
+      expect(container.textContent).toContain('Weekly Sync');
+
+      const recordBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Gravar') as HTMLButtonElement;
+      expect(recordBtn).toBeTruthy();
+      await act(async () => recordBtn.click());
+      expect(startMeetingCalls).toEqual([
+        {
+          projectId: '11111111-1111-4111-8111-111111111111',
+          offerId: 'offer-1',
+          providerKey: 'meet.google.com',
+          automatic: false,
+          scope: {
+            mode: 'app',
+            label: 'Google Meet',
+            bundleId: 'company.thebrowser.dia',
+            pid: 321,
+            windowTitle: 'Weekly Sync',
+          },
+        },
+      ]);
+
+      await act(async () => {
+        stateListener?.({ mode: 'meeting_recording', detail: { projectName: 'Lilka Core', scopeLabel: 'Google Meet' } });
+        commandListener?.({ command: 'meeting-call-ended' });
+      });
+      expect(container.textContent).toContain('Fim (10s)');
+      const keepBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Continuar') as HTMLButtonElement;
+      expect(keepBtn).toBeTruthy();
+      await act(async () => keepBtn.click());
+      expect(keepRecordingCalls).toHaveLength(1);
+    } finally {
+      await act(async () => root.unmount());
+      await browser.happyDOM.close();
+    }
+  });
 });

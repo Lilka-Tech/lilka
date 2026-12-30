@@ -2,7 +2,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export type PersonalSettingsSection = 'account' | 'handoff' | 'execution';
-export type HandoffSettingsTab = 'handoff' | 'transcription' | 'annotate';
+export type HandoffSettingsTab = 'handoff' | 'transcription' | 'annotate' | 'meetings';
 export type ProjectsHubView = 'home' | 'projects' | 'captures' | 'usage' | 'marketplace' | 'console' | 'settings';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly {
@@ -25,7 +25,7 @@ export const isPersonalSettingsSection = (value: string | undefined): value is P
 export const isLilkagentSettingsSection = (value: string | null | undefined): boolean => value === LILKAGENT_SETTINGS_SECTION;
 
 export const parseHandoffSettingsTab = (value: string | null | undefined): HandoffSettingsTab => {
-  if (value === 'transcription' || value === 'annotate' || value === 'handoff') return value;
+  if (value === 'transcription' || value === 'annotate' || value === 'meetings' || value === 'handoff') return value;
   return DEFAULT_HANDOFF_SETTINGS_TAB;
 };
 
@@ -80,6 +80,8 @@ export const resolveLegacySettingsRedirect = (section: string | null | undefined
       return handoffSettingsPath('transcription');
     case 'annotate':
       return handoffSettingsPath('annotate');
+    case 'meetings':
+      return handoffSettingsPath('meetings');
     case 'lilkagent':
       return lilkagentSettingsPath();
     case 'appearance':

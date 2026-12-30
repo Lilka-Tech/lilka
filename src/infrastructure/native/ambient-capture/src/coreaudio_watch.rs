@@ -190,9 +190,7 @@ mod macos_watch {
                     }
                 }
                 if let Some(target_bundle) = bundle_id {
-                    if !target_bundle.is_empty()
-                        && entry.bundle_id.eq_ignore_ascii_case(target_bundle)
-                    {
+                    if bundle_matches_target(&entry.bundle_id, target_bundle) {
                         return true;
                     }
                 }
@@ -201,6 +199,30 @@ mod macos_watch {
             .map(|entry| entry.process_object_id)
             .collect()
     }
+}
+
+pub fn bundle_matches_target(entry_bundle: &str, target_bundle: &str) -> bool {
+    let entry = entry_bundle.trim().to_ascii_lowercase();
+    let target = target_bundle.trim().to_ascii_lowercase();
+    if entry.is_empty() || target.is_empty() {
+        return false;
+    }
+    if entry == target {
+        return true;
+    }
+    if entry.starts_with(&format!("{target}.")) {
+        return true;
+    }
+    if (target == "company.thebrowser.dia" || target == "company.thebrowser.browser")
+        && (entry == "company.thebrowser.browser.helper"
+            || entry.starts_with("company.thebrowser.browser.helper."))
+    {
+        return true;
+    }
+    if target == "com.apple.safari" && entry.starts_with("com.apple.webkit.") {
+        return true;
+    }
+    false
 }
 
 pub fn list_audio_processes() -> Vec<AudioProcessActivity> {
@@ -217,4 +239,41 @@ pub fn list_audio_processes() -> Vec<AudioProcessActivity> {
 #[cfg(target_os = "macos")]
 pub fn process_objects_for_target(bundle_id: Option<&str>, pid: Option<i32>) -> Vec<u32> {
     macos_watch::process_objects_for_bundle_or_pid(bundle_id, pid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bundle_matches_target;
+
+    #[test]
+    fn matches_exact_and_helper_bundles_safely() {
+        assert!(bundle_matches_target("us.zoom.xos", "us.zoom.xos"));
+        assert!(bundle_matches_target("US.ZOOM.XOS", "us.zoom.xos"));
+        assert!(bundle_matches_target(
+            "com.google.Chrome.helper.audio",
+            "com.google.Chrome"
+        ));
+        assert!(bundle_matches_target(
+            "com.tinyspeck.slackmacgap.helper",
+            "com.tinyspeck.slackmacgap"
+        ));
+        assert!(bundle_matches_target(
+            "company.thebrowser.browser.helper",
+            "company.thebrowser.dia"
+        ));
+        assert!(bundle_matches_target(
+            "company.thebrowser.browser.helper.renderer",
+            "company.thebrowser.Browser"
+        ));
+        assert!(bundle_matches_target(
+            "com.apple.WebKit.GPU",
+            "com.apple.Safari"
+        ));
+        assert!(!bundle_matches_target(
+            "com.google.ChromeFake",
+            "com.google.Chrome"
+        ));
+        assert!(!bundle_matches_target("", "com.google.Chrome"));
+        assert!(!bundle_matches_target("com.google.Chrome", ""));
+    }
 }

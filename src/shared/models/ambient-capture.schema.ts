@@ -35,8 +35,11 @@ export type CleanupMode = z.infer<typeof CleanupModeSchema>;
 export const DictationModeSchema = z.enum(['hold', 'toggle']);
 export type DictationMode = z.infer<typeof DictationModeSchema>;
 
-export const MeetingPolicySchema = z.enum(['ask', 'never']);
+export const MeetingPolicySchema = z.enum(['auto', 'ask', 'never']);
 export type MeetingPolicy = z.infer<typeof MeetingPolicySchema>;
+
+export const MeetingDetectionModeSchema = z.enum(['auto', 'ask']);
+export type MeetingDetectionMode = z.infer<typeof MeetingDetectionModeSchema>;
 
 export const AmbientCaptureConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -96,7 +99,9 @@ export const AmbientCaptureConfigSchema = z.object({
   clipboardPromptTemplate: z.string().max(4000).nullable().default(null),
   captureVideoRetentionDays: z.number().int().min(1).max(365).default(30),
   meetingDetectionEnabled: z.boolean().default(true),
+  meetingDetectionMode: MeetingDetectionModeSchema.default('auto'),
   meetingAppPolicies: z.record(z.string(), MeetingPolicySchema).default({}),
+  defaultMeetingProjectId: z.uuid().nullable().default(null),
   lastMeetingProjectId: z.uuid().nullable().default(null),
   handoff: HandoffConfigSchema.default(DEFAULT_HANDOFF_CONFIG),
 });
@@ -125,7 +130,9 @@ export const AmbientCaptureConfigPatchSchema = z.object({
   clipboardPromptTemplate: z.string().max(4000).nullable().optional(),
   captureVideoRetentionDays: z.number().int().min(1).max(365).optional(),
   meetingDetectionEnabled: z.boolean().optional(),
+  meetingDetectionMode: MeetingDetectionModeSchema.optional(),
   meetingAppPolicies: z.record(z.string(), MeetingPolicySchema).optional(),
+  defaultMeetingProjectId: z.uuid().nullable().optional(),
   lastMeetingProjectId: z.uuid().nullable().optional(),
   handoff: HandoffConfigPatchSchema.optional(),
 });

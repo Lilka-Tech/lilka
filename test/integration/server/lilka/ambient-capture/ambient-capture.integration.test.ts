@@ -372,6 +372,64 @@ describe('AmbientCapture services integration', () => {
     expect(prompt).toContain(`lilka meetings show ${meetingId} --md`);
     expect(prompt).toContain(`lilka meetings search --meeting ${meetingId} "<words>"`);
     expect(assigned.clipboardPrompt).toBe(prompt);
+
+    // Calling assignMeetingProject again with the same projectId must be idempotent (no duplicate recording row).
+    const reassigned = await meetings.assignMeetingProject(meetingId, projectId);
+    expect(reassigned.projectId).toBe(projectId);
+    expect(createdRecordings).toHaveLength(1);
+  });
+
+  it('MeetingOrchestratorService emits meeting_offer in ask mode and inherits defaultMeetingProjectId fail-open', async () => {
+    const validProjectId = '44444444-4444-4444-8444-444444444444';
+    const missingProjectId = '55555555-5555-4555-8555-555555555555';
+    let currentDefaultProjectId: string | null = validProjectId;
+
+    const projectRepo = {
+      findById: async (id: string) =>
+        id === validProjectId ? { id: validProjectId, name: 'Default Project', localFolderPath: null, harnessRepositoryPath: null } : null,
+    } as unknown as ProjectRepository;
+    const recordingRepo = {} as unknown as RecordingRepository;
+    const settings = {
+      getConfig: async () => ({
+        ...DEFAULT_AMBIENT_CAPTURE_CONFIG,
+        meetingDetectionEnabled: true,
+        meetingDetectionMode: 'ask' as const,
+        defaultMeetingProjectId: currentDefaultProjectId,
+      }),
+    } as unknown as AmbientSettingsService;
+    const events = new AmbientEventsService();
+    const emitted: Array<{ type: string; state?: string; detail?: Record<string, unknown> }> = [];
+    const unsub = events.subscribe((ev) => {
+      emitted.push(ev as { type: string; state?: string; detail?: Record<string, unknown> });
+    });
+
+    const meetings = new MeetingOrchestratorService(
+      projectRepo,
+      recordingRepo,
+      settings,
+      {} as unknown as TranscriptionService,
+      new TranscriptCleanupService({} as unknown as DotAgentsRuntimeContextFactory),
+      {} as unknown as DotAgentsRuntimeContextFactory,
+      events,
+    );
+
+    const zoomObs = [{ pid: 404, bundleId: 'us.zoom.xos', appName: 'Zoom', isRunningInput: true, isRunningOutput: true }];
+    expect((await meetings.observePassiveActivity(zoomObs)).transition).toBe('none');
+    await new Promise((resolve) => setTimeout(resolve, 2_050));
+    const offerResult = await meetings.observePassiveActivity(zoomObs);
+    expect(offerResult.transition).toBe('offer');
+    expect(emitted.some((ev) => ev.type === 'meeting.offer')).toBe(true);
+    const offerState = emitted.find((ev) => ev.type === 'ambient.state' && ev.state === 'meeting_offer');
+    expect(offerState?.detail?.defaultProjectId).toBe(validProjectId);
+    unsub();
+
+    // Inheriting a deleted defaultMeetingProjectId fails open (does not throw NotFoundException).
+    currentDefaultProjectId = missingProjectId;
+    try {
+      await meetings.startMeeting({ projectId: undefined, scope: { mode: 'app', label: 'Zoom' } });
+    } catch (error) {
+      expect(String(error)).not.toContain('não foi encontrado');
+    }
   });
 
   it('AmbientSearchService indexes and returns handoff sessions when scope is handoff or all', async () => {

@@ -13,6 +13,7 @@ import { DEFAULT_AMBIENT_CAPTURE_CONFIG } from '@/shared/models/ambient-capture.
 let nativeCaptureListener: ((ev: Record<string, unknown>) => void) | null = null;
 const triggeredActions: string[] = [];
 const savedConfigPatches: Array<Record<string, unknown>> = [];
+const savedMeetingPolicies: Array<{ providerKey: string; policy: string | null }> = [];
 let mockLiveState: { mode: string; detail?: Record<string, unknown> } = { mode: 'idle' };
 
 const mockTrpc = {
@@ -60,7 +61,19 @@ const mockTrpc = {
       useMutation: () => ({ mutate: () => undefined }),
     },
     setMeetingPolicy: {
-      useMutation: () => ({ mutate: () => undefined }),
+      useMutation: (opts?: { onSuccess?: () => void }) => ({
+        mutate: (input: { providerKey: string; policy: string | null }) => {
+          savedMeetingPolicies.push(input);
+          opts?.onSuccess?.();
+        },
+      }),
+    },
+  },
+  projectRouter: {
+    queryProjects: {
+      useQuery: () => ({
+        data: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Lilka Core' }],
+      }),
     },
   },
   handoffRouter: {
@@ -96,6 +109,7 @@ beforeEach(() => {
   nativeCaptureListener = null;
   triggeredActions.length = 0;
   savedConfigPatches.length = 0;
+  savedMeetingPolicies.length = 0;
   mockLiveState = { mode: 'idle' };
   happyWindow = new Window();
   (happyWindow as unknown as { electronAPI?: unknown }).electronAPI = {
@@ -234,7 +248,7 @@ describe('captureHotkeyFromKeyboardEvent', () => {
 });
 
 describe('HandoffTitlebarMenu', () => {
-  it('opens a dropdown with Transcrição, Handoff, and Anotate and dispatches start/stop actions', async () => {
+  it('opens a dropdown with Transcrição, Handoff, Anotate, and Reuniões and dispatches start/stop actions', async () => {
     const [{ createRoot }, { HandoffTitlebarMenu }] = await Promise.all([
       import('react-dom/client'),
       import('@/client/lilka/features/ambient-capture/HandoffTitlebarMenu'),
@@ -256,11 +270,13 @@ describe('HandoffTitlebarMenu', () => {
     const transcribeItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-transcribe"]');
     const handoffItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-handoff"]');
     const annotateItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-annotate"]');
+    const meetingItem = menu?.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-meeting"]');
     expect(transcribeItem).not.toBeNull();
     expect(handoffItem).not.toBeNull();
     expect(annotateItem).not.toBeNull();
+    expect(meetingItem).not.toBeNull();
     expect(menu?.querySelector('[data-testid="handoff-titlebar-settings"]')).toBeNull();
-    expect(menu?.querySelectorAll('[role="menuitem"]')).toHaveLength(3);
+    expect(menu?.querySelectorAll('[role="menuitem"]')).toHaveLength(4);
 
     await act(async () => transcribeItem!.click());
     expect(triggeredActions).toContain('dictation_start');
@@ -272,6 +288,10 @@ describe('HandoffTitlebarMenu', () => {
     await act(async () => trigger!.click());
     await act(async () => document.body.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-annotate"]')!.click());
     expect(triggeredActions).toContain('annotate_start');
+
+    await act(async () => trigger!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>('[data-testid="handoff-titlebar-item-meeting"]')!.click());
+    expect(triggeredActions).toContain('meeting_start');
   });
 });
 
@@ -391,5 +411,47 @@ describe('AmbientCaptureSettingsSection custom shortcut recorder', () => {
     expect(clearAnnotateBtn).not.toBeNull();
     await act(async () => clearAnnotateBtn!.click());
     expect(savedConfigPatches[4]).toEqual({ annotateHotkey: null });
+  });
+
+  it('exposes the dedicated Reuniões tab with auto/ask detection, default project binding, and monitored apps/browsers', async () => {
+    const [{ createRoot }, { AmbientCaptureSettingsSection }] = await Promise.all([
+      import('react-dom/client'),
+      import('@/client/lilka/features/ambient-capture/AmbientCaptureSettingsSection'),
+    ]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mountedRoots.push({ root, host });
+
+    await act(async () => root.render(createElement(MemoryRouter, null, createElement(AmbientCaptureSettingsSection, { initialTab: 'meetings' }))));
+
+    expect(host.querySelector('[data-testid="hotkey-row-meeting"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="meeting-provider-row-meet.google.com"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="meeting-provider-row-us.zoom.xos"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="meeting-provider-row-com.tinyspeck.slackmacgap"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="meeting-provider-row-com.microsoft.teams2"]')).not.toBeNull();
+
+    const askModeRadio = host.querySelector<HTMLInputElement>('[data-testid="meeting-mode-ask"]');
+    expect(askModeRadio).not.toBeNull();
+    await act(async () => askModeRadio!.click());
+    expect(savedConfigPatches).toContainEqual({ meetingDetectionMode: 'ask' });
+
+    const projectSelect = host.querySelector<HTMLSelectElement>('[data-testid="meeting-default-project-select"]');
+    expect(projectSelect).not.toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
+      setter?.call(projectSelect, '11111111-1111-4111-8111-111111111111');
+      projectSelect!.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    expect(savedConfigPatches).toContainEqual({ defaultMeetingProjectId: '11111111-1111-4111-8111-111111111111' });
+
+    const zoomPolicySelect = host.querySelector<HTMLSelectElement>('[data-testid="meeting-policy-us.zoom.xos"]');
+    expect(zoomPolicySelect).not.toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
+      setter?.call(zoomPolicySelect, 'never');
+      zoomPolicySelect!.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    expect(savedMeetingPolicies).toEqual([{ providerKey: 'us.zoom.xos', policy: 'never' }]);
   });
 });

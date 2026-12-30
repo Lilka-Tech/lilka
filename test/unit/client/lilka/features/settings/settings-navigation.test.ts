@@ -38,8 +38,10 @@ describe('personal settings navigation', () => {
     expect(handoffSettingsPath('handoff')).toBe('/projects?view=settings&section=handoff');
     expect(handoffSettingsPath('transcription')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(handoffSettingsPath('annotate')).toBe('/projects?view=settings&section=handoff&tab=annotate');
+    expect(handoffSettingsPath('meetings')).toBe('/projects?view=settings&section=handoff&tab=meetings');
     expect(parseHandoffSettingsTab('transcription')).toBe('transcription');
     expect(parseHandoffSettingsTab('annotate')).toBe('annotate');
+    expect(parseHandoffSettingsTab('meetings')).toBe('meetings');
     expect(parseHandoffSettingsTab('unknown')).toBe('handoff');
   });
 });
@@ -50,6 +52,7 @@ describe('legacy Settings redirects', () => {
     expect(resolveLegacySettingsRedirect('transcription')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(resolveLegacySettingsRedirect('voice')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(resolveLegacySettingsRedirect('annotate')).toBe('/projects?view=settings&section=handoff&tab=annotate');
+    expect(resolveLegacySettingsRedirect('meetings')).toBe('/projects?view=settings&section=handoff&tab=meetings');
     expect(resolveLegacySettingsRedirect('lilkagent')).toBe('/projects?view=home&section=lilkagent');
     expect(resolveLegacySettingsRedirect('appearance')).toBe('/projects?view=settings&section=account');
     expect(resolveLegacySettingsRedirect('notifications')).toBe('/projects?view=settings&section=account');

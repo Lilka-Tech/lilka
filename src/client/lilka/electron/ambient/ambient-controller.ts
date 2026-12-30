@@ -7,12 +7,12 @@ import path from 'node:path';
 import { app, BrowserWindow, desktopCapturer, ipcMain, screen, shell, systemPreferences } from 'electron';
 import type { AmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import type { HandoffOutputMode } from '@/shared/models/handoff.schema';
-import { historyMacBrowserOrigin } from '../history-mac-browser-context';
+import { resolveBrowserAppBundleId } from '@/shared/models/meeting-catalog';
 import { DrawingOverlayWindow } from './drawing-overlay';
 import { type FloatingBarMode, type FloatingBarPayload, FloatingBarWindow } from './floating-bar';
 import { HandoffDesktopController, type HandoffNativeAddon } from './handoff-controller';
 import { mapRustHotkeyAction, type NormalizedHotkeyCommand } from './hotkey-dispatch';
-import { AmbientMenuTray } from './tray';
+import { type MeetingBrowserProbeResult, probeMeetingBrowserContext } from './meeting-browser-context';
 
 interface NativeAddon extends HandoffNativeAddon {
   ping(): string;
@@ -80,23 +80,23 @@ interface ActiveAnnotateState {
   candidateFrames: AnnotateCandidateFrame[];
 }
 
-const TRAY_LABELS = new Map<FloatingBarMode, string>([
-  ['idle', 'Pronto'],
-  ['dictating', 'Ditando…'],
-  ['processing', 'Processando…'],
-  ['annotating', 'Capturando tela anotada…'],
-  ['meeting_offer', 'Reunião detectada'],
-  ['meeting_recording', 'Gravando reunião…'],
-  ['save_destination', 'Pronto — escolha onde salvar'],
-  ['result_toast', 'Prompt copiado'],
-  ['error_toast', 'Atenção na captura'],
-  ['handoff_ready', 'Handoff — Pronto'],
-  ['handoff_listening', 'Handoff — Ouvindo…'],
-  ['handoff_thinking', 'Handoff — Pensando…'],
-  ['handoff_acting', 'Handoff — Agindo…'],
-  ['handoff_confirm', 'Handoff — Aguardando confirmação'],
-  ['handoff_paused', 'Handoff — Pausado'],
-]);
+function buildManualMeetingPayload(
+  activeApp: { bundleId: string; appName: string; pid: number },
+  scopeBundleId: string | undefined,
+  windowTitle: string | null,
+) {
+  const label = windowTitle ? windowTitle.slice(0, 80) : activeApp.appName || 'Sistema';
+  return {
+    providerKey: scopeBundleId ?? 'manual',
+    scope: {
+      mode: activeApp.pid > 0 ? 'app' : 'system',
+      label,
+      ...(scopeBundleId ? { bundleId: scopeBundleId } : {}),
+      ...(activeApp.pid > 0 ? { pid: activeApp.pid } : {}),
+      ...(windowTitle ? { windowTitle } : {}),
+    },
+  };
+}
 
 function loadNativeAddonInMain(): NativeAddon | null {
   if (process.platform !== 'darwin') return null;
@@ -178,7 +178,6 @@ async function ensureMacMicrophonePermission(): Promise<boolean> {
 export class AmbientDesktopController {
   private readonly floatingBar: FloatingBarWindow;
   private readonly drawingOverlay: DrawingOverlayWindow;
-  private readonly tray: AmbientMenuTray;
   private readonly handoff: HandoffDesktopController;
   private addon: NativeAddon | null = null;
   private currentState: FloatingBarPayload = { mode: 'idle' };
@@ -211,23 +210,12 @@ export class AmbientDesktopController {
       setStatus: (mode, detail) => this.setFloatingState(mode, detail),
       ensureMicPermission: () => this.verifyMicrophoneAccess(),
     });
-    this.tray = new AmbientMenuTray({
-      onStartDictation: () => void this.triggerDictationToggle(false),
-      onStartAnnotate: () => void this.toggleAnnotatedCapture(),
-      onToggleMeeting: () => void this.triggerMeetingToggle(),
-      onToggleHandoff: () => void this.handoff.toggleSession(),
-      onPasteLast: () => void this.pasteLastFromMain().catch(() => undefined),
-      onOpenCapturesLibrary: () => this.navigateMainWindow('/projects?view=captures'),
-      onOpenCaptureSettings: () => this.navigateMainWindow('/projects?view=settings&section=handoff'),
-      onShowMainWindow: () => this.navigateMainWindow('/projects'),
-    });
   }
 
   start(): void {
     this.registerIpc();
     if (process.platform !== 'darwin') return;
     this.addon = loadNativeAddonInMain();
-    this.tray.start();
     void this.syncHotkeyConfigFromServer();
     this.startHotkeyPolling();
     this.startPassiveMeetingObserver();
@@ -263,7 +251,6 @@ export class AmbientDesktopController {
     }
     this.drawingOverlay.destroy();
     this.floatingBar.destroy();
-    this.tray.stop();
     this.unregisterIpc();
   }
 
@@ -321,7 +308,6 @@ export class AmbientDesktopController {
     this.maybeCopySavePrompt(mode, detail);
     this.floatingBar.showState(this.currentState);
     this.broadcastStateToAppWindows(this.currentState);
-    this.tray.setStatus(TRAY_LABELS.get(mode) ?? 'Pronto');
     this.scheduleToastDismiss(mode);
   }
 
@@ -440,11 +426,6 @@ export class AmbientDesktopController {
       }
       return false;
     }
-  }
-
-  private async triggerDictationToggle(raw: boolean): Promise<void> {
-    if (this.activeDictation) await this.stopDictation();
-    else await this.startDictation(raw);
   }
 
   private async verifyMicrophoneAccess(): Promise<boolean> {
@@ -617,11 +598,6 @@ export class AmbientDesktopController {
       await unlink(session.tempAudioPath).catch(() => undefined);
       this.showErrorToast(err instanceof Error ? err.message : 'Erro ao enviar áudio para transcrição.');
     }
-  }
-
-  private async toggleAnnotatedCapture(): Promise<void> {
-    if (this.activeAnnotate) await this.stopAndFinalizeAnnotatedCapture();
-    else await this.startAnnotatedCapture();
   }
 
   private async startAnnotatedCapture(): Promise<void> {
@@ -839,22 +815,33 @@ export class AmbientDesktopController {
   private async triggerMeetingToggle(): Promise<void> {
     const status = (await this.callTrpcQuery('ambientCaptureRouter.getMeetingStatus')) as { active?: boolean } | null;
     if (status?.active) {
-      this.setFloatingState('processing', { kind: 'meeting' });
-      await this.callTrpcMutation('ambientCaptureRouter.stopMeeting');
+      await this.stopMeetingManual();
       return;
     }
+    await this.startMeetingManual();
+  }
+
+  private async resolveManualMeetingScope(activeApp: { bundleId: string; appName: string; pid: number }) {
+    const browserId = activeApp.bundleId ? resolveBrowserAppBundleId(activeApp.bundleId, activeApp.appName) : null;
+    const probe = browserId
+      ? await probeMeetingBrowserContext({ bundleId: browserId, appName: activeApp.appName }).catch(() => ({ browserUrl: null, windowTitle: null }))
+      : { browserUrl: null, windowTitle: null };
+    return buildManualMeetingPayload(activeApp, browserId ?? (activeApp.bundleId || undefined), probe.windowTitle);
+  }
+
+  private async startMeetingManual(): Promise<void> {
+    const status = (await this.callTrpcQuery('ambientCaptureRouter.getMeetingStatus')) as { active?: boolean } | null;
+    if (status?.active) return;
     await ensureMacMicrophonePermission();
-    const activeApp = readActiveAppContext(this.addon);
-    await this.callTrpcMutation('ambientCaptureRouter.startMeeting', {
-      projectId: null,
-      providerKey: activeApp.bundleId || 'manual',
-      scope: {
-        mode: activeApp.pid > 0 ? 'app' : 'system',
-        label: activeApp.appName || 'Sistema',
-        ...(activeApp.bundleId ? { bundleId: activeApp.bundleId } : {}),
-        ...(activeApp.pid > 0 ? { pid: activeApp.pid } : {}),
-      },
-    });
+    const payload = await this.resolveManualMeetingScope(readActiveAppContext(this.addon));
+    await this.callTrpcMutation('ambientCaptureRouter.startMeeting', payload);
+  }
+
+  private async stopMeetingManual(): Promise<void> {
+    const status = (await this.callTrpcQuery('ambientCaptureRouter.getMeetingStatus')) as { active?: boolean } | null;
+    if (!status?.active) return;
+    this.setFloatingState('processing', { kind: 'meeting' });
+    await this.callTrpcMutation('ambientCaptureRouter.stopMeeting');
   }
 
   private startPassiveMeetingObserver(): void {
@@ -879,16 +866,31 @@ export class AmbientDesktopController {
       const isIdleMode = this.currentState.mode !== 'meeting_recording' && this.currentState.mode !== 'meeting_offer';
       if (activeInputs.length === 0 && isIdleMode) return;
 
+      const probeByBrowser = new Map<string, Promise<MeetingBrowserProbeResult>>();
+      const getBrowserProbe = (bundleId: string, appName: string): Promise<MeetingBrowserProbeResult> => {
+        const canonicalBrowser = resolveBrowserAppBundleId(bundleId, appName);
+        if (!canonicalBrowser) return Promise.resolve({ browserUrl: null, windowTitle: null });
+        const existing = probeByBrowser.get(canonicalBrowser);
+        if (existing) return existing;
+        const pending = probeMeetingBrowserContext({ bundleId: canonicalBrowser, appName }).catch(() => ({
+          browserUrl: null,
+          windowTitle: null,
+        }));
+        probeByBrowser.set(canonicalBrowser, pending);
+        return pending;
+      };
+
       const enriched = await Promise.all(
-        activeInputs.map(async (proc) => ({
-          ...proc,
-          browserUrl: proc.bundleId
-            ? await historyMacBrowserOrigin({
-                appId: proc.bundleId,
-                pid: proc.pid,
-              }).catch(() => null)
-            : null,
-        })),
+        activeInputs.map(async (proc) => {
+          const shouldProbeBrowser =
+            (proc.isRunningInput || this.currentState.mode === 'meeting_recording') && Boolean(resolveBrowserAppBundleId(proc.bundleId, proc.appName));
+          const probe = shouldProbeBrowser ? await getBrowserProbe(proc.bundleId, proc.appName) : { browserUrl: null, windowTitle: null };
+          return {
+            ...proc,
+            browserUrl: probe.browserUrl,
+            windowTitle: probe.windowTitle,
+          };
+        }),
       );
       await fetch(`${this.baseUrl}/api/ambient/meetings/observe`, {
         method: 'POST',
@@ -1036,6 +1038,8 @@ export class AmbientDesktopController {
         },
       ],
       ['meeting_prompt', () => this.triggerMeetingToggle().then(() => ({ ok: true }))],
+      ['meeting_start', () => this.startMeetingManual().then(() => ({ ok: true }))],
+      ['meeting_stop', () => this.stopMeetingManual().then(() => ({ ok: true }))],
       ['handoff_toggle', () => this.handoff.toggleSession().then(() => ({ ok: true }))],
       ['handoff_start', () => this.handoff.startSession().then(() => ({ ok: true }))],
       ['handoff_stop', () => this.handoff.stopSession().then(() => ({ ok: true }))],

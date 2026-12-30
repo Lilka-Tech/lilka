@@ -11,6 +11,7 @@ type FloatingMode =
   | 'dictating'
   | 'processing'
   | 'annotating'
+  | 'meeting_offer'
   | 'meeting_recording'
   | 'save_destination'
   | 'result_toast'
@@ -127,21 +128,156 @@ function AnnotatingPill({ detail, meter }: { detail?: Record<string, unknown>; m
   );
 }
 
-function MeetingRecordingPill({ meter }: { meter: MeterState }) {
+function parseMeetingOfferMeta(detail?: Record<string, unknown>) {
+  const sourceLabel = readStr(detail, 'sourceLabel', 'Reunião');
+  const windowTitle = readStr(detail, 'windowTitle');
+  const subtitle = windowTitle && windowTitle.toLowerCase() !== sourceLabel.toLowerCase() ? windowTitle : null;
+  return {
+    offerId: readStr(detail, 'offerId'),
+    providerKey: readStr(detail, 'providerKey', 'manual'),
+    sourceLabel,
+    bundleId: readStr(detail, 'bundleId'),
+    windowTitle,
+    subtitle,
+    pid: typeof detail?.pid === 'number' && detail.pid > 0 ? detail.pid : undefined,
+    initialProjectId: readStr(detail, 'defaultProjectId'),
+  };
+}
+
+function useMeetingOfferForm(detail?: Record<string, unknown>) {
+  const meta = parseMeetingOfferMeta(detail);
+  const [selectedProjectId, setSelectedProjectId] = useState(meta.initialProjectId);
+  const [error, setError] = useState<string | null>(null);
+  const projects = trpc.projectRouter.queryProjects.useQuery().data ?? [];
+  const startMeeting = trpc.ambientCaptureRouter.startMeeting.useMutation();
+  const dismissOffer = trpc.ambientCaptureRouter.dismissMeetingOffer.useMutation();
+  const neverOffer = trpc.ambientCaptureRouter.neverOfferForProvider.useMutation();
+  const isPending = startMeeting.isPending || dismissOffer.isPending || neverOffer.isPending;
+
+  const handleStart = async () => {
+    setError(null);
+    try {
+      await startMeeting.mutateAsync({
+        projectId: selectedProjectId.trim() || null,
+        offerId: meta.offerId || undefined,
+        providerKey: meta.providerKey,
+        automatic: false,
+        scope: {
+          mode: 'app',
+          label: meta.sourceLabel,
+          ...(meta.bundleId ? { bundleId: meta.bundleId } : {}),
+          ...(meta.pid ? { pid: meta.pid } : {}),
+          ...(meta.windowTitle ? { windowTitle: meta.windowTitle } : {}),
+        },
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao iniciar gravação.');
+    }
+  };
+
+  const handleDismiss = async () => {
+    if (meta.offerId) await dismissOffer.mutateAsync({ offerId: meta.offerId }).catch(() => undefined);
+    else triggerAmbient('hide_floating_bar');
+  };
+
+  const handleNever = async () => {
+    if (meta.offerId) await neverOffer.mutateAsync({ offerId: meta.offerId, providerKey: meta.providerKey }).catch(() => undefined);
+    else triggerAmbient('hide_floating_bar');
+  };
+
+  return { ...meta, projects, selectedProjectId, setSelectedProjectId, error, isPending, handleStart, handleDismiss, handleNever };
+}
+
+function MeetingOfferCard({ detail }: { detail?: Record<string, unknown> }) {
+  const form = useMeetingOfferForm(detail);
+
+  return (
+    <div className={styles.root} role="dialog" aria-label="Reunião detectada">
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
+          <div className={styles.cardTitleGroup}>
+            <Icon name="Video" color="#cbd500" style={{ width: 14, height: 14, flexShrink: 0 }} />
+            <span className={styles.label}>Reunião detectada · {form.sourceLabel}</span>
+          </div>
+          <button type="button" aria-label="Fechar" className={styles.toolBtn} disabled={form.isPending} onClick={() => void form.handleDismiss()}>
+            <Icon name="X" style={{ width: 13, height: 13 }} />
+          </button>
+        </div>
+        {form.subtitle ? <div className={styles.sub}>{form.subtitle}</div> : null}
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Vincular ao projeto</span>
+          <select className={styles.select} value={form.selectedProjectId} onChange={(e) => form.setSelectedProjectId(e.target.value)}>
+            <option value="">Global (~/.agents)</option>
+            {form.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {form.error ? <div className={styles.errorText}>{form.error}</div> : null}
+        <div className={styles.cardActions}>
+          <button type="button" className={styles.actionBtn} disabled={form.isPending} onClick={() => void form.handleNever()}>
+            Nunca
+          </button>
+          <button type="button" className={styles.actionBtn} disabled={form.isPending} onClick={() => void form.handleDismiss()}>
+            Agora não
+          </button>
+          <button type="button" className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} disabled={form.isPending} onClick={() => void form.handleStart()}>
+            Gravar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MeetingRecordingPill({
+  detail,
+  meter,
+  callEndedCountdown,
+  onKeepRecording,
+}: {
+  detail?: Record<string, unknown>;
+  meter: MeterState;
+  callEndedCountdown: number | null;
+  onKeepRecording: () => void;
+}) {
   const [hovered, setHovered] = useState(false);
   const stopMutation = trpc.ambientCaptureRouter.stopMeeting.useMutation();
+  const keepMutation = trpc.ambientCaptureRouter.keepRecordingAfterCallEnd.useMutation();
   const combinedRms = Math.max(meter.micRms, meter.sourceRms);
+  const badge = readStr(detail, 'projectName') || readStr(detail, 'scopeLabel');
+
+  const handleKeep = () => {
+    void keepMutation.mutateAsync().catch(() => undefined);
+    onKeepRecording();
+  };
 
   return (
     <div className={styles.root} role="status" aria-live="polite" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <div className={styles.hexPill}>
-        <DotScopeCanvas rms={combinedRms} mode="live" />
-        {hovered ? (
+        <span className={styles.liveDot} aria-hidden="true" />
+        <DotScopeCanvas rms={combinedRms} mode="live" width={callEndedCountdown !== null ? 44 : 64} height={18} />
+        {callEndedCountdown !== null ? (
+          <>
+            <span className={styles.label}>Fim ({callEndedCountdown}s)</span>
+            <button type="button" className={styles.hoverStopBtn} onClick={handleKeep}>
+              Continuar
+            </button>
+            <button type="button" className={styles.hoverStopBtn} disabled={stopMutation.isPending} onClick={() => void stopMutation.mutateAsync()}>
+              Parar
+            </button>
+          </>
+        ) : hovered ? (
           <button type="button" className={styles.hoverStopBtn} disabled={stopMutation.isPending} onClick={() => void stopMutation.mutateAsync()}>
             <Icon name="Square" style={{ width: 9, height: 9 }} fill="currentColor" /> Parar
           </button>
         ) : (
-          <span className={styles.timer}>{formatMs(meter.elapsedMs)}</span>
+          <>
+            {badge ? <span className={styles.meetingBadge}>{badge}</span> : null}
+            <span className={styles.timer}>{formatMs(meter.elapsedMs)}</span>
+          </>
         )}
       </div>
     </div>
@@ -190,6 +326,10 @@ function useSaveDestinationForm(detail?: Record<string, unknown>) {
   const confirm = async () => {
     setError(null);
     const projectId = selectedProjectId.trim();
+    if (meta.kind === 'meeting' && meta.initialProjectId && projectId === meta.initialProjectId) {
+      triggerAmbient('hide_floating_bar');
+      return;
+    }
     if (!projectId) {
       notifyKeepGlobalDestination(meta.kind);
       return;
@@ -277,7 +417,14 @@ function SaveDestinationCard({ detail }: { detail?: Record<string, unknown> }) {
   const [paused, setPaused] = useState(false);
   useDestinationAutoDismiss(paused, form.isPending);
 
-  const confirmLabel = form.isPending ? 'Salvando…' : form.selectedProjectId ? 'Mover para o projeto' : 'Manter em ~/.agents';
+  const isAlreadyAssignedMeeting = form.kind === 'meeting' && Boolean(form.initialProjectId) && form.selectedProjectId === form.initialProjectId;
+  const confirmLabel = form.isPending
+    ? 'Salvando…'
+    : isAlreadyAssignedMeeting
+      ? 'Concluir'
+      : form.selectedProjectId
+        ? 'Mover para o projeto'
+        : 'Manter em ~/.agents';
 
   return (
     <div className={styles.root} role="dialog" aria-label="Destino do salvamento" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
@@ -420,7 +567,7 @@ function isHandoffFloatingMode(mode: FloatingMode): mode is HandoffFloatingMode 
   return mode.startsWith('handoff_');
 }
 
-function renderActiveFloatingView(state: FloatingState, meter: MeterState) {
+function renderActiveFloatingView(state: FloatingState, meter: MeterState, callEndedCountdown: number | null, onKeepRecording: () => void) {
   if (isHandoffFloatingMode(state.mode)) {
     return <HandoffFloatingPanel mode={state.mode} detail={state.detail} micRms={meter.micRms} />;
   }
@@ -429,7 +576,11 @@ function renderActiveFloatingView(state: FloatingState, meter: MeterState) {
     ['dictating', () => <DictatingPill meter={meter} />],
     ['processing', () => <ProcessingPill detail={state.detail} />],
     ['annotating', () => <AnnotatingPill detail={state.detail} meter={meter} />],
-    ['meeting_recording', () => <MeetingRecordingPill meter={meter} />],
+    ['meeting_offer', () => <MeetingOfferCard detail={state.detail} />],
+    [
+      'meeting_recording',
+      () => <MeetingRecordingPill detail={state.detail} meter={meter} callEndedCountdown={callEndedCountdown} onKeepRecording={onKeepRecording} />,
+    ],
     ['save_destination', () => <SaveDestinationCard detail={state.detail} />],
     ['result_toast', () => <ResultToastPill detail={state.detail} />],
     ['error_toast', () => <ErrorToastPill detail={state.detail} />],
@@ -447,8 +598,11 @@ export function FloatingBarApp() {
   const expireCountdown = useCallback(() => {
     void stopMeetingMutation.mutateAsync();
   }, [stopMeetingMutation]);
+  const keepRecording = useCallback(() => {
+    setCallEndedCountdown(null);
+  }, [setCallEndedCountdown]);
 
   useCallEndAutoStop(callEndedCountdown, stepCountdown, expireCountdown);
 
-  return renderActiveFloatingView(state, meter);
+  return renderActiveFloatingView(state, meter, callEndedCountdown, keepRecording);
 }

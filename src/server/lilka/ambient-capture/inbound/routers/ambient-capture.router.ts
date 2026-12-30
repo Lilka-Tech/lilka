@@ -118,7 +118,7 @@ const OpenSettingsPaneInput = z.object({
 
 const SetMeetingPolicyInput = z.object({
   providerKey: z.string().min(1).max(160),
-  policy: MeetingPolicySchema,
+  policy: MeetingPolicySchema.nullable(),
 });
 
 const ListLimitInput = z.object({ limit: z.number().int().min(1).max(200).optional() }).optional();

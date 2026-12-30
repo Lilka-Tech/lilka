@@ -10,7 +10,7 @@ import styles from './HandoffTitlebarMenu.module.css';
 import { formatHotkeyShortcutBadge } from './macos-hotkey-capture';
 
 interface TitlebarActionSpec {
-  readonly id: 'transcribe' | 'handoff' | 'annotate';
+  readonly id: 'transcribe' | 'handoff' | 'annotate' | 'meeting';
   readonly label: string;
   readonly icon: IconName;
   readonly active: boolean;
@@ -77,8 +77,9 @@ export function HandoffTitlebarMenu() {
 
   const isDictating = liveMode === 'dictating';
   const isAnnotating = liveMode === 'annotating';
+  const isMeetingActive = liveMode === 'meeting_recording';
   const isHandoffActive = liveMode.startsWith('handoff_');
-  const anyActive = isDictating || isAnnotating || isHandoffActive;
+  const anyActive = isDictating || isAnnotating || isMeetingActive || isHandoffActive;
 
   const items: readonly TitlebarActionSpec[] = [
     {
@@ -107,6 +108,15 @@ export function HandoffTitlebarMenu() {
       shortcut: cfg ? formatHotkeyShortcutBadge(cfg.annotateHotkey) : '⌥⇧ A',
       startAction: 'annotate_start',
       stopAction: 'annotate_stop',
+    },
+    {
+      id: 'meeting',
+      label: uiText('handoff.titlebar.meetings'),
+      icon: 'Video',
+      active: isMeetingActive,
+      shortcut: cfg ? formatHotkeyShortcutBadge(cfg.meetingToggleHotkey) : '⌥⇧ M',
+      startAction: 'meeting_start',
+      stopAction: 'meeting_stop',
     },
   ];
 

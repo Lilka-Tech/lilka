@@ -610,7 +610,7 @@ const appRouter = t.router({
     setMeetingPolicy: publicProcedure
       .input(z.object({
   providerKey: z.string().min(1).max(160),
-  policy: MeetingPolicySchema,
+  policy: MeetingPolicySchema.nullable(),
 }))
       .output(AmbientCaptureConfigSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),

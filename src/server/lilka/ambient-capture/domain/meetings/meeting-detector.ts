@@ -1,4 +1,4 @@
-import type { MeetingPolicy } from '@/shared/models/ambient-capture.schema';
+import type { MeetingDetectionMode, MeetingPolicy } from '@/shared/models/ambient-capture.schema';
 import { type CallServiceMatch, matchCallService, sanitizeExternalLabel } from './meeting-catalog';
 
 /**
@@ -36,7 +36,7 @@ export interface MeetingOffer {
 
 export type MeetingDetectorTransition =
   | { type: 'none' }
-  | { type: 'offer'; offer: MeetingOffer }
+  | { type: 'offer'; offer: MeetingOffer; policy: 'auto' | 'ask' }
   | { type: 'withdraw_offer'; offerId: string }
   | { type: 'call_ended_during_recording'; providerKey: string; sourceLabel: string };
 
@@ -56,7 +56,7 @@ function rankCallCandidates(processes: readonly PassiveAudioObservation[]): Rank
   return processes
     .filter((proc) => proc.isRunningInput)
     .flatMap((proc) => {
-      const match = matchCallService({ bundleId: proc.bundleId, browserUrl: proc.browserUrl, windowTitle: proc.windowTitle });
+      const match = matchCallService({ bundleId: proc.bundleId, appName: proc.appName, browserUrl: proc.browserUrl, windowTitle: proc.windowTitle });
       return match ? [{ proc, match }] : [];
     })
     .sort((a, b) => Number(a.match.sourceKind === 'browser_call') - Number(b.match.sourceKind === 'browser_call'));
@@ -64,7 +64,7 @@ function rankCallCandidates(processes: readonly PassiveAudioObservation[]): Rank
 
 function processMatchesProvider(proc: PassiveAudioObservation, providerKey: string): boolean {
   if (!proc.isRunningInput && !proc.isRunningOutput) return false;
-  const match = matchCallService({ bundleId: proc.bundleId, browserUrl: proc.browserUrl, windowTitle: proc.windowTitle });
+  const match = matchCallService({ bundleId: proc.bundleId, appName: proc.appName, browserUrl: proc.browserUrl, windowTitle: proc.windowTitle });
   return match?.providerKey === providerKey;
 }
 
@@ -74,14 +74,19 @@ export class MeetingDetectorMachine {
   private snooze: SnoozeState = { kind: 'clear' };
   private activeRecording: { providerKey: string; sourceLabel: string; lastPresentMs: number; callEndSignalled: boolean } | null = null;
 
-  observe(processes: readonly PassiveAudioObservation[], policies: Record<string, MeetingPolicy>, nowMs: number): MeetingDetectorTransition {
+  observe(
+    processes: readonly PassiveAudioObservation[],
+    policies: Record<string, MeetingPolicy>,
+    nowMs: number,
+    defaultMode: MeetingDetectionMode = 'auto',
+  ): MeetingDetectorTransition {
     if (this.activeRecording) return this.observeActiveRecording(processes, nowMs);
     const primary = rankCallCandidates(processes)[0] ?? null;
     if (!primary) {
       this.pending = null;
       return this.checkSnoozeExpiry(nowMs);
     }
-    return this.evaluateCandidate(primary, policies, nowMs);
+    return this.evaluateCandidate(primary, policies, nowMs, defaultMode);
   }
 
   getActiveOffer(): MeetingOffer | null {
@@ -142,8 +147,14 @@ export class MeetingDetectorMachine {
     return { type: 'none' };
   }
 
-  private evaluateCandidate(primary: RankedCandidate, policies: Record<string, MeetingPolicy>, nowMs: number): MeetingDetectorTransition {
-    if ((policies[primary.match.providerKey] ?? 'ask') === 'never') {
+  private evaluateCandidate(
+    primary: RankedCandidate,
+    policies: Record<string, MeetingPolicy>,
+    nowMs: number,
+    defaultMode: MeetingDetectionMode,
+  ): MeetingDetectorTransition {
+    const effectivePolicy: MeetingPolicy = policies[primary.match.providerKey] ?? defaultMode;
+    if (effectivePolicy === 'never') {
       this.pending = null;
       return { type: 'none' };
     }
@@ -153,7 +164,7 @@ export class MeetingDetectorMachine {
     const offer = this.createOffer(primary, nowMs);
     this.pending = null;
     this.snooze = { kind: 'offered', offer, lastPresentMs: nowMs };
-    return { type: 'offer', offer };
+    return { type: 'offer', offer, policy: effectivePolicy };
   }
 
   private isProviderSnoozed(providerKey: string, nowMs: number): boolean {
