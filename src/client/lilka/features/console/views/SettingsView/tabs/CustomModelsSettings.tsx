@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -211,8 +211,17 @@ function LilkaFreeCard({
   onRestoreAuto: () => void;
   onEdit: (model: CustomModel) => void;
 }) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [providersOpen, setProvidersOpen] = useState(false);
   const readyCount = freeApiKeys.filter((step) => step.configured).length;
   const hasCustomSequence = Boolean(model.executionSequence?.length);
+
+  const toggleProviders = () => {
+    const details = detailsRef.current;
+    if (!details) return;
+    details.open = !details.open;
+    setProvidersOpen(details.open);
+  };
 
   return (
     <article className={styles.freeCard}>
@@ -241,12 +250,19 @@ function LilkaFreeCard({
               {uiText('lilkaFree.restoreAuto')}
             </Button>
           )}
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onEdit(model)}>
-            {uiText('common.edit')}
+          <Button type="button" size="sm" variant="default" disabled={busy} onClick={() => onEdit(model)}>
+            {uiText('settings.customModels.editSequence')}
           </Button>
+          {freeApiKeys.length > 0 && (
+            <Button type="button" size="sm" variant="default" aria-expanded={providersOpen} disabled={busy} onClick={toggleProviders}>
+              {uiText('settings.customModels.manage')}
+            </Button>
+          )}
         </div>
       </div>
       <LilkaFreeProvidersPanel
+        detailsRef={detailsRef}
+        onOpenChange={setProvidersOpen}
         steps={freeApiKeys}
         modelCountsByProvider={modelCountsByProvider}
         setupDone={setupDone}
@@ -314,8 +330,8 @@ function CustomModelCard({
           </div>
         </div>
         <div className={styles.modelActions}>
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onEdit(model)}>
-            {uiText('common.edit')}
+          <Button type="button" size="sm" variant="default" disabled={busy} onClick={() => onEdit(model)}>
+            {isRouter ? uiText('common.edit') : uiText('settings.customModels.editSequence')}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onRequestDelete(model)}>
             {uiText('common.remove')}
@@ -909,14 +925,14 @@ export function CustomModelsSettings() {
     <section className={styles.section} aria-label={uiText('settings.customModels.title')}>
       <div className={styles.sectionHeader}>
         <div className={styles.sectionHeading}>
-          <span className={styles.sectionTitle}>{uiText('settings.customModels.title')}</span>
-          <span className={styles.sectionSubtitle}>{uiText('settings.customModels.description')}</span>
+          <h2 className={styles.sectionTitle}>{uiText('settings.customModels.title')}</h2>
+          <p className={styles.sectionSubtitle}>{uiText('settings.customModels.description')}</p>
         </div>
         <Button
           type="button"
           size="sm"
-          variant="ghost"
-          leftIcon={<Icon name="Plus" size="sm" />}
+          variant="default"
+          leftIcon={<Icon name="Plus" size="sm" aria-hidden="true" />}
           onClick={() => {
             setError(null);
             setDraft({ name: '', executionSequence: [{ type: 'model', id: '' }] });

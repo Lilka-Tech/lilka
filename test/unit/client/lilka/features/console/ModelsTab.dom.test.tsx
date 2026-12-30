@@ -57,6 +57,7 @@ const inertMutation = {
   useMutation: () => ({
     mutate: () => undefined,
     mutateAsync: async () => undefined,
+    reset: () => undefined,
     isPending: false,
     isError: false,
     isSuccess: false,
@@ -188,10 +189,60 @@ describe('ModelsTab multi-capability catalog & direction filters', () => {
       );
 
       // Default tab is Text/Generation: shows gemini-2.5-flash-image and gemini-2.5-pro, excludes image-only flux-1.1-pro and audio-only tts-1
+      expect(container.textContent).toContain(uiText('models.tasks.sectionTitle'));
+      const tableHeaders = [...container.querySelectorAll('table thead th')].map((th) => th.textContent?.trim());
+      expect(tableHeaders).toEqual([
+        uiText('models.catalog.col.model'),
+        uiText('models.catalog.col.capabilities'),
+        uiText('models.catalog.col.contextWindow'),
+        uiText('models.catalog.col.source'),
+        uiText('models.catalog.col.actions'),
+      ]);
+      expect(container.querySelector('table tbody .lk-chip')).not.toBeNull();
       expect(container.querySelector('[aria-label="gemini-2.5-flash-image"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="flux-1.1-pro"]')).toBeNull();
       expect(container.querySelector('[aria-label="tts-1"]')).toBeNull();
+
+      // Quick filters (Provider, Capabilities, Source) filter rows and Clear filters restores them
+      const providerSelect = container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('models.catalog.filterProviderAria')}"]`);
+      const capabilitySelect = container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('models.catalog.filterCapabilityAria')}"]`);
+      const sourceSelect = container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('models.catalog.filterSourceAria')}"]`);
+      expect(providerSelect).not.toBeNull();
+      expect(capabilitySelect).not.toBeNull();
+      expect(sourceSelect).not.toBeNull();
+
+      await act(async () => {
+        if (!sourceSelect) return;
+        sourceSelect.value = 'manual';
+        sourceSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+      });
+      expect(container.textContent).toContain(uiText('models.catalog.emptyFiltered'));
+      const clearBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent?.trim() === uiText('models.catalog.clearFilters')) as
+        | HTMLButtonElement
+        | undefined;
+      expect(clearBtn).toBeDefined();
+      await act(async () => clearBtn?.click());
+      expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).not.toBeNull();
+
+      // Row action menu opens with Edit / Copy ID / Delete actions
+      const rowActionsBtn = container.querySelector<HTMLButtonElement>(
+        `button[aria-label="${uiText('models.catalog.rowActionsAria', { value0: 'gemini-2.5-pro' })}"]`,
+      );
+      expect(rowActionsBtn).not.toBeNull();
+      await act(async () => rowActionsBtn?.click());
+      const menu = container.querySelector('[role="menu"]');
+      expect(menu).not.toBeNull();
+      const editMenuItem = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((btn) =>
+        btn.textContent?.includes(uiText('models.catalog.action.edit')),
+      );
+      expect(editMenuItem).toBeDefined();
+      await act(async () => editMenuItem?.click());
+      expect(container.textContent).toContain(`${uiText('console.edit.model.f12ef3')} gemini-2.5-pro`);
+      const cancelEditBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent?.trim() === uiText('console.cancel.editing.f62a5f')) as
+        | HTMLButtonElement
+        | undefined;
+      await act(async () => cancelEditBtn?.click());
 
       // Switch to Image tab: shows hybrid, omni (image input), and flux (image output), hides tts-1
       const imageTab = findTabByText(uiText('models.catalog.tab.image'));

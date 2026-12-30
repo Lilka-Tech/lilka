@@ -236,7 +236,7 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <AcpView />;
     case 'models':
       return (
-        <TechnicalContent title="Models" description={uiText('console.models.catalogDescription')} icon="Model" owner={owner}>
+        <TechnicalContent title="Models" description={uiText('console.models.catalogDescription')} icon="Model" owner={owner} constrainWidth={false}>
           <ModelsTab />
         </TechnicalContent>
       );
@@ -270,16 +270,25 @@ function TechnicalContent({
   description,
   icon,
   owner,
+  constrainWidth = true,
   children,
 }: {
   title: string;
   description: string;
   icon: string;
   owner: 'runtime' | 'device';
+  constrainWidth?: boolean;
   children: ReactNode;
 }) {
   return (
-    <ContentShell breadcrumbs={['Console', title]} title={title} description={description} icon={icon} headerActions={<OwnershipChip owner={owner} />}>
+    <ContentShell
+      breadcrumbs={['Console', title]}
+      title={title}
+      description={description}
+      icon={icon}
+      constrainWidth={constrainWidth}
+      headerActions={<OwnershipChip owner={owner} />}
+    >
       {children}
     </ContentShell>
   );

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { type RefObject, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
@@ -200,12 +200,16 @@ export function LilkaFreeProvidersPanel({
   steps,
   modelCountsByProvider,
   setupDone,
+  detailsRef,
+  onOpenChange,
   onToggleSetupDone,
   onKeySaved,
 }: {
   steps: readonly FreeProviderStep[];
   modelCountsByProvider: ReadonlyMap<string, number>;
   setupDone: boolean;
+  detailsRef?: RefObject<HTMLDetailsElement | null>;
+  onOpenChange?: (open: boolean) => void;
   onToggleSetupDone: (done: boolean) => void;
   onKeySaved: () => Promise<void>;
 }) {
@@ -235,7 +239,7 @@ export function LilkaFreeProvidersPanel({
   if (steps.length === 0) return null;
 
   return (
-    <details className={styles.disclosure}>
+    <details ref={detailsRef} className={styles.disclosure} onToggle={(event) => onOpenChange?.(event.currentTarget.open)}>
       <summary className={styles.summary}>
         <span className={styles.summaryLabel}>{uiText('lilkaFree.providersPanelSummary', { ready: readySteps.length, total: steps.length })}</span>
         <span className={styles.summaryStatus}>{summaryStatus}</span>

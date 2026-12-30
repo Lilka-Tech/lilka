@@ -101,7 +101,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
       strictTrpc: false,
     });
     await view.waitFor(() => {
-      expect(view.container.textContent).toContain('Criar modelo');
+      expect(view.container.textContent).toContain('Criar modelo personalizado');
       expect(view.container.textContent).toContain('Existing route');
     });
     return { view, writes, loads };
@@ -152,7 +152,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
-    await clickButton(root, 'Criar modelo', view);
+    await clickButton(root, 'Criar modelo personalizado', view);
     await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'My route');
     expect(root.querySelector('[aria-label="Tipo da etapa 1"]')).toBeNull();
     expect(root.textContent).not.toContain('Conexão ACP');
@@ -232,7 +232,17 @@ describe('CustomModelsSettings and ModelsTab', () => {
     });
 
     expect(loads).toContain('free');
-    await clickButton(freeCard, 'Editar', view);
+    const manageButton = [...freeCard.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Gerenciar');
+    expect(manageButton).toBeDefined();
+    expect(manageButton?.getAttribute('aria-expanded')).toBe('true');
+    await view.click(manageButton!);
+    expect(details.open).toBe(false);
+    expect(manageButton?.getAttribute('aria-expanded')).toBe('false');
+    await view.click(manageButton!);
+    expect(details.open).toBe(true);
+    expect(document.body.querySelector('dialog[open]')).toBeNull();
+
+    await clickButton(freeCard, 'Editar sequência', view);
     await view.waitFor(() => {
       expect(root.querySelector<HTMLSelectElement>('[aria-label="Destino da etapa 1"]')?.value).toBe('model-x');
     });
@@ -279,7 +289,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
       sequence: longSequence,
     });
     const customCard = [...freeSeqMock.view.container.querySelectorAll('article')].find((item) => item.textContent?.includes('Existing route'))!;
-    await clickButton(customCard, 'Editar', freeSeqMock.view);
+    await clickButton(customCard, 'Editar sequência', freeSeqMock.view);
     await freeSeqMock.view.waitFor(() => {
       expect(freeSeqMock.view.container.querySelector('input[type="search"]')).not.toBeNull();
     });
@@ -292,7 +302,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
-    await clickButton(root, 'Criar modelo', view);
+    await clickButton(root, 'Criar modelo personalizado', view);
     await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'Awaiting local key');
     await selectOption(root, 'Destino da etapa 1', 'model-x', view);
     await selectOption(root, 'Chave da etapa 1', 'empty-key', view);
@@ -308,7 +318,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const root = view.container;
 
     for (const routerName of ['Fast answers', 'Careful answers']) {
-      await clickButton(root, 'Criar modelo', view);
+      await clickButton(root, 'Criar modelo personalizado', view);
       await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, routerName);
       await selectOption(root, 'Tipo de modelo', 'router', view);
       expect(root.textContent).toContain('A cada interação');
@@ -350,7 +360,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
-    await clickButton(root, 'Criar modelo', view);
+    await clickButton(root, 'Criar modelo personalizado', view);
     await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'Combined');
     await selectOption(root, 'Tipo de modelo', 'router', view);
     await selectOption(root, 'Participante 1', 'model-x', view);
