@@ -1,0 +1,15 @@
+id: memory-engine-regression
+name: Memory Engine — Isolated Acceptance Fixtures
+description: Executa o avaliador isolado oficial do Memory Engine sobre o motor operacional ativo do projeto.
+target_type: memory_engine
+target_ref: memory_engine:default
+mode: lightweight
+kind: regression
+trials: 1
+thresholds:
+  min_pass_rate: 1
+  max_cost_usd: 0.1
+  timeout_ms: 120000
+tags:
+  - memory-engine
+  - regression

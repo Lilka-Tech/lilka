@@ -1,8 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import { LocalSecretVaultService } from '@/server/lilka/secrets/domain/services/local-secret-vault.service';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { defaultBaseUrlForProvider } from '@/server/shared/hooks/project-system-one-settings.schema';
 import {
   type ExplorationDomain,
@@ -97,6 +101,7 @@ export class ExplorationRunnerService {
     @Optional() private readonly modelsRepository?: ModelsRepository,
     @Optional() private readonly projectSettingsRepository?: ProjectSystemOneSettingsRepository,
     @Optional() private readonly secrets?: LocalSecretVaultService,
+    @Optional() @InjectRepository(UserSettingsEntity) private readonly userSettingsRepository?: Repository<UserSettingsEntity>,
   ) {}
 
   async run(rawRequest: ExplorationRequest, scope: ExplorationRunnerScope = {}): Promise<ExplorationDossier> {
@@ -117,6 +122,7 @@ export class ExplorationRunnerService {
 
     return yield* this.engine.runStream({
       objective: request.objective,
+      focus: request.focus,
       model,
       packs,
       workspaceRoot: scope.workspaceRoot ?? null,
@@ -191,6 +197,24 @@ export class ExplorationRunnerService {
     return this.buildProjectModelDescriptor(settings, apiKey);
   }
 
+  private async resolveConsoleDefaultDecisionModel(): Promise<ExplorationDecisionModelDescriptor | null> {
+    if (!this.userSettingsRepository || !this.modelsRepository) return null;
+    const settings = (await this.userSettingsRepository.find({ take: 1 }))[0];
+    const binding = settings?.defaultCapabilityModels?.decisions;
+    if (!binding?.modelId) return null;
+    const found = await this.modelsRepository.findById(binding.modelId);
+    if (!found || found.interactionKind !== 'choice') return null;
+    let candidate = found;
+    if (binding.credentialId) {
+      try {
+        candidate = modelWithCredential(found, binding.credentialId);
+      } catch {
+        return null;
+      }
+    }
+    return isModelConfigured(candidate) ? modelEntityToDescriptor(candidate) : null;
+  }
+
   private async resolveCatalogChoiceModel(): Promise<ExplorationDecisionModelDescriptor | null> {
     if (!this.modelsRepository) return null;
     const allModels = await this.modelsRepository.findAll();
@@ -198,9 +222,19 @@ export class ExplorationRunnerService {
     return configuredChoice ? modelEntityToDescriptor(configuredChoice) : null;
   }
 
+  async canResolveDecisionModel(scope: ExplorationRunnerScope = {}): Promise<ExplorationDecisionModelDescriptor | null> {
+    try {
+      return await this.resolveDecisionModel(undefined, scope);
+    } catch {
+      return null;
+    }
+  }
+
   private async resolveDecisionModel(requestedModelId: string | undefined, scope: ExplorationRunnerScope): Promise<ExplorationDecisionModelDescriptor> {
     if (scope.explicitModel) return modelEntityToDescriptor(scope.explicitModel);
     if (requestedModelId) return this.resolveRequestedModel(requestedModelId);
+    const fromConsoleDefault = await this.resolveConsoleDefaultDecisionModel();
+    if (fromConsoleDefault) return fromConsoleDefault;
     if (scope.projectId) {
       const fromProject = await this.resolveProjectSystemOneModel(scope.projectId);
       if (fromProject) return fromProject;

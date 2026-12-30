@@ -37,6 +37,7 @@ import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { ToolGroupEntity } from '@/server/lilka/tools/domain/entities/tool-group.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import type { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { EvalProposalStatus } from '@/server/shared/enums/evals/eval-proposal-status.enum';
@@ -544,6 +545,8 @@ export class ApplyProjectSnapshotUseCase {
         name: uniqueName,
         description: item.description,
         type: item.type,
+        cognitiveKind: item.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+        ...(item.explorationConfig !== undefined ? { explorationConfig: item.explorationConfig } : existingId ? { explorationConfig: null } : {}),
         systemPrompt: item.systemPrompt ?? null,
         defaultResponses: item.defaultResponses,
         ...normalizeAgentCapabilityModes({
@@ -958,7 +961,11 @@ export class ApplyProjectSnapshotUseCase {
           ...(existing ?? {}),
           projectId,
           targetType: item.targetType as never,
-          targetId: item.targetRef ? this.requiredMapping(ids, item.targetRef, 'eval proposal target') : null,
+          targetId: item.targetRef
+            ? item.targetRef.startsWith('hook:') || item.targetRef.startsWith('tool:')
+              ? item.targetRef.replace(/^(?:hook|tool):/, '')
+              : this.requiredMapping(ids, item.targetRef, 'eval proposal target')
+            : null,
           title: item.title,
           rationale: item.rationale ?? null,
           proposedChange: item.proposedChange ?? null,
@@ -1671,7 +1678,14 @@ export class ApplyProjectSnapshotUseCase {
         throw new NotFoundException(`Snapshot trigger conversation ref is missing: ${trigger.conversationRef}`);
     }
     for (const proposal of snapshot.evalProposals) {
-      if (proposal.targetRef && !agents.has(proposal.targetRef) && !agencies.has(proposal.targetRef) && !skills.has(proposal.targetRef)) {
+      if (
+        proposal.targetRef &&
+        !proposal.targetRef.startsWith('hook:') &&
+        !proposal.targetRef.startsWith('tool:') &&
+        !agents.has(proposal.targetRef) &&
+        !agencies.has(proposal.targetRef) &&
+        !skills.has(proposal.targetRef)
+      ) {
         throw new NotFoundException(`Snapshot eval proposal target ref is missing: ${proposal.targetRef}`);
       }
     }

@@ -4,4 +4,6 @@ export enum EvalTargetType {
   AGENT_PROMPT = 'agent_prompt',
   SKILL = 'skill',
   AGENCY = 'agency',
+  HOOK = 'hook',
+  TOOL = 'tool',
 }

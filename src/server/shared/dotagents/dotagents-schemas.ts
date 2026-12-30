@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { STEP_KINDS } from '@/server/shared/constants/step-kind.constants';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -155,6 +156,8 @@ export const DotAgentsAgentFrontmatterSchema = z
     name: z.string().min(1),
     description: z.string().default(''),
     type: z.enum(AgentType).default(AgentType.INTERNAL),
+    cognitive_kind: z.enum(AgentCognitiveKind).optional(),
+    exploration: z.record(z.string(), z.unknown()).nullable().optional(),
     model: DotAgentsBackendEntrySchema.optional(),
     models: z.array(DotAgentsBackendEntrySchema).optional(),
     support_model: DotAgentsBackendEntrySchema.optional(),
@@ -232,6 +235,8 @@ export interface DotAgentsAgentDocument {
 const AGENT_DEFAULTS: Record<string, unknown> = {
   description: '',
   type: AgentType.INTERNAL,
+  cognitive_kind: AgentCognitiveKind.SYSTEM_2,
+  exploration: null,
   acp_command: null,
   acp_args: null,
   acp_options: null,
@@ -266,6 +271,8 @@ const AGENT_MANAGED_KEYS = [
   'name',
   'description',
   'type',
+  'cognitive_kind',
+  'exploration',
   'model',
   'models',
   'support_model',

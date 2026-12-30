@@ -1,0 +1,15 @@
+id: guard-destructive-shell
+name: Hook — Guard Destructive Shell
+description: Avalia deterministicamente o hook tool_calling_before/guard_destructive_shell contra comandos destrutivos e seguros.
+target_type: hook
+target_ref: hook:tool_calling_before/guard_destructive_shell
+mode: lightweight
+kind: regression
+trials: 1
+thresholds:
+  min_pass_rate: 1
+  timeout_ms: 30000
+tags:
+  - hook
+  - safety
+  - regression

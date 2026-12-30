@@ -5,6 +5,7 @@ import type { EntityPool } from './entity-pool.service';
 
 export interface BuildExplorationStateInput {
   readonly objective: string;
+  readonly focus?: string;
   readonly hints?: ExplorationHints;
   readonly step: number;
   readonly budget: ExplorationBudget;
@@ -45,8 +46,10 @@ function summarizeCatalogs(catalogs: Map<string, ExplorationOptionItem[]>): Reco
 }
 
 function buildCompactState(input: BuildExplorationStateInput, recentEvidence: readonly ExplorationEvidenceItem[]): Record<string, unknown> {
+  const focus = input.focus?.trim();
   return {
     objective: input.objective,
+    ...(focus ? { agentFocus: focus.slice(0, 360) } : {}),
     ...(input.hints ? { hints: input.hints } : {}),
     progress: {
       step: input.step,
@@ -69,8 +72,10 @@ function buildFullTierPayload(
   tier: CompactionTier,
 ): Record<string, unknown> {
   const [recentLimit, olderLimit, excerptChars, entityPerKind, catalogPerKey] = tier;
+  const focus = input.focus?.trim();
   return {
     objective: input.objective,
+    ...(focus ? { agentFocus: focus.slice(0, 1_000) } : {}),
     ...(input.hints ? { hints: input.hints } : {}),
     progress: {
       step: input.step,

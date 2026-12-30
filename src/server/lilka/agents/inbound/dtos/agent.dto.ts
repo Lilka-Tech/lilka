@@ -2,6 +2,7 @@ import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -42,6 +43,7 @@ const AgentExecutionSequenceInputSchema = z.array(ExecutionBackendEntrySchema).r
 export const CreateAgentSchema = AgentSchemas.create.extend({
   name: z.string().trim().min(1),
   type: z.enum(AgentType).default(AgentType.INTERNAL),
+  cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
@@ -83,6 +85,7 @@ export const UpdateAgentSchema = z
       .extend({
         name: z.string().trim().min(1).optional(),
         type: z.enum(AgentType).optional(),
+        cognitiveKind: z.enum(AgentCognitiveKind).optional(),
         acpCommand: z.string().nullable().optional(),
         acpArgs: z.string().nullable().optional(),
         acpEnv: z.string().nullable().optional(),
@@ -162,6 +165,7 @@ const AcpProviderRefSchema = z
 export const AgentResponseSchema = z.object({
   id: UuidSchema,
   type: z.enum(AgentType),
+  cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
   name: z.string().min(1),
   displayName: z.string().min(1).optional(),
   description: z.string().max(20_000),
@@ -282,6 +286,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
   return {
     id: entity.id,
     type: entity.type,
+    cognitiveKind: entity.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
     name: entity.name,
     description: entity.description,
     systemPrompt: entity.systemPrompt ?? null,

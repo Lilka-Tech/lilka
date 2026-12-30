@@ -57,7 +57,7 @@ export const EvalSignalInputSchema = z
     for (const [index, route] of signal.routes.entries()) {
       if (
         route.targetId &&
-        ![EvalTargetType.MEMORY_ENGINE, EvalTargetType.MEMORY].includes(route.targetType) &&
+        ![EvalTargetType.MEMORY_ENGINE, EvalTargetType.MEMORY, EvalTargetType.HOOK, EvalTargetType.TOOL].includes(route.targetType) &&
         !z.string().uuid().safeParse(route.targetId).success
       )
         context.addIssue({ code: 'custom', path: ['routes', index, 'targetId'], message: 'Resource target requires a UUID' });

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { computePassAtK, computePassPowK, summarizeEvalRun } from '@/server/lilka/evals/domain/services/eval-metrics.helper';
+import { invokeEvalLanguageModel, orderRunnableEvalModels } from '@/server/lilka/evals/domain/services/eval-model-resolver.helper';
 import { PortableEvalSuiteCodec } from '@/server/lilka/evals/domain/services/portable-eval-suite.codec';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { EvalRunMode } from '@/server/shared/enums/evals/eval-run-mode.enum';
 import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 
@@ -95,5 +98,68 @@ describe('eval-metrics.helper', () => {
     expect(skillSummary.withoutSkillPassRate).toBe(0);
     expect(skillSummary.withSkillPassRate).toBe(1);
     expect(skillSummary.skillLift).toBe(1);
+  });
+});
+
+function fakeModel(overrides: Record<string, unknown>) {
+  return {
+    id: 'm-default',
+    name: 'demo',
+    interactionKind: 'generative',
+    routerConfig: null,
+    provider: { name: 'openrouter', apiKey: 'sk-test', baseUrl: 'https://example.test/v1', authFields: [], configurationRequired: false },
+    ...overrides,
+  } as unknown as ModelEntity;
+}
+
+describe('eval-model-resolver.helper', () => {
+  it('filters non-runnable models, honors requestedModel/default, and spreads distinct providers', () => {
+    const models = [
+      fakeModel({ id: 'lf', name: 'Lilka Free', provider: { name: 'custom-models', baseUrl: '' } }),
+      fakeModel({ id: 'tr', name: 'tiny', interactionKind: 'transcription', provider: { name: 'whisper-local', baseUrl: 'local://whisper' } }),
+      fakeModel({ id: 'ch', name: 'jev-latest', interactionKind: 'choice', provider: { name: 'typesafe', apiKey: 'sk-1' } }),
+      fakeModel({ id: 'or-1', name: 'vendor/pro', provider: { name: 'openrouter', apiKey: 'sk-or' } }),
+      fakeModel({ id: 'or-2', name: 'vendor/fast-flash', provider: { name: 'openrouter', apiKey: 'sk-or' } }),
+      fakeModel({ id: 'nv-1', name: 'nvidia/nano-free', provider: { name: 'nvidia-nim', apiKey: 'sk-nv' } }),
+      fakeModel({ id: 'kilo-1', name: 'kilo-auto/free', provider: { name: 'kilo-gateway', apiKey: '' } }),
+      fakeModel({ id: 'req-1', name: 'custom-judge', provider: { name: 'groq', apiKey: 'sk-g' } }),
+    ];
+
+    const ordered = orderRunnableEvalModels(models, { requestedModel: 'custom-judge', defaultModelId: 'or-1' });
+    expect(ordered.map((m) => m.id)).toEqual(['req-1', 'or-1', 'or-2', 'nv-1', 'kilo-1']);
+  });
+
+  it('fails over across distinct candidate models when earlier provider fails', async () => {
+    const candidates = [
+      fakeModel({ id: 'p1', name: 'first-flash', provider: { name: 'provider-a', apiKey: 'sk-a' } }),
+      fakeModel({ id: 'p2', name: 'second-flash', provider: { name: 'provider-b', apiKey: 'sk-b' } }),
+    ];
+    const dataSource = {
+      hasMetadata: (entity: unknown) => entity === UserSettingsEntity,
+      getRepository: (entity: unknown) => ({
+        find: async () => (entity === ModelEntity ? candidates : []),
+        findOne: async () => null,
+      }),
+    } as never;
+    const seen: string[] = [];
+    const ai = {
+      getModelInstanceAsync: async (cfg: { id?: string; name: string }) => {
+        seen.push(`${cfg.id}:${cfg.name}`);
+        return cfg.name;
+      },
+    } as never;
+
+    const result = await invokeEvalLanguageModel({
+      ai,
+      dataSource,
+      run: async (instance) => {
+        if (instance === 'first-flash') throw new Error('rate limited');
+        return { text: 'OK', tokensIn: 12, tokensOut: 4 };
+      },
+    });
+    expect(seen).toEqual(['p1:first-flash', 'p2:second-flash']);
+    expect(result.text).toBe('OK');
+    expect(result.modelName).toBe('second-flash');
+    expect(result.providerName).toBe('provider-b');
   });
 });

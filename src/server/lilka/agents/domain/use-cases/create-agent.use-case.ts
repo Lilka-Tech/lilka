@@ -3,9 +3,11 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -48,6 +50,7 @@ export class CreateAgentUseCase {
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
     @Optional() private readonly lilkaFreeDefaults?: AgentLilkaFreeDefaultService,
     @Optional() @InjectDataSource() private readonly database?: DataSource,
+    @Optional() private readonly modelsRepository?: ModelsRepository,
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
@@ -100,6 +103,8 @@ export class CreateAgentUseCase {
         description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
       }),
     );
+    const effectiveCognitiveKind = await this.resolveCreateCognitiveKind(input.cognitiveKind, normalizedData);
+    normalizedData = this.applyCreateCognitiveKindRules(effectiveCognitiveKind, normalizedData);
     const lilkaFreeSequence = await this.lilkaFreeDefaults?.defaultExecutionSequenceIfEligible(normalizedData);
     if (lilkaFreeSequence?.length) {
       normalizedData = this.normalizeExecutionData({
@@ -224,5 +229,67 @@ export class CreateAgentUseCase {
   private buildLegacyModelSequence(modelId: string | null | undefined, fallbackIds: readonly UUID[]): ExecutionBackendEntry[] {
     if (!modelId) return [];
     return [{ type: 'model', id: modelId as UUID }, ...fallbackIds.map((id) => ({ type: 'model' as const, id }))];
+  }
+
+  private async resolveCreateCognitiveKind(requested: AgentCognitiveKind | undefined, data: AgentMutationData): Promise<AgentCognitiveKind> {
+    const sequence = data.executionSequence ?? [];
+    const primaryModelId = sequence[0]?.type === 'model' ? sequence[0].id : data.modelId;
+    if (requested === AgentCognitiveKind.SYSTEM_1) {
+      if (
+        data.type === AgentType.ACP ||
+        data.type === AgentType.ACP_DIRECT ||
+        data.type === AgentType.SYSTEM ||
+        Boolean(data.acpProviderId) ||
+        Boolean(data.acpCommand?.trim()) ||
+        sequence.some((entry) => entry.type === 'acp')
+      ) {
+        throw new BadRequestException('System 1 agents cannot use ACP or system execution backends.');
+      }
+      if (this.modelsRepository) {
+        for (const entry of sequence) {
+          if (entry.type !== 'model') continue;
+          const model = await this.modelsRepository.findById(entry.id);
+          if (model && model.interactionKind !== 'choice') {
+            throw new BadRequestException('System 1 agents only support choice decision models.');
+          }
+        }
+      }
+      return AgentCognitiveKind.SYSTEM_1;
+    }
+
+    if (this.modelsRepository && primaryModelId) {
+      const model = await this.modelsRepository.findById(primaryModelId);
+      if (model?.interactionKind === 'choice') {
+        if (requested === AgentCognitiveKind.SYSTEM_2) {
+          throw new BadRequestException('System 2 agents cannot use a choice model as their primary executor.');
+        }
+        return AgentCognitiveKind.SYSTEM_1;
+      }
+    }
+    return AgentCognitiveKind.SYSTEM_2;
+  }
+
+  private applyCreateCognitiveKindRules(cognitiveKind: AgentCognitiveKind, data: AgentMutationData): AgentMutationData {
+    if (cognitiveKind !== AgentCognitiveKind.SYSTEM_1) {
+      return { ...data, cognitiveKind: AgentCognitiveKind.SYSTEM_2 };
+    }
+    return {
+      ...data,
+      cognitiveKind: AgentCognitiveKind.SYSTEM_1,
+      type: AgentType.INTERNAL,
+      injectSkillMarkdown: false,
+      injectKnowledgeContext: false,
+      generativeUiEnabled: false,
+      injectProjectMemory: false,
+      injectUserMemory: false,
+      temperature: null,
+      topP: null,
+      frequencyPenalty: null,
+      presencePenalty: null,
+      reasoningEffort: null,
+      ioProfile: null,
+      capabilityModels: null,
+      knowledgeLabIds: [],
+    };
   }
 }

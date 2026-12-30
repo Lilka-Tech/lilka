@@ -57,14 +57,15 @@ export const LILKA_EVALS_TRIGGER_PACK_DEFINITION: OfficialTriggerPackDefinition 
     {
       slug: 'on-harness-change',
       name: 'Eval lightweight ao alterar harness',
-      description: 'Executa suites lightweight correspondentes quando arquivos em .agents/skills, .agents/agents ou .agents/lines mudam.',
+      description:
+        'Executa suites lightweight correspondentes quando arquivos em .agents/skills, .agents/agents, .agents/lines, .agents/hooks ou .agents/tools mudam.',
       type: TriggerType.FILE_WATCH,
       active: true,
       targetKind: 'eval',
       evalAction: 'run_suite',
       evalOptions: { mode: 'lightweight', autoMatchChangedPath: true },
       folderPath: '.agents',
-      filePattern: '(skills|agents|lines)/',
+      filePattern: '(skills|agents|lines|hooks|tools)/',
       watchForAdditions: true,
       watchForModifications: true,
     },

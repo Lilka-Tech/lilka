@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -18,6 +19,7 @@ import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface'
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { CustomModelRouterConfigSchema } from '@/server/shared/types/custom-model-router';
+import { NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookEventNameSchema } from '../hooks';
@@ -361,6 +363,8 @@ export const AgentSnapshotSchema = z
     name: z.string().min(1).max(200),
     description: z.string().max(20_000).optional().default(''),
     type: z.enum(AgentType).default(AgentType.INTERNAL),
+    cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
+    explorationConfig: NullableAgentExplorationConfigSchema,
     systemPrompt: SafeTextSchema.nullable().optional(),
     defaultResponses: AgentDefaultResponsesSchema.default([]),
     toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),

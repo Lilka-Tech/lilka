@@ -42,6 +42,7 @@ const RELEVANCE_LEGEND = [
 
 export interface RunExplorationEngineInput {
   readonly objective: string;
+  readonly focus?: string;
   readonly model: ExplorationDecisionModelDescriptor;
   readonly packs: readonly ExplorationPack[];
   readonly workspaceRoot?: string | null;
@@ -446,6 +447,7 @@ function buildDossierFromLoop(
 function buildStepStateInput(loop: ExplorationLoopState) {
   return {
     objective: loop.input.objective,
+    focus: loop.input.focus,
     hints: loop.input.hints,
     step: loop.steps,
     budget: loop.budget,

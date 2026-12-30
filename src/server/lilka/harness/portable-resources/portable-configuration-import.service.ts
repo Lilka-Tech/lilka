@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { type z } from 'zod';
 import { progressiveCapabilityModes, resolveAgentToolUseMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, ProjectSnapshotSchema, SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
@@ -409,6 +410,8 @@ export class PortableConfigurationImportService {
         name: value.document.metadata.name,
         description: value.document.metadata.description,
         type: config.agentType ?? current?.type ?? 'internal',
+        cognitiveKind: config.cognitiveKind ?? current?.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+        explorationConfig: config.explorationConfig ?? null,
         systemPrompt: value.document.systemPrompt,
         ...progressiveCapabilityModes(),
         toolUseMode: resolveAgentToolUseMode(config.toolUseMode),

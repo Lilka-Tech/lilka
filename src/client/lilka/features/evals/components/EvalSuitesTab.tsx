@@ -112,6 +112,8 @@ export function EvalSuitesTab({ projectId, onRunCreated }: { projectId: string |
             <option value={EvalTargetType.AGENT_PROMPT}>agent_prompt</option>
             <option value={EvalTargetType.SKILL}>skill</option>
             <option value={EvalTargetType.AGENCY}>agency</option>
+            <option value={EvalTargetType.HOOK}>hook</option>
+            <option value={EvalTargetType.TOOL}>tool</option>
             <option value={EvalTargetType.MEMORY}>memory</option>
           </select>
         </label>

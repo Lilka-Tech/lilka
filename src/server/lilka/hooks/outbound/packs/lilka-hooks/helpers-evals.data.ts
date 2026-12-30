@@ -83,11 +83,11 @@ const ISOLATED_CONSOLIDATION_RUBRIC = [
   'ANTI-BIAS RUBRIC:',
   '- Anti-sycophancy: reject vague praise or generic advice ("be better", "be careful").',
   '- Anti-recency bias: do NOT overreact to a single isolated minor slip unless backed by concrete repeatable evidence.',
-  '- Skepticism on root cause: verify the proposed target (agent_prompt, skill, memory, or agency) matches the actual cause.',
+  '- Skepticism on root cause: verify the proposed target (agent_prompt, skill, memory, agency, hook, or tool) matches the actual cause.',
   '- Deduplication: reject anything already covered by existing memory, skills, or open eval proposals.',
   '- Output ONLY plain-text lines (NO JSON, NO markdown fences). Either exactly: NONE',
   '- Or up to 3 lines in exact format:',
-  '  PROPOSE | target:agent_prompt|skill|memory|agency | axis:prompt|memoria|skill|tool|hook|ambiguidade | title:<concise title> | rationale:<evidence-backed rationale> | change:<concrete ready-to-apply change> | validation:<how reviewer verifies> | risk:<risks or conflicts>',
+  '  PROPOSE | target:agent_prompt|skill|memory|agency|hook|tool | axis:prompt|memoria|skill|tool|hook|ambiguidade | title:<concise title> | rationale:<evidence-backed rationale> | change:<concrete ready-to-apply change> | validation:<how reviewer verifies> | risk:<risks or conflicts>',
 ].join('\\n');
 
 function normalizeWords(text: string): string[] {
@@ -480,7 +480,7 @@ async function isDuplicatedAgainstMemoryOrSkills(
 }
 
 interface CandidateProposalSpec {
-  readonly targetType: 'agent_prompt' | 'skill' | 'memory' | 'agency';
+  readonly targetType: 'agent_prompt' | 'skill' | 'memory' | 'agency' | 'hook' | 'tool';
   readonly axis: EvalAxis;
   readonly title: string;
   readonly rationale: string;
@@ -490,10 +490,70 @@ interface CandidateProposalSpec {
   readonly suggestEvalCase?: boolean;
 }
 
-function targetTypeForAxis(axis: EvalAxis): 'agent_prompt' | 'skill' | 'memory' | 'agency' {
+function targetTypeForAxis(axis: EvalAxis): CandidateProposalSpec['targetType'] {
   if (axis === 'skill') return 'skill';
   if (axis === 'memoria') return 'memory';
+  if (axis === 'hook') return 'hook';
+  if (axis === 'tool') return 'tool';
   return 'agent_prompt';
+}
+
+function toProposalSlug(input: string): string {
+  return (
+    input
+      .normalize('NFKD')
+      .replace(/[\\u0300-\\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'proposal'
+  );
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function buildExecutableProposedChange(
+  proposal: CandidateProposalSpec,
+  scope: ResolvedMemoryScope,
+  sourceFiles: string[],
+  actorId: string | undefined,
+): { targetId: string | null; proposedChange: Record<string, unknown> } {
+  const base = { axis: proposal.axis, scope: scope.scope, scopeLabel: scope.label, sourceFiles };
+  const slug = toProposalSlug(proposal.title);
+  if (proposal.targetType === 'agent_prompt') {
+    return {
+      targetId: actorId && UUID_RE.test(actorId) ? actorId : null,
+      proposedChange: { ...base, systemPromptDelta: proposal.change },
+    };
+  }
+  if (proposal.targetType === 'memory') {
+    return {
+      targetId: null,
+      proposedChange: { ...base, path: 'memory.md', body: proposal.change },
+    };
+  }
+  if (proposal.targetType === 'skill') {
+    return {
+      targetId: null,
+      proposedChange: { ...base, action: 'create', name: slug, description: proposal.rationale.slice(0, 200), content: proposal.change },
+    };
+  }
+  if (proposal.targetType === 'hook') {
+    return {
+      targetId: 'tool_calling_before/' + slug,
+      proposedChange: { ...base, event: 'tool_calling_before', slug, ...(proposal.change.includes('defineHook') ? { source: proposal.change } : { note: proposal.change }) },
+    };
+  }
+  if (proposal.targetType === 'tool') {
+    return {
+      targetId: 'workspace/' + slug,
+      proposedChange: { ...base, packSlug: 'workspace', slug, ...(proposal.change.includes('defineTool') ? { source: proposal.change } : { note: proposal.change }) },
+    };
+  }
+  return {
+    targetId: null,
+    proposedChange: { ...base, action: 'update', description: proposal.change },
+  };
 }
 
 function parseConsolidatedProposalLines(raw: string): CandidateProposalSpec[] {
@@ -502,7 +562,7 @@ function parseConsolidatedProposalLines(raw: string): CandidateProposalSpec[] {
     const trimmed = line.trim();
     if (!trimmed || /^NONE\\b/i.test(trimmed)) continue;
     if (!trimmed.startsWith('PROPOSE')) continue;
-    const targetMatch = /target:(agent_prompt|skill|memory|agency)/i.exec(trimmed);
+    const targetMatch = /target:(agent_prompt|skill|memory|agency|hook|tool)/i.exec(trimmed);
     const axisMatch = /axis:(prompt|memoria|skill|tool|hook|ambiguidade)/i.exec(trimmed);
     const titleMatch = /title:([^|]+)/i.exec(trimmed);
     const rationaleMatch = /rationale:([^|]+)/i.exec(trimmed);
@@ -660,21 +720,21 @@ export async function consolidateScopeEvals(
         if (await isDuplicatedAgainstMemoryOrSkills(candidateText, scopes, corpus)) continue;
         if (isDuplicatedAgainstOpenProposals(candidateText, openProposals)) continue;
         try {
+          const executable = buildExecutableProposedChange(
+            proposal,
+            scope,
+            pendingByFile.map((item) => item.filePath),
+            ctx.actor.id,
+          );
           const created = await evalsApi.propose({
             projectId: scope.scope === 'user' ? null : (ctx.workspace.projectId ?? null),
             source: 'agent',
             targetType: proposal.targetType,
-            targetId: null,
+            targetId: executable.targetId,
             targetName: ctx.actor.name,
             title: proposal.title,
             rationale: proposal.rationale,
-            proposedChange: {
-              axis: proposal.axis,
-              scope: scope.scope,
-              scopeLabel: scope.label,
-              change: proposal.change,
-              sourceFiles: pendingByFile.map((item) => item.filePath),
-            },
+            proposedChange: executable.proposedChange,
             validationPlan:
               isRecurring && !proposal.validation.includes('.agents/evals/suites/')
                 ? proposal.validation + ' Sugestão opcional: crie um caso de eval de regressão em .agents/evals/suites/ para o eixo ' + proposal.axis + '.'

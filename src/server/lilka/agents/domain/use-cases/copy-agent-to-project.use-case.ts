@@ -9,6 +9,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -241,6 +242,8 @@ export class CopyAgentToProjectUseCase {
       const uniqueName = resolveUniqueResourceName(portableText('name') as string, targetAgents, { projectName: targetProject?.name });
       copy = await this.createAgent.execute({
         type: source.type,
+        cognitiveKind: source.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+        ...(source.explorationConfig ? { explorationConfig: structuredClone(source.explorationConfig) } : {}),
         name: uniqueName,
         description: portableText('description') as string,
         systemPrompt: portableText('systemPrompt'),

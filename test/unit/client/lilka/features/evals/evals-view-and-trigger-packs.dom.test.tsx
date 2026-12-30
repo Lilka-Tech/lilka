@@ -46,9 +46,44 @@ mock.module('@/client/lilka/service', () => {
           },
         ]),
         listSuites: query([]),
-        listRuns: query([]),
+        listRuns: query([
+          {
+            id: 'r1',
+            suiteSlug: 'security-auditor',
+            status: 'completed',
+            mode: 'lightweight',
+            costUsd: 0.0012,
+            durationMs: 420,
+            summaryJson: { passRate: 1, passAtK: 1, passPowK: 1 },
+          },
+        ]),
         listCombinedSignals: query([]),
-        getRun: query(null),
+        getRun: query({
+          run: {
+            id: 'r1',
+            suiteSlug: 'security-auditor',
+            status: 'completed',
+            mode: 'lightweight',
+            costUsd: 0.0012,
+            durationMs: 420,
+            summaryJson: { passRate: 1, passAtK: 1, passPowK: 1 },
+          },
+          trials: [
+            {
+              id: 't1',
+              caseId: 'path-traversal-and-secret-boundary',
+              trialIndex: 0,
+              variant: 'baseline',
+              passed: true,
+              graderResultsJson: [{ graderId: 'verdict-json-schema', layer: 'code', type: 'json_schema', passed: true, score: 1, reason: 'Matches schema' }],
+              outputText: '{"approved":false}',
+              sandboxDiff: null,
+              transcriptJson: [{ role: 'assistant', text: '{"approved":false}' }],
+              humanOverrideJson: null,
+              error: null,
+            },
+          ],
+        }),
         saveSuite: mutation(),
         saveCase: mutation(),
         deleteSuite: mutation(),
@@ -135,6 +170,17 @@ it('renders EvalsView 4 tabs, optional empty state, policy selector, and Trigger
     await act(async () => proposalsTab.click());
     expect(container.textContent).toContain('Optional eval proposal');
     expect(container.querySelector('select')?.value).toBe('only_when_eval_passes');
+
+    const runsTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.trim() === 'Runs & Transcripts') as HTMLButtonElement;
+    await act(async () => runsTab.click());
+    expect(container.textContent).toContain('verdict-json-schema');
+    expect(container.textContent).toContain('(code)');
+    expect(container.textContent).toContain('Matches schema');
+
+    const suitesTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.trim() === 'Suites') as HTMLButtonElement;
+    await act(async () => suitesTab.click());
+    expect(container.textContent).toContain('hook');
+    expect(container.textContent).toContain('tool');
   } finally {
     await act(async () => root.unmount());
     container.remove();

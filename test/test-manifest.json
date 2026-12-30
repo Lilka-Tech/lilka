@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-30T18:32:53.294Z",
-  "totalFiles": 1288,
-  "totalBatches": 774,
+  "generatedAt": "2026-12-30T21:10:20.619Z",
+  "totalFiles": 1290,
+  "totalBatches": 775,
   "batches": [
     {
       "id": "native-history:file:test/integration/server/lilka/history/history-capture-spool-diagnostics.integration.test.ts",
@@ -1369,6 +1369,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/console/views/AgentsView/runs-tab-closed-runtime.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/console/views/AgentsView/system1-adaptive-ui.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/console/views/AgentsView/system1-adaptive-ui.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/console/views/AgentsView/system1-adaptive-ui.dom.test.tsx"
       ]
     },
     {
@@ -4718,13 +4730,15 @@
       "paths": [
         "test/unit/server/lilka/modules/agents/agent-lilka-free-default.service.test.ts",
         "test/unit/server/lilka/modules/agents/lilkagent-readiness.test.ts",
-        "test/unit/server/lilka/modules/agents/prompt-skill-tool-alignment.invariant.test.ts"
+        "test/unit/server/lilka/modules/agents/prompt-skill-tool-alignment.invariant.test.ts",
+        "test/unit/server/lilka/modules/agents/system1-cognitive-separation.test.ts"
       ],
       "concurrency": 8,
       "files": [
         "test/unit/server/lilka/modules/agents/agent-lilka-free-default.service.test.ts",
         "test/unit/server/lilka/modules/agents/lilkagent-readiness.test.ts",
-        "test/unit/server/lilka/modules/agents/prompt-skill-tool-alignment.invariant.test.ts"
+        "test/unit/server/lilka/modules/agents/prompt-skill-tool-alignment.invariant.test.ts",
+        "test/unit/server/lilka/modules/agents/system1-cognitive-separation.test.ts"
       ]
     },
     {

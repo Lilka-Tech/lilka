@@ -100,6 +100,10 @@ export class EvalProposalApplierService {
         return this.applySkill(proposal, change);
       case EvalTargetType.AGENCY:
         return this.applyAgency(proposal, change);
+      case EvalTargetType.HOOK:
+        return this.applyHook(proposal, change);
+      case EvalTargetType.TOOL:
+        return this.applyTool(proposal, change);
       default:
         throw new BadRequestException(`Unsupported target type: ${proposal.targetType}`);
     }
@@ -232,10 +236,11 @@ export class EvalProposalApplierService {
       const name = this.requireString(change.name ?? proposal.targetName, 'Skill name is required');
       const description = this.requireString(change.description, 'Skill description is required');
       const attachToAgentId = typeof change.attachToAgentId === 'string' ? change.attachToAgentId : null;
+      const content = typeof change.content === 'string' ? change.content : typeof change.body === 'string' ? change.body : undefined;
       const [skill, error] = await this.createSkillUseCase.execute({
         name,
         description,
-        content: typeof change.content === 'string' ? change.content : undefined,
+        content,
         files: this.parseSkillFiles(change.files),
         groupId: typeof change.groupId === 'string' ? change.groupId : undefined,
         projectId: proposal.projectId ?? undefined,
@@ -316,9 +321,10 @@ export class EvalProposalApplierService {
     const [updatedSkill, updateError] = await this.updateSkillUseCase.execute(updatePayload);
     if (updateError) throw new BadRequestException(updateError.message);
 
+    const skillContent = typeof change.content === 'string' ? change.content : typeof change.body === 'string' ? change.body : undefined;
     const files = this.parseSkillFiles(change.files);
-    if (typeof change.content === 'string') {
-      files.unshift({ path: 'SKILL.md', content: change.content });
+    if (skillContent !== undefined) {
+      files.unshift({ path: 'SKILL.md', content: skillContent });
     }
     if (files.length > 0) {
       await this.skillFileSyncService.syncFiles(skillId, files);
@@ -383,12 +389,23 @@ export class EvalProposalApplierService {
     }
 
     if (action === 'update_step') {
-      const stepId = this.requireString(change.stepId, 'Step id is required for update_step');
+      const agencyId = typeof (proposal.targetId ?? change.agencyId) === 'string' ? String(proposal.targetId ?? change.agencyId) : null;
+      let stepId = typeof change.stepId === 'string' && change.stepId.trim() ? change.stepId.trim() : null;
+      if (!stepId && typeof change.station === 'string' && change.station.trim() && agencyId) {
+        const query = this.moduleRef?.get(QueryAgencyByIdUseCase, { strict: false });
+        const agency = await query?.execute(agencyId as UUID).catch(() => null);
+        const wantedName = change.station.trim().toLowerCase();
+        stepId = agency?.steps?.find((candidate) => candidate.name.trim().toLowerCase() === wantedName)?.id ?? null;
+      }
+      if (!stepId) throw new BadRequestException('Step id or matching station name is required for update_step');
+      const rawRetries = change.maxRetries ?? change.max_retries;
+      const maxRetries = typeof rawRetries === 'number' && Number.isInteger(rawRetries) && rawRetries >= 0 ? rawRetries : undefined;
       const step = await this.updateStepUseCase.execute({
         id: stepId,
         ...(typeof change.name === 'string' ? { name: change.name } : {}),
         ...(typeof change.description === 'string' ? { description: change.description } : {}),
         ...(typeof change.agentId === 'string' ? { agentId: change.agentId } : {}),
+        ...(maxRetries !== undefined ? { maxRetries } : {}),
       });
       if (!step) throw new BadRequestException(`Step ${stepId} not found`);
 
@@ -396,7 +413,7 @@ export class EvalProposalApplierService {
         targetType: EvalTargetType.AGENCY,
         targetId: proposal.targetId,
         summary: `Updated agency step "${step.name}"`,
-        details: { stepId: step.id, stepName: step.name },
+        details: { stepId: step.id, stepName: step.name, ...(maxRetries !== undefined ? { maxRetries } : {}) },
       };
     }
 
@@ -411,6 +428,86 @@ export class EvalProposalApplierService {
       targetId: agency.id,
       summary: `Updated agency "${agency.name}"`,
       details: { agencyId: agency.id, agencyName: agency.name },
+    };
+  }
+
+  private async applyHook(proposal: EvalProposalEntity, change: Record<string, unknown>): Promise<EvalApplyResult> {
+    const { DotAgentsHookLoaderService } = await import('@/server/lilka/hooks/application/services/dotagents-hook-loader.service.js');
+    const hookLoader = this.moduleRef?.get(DotAgentsHookLoaderService, { strict: false });
+    if (!hookLoader) throw new BadRequestException('DotAgentsHookLoaderService unavailable');
+    const scope = proposal.projectId ? 'project' : 'user';
+    const parsedPath = typeof change.path === 'string' ? /^\.?\/?(?:\.agents\/)?hooks\/([^/]+)\/([^/]+)\.ts$/i.exec(change.path.replaceAll('\\', '/')) : null;
+    const rawTarget = typeof proposal.targetId === 'string' ? proposal.targetId.replace(/^hook:/, '') : '';
+    const [targetDir, targetSlug] = rawTarget.includes('/') ? rawTarget.split('/', 2) : ['', rawTarget];
+    const packSlug = typeof change.packSlug === 'string' && change.packSlug.trim() ? change.packSlug.trim() : null;
+    const event = typeof change.event === 'string' && change.event.trim() ? change.event.trim() : !packSlug ? (parsedPath?.[1] ?? targetDir) : '';
+    const slug = (typeof change.slug === 'string' && change.slug.trim() ? change.slug.trim() : (parsedPath?.[2] ?? targetSlug)).replace(/\.ts$/i, '');
+    if (!slug) throw new BadRequestException('Hook slug is required for hook proposals');
+
+    if (typeof change.enabled === 'boolean' && packSlug && typeof change.source !== 'string') {
+      const updated = await hookLoader.setPackHookEnabled({ scope, projectId: proposal.projectId, packSlug, slug, enabled: change.enabled });
+      return {
+        targetType: EvalTargetType.HOOK,
+        targetId: `${packSlug}/${slug}`,
+        summary: `${change.enabled ? 'Enabled' : 'Disabled'} hook "${packSlug}/${slug}"`,
+        details: { scope, packSlug, slug, enabled: change.enabled, path: updated.relativePath },
+      };
+    }
+
+    const source = this.requireString(change.source, 'proposedChange.source is required for hook proposals');
+    if (typeof change.expectedVersion === 'string') {
+      const list = await hookLoader.list(proposal.projectId);
+      const existing = list.hooks.find((h) => h.slug === slug && (packSlug ? h.packSlug === packSlug : h.event === event));
+      if (existing && evalTargetVersion(existing.source) !== change.expectedVersion) {
+        throw new ConflictException('Hook changed since review; reconcile the proposal before applying');
+      }
+    }
+    const saved = packSlug
+      ? await hookLoader.savePackHookSource({ scope, projectId: proposal.projectId, packSlug, slug, source })
+      : await hookLoader.saveHookSource({
+          scope,
+          projectId: proposal.projectId,
+          event: this.requireString(event, 'Hook event is required') as never,
+          slug,
+          source,
+        });
+    return {
+      targetType: EvalTargetType.HOOK,
+      targetId: `${packSlug ?? event}/${slug}`,
+      summary: `Updated hook "${slug}"`,
+      details: { scope, event: saved.event, packSlug, slug, path: saved.relativePath },
+    };
+  }
+
+  private async applyTool(proposal: EvalProposalEntity, change: Record<string, unknown>): Promise<EvalApplyResult> {
+    const { DotAgentsToolFilesService } = await import('@/server/lilka/tools/application/services/dotagents-tool-files.service.js');
+    const { DotAgentsToolLoaderService } = await import('@/server/lilka/tools/application/services/dotagents-tool-loader.service.js');
+    const toolFiles = this.moduleRef?.get(DotAgentsToolFilesService, { strict: false });
+    if (!toolFiles) throw new BadRequestException('DotAgentsToolFilesService unavailable');
+    const toolLoader = this.moduleRef?.get(DotAgentsToolLoaderService, { strict: false });
+    const scope = proposal.projectId ? 'project' : 'user';
+    const parsedPath = typeof change.path === 'string' ? /^\.?\/?(?:\.agents\/)?tools\/([^/]+)\/([^/]+)\.ts$/i.exec(change.path.replaceAll('\\', '/')) : null;
+    const rawTarget = typeof proposal.targetId === 'string' ? proposal.targetId.replace(/^tool:/, '') : '';
+    const [targetPack, targetSlug] = rawTarget.includes('/') ? rawTarget.split('/', 2) : ['', rawTarget];
+    const packSlug = typeof change.packSlug === 'string' && change.packSlug.trim() ? change.packSlug.trim() : (parsedPath?.[1] ?? targetPack);
+    const slug = (typeof change.slug === 'string' && change.slug.trim() ? change.slug.trim() : (parsedPath?.[2] ?? targetSlug)).replace(/\.ts$/i, '');
+    if (!packSlug || !slug) throw new BadRequestException('Tool packSlug and slug are required for tool proposals');
+    const source = this.requireString(change.source, 'proposedChange.source is required for tool proposals');
+
+    if (typeof change.expectedVersion === 'string') {
+      const catalog = proposal.projectId ? await toolFiles.listProjectTools(proposal.projectId) : await toolFiles.listGlobalCatalog();
+      const existing = catalog.tools.find((t) => t.packSlug === packSlug && t.slug === slug);
+      if (existing && evalTargetVersion(existing.source) !== change.expectedVersion) {
+        throw new ConflictException('Tool changed since review; reconcile the proposal before applying');
+      }
+    }
+    const saved = await toolFiles.saveToolSource({ scope, projectId: proposal.projectId, packSlug, slug, source });
+    toolLoader?.invalidateProjectToolsCache(proposal.projectId ?? undefined);
+    return {
+      targetType: EvalTargetType.TOOL,
+      targetId: `${packSlug}/${slug}`,
+      summary: `Updated tool "${packSlug}/${slug}"`,
+      details: { scope, packSlug, slug, path: saved.relativePath },
     };
   }
 

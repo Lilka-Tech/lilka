@@ -4266,16 +4266,23 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   harnessControlBridgeTool(
     'propose_eval',
-    'Submit a durable, evidence-based eval proposal for review. Persists a structured proposal (agent prompt, skill, or line flow) and notifies the user inbox. Use when you have concrete evidence and a ready-to-apply change - not for speculative advice.',
+    'Submit a durable, evidence-based eval proposal for review. Persists an executable proposal (agent prompt, skill, line flow, hook, or tool) and notifies the user inbox. Use when you have concrete evidence and a ready-to-apply change - not for speculative advice.',
     {
       type: 'object',
       properties: {
         targetType: { type: 'string', enum: Object.values(EvalTargetType) },
-        targetId: { type: 'string', description: 'UUID of the target agent, skill, or line when known.' },
+        targetId: {
+          type: 'string',
+          description: 'UUID or portable hook/tool ref (e.g. tool_calling_before/guard_destructive_shell or workspace/read_project_file) when known.',
+        },
         targetName: { type: 'string', description: 'Human-readable target name for inbox display.' },
         title: { type: 'string', description: 'Technical, descriptive proposal title.' },
         rationale: { type: 'string', description: 'Evidence-backed explanation linking signals to the proposed change.' },
-        proposedChange: { type: 'object', description: 'Structured payload ready to apply (e.g. skill files, line stations, prompt delta).' },
+        proposedChange: {
+          type: 'object',
+          description:
+            'Executable payload ready to apply (e.g. systemPromptDelta, skill files/content, line update_step with station+maxRetries, hook/tool source).',
+        },
         validationPlan: { type: 'string', description: 'How a reviewer can verify the change works.' },
         riskAssessment: { type: 'string', description: 'Risks, rigidity concerns, or conflicts with other rules.' },
         metadata: { type: 'object', description: 'Optional evidence handles (conversationId, messageId, taskId).' },
@@ -4436,6 +4443,17 @@ export default async function execute(_input: Record<string, unknown>, context: 
         name: { type: 'string', description: 'Administrative name for the agent (e.g., "DocumentationArchitect").' },
         description: { type: 'string', description: 'Brief functional summary of the agent purpose.' },
         systemPrompt: { type: 'string', description: 'Core behavioral instructions: persona, expertise, tool usage guidelines and response structures.' },
+        cognitiveKind: {
+          type: 'string',
+          enum: ['system1', 'system2'],
+          description:
+            'Cognitive mode: "system1" for pure Decision-Native exploration (inherits default choice model when omitted), or "system2" (default) for generative LLM/ACP agents.',
+        },
+        explorationConfig: {
+          type: ['object', 'null'],
+          description: 'Optional System 1 exploration controls (enabledDomains, beamWidth, maxSteps, stopConfidenceThreshold, selectionStrategy).',
+          additionalProperties: true,
+        },
         executionSequence: {
           ...agentExecutionSequenceSchema,
           description:
@@ -4525,6 +4543,17 @@ export default async function execute(_input: Record<string, unknown>, context: 
         name: { type: 'string', description: 'Updated administrative name.' },
         description: { type: 'string', description: 'Updated functional summary.' },
         systemPrompt: { type: 'string', description: 'Updated behavioral instructions.' },
+        cognitiveKind: {
+          type: 'string',
+          enum: ['system1', 'system2'],
+          description: 'Cognitive mode: "system1" for pure Decision-Native exploration, or "system2" for generative LLM/ACP agents.',
+        },
+        explorationConfig: {
+          type: ['object', 'null'],
+          description:
+            'Optional System 1 exploration controls (enabledDomains, beamWidth, maxSteps, stopConfidenceThreshold, selectionStrategy), or null to reset.',
+          additionalProperties: true,
+        },
         executionSequence: {
           ...agentExecutionSequenceSchema,
           description: 'Canonical ordered model backends or a single standalone ACP backend (ACP does not support fallback); empty selects automatic routing.',

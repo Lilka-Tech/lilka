@@ -14,6 +14,7 @@ import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { resolveGenerationCostModel } from '@/server/shared/helpers/generation-cost-model.helper';
 import { StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
@@ -543,31 +544,51 @@ export class GenerateTaskStepMessageUseCase {
     const capturedSendTasks: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff[] = [];
 
     try {
-      const [memoryContext, preparedKnowledge] = await Promise.all([
-        this.memoryContext.buildContext({
-          userProfileId: privateMemoryPrincipal ?? undefined,
-          projectId: taskProjectId,
-          conversationId: null,
-          query: input.input,
-          agent,
-          abortSignal: input.abortSignal,
-          traceId: taskTrace?.id,
-        }),
-        capturedContext?.hasKnowledge || stationHarness?.knowledge === false
-          ? Promise.resolve({ context: '', citations: [] })
-          : prepareKnowledgeContext(this.knowledgeContext, {
-              agentId: step.agentId as UUID,
-              projectId: (input.projectId ?? null) as UUID | null,
+      const isSystemOneStep = isSystemOneCognitiveKind(agent);
+      const [memoryContext, preparedKnowledge] = isSystemOneStep
+        ? [{}, { context: '', citations: [] }]
+        : await Promise.all([
+            this.memoryContext.buildContext({
+              userProfileId: privateMemoryPrincipal ?? undefined,
+              projectId: taskProjectId,
+              conversationId: null,
               query: input.input,
               agent,
               abortSignal: input.abortSignal,
               traceId: taskTrace?.id,
             }),
-      ]);
+            capturedContext?.hasKnowledge || stationHarness?.knowledge === false
+              ? Promise.resolve({ context: '', citations: [] })
+              : prepareKnowledgeContext(this.knowledgeContext, {
+                  agentId: step.agentId as UUID,
+                  projectId: (input.projectId ?? null) as UUID | null,
+                  query: input.input,
+                  agent,
+                  abortSignal: input.abortSignal,
+                  traceId: taskTrace?.id,
+                }),
+          ]);
       const linkedKnowledgeContext = preparedKnowledge.context;
-      if (executionSequence.length === 0) {
+      const runsAsInheritedSystemOne = isSystemOneStep && executionSequence.length === 0;
+      if (
+        isSystemOneStep &&
+        executionSequence.length > 0 &&
+        (executionSequence[0].type !== 'model' || executionSequence[0].entity.interactionKind !== 'choice')
+      ) {
+        throw new Error('System 1 agents only support choice decision models.');
+      }
+      if (executionSequence.length === 0 && !runsAsInheritedSystemOne) {
         throw new Error(`Agent ${agent.id} has no execution backend configured`);
       }
+      const effectiveSequence: ResolvedExecutionEntry[] = runsAsInheritedSystemOne
+        ? [
+            {
+              type: 'model',
+              id: 'system1:inherited' as UUID,
+              entity: { id: 'system1:inherited', interactionKind: 'choice', name: 'System 1 (default)' },
+            } as ResolvedExecutionEntry,
+          ]
+        : executionSequence;
 
       const { skills } = stationCapabilities(await this.capabilityResolver.resolve(step.agentId as UUID, taskProjectId ?? undefined), stationHarness);
 
@@ -580,13 +601,13 @@ export class GenerateTaskStepMessageUseCase {
       let sameModelRetry = 0;
       let backendAttempt = 0;
 
-      while (sequenceIndex < executionSequence.length) {
-        const entry = executionSequence[sequenceIndex];
+      while (sequenceIndex < effectiveSequence.length) {
+        const entry = effectiveSequence[sequenceIndex];
         backendAttempt += 1;
         partialText = '';
         partialStreamParts.length = 0;
         attemptStepUsage = new StepUsageAccumulator();
-        const nextEntry = sequenceIndex < executionSequence.length - 1 ? executionSequence[sequenceIndex + 1] : undefined;
+        const nextEntry = sequenceIndex < effectiveSequence.length - 1 ? effectiveSequence[sequenceIndex + 1] : undefined;
         const entryName =
           entry.type === 'acp' ? entry.entity.name : entry.entity.provider?.name ? `${entry.entity.provider.name} / ${entry.entity.name}` : entry.entity.name;
         const attemptController = new AbortController();
@@ -681,8 +702,8 @@ export class GenerateTaskStepMessageUseCase {
             });
           } else {
             // Model entry
-            usedModelEntity = entry.entity;
-            if (entry.entity.interactionKind === 'choice' && this.decisionExplorationStream) {
+            usedModelEntity = runsAsInheritedSystemOne ? null : entry.entity;
+            if ((entry.entity.interactionKind === 'choice' || runsAsInheritedSystemOne) && this.decisionExplorationStream) {
               const objective = parsedPrompt
                 .map((part) => (part.type === 'text' ? part.text : part.type === 'file' ? `[file: ${part.path ?? part.name ?? 'attachment'}]` : ''))
                 .filter(Boolean)
@@ -694,7 +715,7 @@ export class GenerateTaskStepMessageUseCase {
               );
               resultStream = this.decisionExplorationStream.generateStream({
                 agent,
-                model: entry.entity,
+                model: runsAsInheritedSystemOne ? null : entry.entity,
                 objective: objective || input.userPrompt || '',
                 workspaceRoot: input.context?.currentPath ?? null,
                 projectId: input.projectId ?? null,

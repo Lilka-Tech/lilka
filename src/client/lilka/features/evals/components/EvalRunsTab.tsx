@@ -107,6 +107,7 @@ export function EvalRunsTab({
                       {trial.humanOverrideJson ? <Chip>{uiText('evals.runs.humanCalibrated')}</Chip> : null}
                     </div>
                     {trial.error ? <InlineStatus tone="error">{trial.error}</InlineStatus> : null}
+                    <TrialGraderResults results={trial.graderResultsJson} />
                     {trial.outputText ? <pre style={evalCodeStyle}>{trial.outputText}</pre> : null}
                     {trial.sandboxDiff ? (
                       <>
@@ -153,6 +154,41 @@ export function EvalRunsTab({
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+function TrialGraderResults({ results }: { results: Array<Record<string, unknown>> | null | undefined }) {
+  if (!results || results.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Text as="div" size={11} tone="muted">
+        {uiText('evals.runs.graders')}
+      </Text>
+      {results.map((item, idx) => {
+        const graderId = typeof item.graderId === 'string' && item.graderId.trim() ? item.graderId : `grader-${idx + 1}`;
+        const layer = typeof item.layer === 'string' ? item.layer : '';
+        const passed = Boolean(item.passed);
+        const reason = typeof item.reason === 'string' ? item.reason : '';
+        return (
+          <div
+            key={graderId}
+            style={{
+              display: 'flex',
+              gap: 8,
+              alignItems: 'baseline',
+              flexWrap: 'wrap',
+              fontSize: 11,
+              color: 'var(--lk-fg-2)',
+            }}
+          >
+            <Chip>{passed ? 'PASS' : 'FAIL'}</Chip>
+            <span style={{ fontWeight: 600, color: 'var(--lk-fg)' }}>{graderId}</span>
+            {layer ? <span style={{ opacity: 0.7 }}>({layer})</span> : null}
+            {reason ? <span style={{ overflowWrap: 'anywhere' }}>{reason}</span> : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

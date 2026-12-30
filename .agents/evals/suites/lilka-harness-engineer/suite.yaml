@@ -1,0 +1,16 @@
+id: lilka-harness-engineer
+name: Skill — Lilka Harness Engineer
+description: Avalia roteamento de disparo (trigger tests) e ganho qualitativo (skill lift) da skill lilka-harness-engineer.
+target_type: skill
+target_ref: skill:lilka-harness-engineer
+mode: lightweight
+kind: regression
+trials: 1
+thresholds:
+  min_pass_rate: 1
+  max_cost_usd: 0.1
+  timeout_ms: 60000
+tags:
+  - skill
+  - harness
+  - triggers

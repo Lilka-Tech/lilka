@@ -15,6 +15,7 @@ const SYSTEM_AGENT_NAMES = new Set<string>();
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
 
 export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'> & {
+  cognitiveKind?: 'system1' | 'system2' | null;
   executionSequence?: Array<{
     type: string;
     id: string;
@@ -95,7 +96,10 @@ export function toShortAgentId(agentId: string): string {
 
 /** Label for execution column: ACP provider name for ACP agents, model name for LLM agents. */
 export function getAgentExecutionLabel(
-  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string; name: string }> | null },
+  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & {
+    cognitiveKind?: 'system1' | 'system2' | null;
+    executionSequence?: Array<{ type: string; name: string }> | null;
+  },
 ): string {
   if (agent.executionSequence && agent.executionSequence.length > 0) {
     return (
@@ -113,13 +117,19 @@ export function getAgentExecutionLabel(
     return uiText('components.external.acp.e4f0d1');
   }
   const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
-  return modelName || uiText('utils.no.model.d9664b');
+  if (modelName) return modelName;
+  if (agent.cognitiveKind === 'system1') return uiText('agents.system1.inheritedModelLabel');
+  return uiText('utils.no.model.d9664b');
 }
 
 /** Whether missing model is a real configuration problem (LLM agents only). */
 export function isMissingLlmModel(
-  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string }> | null },
+  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & {
+    cognitiveKind?: 'system1' | 'system2' | null;
+    executionSequence?: Array<{ type: string }> | null;
+  },
 ): boolean {
+  if (agent.cognitiveKind === 'system1') return false;
   if (agent.executionSequence !== undefined && agent.executionSequence !== null) {
     return agent.executionSequence.length === 0;
   }

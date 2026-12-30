@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import {
@@ -11,6 +12,7 @@ import {
 import { StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
@@ -86,6 +88,8 @@ export const PortableAgentConfigSchema = z
     knowledgeLabRefs: z.array(z.uuid()).max(10_000).optional(),
     contextStrategy: z.enum(AgentContextStrategy).optional(),
     agentType: z.enum(AgentType).optional(),
+    cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
+    explorationConfig: NullableAgentExplorationConfigSchema,
     executionSequence: z.array(JsonValueSchema).default([]),
     hookPack: z.string().trim().min(1).nullable().optional(),
     supportModel: z.string().trim().min(1).nullable().optional(),

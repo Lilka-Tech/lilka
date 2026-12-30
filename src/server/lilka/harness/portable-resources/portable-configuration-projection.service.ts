@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { resolveUniqueSlug, toDotAgentsSlug } from '@/server/shared/dotagents';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import {
   ModelSnapshotSchema,
@@ -165,6 +166,8 @@ export class PortableConfigurationProjectionService {
             knowledgeLabRefs: agent.knowledgeLabRefs,
             contextStrategy: agent.contextStrategy,
             agentType: agent.type,
+            cognitiveKind: agent.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+            explorationConfig: agent.explorationConfig ?? null,
             executionSequence,
             hookPack: previous?.kind === 'agent' ? previous.document.config.hookPack : undefined,
             supportModel:

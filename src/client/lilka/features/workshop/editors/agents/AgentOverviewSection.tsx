@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
+import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 const rootStyle: CSSProperties = {
@@ -93,10 +94,13 @@ interface AgentOverviewSectionProps {
 }
 
 export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSectionProps) {
+  const systemOne = isSystemOneAgent(agent);
   const permissions = agent.toolCallPermissions ?? [];
   const skills = new Set(permissions.filter((item) => item.kind === 'skill' && item.skillId).map((item) => item.skillId));
   const tools = new Set(permissions.filter((item) => item.kind === 'tool' && item.toolId).map((item) => item.toolId));
   const mcps = new Set(permissions.filter((item) => item.kind === 'mcp' && item.mcpId).map((item) => item.mcpId));
+  const activeDomains = agent.explorationConfig?.enabledDomains?.length ? agent.explorationConfig.enabledDomains : ['filesystem', 'code', 'git_review', 'mcp'];
+  const selectionStrategy = agent.explorationConfig?.selectionStrategy ?? 'choice';
 
   return (
     <div style={rootStyle}>
@@ -120,19 +124,40 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
         <div style={cardBodyStyle}>
           <div style={metricRowStyle}>
             <span style={metricPillStyle}>
+              <Icon name="Zap" size="sm" /> {uiText(systemOne ? 'agents.cognitive.badge.system1' : 'agents.cognitive.badge.system2')}
+            </span>
+            <span style={metricPillStyle}>
               <Icon name="User" size="sm" /> {agent.type === 'system' ? uiText('components.system.c00416') : uiText('chat.user.f32c13')}
             </span>
-            {agent.type !== 'acp' && agent.model && (
+            {systemOne ? (
               <span style={metricPillStyle}>
-                <Icon name="Model" size="sm" /> {typeof agent.model.name === 'string' ? agent.model.name : uiText('workshop.model.not.identified.a13ef2')}
+                <Icon name="Model" size="sm" />{' '}
+                {typeof agent.model?.name === 'string' && agent.model.name.trim() ? agent.model.name : uiText('agents.system1.inheritedModelLabel')}
               </span>
+            ) : (
+              agent.type !== 'acp' &&
+              agent.model && (
+                <span style={metricPillStyle}>
+                  <Icon name="Model" size="sm" /> {typeof agent.model.name === 'string' ? agent.model.name : uiText('workshop.model.not.identified.a13ef2')}
+                </span>
+              )
             )}
-            {agent.acpProvider && (
+            {!systemOne && agent.acpProvider && (
               <span style={metricPillStyle}>
                 <Icon name="Web" size="sm" /> ACP
               </span>
             )}
-            {agent.temperature != null && <span style={metricPillStyle}>Temp: {String(agent.temperature)}</span>}
+            {!systemOne && agent.temperature != null && <span style={metricPillStyle}>Temp: {String(agent.temperature)}</span>}
+            {systemOne && (
+              <>
+                <span style={metricPillStyle}>
+                  {uiText('agents.overview.system1Strategy')}: {selectionStrategy}
+                </span>
+                <span style={metricPillStyle}>
+                  {uiText('agents.overview.system1Domains')}: {activeDomains.join(', ')}
+                </span>
+              </>
+            )}
           </div>
           {agent.description && (
             <Text as="p" size={12} tone="muted" leading={1.5} style={{ margin: 0 }}>
@@ -158,15 +183,28 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
         </div>
         <div style={cardBodyStyle}>
           <div style={metricRowStyle}>
-            <span style={metricPillStyle}>
-              <Icon name="Sparkles" size="sm" /> {skills.size} {uiText('components.selected.skills.3b919e')}
-            </span>
-            <span style={metricPillStyle}>
-              <Icon name="Tool" size="sm" /> {tools.size} {uiText('components.selected.tools.3e859e')}
-            </span>
-            <span style={metricPillStyle}>
-              <Icon name="Web" size="sm" /> {mcps.size} {uiText('components.selected.mcps.700130')}
-            </span>
+            {systemOne ? (
+              <>
+                <span style={metricPillStyle}>
+                  <Icon name="Tool" size="sm" /> {uiText('agents.capabilities.system1NativePacks')}: {activeDomains.join(', ')}
+                </span>
+                <span style={metricPillStyle}>
+                  <Icon name="Web" size="sm" /> {mcps.size} {uiText('components.selected.mcps.700130')}
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={metricPillStyle}>
+                  <Icon name="Sparkles" size="sm" /> {skills.size} {uiText('components.selected.skills.3b919e')}
+                </span>
+                <span style={metricPillStyle}>
+                  <Icon name="Tool" size="sm" /> {tools.size} {uiText('components.selected.tools.3e859e')}
+                </span>
+                <span style={metricPillStyle}>
+                  <Icon name="Web" size="sm" /> {mcps.size} {uiText('components.selected.mcps.700130')}
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -174,7 +212,7 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       {/* Prompt card */}
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
-          <span style={cardTitleStyle}>Prompt</span>
+          <span style={cardTitleStyle}>{systemOne ? uiText('agents.prompt.system1Title') : 'Prompt'}</span>
           <Button
             variant="ghost"
             size="sm"

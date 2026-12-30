@@ -72,7 +72,12 @@ export function assertEvalSandboxToolCallAllowed(
   if (BLOCKED_SANDBOX_TOOL_NAMES.has(lowered) || lowered.startsWith('mcp__') || lowered.startsWith('work_browser_')) {
     return { allowed: false, reason: `Eval sandbox blocked side-effect tool "${toolName}".` };
   }
-  if (policy.allowedTools && policy.allowedTools.length > 0 && !policy.allowedTools.includes(toolName)) {
+  if (
+    policy.allowedTools &&
+    policy.allowedTools.length > 0 &&
+    !['list_tools', 'search_tools', 'execute_tools'].includes(lowered) &&
+    !policy.allowedTools.includes(toolName)
+  ) {
     return { allowed: false, reason: `Eval sandbox denied tool "${toolName}" (not in suite allowedTools).` };
   }
 

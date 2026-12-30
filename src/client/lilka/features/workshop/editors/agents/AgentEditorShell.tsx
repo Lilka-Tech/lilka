@@ -7,6 +7,7 @@ import { AgentDotAgentsBindingsPanel } from '@/client/lilka/features/hooks';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
@@ -75,8 +76,13 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
     );
   }
 
+  const systemOne = isSystemOneAgent(agent);
+  const visibleSections = AGENT_SECTIONS.filter((item) => !systemOne || item.id !== 'hooks').map((item) =>
+    systemOne && item.id === 'prompt' ? { ...item, label: uiText('agents.section.explorationFocus') } : item,
+  );
   const normalizedSection = section === 'runtime' ? 'identity' : section;
-  const validSection = AGENT_SECTIONS.some((s) => s.id === normalizedSection) ? normalizedSection : 'overview';
+  const fallbackSection = systemOne && normalizedSection === 'hooks' ? 'identity' : 'overview';
+  const validSection = visibleSections.some((s) => s.id === normalizedSection) ? normalizedSection : fallbackSection;
 
   const isProtected = isNativeAgentIdentity(agent);
 
@@ -99,7 +105,7 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
       resourceName={agent.name}
       resourceDescription={agent.description}
       headerMeta={<AgentHeaderMeta agent={agent} />}
-      sections={AGENT_SECTIONS}
+      sections={visibleSections}
       activeSection={validSection}
       onSectionChange={onSectionChange}
       headerActions={headerActions}
@@ -114,6 +120,7 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
 }
 
 function AgentHeaderMeta({ agent }: { agent: AgentResponse }) {
+  const systemOne = isSystemOneAgent(agent);
   const permissions = agent.toolCallPermissions ?? [];
   const skillsCount = new Set(permissions.filter((item) => item.kind === 'skill' && item.skillId).map((item) => item.skillId)).size;
   const toolsCount = new Set(permissions.filter((item) => item.kind === 'tool' && item.toolId).map((item) => item.toolId)).size;
@@ -122,9 +129,9 @@ function AgentHeaderMeta({ agent }: { agent: AgentResponse }) {
     agent.type === 'system' ? uiText('components.system.c00416') : agent.acpProvider || agent.type === 'acp_direct' ? 'ACP' : uiText('chat.user.f32c13');
   const modelName = agent.type !== 'acp' && agent.model && typeof agent.model.name === 'string' ? agent.model.name : null;
 
-  const segments = [kindLabel, modelName, `${skillsCount} skills`, `${toolsCount} tools`, `${mcpsCount} MCPs`].filter((segment): segment is string =>
-    Boolean(segment),
-  );
+  const segments = systemOne
+    ? [uiText('agents.cognitive.badge.system1'), modelName ?? uiText('agents.system1.inheritedModelLabel'), `${mcpsCount} MCPs`]
+    : [kindLabel, modelName, `${skillsCount} skills`, `${toolsCount} tools`, `${mcpsCount} MCPs`].filter((segment): segment is string => Boolean(segment));
 
   return (
     <div

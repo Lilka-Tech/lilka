@@ -20,7 +20,15 @@ import type { HarnessResourceRouteProps } from '../HarnessLayout';
 const NOOP_GLOBAL_AGENTS_QUERY = () => ({
   data: undefined as
     | undefined
-    | Array<{ id: string; name: string; description?: string | null; type?: string; scopeProjectId?: string | null; acpProvider?: unknown }>,
+    | Array<{
+        id: string;
+        name: string;
+        description?: string | null;
+        type?: string;
+        cognitiveKind?: 'system1' | 'system2' | null;
+        scopeProjectId?: string | null;
+        acpProvider?: unknown;
+      }>,
 });
 
 export function HarnessAgentsContent({
@@ -121,6 +129,7 @@ export function HarnessAgentsContent({
               meta={agent.description || uiText('console.no.description.583d8a')}
               right={
                 <div className={editorialStyles.inlineActions}>
+                  {agent.cognitiveKind === 'system1' ? <Chip tone="info">{uiText('agents.cognitive.badge.system1')}</Chip> : null}
                   {agent.acpProvider || agent.type === 'acp_direct' ? <Chip tone="accent">{uiText('integrations.acp.name')}</Chip> : null}
                   <Chip tone={agent.scopeProjectId ? 'ok' : 'default'}>{agent.scopeProjectId ? 'Projeto' : 'Global'}</Chip>
                 </div>

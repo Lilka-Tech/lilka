@@ -21,10 +21,12 @@ import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { DOTAGENTS_LAYOUT, serializeAgentMarkdown, toDotAgentsSlug } from '@/server/shared/dotagents';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
+import { type AgentExplorationConfig, NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
@@ -101,6 +103,19 @@ function extractToolUseMode(input: Record<string, unknown>): AgentCapabilityMode
     throw new Error(`Invalid toolUseMode: expected "${AgentCapabilityMode.DISCOVERY}" or "${AgentCapabilityMode.TOOL_NAMES}".`);
   }
   return input.toolUseMode.trim() as AgentCapabilityMode;
+}
+
+function extractCognitiveKind(input: Record<string, unknown>): AgentCognitiveKind | undefined {
+  if (input.cognitiveKind === undefined) return undefined;
+  if (input.cognitiveKind === AgentCognitiveKind.SYSTEM_1 || input.cognitiveKind === AgentCognitiveKind.SYSTEM_2) {
+    return input.cognitiveKind;
+  }
+  throw new Error(`Invalid cognitiveKind: expected "${AgentCognitiveKind.SYSTEM_1}" or "${AgentCognitiveKind.SYSTEM_2}".`);
+}
+
+function extractExplorationConfig(input: Record<string, unknown>): AgentExplorationConfig | null | undefined {
+  if (input.explorationConfig === undefined) return undefined;
+  return NullableAgentExplorationConfigSchema.parse(input.explorationConfig);
 }
 
 function createNotFoundError(message: string, details?: Record<string, unknown>): Error {
@@ -523,9 +538,17 @@ export class DotAgentsAgentCapabilityService {
     projectId: string | null,
     callerAgentId: string | null,
   ): Promise<{ explicitModelId?: string; sequence?: ExecutionBackendEntry[]; inheritedSampling: { topP?: number; reasoningEffort?: number } }> {
+    const cognitiveKind = extractCognitiveKind(input);
+    const explicitModelId = typeof input.modelId === 'string' && input.modelId.trim() ? input.modelId.trim() : undefined;
+    if (cognitiveKind === AgentCognitiveKind.SYSTEM_1) {
+      if (input.executionSequence !== undefined) {
+        return { explicitModelId, sequence: ExecutionSequenceSchema.parse(input.executionSequence), inheritedSampling: {} };
+      }
+      if (explicitModelId !== undefined) return { explicitModelId, inheritedSampling: {} };
+      return { sequence: [], inheritedSampling: {} };
+    }
     const caller = await this.resolveCallerAgent(callerAgentId);
     const inheritedSampling = this.extractInheritedSampling(caller);
-    const explicitModelId = typeof input.modelId === 'string' && input.modelId.trim() ? input.modelId.trim() : undefined;
     if (input.executionSequence !== undefined) {
       return { explicitModelId, sequence: ExecutionSequenceSchema.parse(input.executionSequence), inheritedSampling };
     }
@@ -697,20 +720,35 @@ export class DotAgentsAgentCapabilityService {
       description: String(input.description ?? ''),
       systemPrompt: typeof input.systemPrompt === 'string' ? input.systemPrompt : '',
     };
+    const cognitiveKind = extractCognitiveKind(input);
+    const explorationConfig = extractExplorationConfig(input);
     const backend = extractCreateBackendFields(input, explicitModelId, sequence, inheritedSampling);
     const injectionFlags = extractInjectionFlags(input);
     const toolUseMode = extractToolUseMode(input);
     const scope = projectId ? { scopeType: AgentScopeType.PROJECT, scopeProjectId: projectId as never } : {};
     const toolCallPermissions = this.buildCreatePermissions(resolvedPermissions);
     const permissions = toolCallPermissions !== undefined ? { toolCallPermissions } : {};
-    return { ...base, ...backend, ...injectionFlags, ...(toolUseMode !== undefined ? { toolUseMode } : {}), ...permissions, ...scope };
+    return {
+      ...base,
+      ...(cognitiveKind !== undefined ? { cognitiveKind } : {}),
+      ...(explorationConfig !== undefined ? { explorationConfig } : {}),
+      ...backend,
+      ...injectionFlags,
+      ...(toolUseMode !== undefined ? { toolUseMode } : {}),
+      ...permissions,
+      ...scope,
+    };
   }
 
   private buildUpdateAgentPayload(input: Record<string, unknown>, toolCallPermissions: AgentPermissionMutation[] | undefined) {
+    const cognitiveKind = extractCognitiveKind(input);
+    const explorationConfig = extractExplorationConfig(input);
     const identity = {
       ...(typeof input.name === 'string' ? { name: input.name } : {}),
       ...(typeof input.description === 'string' ? { description: input.description } : {}),
       ...(typeof input.systemPrompt === 'string' ? { systemPrompt: input.systemPrompt } : {}),
+      ...(cognitiveKind !== undefined ? { cognitiveKind } : {}),
+      ...(explorationConfig !== undefined ? { explorationConfig } : {}),
     };
     const backend = extractUpdateBackendFields(input);
     const injectionFlags = extractInjectionFlags(input);

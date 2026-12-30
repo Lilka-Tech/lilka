@@ -91,6 +91,7 @@ export const DEFAULT_EXPLORATION_BUDGET: ExplorationBudget = ExplorationBudgetSc
 export const ExplorationRequestSchema = z
   .object({
     objective: z.string().trim().min(1).max(8_000),
+    focus: z.string().trim().min(1).max(2_000).optional(),
     domains: z.array(ExplorationDomainSchema).min(1).max(4).optional(),
     mcpServers: z.array(z.string().trim().min(1).max(128)).max(32).optional(),
     hints: ExplorationHintsSchema.optional(),

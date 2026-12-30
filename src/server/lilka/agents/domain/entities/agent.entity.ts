@@ -5,6 +5,7 @@ import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/dom
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -49,6 +50,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentType.INTERNAL }, z.enum(AgentType).default(AgentType.INTERNAL))
   type!: AgentType;
+
+  @ZodColumn({ type: 'varchar', default: AgentCognitiveKind.SYSTEM_2 }, z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2))
+  cognitiveKind!: AgentCognitiveKind;
 
   @ZodColumn({}, z.string().min(1))
   name!: string;

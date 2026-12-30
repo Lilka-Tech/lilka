@@ -3,6 +3,7 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { assertCustomModelTarget, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
 import { buildFreeResourcePool, findLilkaFreeFacadeModel } from '@/server/lilka/providers/domain/services/free-resource-pool';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
@@ -81,6 +82,7 @@ export class LilkaFreeExecutionService {
   }
 
   private isUnconfiguredForLilkaFreeDefault(agent: AgentEntity): boolean {
+    if (isSystemOneCognitiveKind(agent)) return false;
     if (agent.type === AgentType.SYSTEM || agent.type === AgentType.ACP) return false;
     if (agent.acpCommand?.trim() || agent.acpProvider) return false;
     return (agent.resolvedExecutionSequence ?? []).length === 0 && !agent.model;

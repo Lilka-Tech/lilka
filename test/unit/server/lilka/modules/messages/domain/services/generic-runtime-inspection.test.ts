@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { AgentRuntimeInspector } from '@/server/lilka/agents/application/services/agent-runtime-inspection.service';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { ClosedConversationSessionService } from '@/server/lilka/messages/domain/services/closed-conversation-session.service';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 
 const agent = {
   id: 'agent-1',
@@ -119,6 +120,29 @@ describe('generic Agent runtime inspection', () => {
     } as any);
     expect(second).toBe(first);
     expect(await reversed.effectivePlanHash(agent.id)).not.toBe(first);
+  });
+
+  it('reports choice engines as compatible decision controllers on explicit System 1 agents', async () => {
+    const s1Agent = {
+      ...agent,
+      cognitiveKind: AgentCognitiveKind.SYSTEM_1,
+      injectKnowledgeContext: true,
+      toolCallPermissions: [{ tool: { name: 'file_read' } }, { advisorAgent: { name: 'Research' } }],
+      resolvedExecutionSequence: [
+        {
+          type: 'model',
+          id: 'jev-1',
+          entity: { name: 'jev-latest', interactionKind: 'choice', supportsTools: true, supportsStreaming: false },
+        },
+      ],
+    };
+    const result = await new AgentRuntimeInspector().inspect({ agent: s1Agent, projectId: 'project-1' });
+    expect(result.controller).toBe('decision');
+    expect(result.knowledgeRetrieval).toBe(false);
+    expect(result.hasSubagentRoute).toBe(false);
+    expect(result.operations[0]?.status).toBe('compatible');
+    expect(result.operations[0]?.contractStatus).toBe('available');
+    expect(result.compatibilityDiagnostics).toEqual([]);
   });
 
   it('rejects inspection across Project ownership boundaries', async () => {

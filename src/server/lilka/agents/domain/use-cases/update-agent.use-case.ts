@@ -3,8 +3,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -43,6 +45,7 @@ export class UpdateAgentUseCase {
     } as unknown as CapabilityPermissionPolicyService,
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
     @Optional() @InjectDataSource() private readonly database?: DataSource,
+    @Optional() private readonly modelsRepository?: ModelsRepository,
   ) {}
 
   async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
@@ -60,11 +63,29 @@ export class UpdateAgentUseCase {
       data = { ...data, capabilityModels: normalizeAgentCapabilityModels(data.capabilityModels as Record<string, string | null | undefined> | null) };
     }
 
-    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence', 'modelId', 'fallbackModelIds', 'acpProviderId'].some(
-      (key) => data[key as keyof AgentMutationData] !== undefined,
-    );
+    const changesIdentity = [
+      'name',
+      'type',
+      'cognitiveKind',
+      'scopeType',
+      'scopeProjectId',
+      'executionSequence',
+      'modelId',
+      'fallbackModelIds',
+      'acpProviderId',
+    ].some((key) => data[key as keyof AgentMutationData] !== undefined);
     const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
     if (identity && !options.nativeIdentityMigration) assertAgentIdentityUpdate(identity, data);
+
+    const targetCognitiveKind = (data.cognitiveKind ?? identity?.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2) as AgentCognitiveKind;
+    const switchingCognitiveKind = Boolean(data.cognitiveKind && identity && data.cognitiveKind !== (identity.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2));
+    if (switchingCognitiveKind && identity && (identity.type === AgentType.ACP_DIRECT || Boolean(identity.managedAcpProviderId))) {
+      throw new BadRequestException('Managed direct ACP agents cannot switch cognitive mode.');
+    }
+    if (switchingCognitiveKind) {
+      data = await this.applyCognitiveKindSwitchDefaults(data, targetCognitiveKind, identity);
+    }
+    await this.assertUpdateCognitiveBackendCompatibility(data, targetCognitiveKind, identity);
 
     const needsCurrent =
       Boolean(data.toolCallPermissions) || data.scopeProjectId !== undefined || data.scopeType !== undefined || data.knowledgeLabIds !== undefined;
@@ -275,5 +296,85 @@ export class UpdateAgentUseCase {
 
     // Unrelated patches preserve the effective configuration.
     return data;
+  }
+
+  private async applyCognitiveKindSwitchDefaults(
+    data: AgentMutationData,
+    targetKind: AgentCognitiveKind,
+    identity: AgentEntity | null,
+  ): Promise<AgentMutationData> {
+    const hasExplicitBackend = data.executionSequence !== undefined || data.modelId !== undefined || data.acpProviderId !== undefined;
+    if (targetKind === AgentCognitiveKind.SYSTEM_1) {
+      return {
+        ...data,
+        cognitiveKind: AgentCognitiveKind.SYSTEM_1,
+        type: AgentType.INTERNAL,
+        ...(!hasExplicitBackend ? { executionSequence: [], modelId: null, fallbackModelIds: [] } : {}),
+        acpProviderId: null,
+        acpCommand: null,
+        acpArgs: null,
+        acpOptions: null,
+        capabilityModels: null,
+        ioProfile: null,
+        temperature: null,
+        topP: null,
+        frequencyPenalty: null,
+        presencePenalty: null,
+        reasoningEffort: null,
+        injectSkillMarkdown: false,
+        injectKnowledgeContext: false,
+        generativeUiEnabled: false,
+        injectProjectMemory: false,
+        injectUserMemory: false,
+        ...(this.knowledgeBindings ? { knowledgeLabIds: [] } : {}),
+      };
+    }
+    const primaryIsChoice = identity?.model?.interactionKind === 'choice';
+    return {
+      ...data,
+      cognitiveKind: AgentCognitiveKind.SYSTEM_2,
+      ...(!hasExplicitBackend && primaryIsChoice ? { executionSequence: [], modelId: null, fallbackModelIds: [] } : {}),
+    };
+  }
+
+  private async assertUpdateCognitiveBackendCompatibility(
+    data: AgentMutationData,
+    targetKind: AgentCognitiveKind,
+    identity: AgentEntity | null,
+  ): Promise<void> {
+    const changesBackend =
+      data.executionSequence !== undefined || data.modelId !== undefined || data.acpProviderId !== undefined || data.acpCommand !== undefined;
+    if (!changesBackend && !data.cognitiveKind) return;
+    const sequence = data.executionSequence as ExecutionBackendEntry[] | undefined;
+    if (targetKind === AgentCognitiveKind.SYSTEM_1) {
+      const hasAcp =
+        data.type === AgentType.ACP ||
+        data.type === AgentType.ACP_DIRECT ||
+        Boolean(data.acpProviderId) ||
+        Boolean(data.acpCommand?.trim()) ||
+        Boolean(sequence?.some((entry) => entry.type === 'acp'));
+      if (hasAcp) {
+        throw new BadRequestException('System 1 agents cannot use ACP execution backends.');
+      }
+      if (!this.modelsRepository) return;
+      const modelIds = sequence ? sequence.filter((entry) => entry.type === 'model').map((entry) => entry.id) : data.modelId ? [data.modelId] : [];
+      for (const modelId of modelIds) {
+        const model = await this.modelsRepository.findById(modelId);
+        if (model && model.interactionKind !== 'choice') {
+          throw new BadRequestException('System 1 agents only support choice decision models.');
+        }
+      }
+      return;
+    }
+
+    if (!this.modelsRepository || !changesBackend) return;
+    const primaryModelId = sequence ? (sequence[0]?.type === 'model' ? sequence[0].id : null) : data.modelId;
+    if (!primaryModelId) return;
+    if (data.cognitiveKind === AgentCognitiveKind.SYSTEM_2 || (identity?.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2) === AgentCognitiveKind.SYSTEM_2) {
+      const model = await this.modelsRepository.findById(primaryModelId);
+      if (model?.interactionKind === 'choice') {
+        throw new BadRequestException('System 2 agents cannot use a choice model as their primary executor.');
+      }
+    }
   }
 }

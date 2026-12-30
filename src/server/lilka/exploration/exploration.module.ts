@@ -5,6 +5,7 @@ import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SecretsModule } from '@/server/lilka/secrets/secrets.module';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { ExplorationRunnerService } from './application/services/exploration-runner.service';
 import { DecisionClientContract } from './domain/contracts/decision-client.contract';
@@ -22,7 +23,7 @@ import { GitReviewExplorationPack } from './outbound/adapters/packs/git-review-e
 import { ProjectSystemOneSettingsRepository } from './outbound/adapters/project-system-one-settings.repository';
 
 @Module({
-  imports: [GlobalModule, TypeOrmModule.forFeature([ProjectEntity]), ModelsModule, McpsModule, FilesystemModule, SecretsModule],
+  imports: [GlobalModule, TypeOrmModule.forFeature([ProjectEntity, UserSettingsEntity]), ModelsModule, McpsModule, FilesystemModule, SecretsModule],
   providers: [
     ParameterSpaceCompiler,
     ExplorationStateBuilder,

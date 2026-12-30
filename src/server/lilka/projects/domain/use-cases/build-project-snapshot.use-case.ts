@@ -25,6 +25,7 @@ import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -310,6 +311,8 @@ export class BuildProjectSnapshotUseCase {
               }
             : {}),
           contextStrategy: agent.contextStrategy,
+          cognitiveKind: agent.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+          ...(agent.explorationConfig ? { explorationConfig: agent.explorationConfig } : {}),
           modelRef: agent.model?.id ? (modelRefs.get(agent.model.id) ?? null) : null,
           generationModelRef: null,
           temperature: agent.temperature ?? null,

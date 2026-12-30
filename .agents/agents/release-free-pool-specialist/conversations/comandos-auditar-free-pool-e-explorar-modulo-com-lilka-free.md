@@ -2,7 +2,7 @@
 id: 11111111-1111-4111-8111-111111111306
 title: "Comandos: /auditar-free-pool e /explorar-modulo com Lilka Free"
 created_at: 2026-12-17T15:15:00.000Z
-updated_at: 2026-12-17T15:15:00.000Z
+updated_at: 2026-12-30T13:20:00.701Z
 ---
 
 # Comandos: /auditar-free-pool e /explorar-modulo com Lilka Free

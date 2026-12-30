@@ -5,12 +5,12 @@ target_type: agency
 target: agency:33333333-3333-4333-8333-333333333302
 status: pending
 proposed_change:
+  action: update_step
   path: .agents/lines/feature-delivery-line/line.md
   station: Security & QA Sub-Line Gate
-  max_retries: 2
-  allow_return_to: Parallel Implementation
-created_at: 2026-12-16T16:09:23.000Z
-updated_at: 2026-12-16T16:09:23.000Z
+  maxRetries: 2
+created_at: 2026-12-30T11:05:54.000Z
+updated_at: 2026-12-30T11:59:44.000Z
 ---
 
 ## Rationale
@@ -19,7 +19,7 @@ Quando a Sub-Line de Segurança & QA encontra uma regressão de i18n ou segredo 
 
 ## Validation Plan
 
-1. Atualizar `.agents/lines/feature-delivery-line/line.md` adicionando `max_retries: 2` na station de gate.
+1. Aplicar `update_step` na station `Security & QA Sub-Line Gate` com `maxRetries: 2`.
 2. Rodar os testes de topologia de Lines e importação de tasks em `test/unit/server/lilka/modules/harness/`.
 3. Verificar na UI da Line a exibição diferenciada de avanço vs. retorno.
 

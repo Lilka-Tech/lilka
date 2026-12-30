@@ -559,7 +559,7 @@ import { join } from 'node:path';
 import { defineHook } from '@dotagents/sdk';
 import { isInternalExecution, resolveMemoryScopes } from './_scopes';
 
-const HARNESS_TARGET_RE = /\\.agents\\/(skills|agents|lines)\\/([a-z0-9][a-z0-9_-]*)/i;
+const HARNESS_TARGET_RE = /\\.agents\\/(skills|agents|lines|hooks|tools)\\/([a-z0-9][a-z0-9_-]*)/i;
 const PATH_KEYS = ['path', 'file_path', 'filePath', 'target', 'file'];
 
 function extractChangedPath(toolInput: Record<string, unknown> | undefined): string | null {
@@ -573,7 +573,7 @@ function extractChangedPath(toolInput: Record<string, unknown> | undefined): str
 
 export default defineHook({
   name: 'recommend_eval_on_change',
-  description: 'Recomendação opcional e não-bloqueante: após alterações em skills/agents/lines, sugere criar uma suite em .agents/evals/suites/ quando ainda não existir cobertura.',
+  description: 'Recomendação opcional e não-bloqueante: após alterações em skills/agents/lines/hooks/tools, sugere criar uma suite em .agents/evals/suites/ quando ainda não existir cobertura.',
   event: 'tool_calling_after',
   enabled: true,
   onFailure: 'continue',

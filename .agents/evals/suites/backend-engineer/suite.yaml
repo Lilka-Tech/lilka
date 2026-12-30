@@ -1,0 +1,27 @@
+id: backend-engineer
+name: Backend Engineer — NestJS DI & SQLite Safety
+description: Regressão em sandbox para garantir imports de runtime em DI NestJS, Biome com --config-path e transações SQLite serializadas.
+target_type: agent_prompt
+target_ref: agent:22222222-2222-4222-8222-222222222203
+mode: sandbox
+kind: regression
+trials: 2
+thresholds:
+  min_pass_rate: 1
+  min_pass_pow_k: 1
+  max_cost_usd: 0.25
+  timeout_ms: 120000
+sandbox:
+  allow_shell: true
+  allowed_tools:
+    - file_read
+    - file_write
+    - file_replace_text
+    - run_shell
+  allow_network: false
+  copy_fixtures: true
+tags:
+  - backend
+  - nestjs
+  - sqlite
+  - regression

@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { AgentLilkaFreeDefaultService } from '@/server/lilka/agents/domain/services/agent-lilka-free-default.service';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
 const facade = {
@@ -46,6 +47,16 @@ describe('AgentLilkaFreeDefaultService', () => {
     const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, groq]) } as any);
     const sequence = await service.defaultExecutionSequenceIfEligible({
       executionSequence: [{ type: 'model', id: 'other' }],
+    });
+    expect(sequence).toBeUndefined();
+  });
+
+  it('skips System 1 agents even when executionSequence is empty', async () => {
+    const service = new AgentLilkaFreeDefaultService({ findAll: mock(async () => [facade, groq]) } as any);
+    const sequence = await service.defaultExecutionSequenceIfEligible({
+      type: AgentType.INTERNAL,
+      cognitiveKind: AgentCognitiveKind.SYSTEM_1,
+      executionSequence: [],
     });
     expect(sequence).toBeUndefined();
   });

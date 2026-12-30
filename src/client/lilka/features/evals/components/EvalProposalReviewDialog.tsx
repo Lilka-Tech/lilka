@@ -30,6 +30,8 @@ const TARGET_LABELS: Record<EvalTargetType, string> = {
   [EvalTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [EvalTargetType.SKILL]: 'Skill',
   [EvalTargetType.AGENCY]: uiText('components.agency.0a20ba'),
+  [EvalTargetType.HOOK]: 'Hook',
+  [EvalTargetType.TOOL]: 'Tool',
   [EvalTargetType.MEMORY]: uiText('processing.memory'),
 };
 
@@ -192,14 +194,18 @@ export function EvalProposalReviewDialog({
           </MemorySection>
         ) : null}
 
-        {typeof proposal.proposedChange?.body === 'string' || typeof proposal.proposedChange?.systemPromptDelta === 'string' ? (
+        {typeof proposal.proposedChange?.body === 'string' ||
+        typeof proposal.proposedChange?.systemPromptDelta === 'string' ||
+        typeof proposal.proposedChange?.source === 'string' ? (
           <MemorySection defaultExpanded title={uiText('evals.proposal.proposedChange')}>
             {typeof proposal.proposedChange.path === 'string' ? (
               <p style={textStyle}>
                 {uiText('processing.target')}: {proposal.proposedChange.path}
               </p>
             ) : null}
-            <pre style={evalCodeStyle}>{String(proposal.proposedChange.body ?? proposal.proposedChange.systemPromptDelta)}</pre>
+            <pre style={evalCodeStyle}>
+              {String(proposal.proposedChange.source ?? proposal.proposedChange.body ?? proposal.proposedChange.systemPromptDelta)}
+            </pre>
             {typeof proposal.proposedChange.expectedVersion === 'string' ? (
               <p style={textStyle}>
                 {uiText('processing.expectedVersion')}: {proposal.proposedChange.expectedVersion}

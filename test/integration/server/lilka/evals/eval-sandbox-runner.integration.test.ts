@@ -304,4 +304,157 @@ describe('Phase 3: Eval Sandbox Runner (Level 2), Security Containment, A/B & Re
     expect(result.run.summaryJson?.skillLift).toBe(1);
     expect(await readFile(join(h.repoDir, 'app.txt'), 'utf8')).toBe('original line\n');
   });
+
+  it('captures diffs for untracked copied fixtures and leaves source fixture untouched', async () => {
+    const h = await setupGitProject();
+    const fixturesDir = join(h.root, 'fixtures');
+    await mkdir(fixturesDir, { recursive: true });
+    await writeFile(join(fixturesDir, 'di-sample.ts'), 'import type { Foo } from "./foo";\n', 'utf8');
+
+    const handle = await h.sandboxEnv.create({
+      projectId: h.project.id,
+      runId: 'fixture-diff-run',
+      trialId: 'trial-1',
+      fixturesDir,
+      copyFixtures: true,
+    });
+    try {
+      await writeFile(join(handle.sandboxCwd, 'di-sample.ts'), 'import { Foo } from "./foo";\n', 'utf8');
+      const captured = await handle.captureDiff();
+      expect(captured.modifiedFiles).toContain('di-sample.ts');
+      expect(captured.diff).toContain('--- a/di-sample.ts');
+      expect(captured.diff).toContain('-import type { Foo } from "./foo";');
+      expect(captured.diff).toContain('+import { Foo } from "./foo";');
+      expect(await readFile(join(fixturesDir, 'di-sample.ts'), 'utf8')).toBe('import type { Foo } from "./foo";\n');
+    } finally {
+      await handle.cleanup();
+    }
+  });
+
+  it('synthesizes final text when sandbox tool loop returns empty text and records step transcripts + inner execute_tools names', async () => {
+    const h = await setupGitProject();
+    const { MockLanguageModelV3 } = await import('ai/test');
+    const { tool } = await import('ai');
+    const { z } = await import('zod');
+    const { ModelEntity } = await import('@/server/lilka/models/domain/entities/model.entity');
+    const { ToolSetBuilderContract } = await import('@/server/lilka/messages/domain/contracts/tool-set-builder.contract');
+
+    const usage = {
+      inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+      outputTokens: { total: 5, text: 5, reasoning: 0 },
+    };
+    let calls = 0;
+    let synthesisHadTools = true;
+    const mockModel = new MockLanguageModelV3({
+      doGenerate: async (opts) => {
+        calls += 1;
+        if (calls === 1) {
+          return {
+            content: [
+              {
+                type: 'tool-call',
+                toolCallId: 'tc-1',
+                toolName: 'execute_tools',
+                input: JSON.stringify({ name: 'file_replace_text', args: { path: 'di-sample.ts' } }),
+              },
+            ],
+            finishReason: { unified: 'tool-calls', raw: 'tool_calls' },
+            usage,
+            warnings: [],
+          };
+        }
+        if (calls === 2) {
+          return {
+            content: [],
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage,
+            warnings: [],
+          };
+        }
+        synthesisHadTools = Boolean(opts.tools && opts.tools.length > 0);
+        return {
+          content: [{ type: 'text', text: 'SYNTHESIZED_FINAL_ANSWER' }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage,
+          warnings: [],
+        };
+      },
+    });
+
+    const fakeModelRow = {
+      id: 'm-1',
+      name: 'mock-free',
+      interactionKind: 'generative',
+      provider: { name: 'kilo-gateway', apiKey: '', baseUrl: '', authFields: [], configurationRequired: false },
+    };
+    const fakeDataSource = {
+      hasMetadata: (entity: unknown) => h.db.hasMetadata(entity as never),
+      getRepository: (entity: unknown) => (entity === ModelEntity ? { find: async () => [fakeModelRow] } : h.db.getRepository(entity as never)),
+    } as unknown as DataSource;
+    const fakeAi = { getModelInstanceAsync: async () => mockModel };
+    const fakeModules = {
+      get: (token: unknown) =>
+        token === ToolSetBuilderContract
+          ? {
+              buildToolSet: async () => ({
+                execute_tools: tool({
+                  description: 'mock wrapper',
+                  inputSchema: z.object({ name: z.string(), args: z.record(z.string(), z.unknown()).optional() }),
+                  execute: async () => ({ ok: true, patched: 'di-sample.ts' }),
+                }),
+              }),
+            }
+          : undefined,
+    };
+
+    const projectAgentsRoot = join(h.repoDir, '.agents');
+    await h.suiteStore.saveSuite({
+      scope: 'project',
+      explicitAgentsRoot: projectAgentsRoot,
+      suite: {
+        id: 'synth-suite',
+        name: 'Synthesis Fallback',
+        targetType: EvalTargetType.AGENT_PROMPT,
+        targetRef: 'agent:coder',
+        mode: EvalRunMode.SANDBOX,
+        kind: 'regression',
+        trials: 1,
+        thresholds: { minPassRate: 1 },
+        sandbox: { allowShell: false, allowedTools: ['file_replace_text'], allowNetwork: false, copyFixtures: true },
+        tags: [],
+      },
+      cases: [{ id: 'c1', title: 'c1', prompt: 'Fix di-sample.ts and explain.', tags: [], compareSkillLift: false, graders: [] }],
+    });
+
+    const loaded = await h.suiteStore.readSuite({ slug: 'synth-suite', scope: 'project', projectAgentsRoot });
+    const run = await h.runRepo.create({
+      projectId: h.project.id,
+      suiteSlug: 'synth-suite',
+      suiteScope: 'project',
+      targetType: EvalTargetType.AGENT_PROMPT,
+      mode: EvalRunMode.SANDBOX,
+      kind: 'regression',
+      status: EvalRunStatus.RUNNING,
+      trialsPerCase: 1,
+      isComparison: false,
+    });
+
+    const liveRunner = new EvalSandboxRunnerService(h.sandboxEnv, fakeDataSource, fakeAi as never, fakeModules as never);
+    const out = await liveRunner.executeTrial({
+      run,
+      suite: loaded,
+      evalCase: loaded.cases[0],
+      variant: 'baseline',
+    });
+    if (out.releaseSandbox) await out.releaseSandbox();
+
+    expect(calls).toBe(3);
+    expect(synthesisHadTools).toBe(false);
+    expect(out.outputText).toBe('SYNTHESIZED_FINAL_ANSWER');
+    expect(out.toolCalls).toContain('execute_tools');
+    expect(out.toolCalls).toContain('file_replace_text');
+    expect(out.tokensIn).toBe(30);
+    expect(out.tokensOut).toBe(15);
+    expect(out.transcript?.some((entry) => entry.role === 'assistant_step')).toBe(true);
+  });
 });

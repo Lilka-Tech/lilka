@@ -47,7 +47,9 @@ export function deriveSystem2Backend(acpId: string): System2Backend {
   return acpId ? 'acp' : 'model';
 }
 
-export function resolveAgentCognitiveKind(agent: AgentResponse, models: AgentModelSummary[]): AgentCognitiveKind {
+export function resolveAgentCognitiveKind(agent: AgentResponse, models: AgentModelSummary[] = []): AgentCognitiveKind {
+  if (agent.cognitiveKind === 'system1') return 'system1';
+  if (agent.cognitiveKind === 'system2') return 'system2';
   const sequence = currentModelSequence(agent);
   const acpId = currentAcpId(agent);
   const primary =

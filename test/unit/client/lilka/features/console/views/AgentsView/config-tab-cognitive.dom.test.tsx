@@ -142,3 +142,18 @@ it('respects generativeUiEnabled=false and resyncs toggle state when switching a
     expect(toggle()?.getAttribute('aria-checked')).toBe('false');
   });
 });
+
+it('hides System 2 sections and renders ExplorationControlsSection for System 1 agents without a pinned model', async () => {
+  await withConfig(async ({ container, render }) => {
+    await render({ ...baseAgent, cognitiveKind: 'system1', model: null, executionSequence: [] });
+    expect(container.querySelector('[data-exploration-controls-section="true"]')).not.toBeNull();
+    const headings = [...container.querySelectorAll('h2, h3, button[aria-expanded]')].map((el) => el.textContent ?? '');
+    expect(headings.some((t) => t.includes('Context injection'))).toBe(false);
+    expect(headings.some((t) => t.includes('Specialized I/O'))).toBe(false);
+    expect(headings.some((t) => t.includes('Knowledge Labs'))).toBe(false);
+    expect(headings.some((t) => t.includes('Sliding window'))).toBe(false);
+    expect(headings.some((t) => t.includes('Parameters'))).toBe(false);
+    expect(container.textContent).not.toContain('Sliding window');
+    expect(container.textContent).not.toContain('Temperature');
+  });
+});

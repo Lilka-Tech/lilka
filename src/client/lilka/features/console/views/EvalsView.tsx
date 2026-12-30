@@ -26,6 +26,8 @@ const TARGET_LABELS: Record<EvalTargetType, string> = {
   [EvalTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [EvalTargetType.SKILL]: 'Skill',
   [EvalTargetType.AGENCY]: uiText('components.agency.0a20ba'),
+  [EvalTargetType.HOOK]: 'Hook',
+  [EvalTargetType.TOOL]: 'Tool',
   [EvalTargetType.MEMORY]: uiText('memories.project.memory.98a4a4'),
 };
 

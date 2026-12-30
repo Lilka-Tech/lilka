@@ -15,6 +15,7 @@ import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsVi
 import { projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -245,6 +246,7 @@ const skillsTabCss = `
 
 export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabProps) {
   const acpAgent = isAcpAgent(agent);
+  const systemOne = isSystemOneAgent(agent);
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
   const [creatingSkill, setCreatingSkill] = useState(false);
@@ -536,6 +538,68 @@ export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabP
       return next;
     });
   };
+
+  if (systemOne) {
+    return (
+      <div className={`lk-agent-tab-sections ${styles.root}`}>
+        <style>{skillsTabCss}</style>
+        <style>{tabSectionsCss}</style>
+        <InlineStatus>{uiText('agents.capabilities.system1Notice')}</InlineStatus>
+        <CollapsibleCard
+          defaultExpanded
+          title="MCP"
+          subtitle={uiText('agents.capabilities.system1McpSubtitle')}
+          right={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}
+        >
+          <div className={styles.cardContent}>
+            <CatalogSearch
+              label={uiText('console.search.mcp.servers.ca9629')}
+              value={mcpSearch}
+              onChange={setMcpSearch}
+              placeholder={uiText('console.name.transport.command.or.url.e8dd01')}
+              onClear={() => setMcpSearch('')}
+            />
+            {mcpsQuery.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.mcp.servers.cd7d05')}</InlineStatus> : null}
+            {mcpsQuery.isError ? (
+              <EmptyState
+                icon="Flag"
+                title={uiText('console.could.not.load.mcp.servers.420924')}
+                description={uiText('console.check.the.local.mcp.configuration.then.refresh.console.ebdc43')}
+                tone="error"
+                density="inline"
+                role="alert"
+              />
+            ) : null}
+            {mcps.map((mcp) => (
+              <McpItem key={mcp.id} mcp={mcp} selected={selectedMcpIds.has(mcp.id)} disabled={updateAgent.isPending} onToggle={toggleMcp} />
+            ))}
+            {!mcpsQuery.isLoading && !mcpsQuery.isError && mcps.length === 0 ? (
+              <EmptyState
+                icon="Terminal"
+                title={mcpSearch.trim() ? uiText('console.no.mcps.match.your.search.c143b9') : uiText('console.no.mcp.servers.configured.2618e3')}
+                description={
+                  mcpSearch.trim()
+                    ? uiText('console.search.by.name.transport.command.or.url.bf1017')
+                    : uiText('console.configure.servers.in.console.mcp.before.attaching.them.to.c1b180')
+                }
+                density="inline"
+                actions={
+                  mcpSearch.trim()
+                    ? [
+                        {
+                          label: uiText('console.clear.search.7a08af'),
+                          onClick: () => setMcpSearch(''),
+                        },
+                      ]
+                    : undefined
+                }
+              />
+            ) : null}
+          </div>
+        </CollapsibleCard>
+      </div>
+    );
+  }
 
   return (
     <div className={`lk-agent-tab-sections ${styles.root}`}>

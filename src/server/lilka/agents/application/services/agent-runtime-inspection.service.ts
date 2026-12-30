@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import type { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
 
 const EngineInspectionSchema = z.object({
@@ -13,7 +14,7 @@ const EngineInspectionSchema = z.object({
 
 const OperationInspectionSchema = z.object({
   operation: z.string(),
-  controller: z.literal('generative'),
+  controller: z.enum(['generative', 'decision']),
   engine: EngineInspectionSchema.nullable(),
   questionKind: z.literal('choice').nullable(),
   fallbackOn: z.array(z.string()),
@@ -42,7 +43,7 @@ const OperationInspectionSchema = z.object({
 });
 
 export const RuntimeInspectionSchema = z.object({
-  controller: z.literal('generative'),
+  controller: z.enum(['generative', 'decision']),
   effectivePolicyHash: z.string(),
   capabilitySetHash: z.string().nullable(),
   capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
@@ -116,15 +117,23 @@ export class AgentRuntimeInspector {
       id: response.id,
       label: response.label,
     }));
-    const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults));
-    if (engines.some((engine: any) => engine.interactionKind === 'choice')) {
+    const isSystemOne = input.agent.cognitiveKind === AgentCognitiveKind.SYSTEM_1;
+    const controller: 'generative' | 'decision' = isSystemOne ? 'decision' : 'generative';
+    const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults, isSystemOne));
+    if (!isSystemOne && engines.some((engine: any) => engine.interactionKind === 'choice')) {
       diagnostics.push({
         code: 'system_one_removed',
         message: 'Choice/System 1 engines were removed; replace them with a generative model in the execution sequence.',
       });
     }
+    if (isSystemOne && engines.some((engine: any) => engine.kind !== 'model' || engine.interactionKind !== 'choice')) {
+      diagnostics.push({
+        code: 'system_one_incompatible_engine',
+        message: 'System 1 agents only support choice decision models.',
+      });
+    }
     return RuntimeInspectionSchema.parse({
-      controller: 'generative',
+      controller,
       effectivePolicyHash: effectivePlanHash,
       capabilitySetHash:
         runtimeFacts?.capabilitySetHash ??
@@ -137,9 +146,9 @@ export class AgentRuntimeInspector {
           })),
         ),
       capabilitySetHashStatus: 'available',
-      knowledgeRetrieval: Boolean(input.agent.injectKnowledgeContext),
+      knowledgeRetrieval: isSystemOne ? false : Boolean(input.agent.injectKnowledgeContext),
       toolFilter: null,
-      hasSubagentRoute: (input.agent.toolCallPermissions ?? []).some((permission: any) => Boolean(permission.advisorAgent)),
+      hasSubagentRoute: isSystemOne ? false : (input.agent.toolCallPermissions ?? []).some((permission: any) => Boolean(permission.advisorAgent)),
       loopEngine: primary ? { kind: primary.kind, ref: primary.ref } : { kind: 'none', ref: null },
       toolRoutingEngine: primary ? { kind: primary.kind, ref: primary.ref } : { kind: 'none', ref: null },
       operations,
@@ -163,8 +172,28 @@ function inspectEngineOperation(
   index: number,
   total: number,
   allowedTools: string[],
-  defaults: Array<{ id: string; label: string }>,
+  _defaults: Array<{ id: string; label: string }>,
+  isSystemOne: boolean,
 ) {
+  if (isSystemOne) {
+    const compatible = engine.kind === 'model' && engine.interactionKind === 'choice';
+    return {
+      operation: `engine:${index + 1}`,
+      controller: 'decision' as const,
+      engine,
+      fallbackOn: index < total - 1 ? ['provider_error', 'unsupported_capability'] : [],
+      onUnsupported: index < total - 1 ? ('skip' as const) : ('error' as const),
+      source: 'agent' as const,
+      limits: { timeoutMs: null, maxRetries: null, minConfidence: null },
+      questionKind: compatible ? ('choice' as const) : null,
+      capabilityScope: { allowed: allowedTools, denied: [], dynamicCatalog: true as const },
+      argumentCoverage: { status: compatible ? ('dynamic' as const) : ('not_applicable' as const), sources: compatible ? ['exploration_packs'] : [] },
+      contractStatus: compatible ? ('available' as const) : ('unavailable' as const),
+      contractReason: compatible ? 'decision_exploration_dossier' : 'system_one_incompatible_engine',
+      status: compatible ? ('compatible' as const) : ('incompatible' as const),
+      diagnostics: compatible ? [] : [{ code: 'system_one_incompatible_engine', message: 'System 1 agents only support choice decision models.' }],
+    };
+  }
   if (engine.interactionKind === 'choice') {
     return {
       operation: `engine:${index + 1}`,

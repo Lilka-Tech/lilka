@@ -25,6 +25,7 @@ import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-outp
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -239,7 +240,9 @@ export class GenerateConversationStreamUseCase {
       const inherited = input.subagentExecutionContext;
       if ((inherited.currentDepth ?? 1) >= (inherited.maxDepth ?? 3)) throw new BadRequestException('SUBAGENT_MAX_DEPTH');
       const entries = applyModelOverride(resolveAgentExecutionEntries(agent), input.modelOverride);
-      if (entries[0]?.type !== 'model') throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
+      if (!isSystemOneCognitiveKind(agent) && entries[0]?.type !== 'model') throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
+      if (isSystemOneCognitiveKind(agent) && entries.length > 0 && entries[0]?.type !== 'model')
+        throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
       if (entries.some((entry) => inherited.ancestorDeniedEngines?.some((denied) => denied.kind === entry.type && denied.id === entry.id)))
         throw new BadRequestException('SUBAGENT_ANCESTOR_ENGINE_DENIED');
     }
@@ -865,15 +868,18 @@ export class GenerateConversationStreamUseCase {
       // Main memory is an explicit scope setting, independent from retrieval
       // hooks. Resolve the principal captured for this turn, not the account
       // that happens to be active when asynchronous work completes.
-      const memoryContext: MemoryContextBundle = await this.memoryContext.buildContext({
-        agent,
-        userProfileId: privateMemoryPrincipal,
-        projectId: activeProjectId as UUID | null,
-        conversationId,
-        query: '',
-        abortSignal: input.abortSignal,
-        traceId: conversationTrace?.id,
-      });
+      const isPureSystemOne = isSystemOneCognitiveKind(agent) && !input.executionOverride && !input.modelOverride && !input.hookModelOverride;
+      const memoryContext: MemoryContextBundle = isPureSystemOne
+        ? {}
+        : await this.memoryContext.buildContext({
+            agent,
+            userProfileId: privateMemoryPrincipal,
+            projectId: activeProjectId as UUID | null,
+            conversationId,
+            query: '',
+            abortSignal: input.abortSignal,
+            traceId: conversationTrace?.id,
+          });
       const preparedKnowledge = { context: '', citations: [] };
       const linkedKnowledgeContext = preparedKnowledge.context;
       let executionSequence = applyHookModelOverride(applyModelOverride(resolveAgentExecutionEntries(agent), input.modelOverride), input.hookModelOverride);
@@ -942,8 +948,25 @@ export class GenerateConversationStreamUseCase {
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
         throw new Error('Comandos nativos exigem o backend ACP selecionado.');
       }
-      if (executionSequence.length === 0) {
+      const runsAsInheritedSystemOne = isPureSystemOne && executionSequence.length === 0;
+      if (
+        isPureSystemOne &&
+        executionSequence.length > 0 &&
+        (executionSequence[0].type !== 'model' || executionSequence[0].entity.interactionKind !== 'choice')
+      ) {
+        throw new BadRequestException('System 1 agents only support choice decision models.');
+      }
+      if (executionSequence.length === 0 && !runsAsInheritedSystemOne) {
         throw new Error(`Agent ${agent.id} has no execution backend configured`);
+      }
+      if (runsAsInheritedSystemOne) {
+        executionSequence = [
+          {
+            type: 'model',
+            id: 'system1:inherited' as UUID,
+            entity: { id: 'system1:inherited', interactionKind: 'choice', name: 'System 1 (default)' },
+          } as ResolvedExecutionEntry,
+        ];
       }
 
       const triedOAuthCredentials = new Set<string>();
@@ -1075,6 +1098,33 @@ export class GenerateConversationStreamUseCase {
                     journalState.call?.id,
                   ),
               });
+            } else if (entry.entity.interactionKind === 'choice' || runsAsInheritedSystemOne) {
+              if (!this.decisionExplorationStream) {
+                throw new BadRequestException('Motor de exploração System 1 (DecisionExplorationStreamPort) indisponível neste runtime.');
+              }
+              const objective =
+                parsedPrompt
+                  .map((part) => (part.type === 'text' ? part.text : part.type === 'file' ? `[file: ${part.path ?? part.name ?? 'attachment'}]` : ''))
+                  .filter(Boolean)
+                  .join('\n')
+                  .trim() || input.userPrompt;
+              const resolvedCaps = await this.capabilityResolver.resolve(
+                agent.id,
+                (conversation.projectId ?? input.projectId ?? undefined) as UUID | undefined,
+              );
+              const permittedMcpNames = resolvedCaps.toolPermissions.flatMap((p) =>
+                (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
+              );
+              resultStream = this.decisionExplorationStream.generateStream({
+                agent,
+                model: runsAsInheritedSystemOne ? null : entry.entity,
+                objective,
+                workspaceRoot: effectiveContext?.currentPath ?? null,
+                projectId: conversation.projectId ?? input.projectId ?? null,
+                permittedMcpNames,
+                abortSignal: attemptSignal,
+                onProviderRequest: () => this.markJournalCallSent(journalState),
+              });
             } else {
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory(executionContextHistory, continuationHandoff);
               const backendContext = await this.prepareConversationContext.execute({
@@ -1109,79 +1159,50 @@ export class GenerateConversationStreamUseCase {
               }
               // For the unified sequence, disable internal model fallback (fallbackModels=[])
               // since the unified sequence is the single source of fallback order.
-              if (entry.entity.interactionKind === 'choice') {
-                if (!this.decisionExplorationStream) {
-                  throw new BadRequestException('Motor de exploração System 1 (DecisionExplorationStreamPort) indisponível neste runtime.');
-                }
-                const objective =
-                  parsedPrompt
-                    .map((part) => (part.type === 'text' ? part.text : part.type === 'file' ? `[file: ${part.path ?? part.name ?? 'attachment'}]` : ''))
-                    .filter(Boolean)
-                    .join('\n')
-                    .trim() || input.userPrompt;
-                const resolvedCaps = await this.capabilityResolver.resolve(
-                  agent.id,
-                  (conversation.projectId ?? input.projectId ?? undefined) as UUID | undefined,
-                );
-                const permittedMcpNames = resolvedCaps.toolPermissions.flatMap((p) =>
-                  (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
-                );
-                resultStream = this.decisionExplorationStream.generateStream({
-                  agent,
-                  model: entry.entity,
-                  objective,
-                  workspaceRoot: effectiveContext?.currentPath ?? null,
-                  projectId: conversation.projectId ?? input.projectId ?? null,
-                  permittedMcpNames,
-                  abortSignal: attemptSignal,
-                  onProviderRequest: () => this.markJournalCallSent(journalState),
-                });
-              } else {
-                resultStream = this.aiContract.generateStream({
-                  transcriptRetention: conversationTrace ? transcriptRetention : undefined,
-                  resolveJournalTranscript,
-                  subagentExecutionContext: input.subagentExecutionContext,
-                  userProfileId: privateMemoryPrincipal,
-                  agent: { ...agent, systemPrompt, fallbackModels: [] },
-                  userSettings,
-                  parsedPrompt,
-                  history: backendContext.history,
-                  model: entry.entity,
-                  context: effectiveContext,
-                  memoryContext,
-                  knowledgeContext: linkedKnowledgeContext,
-                  conversationContext: conversationContextWithHandoff,
-                  sessionContext: sessionContext ?? undefined,
-                  projectId: conversation.projectId ?? input.projectId,
-                  abortSignal: attemptSignal,
-                  modelCallId: journalState.call?.id,
-                  generationRunId,
-                  onProviderRequest: () => this.markJournalCallSent(journalState),
-                  conversationId,
-                  parentConversationId: conversation.parentConversationId ?? null,
-                  agentId: input.agentId,
-                  traceId: conversationTrace?.id,
-                  preferNonStreaming:
-                    sameModelRetry > 0 && !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl }),
-                  onContextReady: (contextSnapshot) =>
-                    this.captureConversationTraceContext(
-                      conversationTrace?.id,
-                      contextSnapshot,
-                      { ...input, context: effectiveContext },
-                      memoryContext,
-                      linkedKnowledgeContext,
-                      resolvedPrompt,
-                      journalState.call?.id,
-                    ),
-                  onProviderRequestBody: async (payload) => {
-                    if (!conversationTrace?.id || !this.executionTraces) return;
-                    await this.executionTraces.attachProviderTransportRequest(conversationTrace.id, {
-                      modelCallId: journalState.call?.id ?? null,
-                      ...payload,
-                    });
-                  },
-                });
-              }
+              resultStream = this.aiContract.generateStream({
+                transcriptRetention: conversationTrace ? transcriptRetention : undefined,
+                resolveJournalTranscript,
+                subagentExecutionContext: input.subagentExecutionContext,
+                userProfileId: privateMemoryPrincipal,
+                agent: { ...agent, systemPrompt, fallbackModels: [] },
+                userSettings,
+                parsedPrompt,
+                history: backendContext.history,
+                model: entry.entity,
+                context: effectiveContext,
+                memoryContext,
+                knowledgeContext: linkedKnowledgeContext,
+                conversationContext: conversationContextWithHandoff,
+                sessionContext: sessionContext ?? undefined,
+                projectId: conversation.projectId ?? input.projectId,
+                abortSignal: attemptSignal,
+                modelCallId: journalState.call?.id,
+                generationRunId,
+                onProviderRequest: () => this.markJournalCallSent(journalState),
+                conversationId,
+                parentConversationId: conversation.parentConversationId ?? null,
+                agentId: input.agentId,
+                traceId: conversationTrace?.id,
+                preferNonStreaming:
+                  sameModelRetry > 0 && !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl }),
+                onContextReady: (contextSnapshot) =>
+                  this.captureConversationTraceContext(
+                    conversationTrace?.id,
+                    contextSnapshot,
+                    { ...input, context: effectiveContext },
+                    memoryContext,
+                    linkedKnowledgeContext,
+                    resolvedPrompt,
+                    journalState.call?.id,
+                  ),
+                onProviderRequestBody: async (payload) => {
+                  if (!conversationTrace?.id || !this.executionTraces) return;
+                  await this.executionTraces.attachProviderTransportRequest(conversationTrace.id, {
+                    modelCallId: journalState.call?.id ?? null,
+                    ...payload,
+                  });
+                },
+              });
             }
 
             yield { type: 'generation-progress', phase: 'waiting-provider' };
@@ -1231,7 +1252,7 @@ export class GenerateConversationStreamUseCase {
             if (agent.lilkaFreeRouting && !input.modelOverride && entry.type === 'model') {
               this.freeReadiness?.recordSuccess('model', entry.id, [entry.entity.name, entry.entity.provider]);
             }
-            usedModelEntity = entry.type === 'model' ? entry.entity : null;
+            usedModelEntity = !runsAsInheritedSystemOne && entry.type === 'model' ? entry.entity : null;
             break;
           } catch (error) {
             this.streamIdlePauseTracker.clearInFlightTools(generationRunId);

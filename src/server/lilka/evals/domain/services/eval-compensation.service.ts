@@ -94,6 +94,47 @@ export class EvalCompensationService {
       if (!targetId) return null;
       return this.modules.get(SkillMutationService, { strict: false }).snapshotForCompensation(targetId, proposal.projectId);
     }
+    if (proposal.targetType === EvalTargetType.HOOK) {
+      const { DotAgentsHookLoaderService } = await import('@/server/lilka/hooks/application/services/dotagents-hook-loader.service.js');
+      const hookLoader = this.modules.get(DotAgentsHookLoaderService, { strict: false });
+      const change = proposal.proposedChange ?? {};
+      const list = await hookLoader.list(proposal.projectId);
+      const slug = String(change.slug ?? targetId ?? '')
+        .split('/')
+        .pop()
+        ?.replace(/\.ts$/i, '');
+      const existing = list.hooks.find((h) => h.slug === slug);
+      return existing
+        ? {
+            path: existing.relativePath,
+            event: existing.event,
+            packSlug: existing.packSlug ?? null,
+            slug: existing.slug,
+            source: existing.source,
+            version: evalTargetVersion(existing.source),
+          }
+        : null;
+    }
+    if (proposal.targetType === EvalTargetType.TOOL) {
+      const { DotAgentsToolFilesService } = await import('@/server/lilka/tools/application/services/dotagents-tool-files.service.js');
+      const toolFiles = this.modules.get(DotAgentsToolFilesService, { strict: false });
+      const change = proposal.proposedChange ?? {};
+      const catalog = proposal.projectId ? await toolFiles.listProjectTools(proposal.projectId) : await toolFiles.listGlobalCatalog();
+      const slug = String(change.slug ?? targetId ?? '')
+        .split('/')
+        .pop()
+        ?.replace(/\.ts$/i, '');
+      const existing = catalog.tools.find((t) => t.slug === slug && (!change.packSlug || t.packSlug === change.packSlug));
+      return existing
+        ? {
+            path: existing.relativePath,
+            packSlug: existing.packSlug,
+            slug: existing.slug,
+            source: existing.source,
+            version: evalTargetVersion(existing.source),
+          }
+        : null;
+    }
     throw new BadRequestException('Use the evaluated engine rollback workflow for this target');
   }
   async capture(proposal: EvalProposalEntity) {
@@ -250,6 +291,39 @@ export class EvalCompensationService {
       await this.modules.get(MemoryProposalTargetService, { strict: false }).restoreCompensation(effect.owner, effect.before, effect.after.version);
     } else if (proposal.targetType === EvalTargetType.SKILL) {
       await this.modules.get(SkillMutationService, { strict: false }).compensateReviewedPackage({ before: effect.before, after: effect.after });
+    } else if (proposal.targetType === EvalTargetType.HOOK && effect.before?.source) {
+      const { DotAgentsHookLoaderService } = await import('@/server/lilka/hooks/application/services/dotagents-hook-loader.service.js');
+      const hookLoader = this.modules.get(DotAgentsHookLoaderService, { strict: false });
+      const scope = proposal.projectId ? 'project' : 'user';
+      if (effect.before.packSlug) {
+        await hookLoader.savePackHookSource({
+          scope,
+          projectId: proposal.projectId,
+          packSlug: effect.before.packSlug,
+          slug: effect.before.slug,
+          source: effect.before.source,
+        });
+      } else {
+        await hookLoader.saveHookSource({
+          scope,
+          projectId: proposal.projectId,
+          event: effect.before.event,
+          slug: effect.before.slug,
+          source: effect.before.source,
+        });
+      }
+    } else if (proposal.targetType === EvalTargetType.TOOL && effect.before?.source) {
+      const { DotAgentsToolFilesService } = await import('@/server/lilka/tools/application/services/dotagents-tool-files.service.js');
+      const { DotAgentsToolLoaderService } = await import('@/server/lilka/tools/application/services/dotagents-tool-loader.service.js');
+      const toolFiles = this.modules.get(DotAgentsToolFilesService, { strict: false });
+      await toolFiles.saveToolSource({
+        scope: proposal.projectId ? 'project' : 'user',
+        projectId: proposal.projectId,
+        packSlug: effect.before.packSlug,
+        slug: effect.before.slug,
+        source: effect.before.source,
+      });
+      this.modules.get(DotAgentsToolLoaderService, { strict: false })?.invalidateProjectToolsCache(proposal.projectId ?? undefined);
     } else
       await runSerializedTransaction(this.db, async (manager) => {
         await this.authorize(proposal);

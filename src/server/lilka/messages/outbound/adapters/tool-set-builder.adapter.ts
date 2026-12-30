@@ -165,7 +165,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const skillNames = this.domainService.extractSkillAccessNames(options).filter(permittedForStation);
     const projectToolsAccess = resolveProjectDotAgentsAccess(permissions, permittedNames, this.createDefinitionLookup());
     const autoExposedCapability =
-      !curationAllowed && (options?.toolUseMode as string | undefined) !== 'disabled' && options?.engineCapabilities?.supportsTools !== false
+      !evalSandbox?.enabled &&
+      !curationAllowed &&
+      (options?.toolUseMode as string | undefined) !== 'disabled' &&
+      options?.engineCapabilities?.supportsTools !== false
         ? resolveAutoExposedCapabilityTools(options?.agentCapabilityModels, {
             readOnlyOnly: projectToolsAccess === 'read-only',
             deniedTools: options?.deniedToolNames?.length ? new Set(options.deniedToolNames) : undefined,
@@ -192,8 +195,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     const includeDiscoveryMcp = permittedMcpNames.length > 0;
     const permittedNameSet = new Set(effectivePermittedNames);
+    const sandboxAllowedSet = evalSandbox?.enabled ? new Set(evalSandbox.allowedTools?.length ? evalSandbox.allowedTools : effectivePermittedNames) : null;
     const isProjectToolAllowed = (name: string, definition: ToolDefinition): boolean =>
-      permittedForStation(name) && isProjectDotAgentsToolAllowed(name, definition, projectToolsAccess, permittedNameSet, curationAllowed);
+      permittedForStation(name) &&
+      (sandboxAllowedSet
+        ? sandboxAllowedSet.has(name)
+        : isProjectDotAgentsToolAllowed(name, definition, projectToolsAccess, permittedNameSet, curationAllowed));
     const loadedProjectTools = projectToolsAccess !== 'none' ? await this.loadInitialProjectDotAgentsTools(options?.projectId, isProjectToolAllowed) : null;
     const allowDynamicTool = (name: string) => permittedForStation(name) && (!curationAllowed || curationAllowed.has(name)) && projectToolsAccess !== 'none';
     const hasInitialProjectTools = Boolean(loadedProjectTools && loadedProjectTools.tools.size > 0);

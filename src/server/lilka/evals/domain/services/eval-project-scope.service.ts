@@ -43,6 +43,26 @@ export class EvalProjectScopeService {
     assertMember(change.agentId, agentIds, 'Agente');
     assertMember(change.attachToAgentId, agentIds, 'Agente');
     assertMember(change.agencyId, agencyIds, 'Agência');
-    if (proposal.targetType === EvalTargetType.AGENCY && change.action === 'update_step') assertMember(change.stepId, stepIds, 'Passo');
+    if (proposal.targetType === EvalTargetType.AGENCY && change.action === 'update_step' && change.stepId != null) {
+      assertMember(change.stepId, stepIds, 'Passo');
+    }
+    if (proposal.targetType === EvalTargetType.HOOK || proposal.targetType === EvalTargetType.TOOL) {
+      this.assertSafeRelativeTarget(change, proposal.targetType);
+    }
+  }
+
+  private assertSafeRelativeTarget(change: Record<string, unknown>, targetType: EvalTargetType): void {
+    const label = targetType === EvalTargetType.HOOK ? 'Hook' : 'Tool';
+    for (const key of ['path', 'slug', 'packSlug', 'event'] as const) {
+      const value = change[key];
+      if (value == null) continue;
+      if (typeof value !== 'string' || !value.trim()) {
+        throw new BadRequestException(`${label} ${key} inválido.`);
+      }
+      const normalized = value.trim().replaceAll('\\', '/');
+      if (normalized.startsWith('/') || normalized.includes('\0') || normalized.split('/').includes('..')) {
+        throw new BadRequestException(`${label} ${key} fora do escopo permitido.`);
+      }
+    }
   }
 }

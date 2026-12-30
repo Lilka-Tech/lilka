@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract, type QueryAgentByIdOptions } from '../../domain/contracts/agent.contract';
@@ -23,7 +24,7 @@ export class AgentAdapter implements AgentContract {
 
   private async resolveExecutionAgent(agent: AgentEntity, allowUnconfiguredModel = false): Promise<AgentEntity & { model: ModelEntity | null }> {
     const resolved = (await this.freeExecution.resolve(agent)) as AgentEntity & { model: ModelEntity | null };
-    if (!resolved.model && !allowUnconfiguredModel && !this.usesExternalAcp(resolved)) {
+    if (!resolved.model && !allowUnconfiguredModel && !this.usesExternalAcp(resolved) && !isSystemOneCognitiveKind(resolved)) {
       throw new Error(`Agent ${agent.id} has no model configured`);
     }
     return resolved;
