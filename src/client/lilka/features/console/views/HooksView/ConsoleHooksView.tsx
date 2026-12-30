@@ -5,8 +5,9 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Text } from '@/client/lilka/components/ui/text';
 import { ConsoleBackButton } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { ConsoleCodeViewer } from '@/client/lilka/features/console/components/ConsoleCodeViewer';
+import frame from '@/client/lilka/features/console/consolePageFrame.module.css';
 import {
   CONSOLE_HOOK_TRIGGERS,
   type ConsoleHookItem,
@@ -76,69 +77,60 @@ function HookDetailView({ hook, onBack }: { hook: ConsoleHookItem; onBack: () =>
       description={`${hook.trigger} · ${scopeDisplayLabel(hook)}`}
       icon="Zap"
       headerActions={<ConsoleBackButton onClick={onBack} />}
+      constrainWidth={false}
     >
-      <div className={styles.detailStack}>
-        <section className={styles.detailCard}>
-          <div className={styles.detailHeader}>
-            <Icon name="Zap" size="md" />
-            <h2 className={styles.detailTitle}>{hook.name}</h2>
-            <span className={styles.eventPill}>{hook.trigger}</span>
-            <span className={`${styles.statusCell} ${statusStyle.text}`}>
-              <span className={`${styles.statusDot} ${statusStyle.dot}`} aria-hidden="true" />
-              {statusLabel(hook.status)}
-            </span>
-          </div>
+      <div className={frame.page}>
+        <div className={styles.detailStack}>
+          <section className={styles.detailCard}>
+            <div className={styles.detailHeader}>
+              <Icon name="Zap" size="md" />
+              <h2 className={styles.detailTitle}>{hook.name}</h2>
+              <span className={styles.eventPill}>{hook.trigger}</span>
+              <span className={`${styles.statusCell} ${statusStyle.text}`}>
+                <span className={`${styles.statusDot} ${statusStyle.dot}`} aria-hidden="true" />
+                {statusLabel(hook.status)}
+              </span>
+            </div>
 
-          {hook.description ? <p className={styles.detailDescription}>{hook.description}</p> : null}
+            {hook.description ? <p className={styles.detailDescription}>{hook.description}</p> : null}
 
-          <div className={styles.metaGrid}>
-            <div className={styles.metaField}>
-              <span className={styles.metaLabel}>{uiText('console.hooks.eventLabel')}</span>
-              <span className={styles.metaMono}>{hook.runtimeEvent}</span>
-            </div>
-            <div className={styles.metaField}>
-              <span className={styles.metaLabel}>{uiText('console.hooks.scopeLabel')}</span>
-              <span className={styles.metaValue}>{scopeDisplayLabel(hook)}</span>
-            </div>
-            <div className={styles.metaField}>
-              <span className={styles.metaLabel}>{uiText('console.hooks.statusLabel')}</span>
-              <span className={styles.metaValue}>{statusLabel(hook.status)}</span>
-            </div>
-            <div className={styles.metaField}>
-              <span className={styles.metaLabel}>{uiText('console.tools.pathLabel')}</span>
-              <span className={styles.metaMono}>{hook.relativePath}</span>
-            </div>
-            {hook.action ? (
+            <div className={styles.metaGrid}>
               <div className={styles.metaField}>
-                <span className={styles.metaLabel}>{uiText('console.hooks.actionLabel')}</span>
-                <span className={styles.metaMono}>{hook.action}</span>
+                <span className={styles.metaLabel}>{uiText('console.hooks.eventLabel')}</span>
+                <span className={styles.metaMono}>{hook.runtimeEvent}</span>
+              </div>
+              <div className={styles.metaField}>
+                <span className={styles.metaLabel}>{uiText('console.hooks.scopeLabel')}</span>
+                <span className={styles.metaValue}>{scopeDisplayLabel(hook)}</span>
+              </div>
+              <div className={styles.metaField}>
+                <span className={styles.metaLabel}>{uiText('console.hooks.statusLabel')}</span>
+                <span className={styles.metaValue}>{statusLabel(hook.status)}</span>
+              </div>
+              <div className={styles.metaField}>
+                <span className={styles.metaLabel}>{uiText('console.tools.pathLabel')}</span>
+                <span className={styles.metaMono}>{hook.relativePath}</span>
+              </div>
+              {hook.action ? (
+                <div className={styles.metaField}>
+                  <span className={styles.metaLabel}>{uiText('console.hooks.actionLabel')}</span>
+                  <span className={styles.metaMono}>{hook.action}</span>
+                </div>
+              ) : null}
+            </div>
+
+            {hook.projectId ? (
+              <div>
+                <Button size="sm" variant="default" onClick={handleOpenInProject}>
+                  <Icon name="Arrow" size="sm" />
+                  {uiText('console.hooks.openInProject')}
+                </Button>
               </div>
             ) : null}
-          </div>
-
-          {hook.projectId ? (
-            <div>
-              <Button size="sm" variant="default" onClick={handleOpenInProject}>
-                <Icon name="Arrow" size="sm" />
-                {uiText('console.hooks.openInProject')}
-              </Button>
-            </div>
-          ) : null}
-        </section>
-
-        {hook.source ? (
-          <section className={styles.sourcePanel}>
-            <div className={styles.sourceHeader}>
-              <Text as="span" size={11} weight={600} tone="muted">
-                {uiText('console.tools.sourcePreview')}
-              </Text>
-              <span className={styles.metaMono}>{hook.relativePath}</span>
-            </div>
-            <pre className={styles.sourceCode}>
-              <code>{hook.source}</code>
-            </pre>
           </section>
-        ) : null}
+
+          {hook.source ? <ConsoleCodeViewer code={hook.source} filePath={hook.relativePath} title={uiText('console.tools.sourcePreview')} /> : null}
+        </div>
       </div>
     </ContentShell>
   );
@@ -196,68 +188,67 @@ export function ConsoleHooksView() {
       title={uiText('console.nav.hooks')}
       description={uiText('console.hooks.description')}
       icon="Zap"
+      constrainWidth={false}
     >
-      <div className={styles.root}>
-        <div className={styles.toolbarStack}>
-          <div className={styles.toolbar}>
-            <div className={styles.searchBox}>
-              <Icon name="Search" size="sm" className={styles.searchIcon} />
-              <input
-                type="search"
-                aria-label={uiText('console.hooks.searchPlaceholder')}
-                placeholder={uiText('console.hooks.searchPlaceholder')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className={styles.searchInput}
-              />
-            </div>
+      <div className={frame.page}>
+        <div className={styles.triggerTabs} role="tablist" aria-label={uiText('console.nav.hooks')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={triggerFilter === 'all'}
+            className={triggerFilter === 'all' ? `${styles.triggerTab} ${styles.triggerTabActive}` : styles.triggerTab}
+            onClick={() => setTriggerFilter('all')}
+          >
+            <span className={styles.triggerTabLabel}>{uiText('console.hooks.allTriggers')}</span>
+            <span className={styles.triggerTabCount}>{baseFilteredHooks.length}</span>
+          </button>
+          {CONSOLE_HOOK_TRIGGERS.map((trigger) => {
+            const count = baseFilteredHooks.filter((hook) => hook.trigger === trigger).length;
+            const active = triggerFilter === trigger;
+            return (
+              <button
+                key={trigger}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={active ? `${styles.triggerTab} ${styles.triggerTabActive}` : styles.triggerTab}
+                onClick={() => setTriggerFilter(trigger)}
+              >
+                <span className={styles.triggerTabLabel}>{trigger}</span>
+                <span className={styles.triggerTabCount}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
 
-            <select
-              aria-label={uiText('console.hooks.scopeFilterLabel')}
-              value={scopeFilter}
-              onChange={(event) => setScopeFilter(event.target.value)}
-              className={styles.scopeSelect}
-            >
-              <option value="all">{uiText('console.hooks.allScopes')}</option>
-              <option value="user">{uiText('console.scope.section.global')}</option>
-              <option value="project-specific">{uiText('console.scope.section.projectSpecific')}</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
+        <div className={styles.toolbar}>
+          <div className={styles.searchBox}>
+            <Icon name="Search" size="sm" className={styles.searchIcon} />
+            <input
+              type="search"
+              aria-label={uiText('console.hooks.searchPlaceholder')}
+              placeholder={uiText('console.hooks.searchPlaceholder')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className={styles.searchInput}
+            />
           </div>
 
-          <div className={styles.triggerTabs} role="tablist" aria-label={uiText('console.nav.hooks')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={triggerFilter === 'all'}
-              className={triggerFilter === 'all' ? `${styles.triggerTab} ${styles.triggerTabActive}` : styles.triggerTab}
-              onClick={() => setTriggerFilter('all')}
-            >
-              <span>All</span>
-              <span className={styles.triggerTabCount}>{baseFilteredHooks.length}</span>
-            </button>
-            {CONSOLE_HOOK_TRIGGERS.map((trigger) => {
-              const count = baseFilteredHooks.filter((hook) => hook.trigger === trigger).length;
-              const active = triggerFilter === trigger;
-              return (
-                <button
-                  key={trigger}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={active ? `${styles.triggerTab} ${styles.triggerTabActive}` : styles.triggerTab}
-                  onClick={() => setTriggerFilter(trigger)}
-                >
-                  <span>{trigger}</span>
-                  <span className={styles.triggerTabCount}>{count}</span>
-                </button>
-              );
-            })}
-          </div>
+          <select
+            aria-label={uiText('console.hooks.scopeFilterLabel')}
+            value={scopeFilter}
+            onChange={(event) => setScopeFilter(event.target.value)}
+            className={`lk-select ${styles.scopeSelect}`}
+          >
+            <option value="all">{uiText('console.hooks.allScopes')}</option>
+            <option value="user">{uiText('console.scope.section.global')}</option>
+            <option value="project-specific">{uiText('console.scope.section.projectSpecific')}</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         {hasHooksError ? (
@@ -351,9 +342,7 @@ export function ConsoleHooksView() {
                   <span className={styles.metaValue}>{scopeDisplayLabel(inspectorHook)} · Subproject &gt; Project &gt; User</span>
                 </div>
                 {inspectorHook.source ? (
-                  <pre className={styles.inspectorCode}>
-                    <code>{inspectorHook.source.split('\n').slice(0, 12).join('\n')}</code>
-                  </pre>
+                  <ConsoleCodeViewer code={inspectorHook.source} filePath={inspectorHook.relativePath} variant="compact" maxLines={12} />
                 ) : null}
                 <div className={styles.actionsRow}>
                   <Button size="sm" variant="default" onClick={() => setDetailId(inspectorHook.id)}>

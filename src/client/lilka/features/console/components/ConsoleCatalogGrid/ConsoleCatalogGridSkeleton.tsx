@@ -1,6 +1,5 @@
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Skeleton } from '@/client/lilka/components/ui/skeleton';
-import { consoleCatalogToolbarStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import styles from './ConsoleCatalogGrid.module.css';
 
 function CatalogSkeletonCard({ variant }: { variant: number }) {
@@ -34,11 +33,11 @@ export function ConsoleCatalogGridSkeleton({
   return (
     <Stack role="status" aria-busy="true" aria-label={ariaLabel} gap={16}>
       {showSearch ? (
-        <div style={consoleCatalogToolbarStyle}>
-          <Skeleton height={34} radius="var(--lk-r-sm)" className={styles.skeletonSearch} />
+        <div className={styles.toolbar}>
+          <Skeleton height={36} radius="var(--lk-r-sm)" className={styles.skeletonSearch} />
         </div>
       ) : null}
-      <div className={styles.grid}>
+      <div className={styles.listCard}>
         {Array.from({ length: count }, (_, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholders
           <CatalogSkeletonCard key={index} variant={index} />

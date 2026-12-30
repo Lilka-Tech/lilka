@@ -5,9 +5,10 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { Inline, Stack } from '@/client/lilka/components/ui/layout';
-import { Text } from '@/client/lilka/components/ui/text';
+import { Inline } from '@/client/lilka/components/ui/layout';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { ProviderBrandIcon } from '@/client/lilka/features/console/components/ProviderBrandIcon';
+import frame from '@/client/lilka/features/console/consolePageFrame.module.css';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -127,7 +128,7 @@ export function OAuthTab() {
         id: provider.name,
         name: providerLabel,
         description: uiText('console.no.connected.accounts.e2670a'),
-        icon: 'User',
+        iconNode: <ProviderBrandIcon name={provider.name} size="sm" />,
         footer:
           isConnecting && provider.name === 'openai' ? (
             <Button
@@ -177,7 +178,7 @@ export function OAuthTab() {
               : runtimeError
                 ? uiText('console.official.runtime.unavailable.01048e')
                 : uiText('console.no.connected.accounts.e2670a'),
-        icon: 'User',
+        iconNode: <ProviderBrandIcon name={provider.name} size="sm" />,
         badges: (
           <Inline gap={4} align="center" wrap>
             {connected ? (
@@ -333,15 +334,43 @@ export function OAuthTab() {
     );
   }
 
+  const allConnections = connections.data ?? [];
+  const connectedCount = allConnections.filter((item) => item.status === 'connected').length;
+  const attentionCount = allConnections.filter(
+    (item) => item.status === 'requires_reauth' || item.status === 'subscription_unavailable' || item.status === 'runtime_error',
+  ).length;
+  const supportedCount = providers.data?.length ?? 0;
+
   return (
-    <Stack gap={12}>
-      <div>
-        <Text as="div" size={13} weight={600}>
-          {uiText('console.connect.with.subscription.858670')}
-        </Text>
-        <Text as="div" tone="muted" leading={1.45} size={11}>
-          {uiText('console.use.the.models.included.in.your.subscription.connections.and.7d02c9')}
-        </Text>
+    <div className={frame.page}>
+      <section className={frame.kpiGrid3} aria-label={uiText('components.oauth.providers.e38ffb')}>
+        <div className={frame.kpiCard}>
+          <div className={frame.kpiLabelRow}>
+            <span className={frame.kpiDotOk} aria-hidden="true" />
+            <span className={frame.kpiLabel}>{uiText('console.oauth.kpi.connected')}</span>
+          </div>
+          <span className={frame.kpiValue}>{connectedCount}</span>
+        </div>
+        <div className={frame.kpiCard}>
+          <div className={frame.kpiLabelRow}>
+            <span className={frame.kpiLabel}>{uiText('console.oauth.kpi.providers')}</span>
+          </div>
+          <span className={frame.kpiValue}>{supportedCount}</span>
+        </div>
+        <div className={frame.kpiCard}>
+          <div className={frame.kpiLabelRow}>
+            {attentionCount > 0 ? <span className={frame.kpiDotWarn} aria-hidden="true" /> : null}
+            <span className={frame.kpiLabel}>{uiText('console.oauth.kpi.attention')}</span>
+          </div>
+          <span className={frame.kpiValue}>{attentionCount}</span>
+        </div>
+      </section>
+
+      <div className={frame.contextBanner}>
+        <div className={frame.contextBannerText}>
+          <span className={frame.contextBannerTitle}>{uiText('console.connect.with.subscription.858670')}</span>
+          <span className={frame.contextBannerDesc}>{uiText('console.use.the.models.included.in.your.subscription.connections.and.7d02c9')}</span>
+        </div>
       </div>
 
       <ConsoleCatalogGrid
@@ -358,6 +387,6 @@ export function OAuthTab() {
       {disconnectOAuth.isError ? (
         <InlineStatus tone="error">{disconnectOAuth.error?.message ?? uiText('console.could.not.disconnect.the.account.469399')}</InlineStatus>
       ) : null}
-    </Stack>
+    </div>
   );
 }

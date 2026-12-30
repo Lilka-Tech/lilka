@@ -1,0 +1,41 @@
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-2);
+  flex-shrink: 0;
+}
+
+.tileSm {
+  width: 28px;
+  height: 28px;
+}
+
+.tileLocal {
+  border-color: color-mix(in oklab, #3b82f6 35%, var(--lk-border));
+  background: color-mix(in oklab, #3b82f6 10%, var(--lk-bg-3));
+  color: #2563eb;
+}
+
+:global(.dark) .tileLocal {
+  color: #60a5fa;
+}
+
+.tileCustom {
+  color: var(--lk-accent-ink);
+  border-color: color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border));
+  background: var(--lk-accent-soft);
+}
+
+.monogram {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}

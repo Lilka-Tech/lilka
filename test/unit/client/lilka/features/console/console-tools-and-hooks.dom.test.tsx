@@ -403,6 +403,7 @@ describe('Console refactored navigation, Tools, and Hooks views', () => {
       expect(toolBtn).toBeDefined();
       await act(async () => toolBtn!.click());
       expect(container.textContent).toContain('.agents/skills/release-check/tool.yaml');
+      expect(container.querySelectorAll('[class*="hljs-"]').length).toBeGreaterThan(0);
       const openBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Open in project'));
       expect(openBtn).toBeDefined();
       await act(async () => openBtn!.click());
@@ -441,8 +442,22 @@ describe('Console refactored navigation, Tools, and Hooks views', () => {
       expect(stopSection.textContent).toContain('update-history');
       expect(stopSection.textContent).toContain('memory.yaml');
 
-      // Inspect a hook
-      const hookRow = stopSection.querySelector('button');
+      // Inspector drawer renders syntax-highlighted tokens for the default selected TS hook
+      const inspector = container.querySelector('aside')!;
+      expect(inspector.querySelectorAll('[class*="hljs-"]').length).toBeGreaterThan(0);
+
+      // Full detail view also renders syntax-highlighted tokens
+      const previewBtn = [...inspector.querySelectorAll('button')].find((btn) => btn.textContent?.includes('Definition / Source'));
+      expect(previewBtn).toBeDefined();
+      await act(async () => previewBtn!.click());
+      expect(container.querySelectorAll('[class*="hljs-"]').length).toBeGreaterThan(0);
+      const backBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent?.trim() === 'Back');
+      expect(backBtn).toBeDefined();
+      await act(async () => backBtn!.click());
+
+      // Inspect a memory hook
+      const stopSectionAfterBack = container.querySelector('[data-hook-trigger="Stop"]')!;
+      const hookRow = stopSectionAfterBack.querySelector('button');
       expect(hookRow).not.toBeNull();
       await act(async () => hookRow!.click());
       expect(container.textContent).toContain('.agents/hooks/memory.yaml');

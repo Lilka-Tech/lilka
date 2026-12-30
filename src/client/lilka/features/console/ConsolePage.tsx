@@ -89,6 +89,7 @@ export function ConsolePage() {
   }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const [newProviderTrigger, setNewProviderTrigger] = useState(0);
   const resolved = findConsoleLocation(category, section);
 
   useEffect(() => {
@@ -141,7 +142,12 @@ export function ConsolePage() {
             </InlineStatus>
           }
         >
-          <ConsoleSection section={resolved.section.id} owner={resolved.section.owner} />
+          <ConsoleSection
+            section={resolved.section.id}
+            owner={resolved.section.owner}
+            newProviderTrigger={newProviderTrigger}
+            onRequestNewProvider={() => setNewProviderTrigger((n) => n + 1)}
+          />
         </Suspense>
       </WorkspaceShell>
     </div>
@@ -164,6 +170,7 @@ export function ConsoleContent({
   initialSection?: ConsoleSectionId;
 }) {
   const [internalSection, setInternalSection] = useState<ConsoleSectionId>(initialSection);
+  const [newProviderTrigger, setNewProviderTrigger] = useState(0);
   const { counts } = useConsoleIntelligenceInventory();
   const section = controlledSection ?? internalSection;
   const resolved = findConsoleSection(section) ?? findConsoleSection(DEFAULT_CONSOLE_LOCATION.section);
@@ -204,13 +211,28 @@ export function ConsoleContent({
           </InlineStatus>
         }
       >
-        <ConsoleSection section={resolved.id} owner={resolved.owner} />
+        <ConsoleSection
+          section={resolved.id}
+          owner={resolved.owner}
+          newProviderTrigger={newProviderTrigger}
+          onRequestNewProvider={() => setNewProviderTrigger((n) => n + 1)}
+        />
       </Suspense>
     </div>
   );
 }
 
-function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 'runtime' | 'device' }): ReactNode {
+function ConsoleSection({
+  section,
+  owner,
+  newProviderTrigger = 0,
+  onRequestNewProvider,
+}: {
+  section: ConsoleSectionId;
+  owner: 'runtime' | 'device';
+  newProviderTrigger?: number;
+  onRequestNewProvider?: () => void;
+}): ReactNode {
   switch (section) {
     case 'overview':
       return <IntelligenceCatalogView readOnly section="overview" />;
@@ -247,8 +269,14 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           description={uiText('console.provider.endpoints.local.authentication.and.cost.policies.960638')}
           icon="Sliders"
           owner={owner}
+          constrainWidth={false}
+          extraHeaderActions={
+            <button type="button" className="lk-btn lk-primary lk-sm" onClick={onRequestNewProvider} style={{ whiteSpace: 'nowrap' }}>
+              + {uiText('providers.header.newCustomProvider')}
+            </button>
+          }
         >
-          <ProvidersTab />
+          <ProvidersTab focusNewProviderSignal={newProviderTrigger} />
         </TechnicalContent>
       );
     case 'oauth':
@@ -258,6 +286,7 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           description={uiText('console.account.connections.for.using.models.included.in.subscriptions.2bd33a')}
           icon="Lock"
           owner={owner}
+          constrainWidth={false}
         >
           <OAuthTab />
         </TechnicalContent>
@@ -271,6 +300,7 @@ function TechnicalContent({
   icon,
   owner,
   constrainWidth = true,
+  extraHeaderActions,
   children,
 }: {
   title: string;
@@ -278,6 +308,7 @@ function TechnicalContent({
   icon: string;
   owner: 'runtime' | 'device';
   constrainWidth?: boolean;
+  extraHeaderActions?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -287,7 +318,12 @@ function TechnicalContent({
       description={description}
       icon={icon}
       constrainWidth={constrainWidth}
-      headerActions={<OwnershipChip owner={owner} />}
+      headerActions={
+        <>
+          <OwnershipChip owner={owner} />
+          {extraHeaderActions}
+        </>
+      }
     >
       {children}
     </ContentShell>

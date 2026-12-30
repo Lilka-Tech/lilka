@@ -10,6 +10,7 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import frame from '@/client/lilka/features/console/consolePageFrame.module.css';
 import { consoleCatalogHighlightBadgeStyle, consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { type ConsoleToolOrigin, useConsoleIntelligenceInventory } from '@/client/lilka/features/console/hooks/useConsoleIntelligenceInventory';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -317,6 +318,16 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
     return catalogItems.find((i) => catalogItemKey(i) === selectedId) ?? null;
   }, [catalogItems, selectedId]);
 
+  const scopeSummary = useMemo(() => {
+    const visibleItems = activeTypeFilter === 'all' ? catalogItems : catalogItems.filter((item) => item.type === activeTypeFilter);
+    const globalCount = visibleItems.filter((item) => !item.projectId).length;
+    return {
+      total: visibleItems.length,
+      global: globalCount,
+      projectSpecific: visibleItems.length - globalCount,
+    };
+  }, [catalogItems, activeTypeFilter]);
+
   const meta = sectionMeta(section);
   const showSkillPaging = section === 'overview' || section === 'skills';
 
@@ -329,8 +340,11 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
           description={uiText('console.read.only.catalog.to.edit.or.run.open.it.4634ab')}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
           icon={typeIcon(selectedItem.type, selectedItem.toolOrigin)}
+          constrainWidth={false}
         >
-          <IntelligenceDetailPanel item={selectedItem} />
+          <div className={frame.page}>
+            <IntelligenceDetailPanel item={selectedItem} />
+          </div>
         </ContentShell>
       );
     }
@@ -342,8 +356,11 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
           description={`${typeLabel(selectedItem.type, selectedItem.toolOrigin)} · ${selectedItem.projectName ?? uiText('console.no.project.ef1fd8')}`}
           icon={typeIcon(selectedItem.type, selectedItem.toolOrigin)}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
+          constrainWidth={false}
         >
-          <IntelligenceDetailPanel item={selectedItem} />
+          <div className={frame.page}>
+            <IntelligenceDetailPanel item={selectedItem} />
+          </div>
         </ContentShell>
       </WorkspaceShell>
     );
@@ -356,72 +373,96 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
         title={meta.title}
         description={meta.description}
         icon={meta.icon}
+        constrainWidth={false}
       >
-        {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? <div role="status">{uiText('components.loading.9e0a40')}</div> : null}
-        {section === 'overview' ? (
-          <fieldset className={styles.kpiBar} aria-label={uiText('console.nav.overview')}>
-            {(
-              [
-                ['agent', uiText('components.agents.9930c6')],
-                ['agency', uiText('console.nav.lines')],
-                ['command', uiText('components.commands.0c3e00')],
-                ['skill', 'Skills'],
-                ['custom-tool', uiText('console.tools.1edaef')],
-              ] as Array<[CatalogEntityType, string]>
-            ).map(([filterId, label]) => {
-              const isActive = typeFilter === filterId;
-              return (
-                <button
-                  key={filterId}
-                  type="button"
-                  className={`${styles.kpiCell}${isActive ? ` ${styles.kpiCellActive}` : ''}`}
-                  aria-pressed={isActive}
-                  onClick={() => setTypeFilter(isActive ? 'all' : filterId)}
-                >
-                  <span className={styles.kpiValue}>{typeCounts[filterId]}</span>
-                  <span className={styles.kpiLabel}>{label}</span>
-                </button>
-              );
-            })}
-          </fieldset>
-        ) : null}
-        <ConsoleCatalogGrid
-          sections={scopeSections}
-          isLoading={projectsQuery.isLoading || (isLoading && catalogItems.length === 0)}
-          errorMessage={hasError ? uiText('console.could.not.load.the.intelligence.catalog.f7c852') : null}
-          emptyTitle={uiText('console.no.items.found.ea7cf0')}
-          emptyDescription={uiText('console.create.agents.agencies.commands.or.tools.in.a.project.e04e84')}
-          searchPlaceholder={uiText('console.search.agents.agencies.commands.or.tools.26f8ff')}
-          searchValue={search}
-          onSearchChange={setSearch}
-          selectedId={lastSelectedId}
-          onItemClick={(id) => {
-            setLastSelectedId(id);
-            setSelectedId(id);
-          }}
-          ariaLabel={meta.title}
-          toolbar={
-            section === 'overview' ? (
-              <Inline gap={6} wrap align="center">
-                {TYPE_FILTERS.map((filter) => (
-                  <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
-                    {filter.label} · {typeCounts[filter.id]}
-                  </Button>
-                ))}
-              </Inline>
-            ) : undefined
-          }
-        />
-        {showSkillPaging && (skillsQuery.data?.pages.length ?? 0) > 1 ? (
-          <Button variant="ghost" onClick={() => void catalogUtils.skillRouter.querySkillCatalog.reset({ limit: 100, search: search || undefined })}>
-            {uiText('performance.catalog.first.page')}
-          </Button>
-        ) : null}
-        {showSkillPaging && hasNextPage && (
-          <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-            {uiText('performance.catalog.next.page')}
-          </Button>
-        )}
+        <div className={frame.page}>
+          {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? <div role="status">{uiText('components.loading.9e0a40')}</div> : null}
+          {section === 'overview' ? (
+            <fieldset className={styles.kpiBar} aria-label={uiText('console.nav.overview')}>
+              {(
+                [
+                  ['agent', uiText('components.agents.9930c6')],
+                  ['agency', uiText('console.nav.lines')],
+                  ['command', uiText('components.commands.0c3e00')],
+                  ['skill', 'Skills'],
+                  ['custom-tool', uiText('console.tools.1edaef')],
+                ] as Array<[CatalogEntityType, string]>
+              ).map(([filterId, label]) => {
+                const isActive = typeFilter === filterId;
+                return (
+                  <button
+                    key={filterId}
+                    type="button"
+                    className={`${styles.kpiCell}${isActive ? ` ${styles.kpiCellActive}` : ''}`}
+                    aria-pressed={isActive}
+                    onClick={() => setTypeFilter(isActive ? 'all' : filterId)}
+                  >
+                    <span className={styles.kpiLabel}>{label}</span>
+                    <span className={styles.kpiValue}>{typeCounts[filterId]}</span>
+                  </button>
+                );
+              })}
+            </fieldset>
+          ) : (
+            <section className={frame.kpiGrid3} aria-label={meta.title}>
+              <div className={frame.kpiCard}>
+                <div className={frame.kpiLabelRow}>
+                  <span className={frame.kpiLabel}>{uiText('console.summary.total')}</span>
+                </div>
+                <span className={frame.kpiValue}>{scopeSummary.total}</span>
+              </div>
+              <div className={frame.kpiCard}>
+                <div className={frame.kpiLabelRow}>
+                  <span className={frame.kpiLabel}>{uiText('console.summary.global')}</span>
+                </div>
+                <span className={frame.kpiValue}>{scopeSummary.global}</span>
+              </div>
+              <div className={frame.kpiCard}>
+                <div className={frame.kpiLabelRow}>
+                  <span className={frame.kpiLabel}>{uiText('console.summary.projectSpecific')}</span>
+                </div>
+                <span className={frame.kpiValue}>{scopeSummary.projectSpecific}</span>
+              </div>
+            </section>
+          )}
+          <ConsoleCatalogGrid
+            sections={scopeSections}
+            isLoading={projectsQuery.isLoading || (isLoading && catalogItems.length === 0)}
+            errorMessage={hasError ? uiText('console.could.not.load.the.intelligence.catalog.f7c852') : null}
+            emptyTitle={uiText('console.no.items.found.ea7cf0')}
+            emptyDescription={uiText('console.create.agents.agencies.commands.or.tools.in.a.project.e04e84')}
+            searchPlaceholder={uiText('console.search.agents.agencies.commands.or.tools.26f8ff')}
+            searchValue={search}
+            onSearchChange={setSearch}
+            selectedId={lastSelectedId}
+            onItemClick={(id) => {
+              setLastSelectedId(id);
+              setSelectedId(id);
+            }}
+            ariaLabel={meta.title}
+            toolbar={
+              section === 'overview' ? (
+                <Inline gap={6} wrap align="center">
+                  {TYPE_FILTERS.map((filter) => (
+                    <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
+                      {filter.label} · {typeCounts[filter.id]}
+                    </Button>
+                  ))}
+                </Inline>
+              ) : undefined
+            }
+          />
+          {showSkillPaging && (skillsQuery.data?.pages.length ?? 0) > 1 ? (
+            <Button variant="ghost" onClick={() => void catalogUtils.skillRouter.querySkillCatalog.reset({ limit: 100, search: search || undefined })}>
+              {uiText('performance.catalog.first.page')}
+            </Button>
+          ) : null}
+          {showSkillPaging && hasNextPage && (
+            <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+              {uiText('performance.catalog.next.page')}
+            </Button>
+          )}
+        </div>
       </ContentShell>
     </WorkspaceShell>
   );

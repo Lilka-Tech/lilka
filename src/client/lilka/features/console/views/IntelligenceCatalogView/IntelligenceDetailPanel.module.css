@@ -5,9 +5,9 @@
 }
 
 .card {
-  background: var(--lk-panel);
+  background: var(--lk-panel-solid);
   border: 1px solid var(--lk-border);
-  border-radius: 10px;
+  border-radius: var(--lk-r-md);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -73,9 +73,9 @@
 }
 
 .installSuccessCard {
-  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-panel));
-  border: 1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border));
-  border-radius: 8px;
+  background: var(--lk-accent-soft);
+  border: 1px solid color-mix(in oklab, var(--lk-accent) 40%, var(--lk-border));
+  border-radius: var(--lk-r-md);
   padding: 12px 14px;
   display: flex;
   align-items: center;
@@ -85,7 +85,7 @@
 }
 
 .installSuccessIcon {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
   flex-shrink: 0;
 }
 

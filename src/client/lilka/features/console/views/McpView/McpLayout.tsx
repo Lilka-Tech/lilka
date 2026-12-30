@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import frame from '@/client/lilka/features/console/consolePageFrame.module.css';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { McpServer as McpDetails } from './McpEditorPanel';
@@ -64,6 +65,8 @@ export function McpLayout() {
 
   const gridItems = useMemo(() => servers.map(toGridItem), [servers]);
   const selected = useMemo(() => servers.find((s) => s.id === selectedId) ?? null, [servers, selectedId]);
+  const totalTools = useMemo(() => servers.reduce((acc, s) => acc + (s.toolCount ?? 0), 0), [servers]);
+  const projectOverrideCount = useMemo(() => servers.filter((s) => s.isProjectShadow).length, [servers]);
 
   const openCreate = () => {
     setSelectedId(null);
@@ -116,25 +119,49 @@ export function McpLayout() {
       title="MCP"
       description={uiText('console.registered.servers.and.cataloged.tools.this.list.does.not.42a29e')}
       icon="Web"
+      constrainWidth={false}
     >
-      <ConsoleCatalogGrid
-        items={gridItems}
-        isLoading={mcpsQuery.isLoading}
-        errorMessage={mcpsQuery.isError ? uiText('console.failed.to.load.mcp.servers.56a648') : null}
-        emptyTitle={uiText('console.no.servers.6a715b')}
-        emptyDescription={uiText('console.create.an.mcp.server.to.get.started.fd7139')}
-        searchPlaceholder={uiText('console.search.mcps.a1bf51')}
-        onItemClick={(id) => {
-          setSelectedId(id);
-          setIsCreating(false);
-        }}
-        ariaLabel={uiText('console.mcp.catalog.9ea029')}
-        toolbar={
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-            {uiText('console.new.mcp.server.66b601')}
-          </Button>
-        }
-      />
+      <div className={frame.page}>
+        <section className={frame.kpiGrid3} aria-label="MCP">
+          <div className={frame.kpiCard}>
+            <div className={frame.kpiLabelRow}>
+              <span className={frame.kpiLabel}>{uiText('console.mcp.kpi.servers')}</span>
+            </div>
+            <span className={frame.kpiValue}>{servers.length}</span>
+          </div>
+          <div className={frame.kpiCard}>
+            <div className={frame.kpiLabelRow}>
+              <span className={frame.kpiLabel}>{uiText('console.mcp.kpi.tools')}</span>
+            </div>
+            <span className={frame.kpiValue}>{totalTools}</span>
+          </div>
+          <div className={frame.kpiCard}>
+            <div className={frame.kpiLabelRow}>
+              <span className={frame.kpiLabel}>{uiText('console.mcp.kpi.projectOverrides')}</span>
+            </div>
+            <span className={frame.kpiValue}>{projectOverrideCount}</span>
+          </div>
+        </section>
+
+        <ConsoleCatalogGrid
+          items={gridItems}
+          isLoading={mcpsQuery.isLoading}
+          errorMessage={mcpsQuery.isError ? uiText('console.failed.to.load.mcp.servers.56a648') : null}
+          emptyTitle={uiText('console.no.servers.6a715b')}
+          emptyDescription={uiText('console.create.an.mcp.server.to.get.started.fd7139')}
+          searchPlaceholder={uiText('console.search.mcps.a1bf51')}
+          onItemClick={(id) => {
+            setSelectedId(id);
+            setIsCreating(false);
+          }}
+          ariaLabel={uiText('console.mcp.catalog.9ea029')}
+          toolbar={
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
+              {uiText('console.new.mcp.server.66b601')}
+            </Button>
+          }
+        />
+      </div>
     </ContentShell>
   );
 }

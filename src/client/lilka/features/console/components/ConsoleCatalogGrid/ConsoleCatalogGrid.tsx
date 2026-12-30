@@ -2,13 +2,11 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
-import { consoleCatalogSectionTitleStyle, consoleCatalogToolbarStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './ConsoleCatalogGrid.module.css';
 import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
@@ -80,14 +78,18 @@ function CatalogCard({
   item,
   interactive,
   selected,
+  showMeta = true,
   onItemClick,
 }: {
   item: ConsoleCatalogGridItem;
   interactive: boolean;
   selected: boolean;
+  showMeta?: boolean;
   onItemClick?: (id: string) => void;
 }) {
-  const rowClassName = [styles.row, interactive ? styles.rowInteractive : '', selected ? styles.rowSelected : ''].filter(Boolean).join(' ');
+  const rowClassName = [styles.row, !showMeta ? styles.rowNoMeta : '', interactive ? styles.rowInteractive : '', selected ? styles.rowSelected : '']
+    .filter(Boolean)
+    .join(' ');
 
   const content = (
     <>
@@ -97,9 +99,11 @@ function CatalogCard({
           {item.name}
         </span>
       </span>
-      <span className={styles.rowMeta} title={item.meta ?? undefined}>
-        {item.meta ?? '—'}
-      </span>
+      {showMeta ? (
+        <span className={styles.rowMeta} title={item.meta ?? undefined}>
+          {item.meta ?? '—'}
+        </span>
+      ) : null}
       <span className={styles.rowDesc} title={item.description ?? undefined}>
         {item.description ?? ''}
       </span>
@@ -173,14 +177,16 @@ export function ConsoleCatalogGrid({
     if (sections?.length) {
       return sections.map((section) => ({ ...section, items: filterItems(section.items, term) })).filter((section) => section.items.length > 0);
     }
-    return [{ title: '', items: filterItems(items, term) }];
+    const filtered = filterItems(items, term);
+    return filtered.length > 0 ? [{ title: '', items: filtered }] : [];
   }, [items, sections, term]);
 
   const totalCount = filteredSections.reduce((count, section) => count + section.items.length, 0);
   const staggerChildStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 };
   const renderSectionItems = (sectionItems: ConsoleCatalogGridItem[]) => {
+    const hasMeta = sectionItems.some((item) => Boolean(item.meta));
     const cards = sectionItems.map((item) => (
-      <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
+      <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} showMeta={hasMeta} onItemClick={onItemClick} />
     ));
     if (staggerEntries) {
       return <Stagger childStyle={staggerChildStyle}>{cards}</Stagger>;
@@ -191,7 +197,7 @@ export function ConsoleCatalogGrid({
   return (
     <Stack role="region" gap={16} aria-label={ariaLabel}>
       {showSearch || toolbar ? (
-        <div style={consoleCatalogToolbarStyle}>
+        <div className={styles.toolbar}>
           {showSearch ? (
             <div className={styles.searchBox}>
               <Icon name="Search" size="sm" className={styles.searchIcon} />
@@ -201,12 +207,11 @@ export function ConsoleCatalogGrid({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 disabled={isLoading}
-                style={{ ...inputStyle, paddingLeft: 30, opacity: isLoading ? 0.6 : 1 }}
                 className={styles.searchInput}
               />
             </div>
           ) : null}
-          {toolbar}
+          {toolbar ? <div className={styles.toolbarEnd}>{toolbar}</div> : null}
         </div>
       ) : null}
 
@@ -233,24 +238,24 @@ export function ConsoleCatalogGrid({
           const collapsed = collapsible && collapsedSections.has(section.title);
           const panelId = `console-catalog-section-${section.title}`;
           return (
-            <Stack key={section.title || 'default'} as="section" gap={10}>
+            <section key={section.title || 'default'} className={styles.listCard}>
               {section.title ? (
-                collapsible ? (
-                  <button
-                    type="button"
-                    onClick={() => toggleSection(section.title)}
-                    aria-expanded={!collapsed}
-                    aria-controls={panelId}
-                    className={styles.sectionToggle}
-                  >
-                    <Icon name="ChevR" size="sm" className={styles.sectionChevron} style={{ transform: collapsed ? 'none' : 'rotate(90deg)' }} />
-                    <h3 className={styles.sectionTitle} style={consoleCatalogSectionTitleStyle}>
-                      {section.title}
-                    </h3>
-                  </button>
-                ) : (
-                  <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3>
-                )
+                <div className={styles.sectionHeader}>
+                  {collapsible ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(section.title)}
+                      aria-expanded={!collapsed}
+                      aria-controls={panelId}
+                      className={styles.sectionToggle}
+                    >
+                      <Icon name="ChevR" size="sm" className={styles.sectionChevron} style={{ transform: collapsed ? 'none' : 'rotate(90deg)' }} />
+                      <h3 className={styles.sectionTitle}>{section.title}</h3>
+                    </button>
+                  ) : (
+                    <h3 className={styles.sectionTitle}>{section.title}</h3>
+                  )}
+                </div>
               ) : null}
               {collapsed ? null : (
                 <>
@@ -258,15 +263,17 @@ export function ConsoleCatalogGrid({
                     {renderSectionItems(term || expandedSections.has(section.title) ? section.items : section.items.slice(0, DEFAULT_SECTION_LIMIT))}
                   </div>
                   {!term && section.items.length > DEFAULT_SECTION_LIMIT ? (
-                    <button type="button" className={styles.showMoreBtn} onClick={() => toggleExpandSection(section.title)}>
-                      {expandedSections.has(section.title)
-                        ? uiText('console.catalog.showFewer')
-                        : uiText('console.catalog.showAll', { count: section.items.length })}
-                    </button>
+                    <div className={styles.showMoreFooter}>
+                      <button type="button" className={styles.showMoreBtn} onClick={() => toggleExpandSection(section.title)}>
+                        {expandedSections.has(section.title)
+                          ? uiText('console.catalog.showFewer')
+                          : uiText('console.catalog.showAll', { count: section.items.length })}
+                      </button>
+                    </div>
                   ) : null}
                 </>
               )}
-            </Stack>
+            </section>
           );
         })}
 

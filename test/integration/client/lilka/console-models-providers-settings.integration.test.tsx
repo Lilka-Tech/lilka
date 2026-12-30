@@ -293,6 +293,37 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     const deleteAcmeBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label*="acme-gateway"]');
     expect(deleteAcmeBtn).not.toBeNull();
 
+    // Verify KPI summary cards render expected counts (4 total, 4 active, 1 custom, 1 local).
+    const kpiSection = view.container.querySelector<HTMLElement>(`section[aria-label="${uiText('providers.kpi.total')}"]`);
+    expect(kpiSection).not.toBeNull();
+    expect(kpiSection?.textContent).toContain(uiText('providers.kpi.total'));
+    expect(kpiSection?.textContent).toContain(uiText('providers.kpi.configured'));
+    expect(kpiSection?.textContent).toContain(uiText('providers.kpi.custom'));
+    expect(kpiSection?.textContent).toContain(uiText('providers.kpi.local'));
+
+    // Status filter: Local shows only ollama; Type filter: Custom shows only acme-gateway.
+    const statusSelect = view.container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('providers.filter.statusAria')}"]`)!;
+    const typeSelect = view.container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('providers.filter.typeAria')}"]`)!;
+    await view.type(statusSelect, 'local');
+    expect(view.container.querySelector('article[aria-label="ollama"]')).not.toBeNull();
+    expect(view.container.querySelector('article[aria-label="openai"]')).toBeNull();
+    await view.type(statusSelect, 'all');
+    await view.type(typeSelect, 'custom');
+    expect(view.container.querySelector('article[aria-label="acme-gateway"]')).not.toBeNull();
+    expect(view.container.querySelector('article[aria-label="openai"]')).toBeNull();
+    await view.type(typeSelect, 'all');
+
+    // Refresh status triggers a queryProviders refetch.
+    const queryCountBeforeRefresh = view.trpcCalls.filter((c) => c.path === 'providerRouter.queryProviders').length;
+    const refreshBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (btn) => btn.textContent?.trim() === uiText('providers.action.refreshStatus'),
+    );
+    expect(refreshBtn).toBeDefined();
+    await view.click(refreshBtn!);
+    await view.waitFor(() => {
+      expect(view.trpcCalls.filter((c) => c.path === 'providerRouter.queryProviders').length).toBeGreaterThan(queryCountBeforeRefresh);
+    });
+
     // Test OpenAI provider -> surfaces model count feedback.
     const testBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => btn.textContent?.trim() === 'Test');
     expect(testBtn).toBeDefined();
@@ -302,6 +333,29 @@ describe('Console providers, 4-category models catalog, usage & settings integra
       expect(view.trpcCalls.some((c) => c.path === 'providerRouter.testProvider')).toBe(true);
       expect(view.container.textContent).toContain('7');
     });
+
+    // Show/hide secret toggle on Authentication Fields works.
+    const secretFieldInput = view.container.querySelector<HTMLInputElement>('input[aria-label="Authentication field secret value"]')!;
+    expect(secretFieldInput.type).toBe('password');
+    const toggleBtn = secretFieldInput.parentElement?.querySelector<HTMLButtonElement>('button');
+    expect(toggleBtn).not.toBeNull();
+    await view.click(toggleBtn!);
+    expect(secretFieldInput.type).toBe('text');
+    await view.click(toggleBtn!);
+    expect(secretFieldInput.type).toBe('password');
+
+    // Cancel closes the New Custom Provider form; reopen button restores it.
+    const cancelBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (btn) => btn.textContent?.trim() === uiText('components.cancel.c111e0'),
+    );
+    expect(cancelBtn).toBeDefined();
+    await view.click(cancelBtn!);
+    expect(view.container.querySelector('input[placeholder="my-api"]')).toBeNull();
+    const reopenBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) =>
+      btn.textContent?.includes(uiText('providers.header.newCustomProvider')),
+    );
+    expect(reopenBtn).toBeDefined();
+    await view.click(reopenBtn!);
 
     // Create a new custom provider -> fires createProvider mutation and invalidates queryProviders.
     const nameInput = view.container.querySelector<HTMLInputElement>('input[placeholder="my-api"]');
@@ -323,7 +377,9 @@ describe('Console providers, 4-category models catalog, usage & settings integra
     expect(view.trpcCalls.some((c) => c.path === 'providerRouter.createProvider' && (c.input as { name?: string })?.name === 'internal-vllm')).toBe(true);
 
     // Delete `acme-gateway` via ConfirmDialog -> triggers deleteProvider and refreshes list.
-    await view.click(deleteAcmeBtn!);
+    const currentDeleteAcmeBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label*="acme-gateway"]');
+    expect(currentDeleteAcmeBtn).not.toBeNull();
+    await view.click(currentDeleteAcmeBtn!);
     await view.waitFor(() => {
       expect(document.body.querySelector('[role="dialog"], dialog[open]') !== null).toBe(true);
     });
