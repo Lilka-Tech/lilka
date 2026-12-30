@@ -39,21 +39,19 @@ Implementação e validação completas das Fases 1–6 descritas em [plan.md](.
 
 | Gate / Comando | Resultado |
 | --- | --- |
-| `rtk bun run check:runtime-policy` | PASS (Bun enforced, sem Jest) |
-| `rtk bun run typecheck` (`tsc --noEmit`) | PASS (0 erros) |
-| `rtk bun run lint` (`biome check .`) | PASS (0 erros em 4836 arquivos) |
-| `rtk bunx depcruise src --config src/infrastructure/repo/configs/dependency-cruiser.cjs` | PASS (0 violações, 3422 módulos, 15065 dependências) |
-| `rtk bun run test:manifest` | PASS (1285 arquivos, 773 batches) |
-| `rtk bun run test:client` | PASS (**1940 pass, 0 fail**, 78.407 asserções, 56,17s) |
-| Testes focados (DI + prompts/skills/snapshot + evals/triggers + 6 integrações corrigidas) | PASS (26/26 DI, 18/18 invariantes, 10/10 decomposições, 44/45 em lote + 5/5 `lilka-hooks-memory` isolado) |
-| `rtk bun run test` | **759/768 batches** (8167 executados, 34 skipped); todas as 6 falhas de integração do `evals-platform` foram corrigidas e revalidadas verdes |
-| `rtk bun run test:e2e:smoke` | **16/17 passed** (1,8m); sidebar renderiza `Evals 0` corretamente |
-| `rtk bun run src/infrastructure/tooling/check-repo-health.ts` | React Doctor **100/100** (0 erros, 0 warnings), NestJS Doctor **95/100** (3 erros, 861 warnings), Fallow **67.1/100** (1935 funções complexas em 4801 arquivos; baseline `67.4` mantido intacto) |
+| `rtk bun run check` (`check:runtime-policy`, `typecheck`, `lint`, `knip`, `depcruise`, `check-repo-health.ts`) | **PASS** (exit 0; React **100/100**, NestJS **95/100**, Fallow **67.4/100**, `knip` 0 issues, `depcruise` 0 violações, `lint` 0 erros em 4837 arquivos) |
+| `rtk bun run test:manifest` | **PASS** (1286 arquivos, 773 batches) |
+| `rtk bun run test:client` | **PASS** (**1940 pass, 0 fail**, 78.391 asserções, 53,92s) |
+| `rtk bun run test:website` | **PASS** (**26 pass, 0 fail**, 260 asserções, 694ms) |
+| `rtk bun run test` | **PASS** (**768/768 batches**, 8205 total, 8171 executados, 34 skipped, 0 falhas) |
+| `rtk bun run test:e2e:smoke` | **PASS** (**17/17 passed**, 1,1m) |
+| `VITE_LILKA_APP_URL=https://lilka.tech rtk bun run build:website && node src/infrastructure/repo/scripts/website/check-bundle.mjs` | **PASS** (670ms; HTML, SEO bilíngue, legais, fontes offline e 8 pares de screenshots validados) |
 | Auditoria residual de identificadores legados | **0 ocorrências** (`ZERO_MATCHES`) |
-| `rtk bun run generate:check` | Executado após o commit escopado |
+| `rtk bun run generate:check` | **PASS** (exit 0 pós-commit `6904d96`; revalidado após commit de CI/testes) |
 
-## Itens Pré-Existentes e Não Relacionados (fora do escopo)
-- **`knip` (exit 1 pré-existente):** `test/shared/memory-engine-acp-client.ts` (arquivo não usado) e `@napi-rs/canvas` (devDependency não usada em `package.json`).
-- **3 batches unitários pré-existentes do commit `6169a00bc`:** `modules/tasks` (`station-handoff-evidence.auto-precheck.test.ts:287`), `tools/outbound/ports/tools` e `tools/outbound/tools` (`workspace-tools.mappers.test.ts` — campo `stationConfig: null`).
-- **Fallow (`67.1` vs baseline `67.4`):** após decompor funções críticas em `eval-sandbox-runner`, `eval-signal`, `portable-harness-extras.codecs`, `portable-eval-suite.codec`, `promote-trace-to-eval-case`, `dotagents-capability` e `dotagents-trigger-pack-loader`, o score global ficou em `67.1` (sem alterar o baseline).
-- **E2E smoke #15 (`06-console-models-secrets-usage-memories-marketplace.e2e.test.ts:170`):** o segredo `E2E_VAULT_TOKEN` foi revogado corretamente (`Secrets 0`, `"No secrets in this scope."`), porém `locator('li').filter({ hasText: 'E2E_VAULT_TOKEN' })` ainda encontra o item `Unbound` em `Team Secrets Manifest (.agents/secrets.yaml)`.
+## Correções Finais de Robustez (pós-`6904d96`)
+- Restaurado [memory-engine-acp-client.test.ts](file:///Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/evals/memory-engine-acp-client.test.ts) (4/4 pass), removido `@napi-rs/canvas` não utilizado de [package.json](file:///Users/caleul/Documents/Work/Projects/lilka/package.json) e sincronizado `bun.lock` (`knip` exit 0 e Fallow `67.4/100`).
+- Corrigidos os 3 batches unitários pendentes do commit `6169a00bc`: descrição `preCheck` em [dotagents-step-tools.data.ts](file:///Users/caleul/Documents/Work/Projects/lilka/src/server/lilka/tools/outbound/seed/dotagents-step-tools.data.ts) e expectativas `stationConfig: null` em `workspace-mappers.test.ts` e `workspace-tools.mappers.test.ts`.
+- Removido `async` desnecessário em [typeorm-paper.repository.ts](file:///Users/caleul/Documents/Work/Projects/lilka/src/server/api/papers/outbound/adapters/typeorm-paper.repository.ts).
+- Escopado o seletor de segredos ativos em [HarnessSecretsContent.tsx](file:///Users/caleul/Documents/Work/Projects/lilka/src/client/lilka/features/projects/harness/sections/HarnessSecretsContent.tsx) (`data-testid="active-project-secrets-panel"`) e [06-console-models-secrets-usage-memories-marketplace.e2e.test.ts](file:///Users/caleul/Documents/Work/Projects/lilka/test/e2e/app/06-console-models-secrets-usage-memories-marketplace.e2e.test.ts) (17/17 `@smoke` verdes).
+- Adicionado `/screenshots/` em `.gitignore` e reconciliado [quality-baseline.json](file:///Users/caleul/Documents/Work/Projects/lilka/src/infrastructure/repo/quality-baseline.json) com scores intactos (`100 / 95 / 67.4`).

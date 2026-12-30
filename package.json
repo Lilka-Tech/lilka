@@ -167,7 +167,6 @@
     "@ai-sdk/provider": "3.0.8",
     "@biomejs/biome": "^2.4.7",
     "@fastify/cors": "11.3.0",
-    "@napi-rs/canvas": "1.0.2",
     "@nestjs/testing": "^11.2.3",
     "@playwright/test": "^1.60.0",
     "@stryker-mutator/api": "10.0.0",

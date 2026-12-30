@@ -53,8 +53,8 @@ export class TypeOrmPaperRepository extends PaperRepository {
     return this.repository.find({ where: { translationKey } });
   }
 
-  async findByTranslationKeys(translationKeys: string[]): Promise<PaperEntity[]> {
-    if (translationKeys.length === 0) return [];
+  findByTranslationKeys(translationKeys: string[]): Promise<PaperEntity[]> {
+    if (translationKeys.length === 0) return Promise.resolve([]);
     return this.repository.find({ where: { translationKey: In(translationKeys) } });
   }
 

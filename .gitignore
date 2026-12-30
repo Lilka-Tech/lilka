@@ -58,6 +58,9 @@ src/client/lilka/dist-electron-dev/
 
 # Python bytecode caches
 __pycache__/
+
+# Local audit screenshots
+/screenshots/
 *.pyc
 dist-coding-agents/
 src/server/apps/coding-agents/ui/dist/

@@ -18,7 +18,7 @@ export const STATION_CONFIG_SCHEMA = {
   type: ['object', 'null'],
   additionalProperties: false,
   description:
-    'Station configuration including harness limits, retry policy and deterministic preCheck. On update this replaces the configuration; null clears it.',
+    'Station configuration including harness limits, retry policy and deterministic preCheck ({ mode?: "auto", command?, toolName? }). On update this replaces the configuration; null clears it.',
   properties: {
     harness: STATION_HARNESS_SCHEMA,
     onMaxRetriesExceeded: {

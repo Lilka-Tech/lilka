@@ -145,6 +145,7 @@ describe('WorkspaceToolsMappers.mapStepSummary', () => {
       allowedNextStationIds: ['step-2'],
       returnStationId: null,
       returnStepId: null,
+      stationConfig: null,
       maxRetries: 3,
     });
   });
@@ -182,6 +183,7 @@ describe('WorkspaceToolsMappers.mapStepSummary', () => {
       allowedNextStationIds: [],
       returnStationId: null,
       returnStepId: null,
+      stationConfig: null,
       maxRetries: 0,
     });
   });

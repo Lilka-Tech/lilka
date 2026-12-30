@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-30T05:01:39.786Z",
-  "totalFiles": 1285,
+  "generatedAt": "2026-12-30T10:34:51.721Z",
+  "totalFiles": 1286,
   "totalBatches": 773,
   "batches": [
     {
@@ -4857,11 +4857,13 @@
       "mode": "directory",
       "paths": [
         "test/unit/server/lilka/modules/evals/memory-engine-acceptance-grader.test.ts",
+        "test/unit/server/lilka/modules/evals/memory-engine-acp-client.test.ts",
         "test/unit/server/lilka/modules/evals/memory-engine-portuguese-provenance.test.ts"
       ],
       "concurrency": 8,
       "files": [
         "test/unit/server/lilka/modules/evals/memory-engine-acceptance-grader.test.ts",
+        "test/unit/server/lilka/modules/evals/memory-engine-acp-client.test.ts",
         "test/unit/server/lilka/modules/evals/memory-engine-portuguese-provenance.test.ts"
       ]
     },

@@ -124,7 +124,8 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
     await consoleSettings.upsertProjectSecret(secretName, secretPlaintext);
 
     // Verify secret row shows masked value and NEVER plaintext in default UI view
-    const secretRow = page.locator('li').filter({ hasText: secretName }).first();
+    const activeSecretsList = page.getByTestId('active-project-secrets-panel').locator('li').filter({ hasText: secretName });
+    const secretRow = activeSecretsList.first();
     await expect(secretRow).toBeVisible();
     await expect(secretRow).toContainText('••••••••');
     await expect(secretRow).not.toContainText(secretPlaintext);
@@ -163,11 +164,11 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
     const revokeButton = secretRow.getByRole('button', { name: /^(Revoke|Revogar|Delete|Excluir)$/i });
     await expect(revokeButton).toBeVisible();
     await revokeButton.click();
-    await expect(page.locator('li').filter({ hasText: secretName })).toHaveCount(0, { timeout: 15_000 });
+    await expect(activeSecretsList).toHaveCount(0, { timeout: 15_000 });
 
     await page.reload();
     await expect(harness.shell).toBeVisible();
-    await expect(page.locator('li').filter({ hasText: secretName })).toHaveCount(0);
+    await expect(activeSecretsList).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
   });
