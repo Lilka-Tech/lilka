@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-30T10:34:51.721Z",
-  "totalFiles": 1286,
-  "totalBatches": 773,
+  "generatedAt": "2026-12-30T18:32:53.294Z",
+  "totalFiles": 1288,
+  "totalBatches": 774,
   "batches": [
     {
       "id": "native-history:file:test/integration/server/lilka/history/history-capture-spool-diagnostics.integration.test.ts",
@@ -2332,6 +2332,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/workshop/agent-overview.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/workshop/agent-overview.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/workshop/agent-overview.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/workshop/agent-project-list-create.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -3604,6 +3616,7 @@
         "test/unit/client/lilka/electron/handoff-controller.test.ts",
         "test/unit/client/lilka/electron/hotkey-dispatch.test.ts",
         "test/unit/client/lilka/electron/mac-unsigned-updater.test.ts",
+        "test/unit/client/lilka/electron/meeting-browser-context.test.ts",
         "test/unit/client/lilka/electron/resolve-desktop-path.test.ts",
         "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts",
         "test/unit/client/lilka/electron/work-browser-auth-extractor.test.ts",
@@ -3625,6 +3638,7 @@
         "test/unit/client/lilka/electron/handoff-controller.test.ts",
         "test/unit/client/lilka/electron/hotkey-dispatch.test.ts",
         "test/unit/client/lilka/electron/mac-unsigned-updater.test.ts",
+        "test/unit/client/lilka/electron/meeting-browser-context.test.ts",
         "test/unit/client/lilka/electron/resolve-desktop-path.test.ts",
         "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts",
         "test/unit/client/lilka/electron/work-browser-auth-extractor.test.ts",
@@ -4221,18 +4235,6 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/usage/usage-dashboard.dom.test.tsx"
-      ]
-    },
-    {
-      "id": "pure:test/unit/client/lilka/features/workshop",
-      "tier": "pure",
-      "mode": "directory",
-      "paths": [
-        "test/unit/client/lilka/features/workshop/agent-overview.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/workshop/agent-overview.test.tsx"
       ]
     },
     {
@@ -7441,6 +7443,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/ambient-capture/ambient-capture.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/ambient-capture/handoff-and-meetings-local-models.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/ambient-capture/handoff-and-meetings-local-models.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/ambient-capture/handoff-and-meetings-local-models.integration.test.ts"
       ]
     },
     {

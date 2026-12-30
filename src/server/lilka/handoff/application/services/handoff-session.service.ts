@@ -761,7 +761,7 @@ export class HandoffSessionService {
     state.status = 'thinking';
     this.emitSessionState(state);
     const planStartedAt = Date.now();
-    const plan = await this.planTurnWithDegradation(state, input, playbookHints, signal);
+    const plan = await this.planTurnWithDegradation(state, input, playbookHints, step, signal);
     const planMs = Date.now() - planStartedAt;
     if (signal.aborted) return 'abort';
 
@@ -912,11 +912,12 @@ export class HandoffSessionService {
     state: LiveSessionState,
     input: HandoffTextInputPayload,
     playbooks: readonly HandoffPlaybookHint[],
+    step: number,
     signal: AbortSignal,
   ): Promise<HandoffTurnPlan> {
     for (let attempt = 0; attempt <= MAX_DEGRADATION_ATTEMPTS; attempt += 1) {
       try {
-        return await this.invokeActiveBrain(state, input, playbooks, signal);
+        return await this.invokeActiveBrain(state, input, playbooks, step, signal);
       } catch (error) {
         if (signal.aborted || isAbortError(error)) throw error;
         const canRetry = this.tryDegradeAfterError(state, error, attempt);
@@ -930,11 +931,13 @@ export class HandoffSessionService {
     state: LiveSessionState,
     input: HandoffTextInputPayload,
     playbooks: readonly HandoffPlaybookHint[],
+    step: number,
     signal: AbortSignal,
   ): Promise<HandoffTurnPlan> {
     const turnInput = {
       sessionId: state.sessionId,
       turnIndex: state.turnCount,
+      turnStep: step,
       userPrompt: input.text,
       outputMode: state.outputMode,
       topology: state.topology,

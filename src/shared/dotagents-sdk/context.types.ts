@@ -175,7 +175,7 @@ export interface DotAgentsEmbedResult {
 export interface DotAgentsEmbeddingsClient {
   readonly backend: 'ollama' | 'openai-compatible' | 'local-onnx';
   readonly model: string;
-  embed(input: string | readonly string[], options?: { readonly signal?: AbortSignal }): Promise<DotAgentsEmbedResult>;
+  embed(input: string | readonly string[], options?: { readonly signal?: AbortSignal; readonly mode?: 'query' | 'passage' }): Promise<DotAgentsEmbedResult>;
 }
 
 export interface DotAgentsGeneratedMediaAsset {

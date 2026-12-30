@@ -977,11 +977,11 @@ export class DotAgentsRuntimeContextFactory {
       return {
         backend: 'local-onnx',
         model,
-        async embed(input) {
+        async embed(input, options) {
           const texts = typeof input === 'string' ? [input] : [...input];
           if (texts.length === 0) return { vectors: [], model, dimension: 0 };
           if (!onnx) throw new Error('LOCAL_ONNX_EMBEDDINGS_UNAVAILABLE');
-          const vectors = await onnx.embed(model, texts);
+          const vectors = await onnx.embed(model, texts, options?.mode);
           return { vectors, model, dimension: vectors[0]?.length ?? 0 };
         },
       };

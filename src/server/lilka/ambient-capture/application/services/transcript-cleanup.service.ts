@@ -24,8 +24,8 @@ export interface TranscriptCleanupResult {
   fallbackReason: string | null;
 }
 
-const DICTATION_CLEANUP_TIMEOUT_MS = 4_500;
-const BATCH_CLEANUP_TIMEOUT_MS = 10_000;
+const DICTATION_CLEANUP_TIMEOUT_MS = 30_000;
+const BATCH_CLEANUP_TIMEOUT_MS = 45_000;
 
 @Injectable()
 export class TranscriptCleanupService {
@@ -210,7 +210,7 @@ export class TranscriptCleanupService {
         system: CLEANUP_INSTRUCTIONS,
         prompt: input,
         temperature: 0.2,
-        maxOutputTokens: Math.min(2048, Math.max(256, Math.ceil(input.length * 1.4))),
+        maxOutputTokens: Math.min(2048, Math.max(1024, Math.ceil(input.length * 2))),
         signal,
       });
       const out = response.text?.trim() ?? '';

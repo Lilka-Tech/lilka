@@ -131,6 +131,7 @@ export interface HandoffPrefetchedObservation {
 export interface HandoffTurnInput {
   readonly sessionId: string;
   readonly turnIndex: number;
+  readonly turnStep?: number;
   readonly userPrompt: string;
   readonly outputMode: HandoffOutputMode;
   readonly topology: HandoffTopologySummary;

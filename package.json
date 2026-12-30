@@ -59,6 +59,7 @@
     "test:e2e": "bun run test:bounded -- playwright test --config src/infrastructure/repo/configs/playwright.config.ts",
     "test:e2e:sharing": "bun test/e2e/sharing/run.mjs",
     "test:e2e:smoke": "LILKA_UI_SUITE=smoke bun run test:bounded -- playwright test --config src/infrastructure/repo/configs/playwright.config.ts",
+    "test:local-models": "LILKA_REQUIRE_LOCAL_MODELS=1 bun --config=src/infrastructure/repo/configs/bunfig.toml test --isolate test/integration/server/lilka/ambient-capture/handoff-and-meetings-local-models.integration.test.ts",
     "test:manifest": "bun test/scripts/generate-test-manifest.mjs",
     "test:mutation": "LILKA_TEST_MAX_RSS_MIB=4096 LILKA_TEST_TIMEOUT_MS=1800000 bun test/scripts/run-mutation-suite.mjs",
     "test:mutation:native": "bun run test:bounded -- bun test/scripts/run-harness-fs-mutation.mjs",

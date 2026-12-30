@@ -222,11 +222,10 @@ export class AmbientSearchService {
     const embedder = await this.contextFactory.resolveGlobalEmbeddingsClient(AbortSignal.timeout(10_000)).catch(() => null);
     if (!embedder) return [];
     try {
-      const result = await embedder.embed([query, ...texts]);
-      if (result.vectors.length !== texts.length + 1) return [];
-      const queryVec = result.vectors[0];
-      if (!queryVec) return [];
-      return result.vectors.slice(1).map((vec) => cosineSimilarity(queryVec, vec));
+      const [queryRes, docsRes] = await Promise.all([embedder.embed([query], { mode: 'query' }), embedder.embed(texts, { mode: 'passage' })]);
+      const queryVec = queryRes.vectors[0];
+      if (!queryVec || docsRes.vectors.length !== texts.length) return [];
+      return docsRes.vectors.map((vec) => cosineSimilarity(queryVec, vec));
     } catch {
       return [];
     }

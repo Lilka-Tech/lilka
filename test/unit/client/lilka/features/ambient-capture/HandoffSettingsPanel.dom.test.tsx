@@ -309,7 +309,7 @@ function assertSlotFilteringAndGroups(container: HTMLElement) {
   expect(expectSelectOptionValues(container, 'decisions')).toEqual(['disabled', 'm-jev']);
   expect(expectSelectOptionValues(container, 'llm')).toEqual(['disabled', 'm-live', 'm-llm-vision', 'm-gemini-http', 'm-vl-dedicated']);
   expect(expectSelectOptionValues(container, 'image')).toEqual(['', 'disabled', 'm-vl-dedicated', 'm-live', 'm-llm-vision', 'm-gemini-http']);
-  expect(expectSelectOptionValues(container, 'voiceTts')).toEqual(['', 'disabled', 'm-live', 'm-tts']);
+  expect(expectSelectOptionValues(container, 'voiceTts')).toEqual(['', 'disabled', 'm-tts']);
   expect(expectSelectOptionValues(container, 'live')).toEqual(['', 'disabled', 'm-live']);
   expect(container.querySelector('select[data-slot-select="voiceStt"]')).toBeNull();
 

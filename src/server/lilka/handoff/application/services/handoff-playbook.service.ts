@@ -233,12 +233,20 @@ export class HandoffPlaybookService {
   ): Promise<{ queryVector: number[]; playbookVectors: Map<string, number[]> } | null> {
     try {
       const missing = candidates.filter((c) => !this.embeddingCache.has(c.id));
-      const result = await embeddings.embed([query, ...missing.map((c) => `${c.appName} ${c.intentTitle} ${c.keywords.join(' ')}`)], { signal });
-      const queryVector = result.vectors[0];
+      const [queryResult, docsResult] = await Promise.all([
+        embeddings.embed([query], { signal, mode: 'query' }),
+        missing.length > 0
+          ? embeddings.embed(
+              missing.map((c) => `${c.appName} ${c.intentTitle} ${c.keywords.join(' ')}`),
+              { signal, mode: 'passage' },
+            )
+          : Promise.resolve({ vectors: [], model: embeddings.model, dimension: 0 }),
+      ]);
+      const queryVector = queryResult.vectors[0];
       if (!queryVector || queryVector.length === 0) return null;
 
       missing.forEach((candidate, idx) => {
-        const vec = result.vectors[idx + 1];
+        const vec = docsResult.vectors[idx];
         if (vec && vec.length > 0) this.embeddingCache.set(candidate.id, vec);
       });
 

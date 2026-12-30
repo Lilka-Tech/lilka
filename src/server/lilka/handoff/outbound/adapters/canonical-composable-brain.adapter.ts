@@ -17,11 +17,12 @@ import { pruneVisualContext } from '../../domain/engine/handoff-visual-context-p
 const DECISIONS_CONFIDENCE_THRESHOLD = 0.55;
 const DECISIONS_CANVAS_MIN_AX_NODES = 6;
 const DECISIONS_FREE_TEXT_THRESHOLD = 0.7;
+const DECISIONS_DONE_THRESHOLD = 0.6;
 const DECISIONS_TIMEOUT_MS = 4_500;
-const PLANNER_CALL_TIMEOUT_MS = 10_000;
+const PLANNER_CALL_TIMEOUT_MS = 30_000;
 const VISUAL_GROUNDING_TIMEOUT_MS = 4_500;
 const RUNNING_APPS_CACHE_TTL_MS = 3_000;
-const PLANNER_MAX_OUTPUT_TOKENS = 320;
+const PLANNER_MAX_OUTPUT_TOKENS = 1_024;
 
 const SYSTEM_PROMPT_PREFIX = [
   'You are Handoff, a real-time macOS computer control planner inside Lilka.',
@@ -198,10 +199,29 @@ function formatOcrAndInkSummary(input: HandoffTurnInput): string {
   return parts.join('\n\n');
 }
 
+const COMPACT_JSON_PROVIDERS = new Set(['free-auto', 'ollama', 'lmstudio', 'openai-compatible']);
+
 function shouldPreferCompactJsonText(client: DotAgentsModelClient): boolean {
   const id = (client.id || '').toLowerCase();
   const provider = (client.provider || '').toLowerCase();
-  return provider === 'free-auto' || id.startsWith('free-auto/') || id.includes('free::auto') || provider === 'ollama' || provider === 'lmstudio';
+  if (COMPACT_JSON_PROVIDERS.has(provider)) return true;
+  if (provider.includes('mlx') || provider.includes('m5')) return true;
+  return id.startsWith('free-auto/') || id.includes('free::auto');
+}
+
+function finiteNumberOrZero(value: number | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function resolveEffectiveChoiceConfidence(answer: {
+  selectedId: string | null;
+  abstained: boolean;
+  confidence?: number;
+  probabilities?: Partial<Record<string, number>>;
+}): number {
+  if (answer.abstained || !answer.selectedId) return 0;
+  const best = Math.max(finiteNumberOrZero(answer.confidence), finiteNumberOrZero(answer.probabilities?.[answer.selectedId]));
+  return best > 0 ? best : 0.5;
 }
 
 function tryParseDirectJsonPlan(rawText: string): z.infer<typeof StructuredPlanSchema> | null {
@@ -237,20 +257,52 @@ function parseJsonFallbackPlan(rawText: string): z.infer<typeof StructuredPlanSc
   };
 }
 
+function formatElementRole(role: string): string {
+  return (
+    role
+      .replace(/^AX/i, '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .toLowerCase() || 'element'
+  );
+}
+
+function isConfidentDirectClick(outcome: DecisionsBatchOutcome): boolean {
+  return (
+    outcome.actionKind === 'click' &&
+    Boolean(outcome.targetId) &&
+    outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
+    outcome.targetConfidence >= 0.65
+  );
+}
+
+function needsTextGeneration(outcome: DecisionsBatchOutcome, literalText: string | null): boolean {
+  if (literalText) return false;
+  if (outcome.actionKind === 'type_text' || outcome.actionKind === 'set_value') return true;
+  return !isConfidentDirectClick(outcome) && outcome.needsFreeText && outcome.needsFreeTextProb >= DECISIONS_FREE_TEXT_THRESHOLD;
+}
+
 function formatElementsForDecisions(elements: readonly DesktopAxElement[], limit = 16): string {
   if (elements.length === 0) return '(no Accessibility elements returned)';
   return elements
     .slice(0, limit)
     .map((el, idx) => {
       const label = el.label || el.title || el.value || el.description || '';
-      return `[${idx}] id=${el.id} role=${el.role} label="${label.slice(0, 80)}"`;
+      return `[${idx}] id=${el.id} role=${formatElementRole(el.role)} label="${label.slice(0, 80)}"`;
     })
     .join('\n');
 }
 
 function buildDecisionState(input: HandoffTurnInput, elements: readonly DesktopAxElement[]): string {
   const appHeader = input.activeApp ? `Active app: ${input.activeApp.appName} (${input.activeApp.bundleId})` : 'Active app: unknown';
-  return [`User request: ${input.userPrompt}`, appHeader, formatPlaybooksSummary(input.playbooks), formatElementsForDecisions(elements, 16)]
+  const stepCount = input.turnStep ?? 0;
+  const completedBlock =
+    stepCount > 0 && input.history.length > 0
+      ? `Completed steps in this turn:\n${input.history
+          .slice(-Math.min(stepCount, 4))
+          .map((h) => `- ${h.actionSummary ?? 'step'} -> ${h.resultSummary ?? 'ok'}`)
+          .join('\n')}`
+      : '';
+  return [`User request: ${input.userPrompt}`, appHeader, completedBlock, formatPlaybooksSummary(input.playbooks), formatElementsForDecisions(elements, 16)]
     .filter(Boolean)
     .join('\n\n');
 }
@@ -262,7 +314,7 @@ function readChoiceAnswer(answer: DotAgentsBatchAnswer | undefined): {
   if (answer?.kind !== 'choice') return { id: null, confidence: 0 };
   return {
     id: answer.abstained ? null : answer.selectedId,
-    confidence: answer.confidence ?? 0.5,
+    confidence: resolveEffectiveChoiceConfidence(answer),
   };
 }
 
@@ -302,7 +354,7 @@ function buildDecisionQuestions(targetOptions: ReadonlyArray<{ id: string; descr
     {
       kind: 'choice',
       id: 'target_element',
-      prompt: 'Select the exact AX element ID to interact with.',
+      prompt: 'Which UI element matches the user request?',
       options: targetOptions,
     },
     {
@@ -592,11 +644,11 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     const targetOptions = [
       ...elements.slice(0, 12).map((el) => ({
         id: el.id,
-        description: `${el.role} "${el.label || el.title || el.value || el.id}"`,
+        description: `${el.label || el.title || el.value || el.id} (${formatElementRole(el.role)})`,
       })),
       {
         id: 'none',
-        description: 'No matching Accessibility element in the current list',
+        description: 'None of the listed elements match the user request',
       },
     ];
     const timeoutSignal = AbortSignal.timeout(DECISIONS_TIMEOUT_MS);
@@ -654,9 +706,9 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     ]);
     return {
       actionKind: actionRes.abstained ? null : actionRes.selectedId,
-      actionConfidence: actionRes.confidence ?? 0.5,
+      actionConfidence: resolveEffectiveChoiceConfidence(actionRes),
       targetId: targetRes.abstained || targetRes.selectedId === 'none' ? null : targetRes.selectedId,
-      targetConfidence: targetRes.confidence ?? 0.5,
+      targetConfidence: resolveEffectiveChoiceConfidence(targetRes),
       needsFreeText: freeTextRes.value,
       needsFreeTextProb: freeTextRes.probability,
       done: doneRes.value,
@@ -666,20 +718,26 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
   }
 
   private buildActionFromDecisions(outcome: DecisionsBatchOutcome, elements: readonly DesktopAxElement[], input: HandoffTurnInput): HandoffTurnPlan {
-    const canDeclareDone = input.history.length > 0 || (outcome.actionKind === 'done' && outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD);
-    if (canDeclareDone && outcome.done && outcome.doneProb >= 0.7) {
+    const hasExecutedInCurrentTurn = input.turnStep !== undefined ? input.turnStep > 0 : input.history.length > 0;
+    const canDeclareDone = hasExecutedInCurrentTurn || (outcome.actionKind === 'done' && outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD);
+    if (canDeclareDone && outcome.done && outcome.doneProb >= DECISIONS_DONE_THRESHOLD) {
       return buildDecisionPlanResult([{ kind: 'done', message: 'Task completed.' }], 'Done.', true, elements);
     }
 
     const literalText = extractQuotedLiteralText(input.userPrompt);
-    const isConfidentDirectClick =
-      outcome.actionKind === 'click' &&
-      Boolean(outcome.targetId) &&
-      outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
-      outcome.targetConfidence >= 0.65;
-    if (!isConfidentDirectClick) {
-      const freeTextPrompt = this.tryBuildFreeTextAskPlan(outcome, literalText, elements);
-      if (freeTextPrompt) return freeTextPrompt;
+    if (needsTextGeneration(outcome, literalText)) {
+      return buildDecisionPlanResult(
+        [
+          {
+            kind: 'ask_user',
+            message: 'Please dictate the exact text to type, or enable an LLM slot for free-form drafting.',
+          },
+        ],
+        'Tell me the exact text to type, or enable an LLM model slot for drafting.',
+        true,
+        elements,
+        true,
+      );
     }
 
     const chosenElement = outcome.targetId ? elements.find((el) => el.id === outcome.targetId) : undefined;
@@ -687,22 +745,6 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (guidePlan) return guidePlan;
 
     return this.buildActuatingDecisionPlan(outcome.actionKind, literalText, chosenElement, elements, input);
-  }
-
-  private tryBuildFreeTextAskPlan(outcome: DecisionsBatchOutcome, literalText: string | null, elements: readonly DesktopAxElement[]): HandoffTurnPlan | null {
-    if (!outcome.needsFreeText || outcome.needsFreeTextProb < DECISIONS_FREE_TEXT_THRESHOLD || literalText) return null;
-    return buildDecisionPlanResult(
-      [
-        {
-          kind: 'ask_user',
-          message: 'Please dictate the exact text to type, or enable an LLM slot for free-form drafting.',
-        },
-      ],
-      'Tell me the exact text to type, or enable an LLM model slot for drafting.',
-      true,
-      elements,
-      true,
-    );
   }
 
   private tryBuildGuideDecisionPlan(
@@ -780,13 +822,8 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (elements.length > 0) {
       const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, false);
       const literalText = extractQuotedLiteralText(input.userPrompt);
-      const isConfidentDirectClick =
-        outcome.actionKind === 'click' &&
-        Boolean(outcome.targetId) &&
-        outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
-        outcome.targetConfidence >= 0.65;
       const lowConfidence = outcome.actionConfidence < DECISIONS_CONFIDENCE_THRESHOLD || (outcome.actionKind === 'click' && !outcome.targetId);
-      const needsLlm = (!isConfidentDirectClick && outcome.needsFreeText && outcome.needsFreeTextProb > 0.65 && !literalText) || lowConfidence;
+      const needsLlm = needsTextGeneration(outcome, literalText) || lowConfidence;
 
       if (!needsLlm) {
         return {
@@ -834,16 +871,11 @@ export class CanonicalComposableBrainAdapter extends HandoffCognitionPort {
     if (elements.length >= DECISIONS_CANVAS_MIN_AX_NODES && !isVisualInspectionPrompt(input.userPrompt) && !input.inkMarks?.length) {
       const outcome = await this.evaluateDecisionsBatch(decisions, input, elements, true);
       const literalText = extractQuotedLiteralText(input.userPrompt);
-      const isConfidentDirectClick =
-        outcome.actionKind === 'click' &&
-        Boolean(outcome.targetId) &&
-        outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
-        outcome.targetConfidence >= 0.65;
       const canFastPath =
-        isConfidentDirectClick ||
+        isConfidentDirectClick(outcome) ||
         (outcome.targetInAxProb >= 0.5 &&
           outcome.actionConfidence >= DECISIONS_CONFIDENCE_THRESHOLD &&
-          (outcome.needsFreeTextProb < DECISIONS_FREE_TEXT_THRESHOLD || Boolean(literalText)) &&
+          !needsTextGeneration(outcome, literalText) &&
           (outcome.actionKind !== 'click' || Boolean(outcome.targetId)));
 
       if (canFastPath) {

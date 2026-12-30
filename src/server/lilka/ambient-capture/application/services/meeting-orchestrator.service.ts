@@ -402,8 +402,59 @@ export class MeetingOrchestratorService {
 
     this.events.emit({ type: 'ambient.state', state: 'processing', detail: { kind: 'meeting', title: session.title } });
     const summary = JSON.parse(addon.stopDualTrackCaptureJson()) as NativeDualTrackSummary;
-    const durationMs = Math.max(1_000, summary.durationMs || Date.now() - session.startedAtMs);
+    return this.finalizeMeetingSession(session, summary, addon);
+  }
 
+  async finalizeMeetingFromFiles(input: {
+    projectId?: string | null;
+    scope: MeetingAudioScope;
+    title?: string | null;
+    micWavPath: string;
+    sourceWavPath: string;
+    durationMs?: number;
+  }): Promise<StopMeetingResult> {
+    const config = await this.settings.getConfig();
+    const project = await this.resolveOptionalStartProject(input.projectId, config.defaultMeetingProjectId);
+    const recordingId = randomUUID();
+    const bundleDir = await this.allocateMeetingBundleDir(recordingId, project);
+    const micWavPath = join(bundleDir, 'mic.wav');
+    const sourceWavPath = join(bundleDir, 'source.wav');
+    await Promise.all([cp(input.micWavPath, micWavPath), cp(input.sourceWavPath, sourceWavPath)]);
+    const safeScopeLabel = sanitizeExternalLabel(input.scope.label, 'Reunião', 100);
+    const title = this.resolveMeetingTitle(input.title, safeScopeLabel);
+    const session: ActiveMeetingSession = {
+      sessionId: recordingId,
+      recordingId,
+      projectId: project?.id ?? null,
+      title,
+      scope: input.scope,
+      bundleDir,
+      micWavPath,
+      sourceWavPath,
+      startedAtMs: Date.now() - (input.durationMs ?? 1_000),
+      automatic: false,
+    };
+    const [micStat, sourceStat] = await Promise.all([stat(micWavPath).catch(() => ({ size: 0 })), stat(sourceWavPath).catch(() => ({ size: 0 }))]);
+    const summary: NativeDualTrackSummary = {
+      micOutputPath: micWavPath,
+      sourceOutputPath: sourceWavPath,
+      durationMs: Math.max(1_000, input.durationMs ?? 1_000),
+      micSamples: Math.max(0, Math.floor((micStat.size - 44) / 2)),
+      sourceSamples: Math.max(0, Math.floor((sourceStat.size - 44) / 2)),
+      sourceDroppedSamples: 0,
+      micDigitalSilence: micStat.size <= 44,
+      sourceDigitalSilence: sourceStat.size <= 44,
+    };
+    if (project) await this.settings.rememberLastMeetingProject(project.id);
+    return this.finalizeMeetingSession(session, summary, loadAmbientNativeAddon());
+  }
+
+  private async finalizeMeetingSession(
+    session: ActiveMeetingSession,
+    summary: NativeDualTrackSummary,
+    addon: ReturnType<typeof loadAmbientNativeAddon>,
+  ): Promise<StopMeetingResult> {
+    const durationMs = Math.max(1_000, summary.durationMs || Date.now() - session.startedAtMs);
     const [config, language] = await Promise.all([this.settings.getConfig(), this.settings.getTranscriptionLanguage()]);
     const [micSegments, sourceSegments] = await Promise.all([
       summary.micDigitalSilence ? Promise.resolve([]) : this.transcribeTrack(session.micWavPath, language),
@@ -787,17 +838,18 @@ export class MeetingOrchestratorService {
   }
 
   private async filterSpeakerBleed(
-    addon: NonNullable<ReturnType<typeof loadAmbientNativeAddon>>,
+    addon: ReturnType<typeof loadAmbientNativeAddon>,
     micWavPath: string,
     sourceWavPath: string,
     micSegments: readonly TranscriptionSegment[],
   ): Promise<TranscriptionSegment[]> {
-    if (micSegments.length === 0 || !(await pathExists(micWavPath)) || !(await pathExists(sourceWavPath))) return [...micSegments];
+    if (!addon || micSegments.length === 0 || !(await pathExists(micWavPath)) || !(await pathExists(sourceWavPath))) return [...micSegments];
     try {
-      const payload = micSegments.map((seg) => ({
-        startMs: Math.max(0, Math.round(seg.start * 1000)),
-        endMs: Math.max(Math.round(seg.start * 1000) + 100, Math.round(seg.end * 1000)),
-      }));
+      const payload: Array<[number, number]> = micSegments.map((seg) => {
+        const startMs = Math.max(0, Math.round(seg.start * 1000));
+        const endMs = Math.max(startMs + 100, Math.round(seg.end * 1000));
+        return [startMs, endMs];
+      });
       const assessments = JSON.parse(addon.assessWavEchoJson(micWavPath, sourceWavPath, JSON.stringify(payload))) as NativeEchoAssessment[];
       return micSegments.filter((_, idx) => assessments[idx]?.signal !== 'bleed');
     } catch {

@@ -228,7 +228,7 @@ export function resolveHandoffSlotState({
 }
 
 const DEDICATED_VISION_NAME_PATTERN =
-  /(?:^|[/_.-])(?:vl|vision|pixtral|llava|bakllava|moondream|minicpm[-_]?v|internvl|florence|blip|trocr|donut|nougat|olmocr|dots\.ocr|ui[-_]?tars|uground|os[-_]?atlas|showui|aria[-_]?ui)(?:$|[/_.:-])/i;
+  /(?:(?:^|[/_.-])(?:vl|vision|pixtral|llava|bakllava|moondream|minicpm[-_]?v|internvl\d*|florence|blip|trocr|donut|nougat|olmocr|dots\.ocr|ui[-_]?tars|uground|os[-_]?atlas|showui|aria[-_]?ui)|\dvl)(?:$|[/_.:-])/i;
 
 const GENERIC_AUTO_ROUTER_PATTERN = /(?:^|\/)(?:auto|auto[-_](?:beta|code|chat|coding|reasoning)|free)(?:$|:)/i;
 
@@ -275,7 +275,7 @@ function isEligibleVisionModel(model: SlotCatalogModel): boolean {
 }
 
 function isEligibleTtsModel(model: SlotCatalogModel): boolean {
-  return modelHasCapability(model, 'audio_generation') && !isMusicOrSfxAudioModel(model);
+  return modelHasCapability(model, 'audio_generation') && !modelHasCapability(model, 'live') && !isMusicOrSfxAudioModel(model);
 }
 
 function isEligibleLiveModel(model: SlotCatalogModel): boolean {
