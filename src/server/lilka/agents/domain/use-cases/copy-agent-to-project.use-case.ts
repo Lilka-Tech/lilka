@@ -10,6 +10,7 @@ import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cas
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
@@ -55,6 +56,12 @@ export class CopyAgentToProjectUseCase {
 
     if (source.scopeProjectId === targetProjectId) {
       throw new ConflictException(`Agent ${agentId} already belongs to project ${targetProjectId}`);
+    }
+    if (source.type === AgentType.ACP_DIRECT || Boolean(source.managedAcpProviderId)) {
+      throw new ConflictException(`Global ACP harness "${source.name}" is already available in every project and does not need to be copied.`);
+    }
+    if (source.type === AgentType.SYSTEM) {
+      throw new ConflictException(`System agent "${source.name}" cannot be copied into a project.`);
     }
 
     const lineageRef = `copy-agent:${agentId}`;

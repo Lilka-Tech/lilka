@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ConflictException } from '@nestjs/common';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AcpDirectAgentSyncService } from '@/server/lilka/acps/domain/services/acp-direct-agent-sync.service';
 import { AcpProfileHomeService, extractDiscoveredModelsFromConfigOptions } from '@/server/lilka/acps/domain/services/acp-profile-home.service';
@@ -11,7 +12,14 @@ import { InstallFromRegistryUseCase } from '@/server/lilka/acps/domain/use-cases
 import { TestAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/test-acp-provider.use-case';
 import { AcpProviderRepositoryAdapter } from '@/server/lilka/acps/outbound/adapters/acp-provider.repository.adapter';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { createLilkaSqliteDataSource } from '../../../../shared/lilka-sqlite-test-db';
 
 const logger = { debug() {}, info() {}, warn() {} } as any;
@@ -157,6 +165,123 @@ describe('ACP multi-instance profiles, discovered models, and ACP_DIRECT agents 
       const remainingDirect = (await db.getRepository(AgentEntity).find()).filter((a) => a.type === AgentType.ACP_DIRECT);
       expect(remainingDirect).toHaveLength(2);
       expect(remainingDirect.some((a) => a.managedAcpProviderId === second.id)).toBe(false);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('rejects copying ACP_DIRECT agents into projects and cleans only uncustomized, unreferenced orphaned copies on syncAll', async () => {
+    const db = await createLilkaSqliteDataSource().initialize();
+    const directSync = new AcpDirectAgentSyncService(logger, db);
+    const providerRepo = db.getRepository(AcpProviderEntity);
+    const agentRepo = db.getRepository(AgentEntity);
+    const projectRepo = db.getRepository(ProjectEntity);
+    const mappingRepo = db.getRepository(ProjectSyncMappingEntity);
+    const conversationRepo = db.getRepository(ConversationEntity);
+
+    try {
+      const provider = await providerRepo.save(
+        providerRepo.create({
+          name: 'OpenCode',
+          registryId: 'opencode',
+          command: 'opencode',
+          args: ['acp'],
+          envData: {},
+        }),
+      );
+      const direct = await directSync.syncForProvider(provider);
+      expect(direct).not.toBeNull();
+
+      const copyUseCase = new CopyAgentToProjectUseCase(logger, { findAgentById: async () => direct! } as never, {} as never);
+      await expect(copyUseCase.execute(direct!.id as UUID, '11111111-1111-4111-8111-111111111111' as UUID)).rejects.toThrow(ConflictException);
+
+      const projectOrphan = await projectRepo.save(projectRepo.create({ name: 'Lilka Orphan' }));
+      const projectCustom = await projectRepo.save(projectRepo.create({ name: 'Lilka Custom' }));
+      const projectReferenced = await projectRepo.save(projectRepo.create({ name: 'Lilka Referenced' }));
+      const orphan = await agentRepo.save(
+        agentRepo.create({
+          type: AgentType.ACP,
+          name: 'OpenCode',
+          description: 'Harness ACP (opencode)',
+          scopeType: AgentScopeType.PROJECT,
+          scopeProjectId: projectOrphan.id as UUID,
+          acpProvider: provider,
+          systemPrompt: null,
+        }),
+      );
+      const customized = await agentRepo.save(
+        agentRepo.create({
+          type: AgentType.ACP,
+          name: 'OpenCode Custom',
+          description: 'Custom Architect',
+          scopeType: AgentScopeType.PROJECT,
+          scopeProjectId: projectCustom.id as UUID,
+          acpProvider: provider,
+          systemPrompt: 'You are a custom Architect.',
+        }),
+      );
+      const referenced = await agentRepo.save(
+        agentRepo.create({
+          type: AgentType.ACP,
+          name: 'OpenCode Used',
+          description: 'Harness ACP (opencode)',
+          scopeType: AgentScopeType.PROJECT,
+          scopeProjectId: projectReferenced.id as UUID,
+          acpProvider: provider,
+          systemPrompt: null,
+        }),
+      );
+
+      projectOrphan.linkedAgentIds = [orphan.id];
+      projectCustom.linkedAgentIds = [customized.id];
+      projectReferenced.linkedAgentIds = [referenced.id];
+      await projectRepo.save([projectOrphan, projectCustom, projectReferenced]);
+
+      await mappingRepo.save([
+        mappingRepo.create({
+          projectId: projectOrphan.id,
+          entityType: 'agent',
+          localId: orphan.id,
+          harnessRef: `copy-agent:${direct!.id}`,
+          remoteRef: direct!.id,
+        }),
+        mappingRepo.create({
+          projectId: projectCustom.id,
+          entityType: 'agent',
+          localId: customized.id,
+          harnessRef: `copy-agent:${direct!.id}`,
+          remoteRef: direct!.id,
+        }),
+        mappingRepo.create({
+          projectId: projectReferenced.id,
+          entityType: 'agent',
+          localId: referenced.id,
+          harnessRef: `copy-agent:${direct!.id}`,
+          remoteRef: direct!.id,
+        }),
+      ]);
+
+      await conversationRepo.save(
+        conversationRepo.create({
+          title: 'Active OpenCode thread',
+          kind: ConversationKind.AGENT,
+          targetId: referenced.id,
+          projectId: projectReferenced.id,
+        }),
+      );
+
+      await directSync.syncAll();
+
+      expect(await agentRepo.findOne({ where: { id: direct!.id } })).not.toBeNull();
+      expect(await agentRepo.findOne({ where: { id: orphan.id } })).toBeNull();
+      expect(await agentRepo.findOne({ where: { id: customized.id } })).not.toBeNull();
+      expect(await agentRepo.findOne({ where: { id: referenced.id } })).not.toBeNull();
+
+      expect((await projectRepo.findOne({ where: { id: projectOrphan.id } }))?.linkedAgentIds).toEqual([]);
+      expect((await projectRepo.findOne({ where: { id: projectCustom.id } }))?.linkedAgentIds).toEqual([customized.id]);
+      expect((await projectRepo.findOne({ where: { id: projectReferenced.id } }))?.linkedAgentIds).toEqual([referenced.id]);
+      const remainingMappings = await mappingRepo.find({ where: { entityType: 'agent' } });
+      expect(remainingMappings.map((m) => m.localId).sort()).toEqual([customized.id, referenced.id].sort());
     } finally {
       await db.destroy();
     }

@@ -178,6 +178,7 @@ export function IntelligenceLayout({ readOnly = false, section = 'overview' }: {
         name: agent.name,
         description: agent.description ?? null,
         type: 'agent',
+        agentType: agent.type,
         projectId,
         projectName: project?.name ?? null,
         projectEmoji: project?.emoji ?? null,

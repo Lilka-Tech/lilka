@@ -48,6 +48,10 @@ function resourceIcon(resourceType: WorkshopResourceType): IconName {
   return resourceType === 'agents' ? 'Agents' : 'Agency';
 }
 
+export function isImportableProjectAgent(agent: { scopeProjectId?: string | null; type?: string | null }, targetProjectId: string): boolean {
+  return agent.scopeProjectId !== targetProjectId && agent.type !== 'acp_direct' && agent.type !== 'system';
+}
+
 export function WorkshopImportDialog({ resourceType, projectId, onImported, onClose }: WorkshopImportDialogProps) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -83,7 +87,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     };
     if (resourceType === 'agents') {
       return (agentsQuery.data ?? [])
-        .filter((agent) => agent.scopeProjectId !== projectId)
+        .filter((agent) => isImportableProjectAgent(agent, projectId))
         .map((agent) => ({
           id: agent.id,
           name: agent.name,

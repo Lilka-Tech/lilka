@@ -9,6 +9,7 @@ import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/age
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -157,6 +158,9 @@ export class CopyAgencyToProjectUseCase {
         const agent = await this.agentRepository.findAgentById(sourceAgentId);
         if (agent.scopeProjectId === targetProjectId) {
           await this.projectAgentLinkContract?.linkAgentToProject(targetProjectId, sourceAgentId);
+          agentIdMap.set(sourceAgentId, sourceAgentId);
+        } else if (agent.type === AgentType.ACP_DIRECT || Boolean(agent.managedAcpProviderId)) {
+          // Global ACP_DIRECT harnesses are available in every project; reuse directly without cloning.
           agentIdMap.set(sourceAgentId, sourceAgentId);
         } else {
           const agentCopy = await this.copyAgentToProject.execute(sourceAgentId, targetProjectId);

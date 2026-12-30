@@ -18,6 +18,7 @@ export interface CatalogItem {
   name: string;
   description: string | null;
   type: CatalogEntityType;
+  agentType?: string;
   projectId: string | null;
   projectName: string | null;
   projectEmoji: string | null;
@@ -252,7 +253,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
               {uiText('console.open.in.project.c56e97')}
             </Button>
           )}
-          {item.type !== 'custom-tool' && (
+          {item.type !== 'custom-tool' && !(item.type === 'agent' && (item.agentType === 'acp_direct' || item.agentType === 'system')) && (
             <Button size="sm" variant="primary" onClick={handleInstallToProject}>
               <Icon name="Download" size="sm" />
 

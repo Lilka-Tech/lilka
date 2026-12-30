@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { CopyAgencyToProjectUseCase } from '@/server/lilka/agencies/domain/use-cases/copy-agency-to-project.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
 const source = {
   id: 'source',
@@ -62,6 +63,48 @@ describe('CopyAgencyToProjectUseCase', () => {
     await useCase.execute('source' as never, 'project-b' as never);
     expect(createdSteps[0]?.agentId).toBe('agent-copy');
     expect(createdSteps[0]?.agentId).not.toBe('foreign-agent');
+  });
+
+  it('reuses global ACP_DIRECT agents directly without copying them into the target project', async () => {
+    const createdSteps: any[] = [];
+    let copyCalls = 0;
+    const sourceWithDirect = {
+      ...source,
+      steps: [{ ...source.steps[0], agentId: 'direct-opencode', allowedNextStepIds: [] }],
+    };
+    const useCase = new CopyAgencyToProjectUseCase(
+      { info: () => {} } as never,
+      {
+        findByProjectId: async () => [],
+        findById: async (id: string) => (id === 'source' ? sourceWithDirect : { id: 'copy', steps: createdSteps }),
+        create: async () => ({ id: 'copy' }),
+        update: async () => undefined,
+        delete: async () => undefined,
+      } as never,
+      {
+        execute: async (input: any) => {
+          createdSteps.push(input);
+          return { ...input, id: 'new-step' };
+        },
+      } as never,
+      { execute: async () => undefined } as never,
+      { ensureTerminalSteps: async () => ({ finalStep: { id: 'new-final' }, failStep: { id: 'new-fail' } }), classifyTerminalStep: () => null } as never,
+      {
+        execute: async () => {
+          copyCalls++;
+          return { id: 'unexpected-copy' };
+        },
+      } as never,
+      {
+        findAgentById: async () => ({ id: 'direct-opencode', type: AgentType.ACP_DIRECT, managedAcpProviderId: 'acp-1', scopeProjectId: null }),
+        deleteAgent: async () => undefined,
+      } as never,
+      { linkAgencyToProject: async () => undefined, unlinkAgencyFromAllProjects: async () => undefined } as never,
+    );
+
+    await useCase.execute('source' as never, 'project-b' as never);
+    expect(copyCalls).toBe(0);
+    expect(createdSteps[0]?.agentId).toBe('direct-opencode');
   });
 
   it('reuses destination terminals and remaps routes to them', async () => {
