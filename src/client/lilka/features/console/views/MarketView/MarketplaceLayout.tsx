@@ -222,15 +222,9 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     },
     { staleTime: 45_000 },
   );
-  const openVsxTypes: Array<'theme' | 'iconTheme'> = useMemo(
-    () => (category === 'theme' ? ['theme'] : category === 'iconTheme' ? ['iconTheme'] : ['theme', 'iconTheme']),
-    [category],
-  );
+  const openVsxTypes: Array<'theme' | 'iconTheme'> = useMemo(() => ['iconTheme'], []);
   const openVsxEnabled =
-    debouncedSearch.length >= 2 &&
-    quickFilter !== 'official' &&
-    quickFilter !== 'installed' &&
-    (category === 'discover' || category === 'theme' || category === 'iconTheme');
+    debouncedSearch.length >= 2 && quickFilter !== 'official' && quickFilter !== 'installed' && (category === 'discover' || category === 'iconTheme');
   const openVsxQuery = trpc.marketplaceCatalogRouter.searchOpenVsxAppearances.useQuery(
     {
       query: debouncedSearch,
@@ -590,11 +584,13 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       };
     });
 
-    const baseItems = [...officialHookPackItems, ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState), ...paidMapped];
+    const baseItems = [...officialHookPackItems, ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState), ...paidMapped].filter(
+      (item) => item.type !== 'theme',
+    );
     if (search.trim().length < 2 || !openVsxQuery.data?.items?.length) {
       return baseItems;
     }
-    const openVsxItems = toOpenVsxAppearanceMarketItems(openVsxQuery.data.items, localInstallState);
+    const openVsxItems = toOpenVsxAppearanceMarketItems(openVsxQuery.data.items, localInstallState).filter((item) => item.type !== 'theme');
     return mergeOpenVsxAppearanceItems(baseItems, openVsxItems);
   }, [activeScope, catalogQuery.data, localInstallState, officialHookPackItems, openVsxQuery.data?.items, paidItems, search]);
 

@@ -801,7 +801,7 @@
 }
 
 .compactNavigation [role="alert"] {
-  color: var(--lk-danger, #ef4444);
+  color: var(--lk-danger, #e05252);
 }
 
 @container marketplace (max-width: 980px) {

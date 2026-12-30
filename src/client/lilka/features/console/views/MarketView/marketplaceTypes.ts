@@ -17,7 +17,7 @@ export const MARKETPLACE_TYPES = {
 
 export const MARKETPLACE_CAPABILITY_CATEGORIES: readonly (ListingType | 'mcp')[] = ['agent', 'line', 'skill', 'tool', 'toolPack', 'hook', 'mcp', 'plugin'];
 
-export const MARKETPLACE_APPEARANCE_CATEGORIES: readonly ListingType[] = ['theme', 'iconTheme'];
+export const MARKETPLACE_APPEARANCE_CATEGORIES: readonly ListingType[] = ['iconTheme'];
 
 const ALL_MARKET_CATEGORIES: readonly MarketCategory[] = ['discover', 'installed', ...MARKETPLACE_CAPABILITY_CATEGORIES, ...MARKETPLACE_APPEARANCE_CATEGORIES];
 

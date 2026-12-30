@@ -26,7 +26,7 @@ function hash(input: string): number {
 }
 
 export function deriveColor(_id: string, kind: PickerKind): string {
-  return kind === 'agency' ? 'oklch(0.9 0.08 185)' : 'oklch(0.9 0.08 285)';
+  return kind === 'agency' ? 'var(--lk-accent-soft)' : 'var(--lk-bg-3)';
 }
 
 export function deriveAvatar(id: string, kind: PickerKind): string {

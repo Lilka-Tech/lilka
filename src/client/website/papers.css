@@ -1,6 +1,7 @@
 /* ==========================================================================
    Lilka Papers (/papers & /papers/:slug)
-   Editorial Research Blog layout over the Lilka Industrial Dark-Glass system.
+   Flat monochrome (#000000 / #111111 / #F2F2F2) + chartreuse (#CBD500)
+   + moss green (#386641). Zero glass/blur, zero blue, 4px technical radii.
    ========================================================================== */
 
 .papers-page {
@@ -21,8 +22,8 @@
 
 .papers-nav-link {
   padding: 0.45rem 0.75rem;
-  border-radius: 8px;
-  color: var(--lk-ink-secondary);
+  border-radius: var(--lk-radius);
+  color: var(--lk-muted);
   transition:
     color 160ms ease,
     background-color 160ms ease;
@@ -30,8 +31,8 @@
 
 .papers-nav-link:hover,
 .papers-nav-link[aria-current="page"] {
-  color: var(--lk-ink-primary);
-  background: rgb(255 255 255 / 6%);
+  color: var(--lk-text);
+  background: var(--lk-raised);
 }
 
 /* ==========================================================================
@@ -41,15 +42,16 @@
   display: grid;
   gap: 1.25rem;
   padding-block-end: clamp(2.25rem, 4vw, 3.25rem);
-  border-block-end: 1px solid var(--lk-hairline);
+  border-block-end: 1px solid var(--lk-border);
 }
 
 .papers-hero h1 {
   margin: 0;
   max-inline-size: 18ch;
+  font-family: var(--lk-display);
   font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem);
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.01em;
   font-weight: 600;
   text-wrap: balance;
 }
@@ -59,7 +61,7 @@
   max-inline-size: 62ch;
   font-size: clamp(1rem, 0.95rem + 0.35vw, 1.1875rem);
   line-height: 1.62;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
@@ -87,9 +89,9 @@
   gap: 0.4rem;
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  border: 1px solid var(--lk-border-subtle);
-  background: rgb(255 255 255 / 3%);
-  color: var(--lk-ink-secondary);
+  border: 1px solid var(--lk-border-strong);
+  background: var(--lk-panel);
+  color: var(--lk-muted);
   font-size: 0.875rem;
   line-height: 1.3;
   cursor: pointer;
@@ -100,15 +102,15 @@
 }
 
 .papers-filter-btn:hover {
-  color: var(--lk-ink-primary);
-  border-color: rgb(255 255 255 / 24%);
+  color: var(--lk-text);
+  border-color: var(--lk-text);
 }
 
 .papers-filter-btn[aria-pressed="true"] {
-  background: rgb(245 247 250 / 12%);
-  border-color: rgb(245 247 250 / 38%);
-  color: var(--lk-ink-primary);
-  font-weight: 500;
+  background: var(--lk-accent);
+  border-color: var(--lk-accent);
+  color: var(--lk-on-accent);
+  font-weight: 600;
 }
 
 .papers-count {
@@ -116,7 +118,7 @@
   font-family: var(--lk-mono);
   font-size: 0.78rem;
   letter-spacing: 0.04em;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
 }
 
 /* ==========================================================================
@@ -131,24 +133,17 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
   gap: clamp(1.5rem, 3vw, 2.75rem);
   padding: clamp(1.5rem, 3vw, 2.5rem);
-  border-radius: 16px;
-  border: 1px solid transparent;
-  background:
-    var(--lk-surface-card) padding-box,
-    var(--lk-border-rim) border-box;
-  box-shadow:
-    var(--lk-inset-rim),
-    0 24px 48px -28px rgb(0 0 0 / 80%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
   transition:
     border-color 180ms ease,
-    transform 180ms ease,
-    background 180ms ease;
+    background-color 180ms ease;
 }
 
 .paper-featured-card:hover {
-  background:
-    var(--lk-surface-card-hover) padding-box,
-    var(--lk-border-rim-strong) border-box;
+  background: var(--lk-raised);
+  border-color: var(--lk-border-strong);
 }
 
 .paper-featured-main {
@@ -163,9 +158,9 @@
   align-content: space-between;
   gap: 1.25rem;
   padding: 1.25rem 1.35rem;
-  border-radius: 12px;
-  border: 1px solid var(--lk-hairline);
-  background: rgb(9 11 14 / 68%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-alt);
   min-inline-size: 0;
 }
 
@@ -176,7 +171,7 @@
   gap: 0.5rem 0.75rem;
   font-family: var(--lk-mono);
   font-size: 0.78rem;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
 }
 
 .paper-category-pill {
@@ -184,9 +179,9 @@
   align-items: center;
   padding: 0.22rem 0.62rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  background: rgb(255 255 255 / 5%);
-  color: var(--lk-ink-primary);
+  border: 1px solid var(--lk-border-strong);
+  background: var(--lk-raised);
+  color: var(--lk-text);
   font-family: var(--lk-mono);
   font-size: 0.72rem;
   letter-spacing: 0.05em;
@@ -199,9 +194,9 @@
   gap: 0.4rem;
   padding: 0.22rem 0.68rem;
   border-radius: 999px;
-  border: 1px solid rgb(59 158 255 / 35%);
-  background: rgb(0 112 243 / 12%);
-  color: #8cc8ff;
+  border: 1px solid var(--lk-moss);
+  background: #0f1f13;
+  color: var(--lk-ok-text);
   font-family: var(--lk-mono);
   font-size: 0.72rem;
   letter-spacing: 0.03em;
@@ -211,16 +206,17 @@
   inline-size: 0.42rem;
   block-size: 0.42rem;
   border-radius: 50%;
-  background: #3b9eff;
+  background: var(--lk-ok-text);
 }
 
 .paper-featured-title {
   margin: 0;
+  font-family: var(--lk-display);
   font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.25rem);
-  line-height: 1.14;
-  letter-spacing: -0.028em;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
   font-weight: 600;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   text-wrap: balance;
 }
 
@@ -235,7 +231,7 @@
   max-inline-size: 62ch;
   font-size: 1rem;
   line-height: 1.62;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
@@ -245,14 +241,14 @@
   font-size: 0.72rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
 }
 
 .paper-aside-summary {
   margin: 0;
   font-size: 0.9375rem;
   line-height: 1.62;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
@@ -274,12 +270,12 @@
 
 .paper-tag {
   padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-  border: 1px solid var(--lk-hairline);
-  background: rgb(255 255 255 / 3%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
   font-family: var(--lk-mono);
   font-size: 0.75rem;
-  color: var(--lk-ink-tag);
+  color: var(--lk-muted);
 }
 
 .paper-read-cta {
@@ -288,16 +284,16 @@
   gap: 0.45rem;
   width: fit-content;
   font-size: 0.9375rem;
-  font-weight: 550;
-  color: var(--lk-ink-primary);
+  font-weight: 600;
+  color: var(--lk-text);
 }
 
 .paper-read-cta:hover {
-  color: #8cc8ff;
+  color: var(--lk-accent);
 }
 
 /* ==========================================================================
-   Papers Grid (CSS Grid + Subgrid for aligned sibling cards)
+   Papers Grid
    ========================================================================== */
 .papers-list-section {
   margin-block-start: clamp(2.5rem, 4vw, 3.75rem);
@@ -311,7 +307,7 @@
   line-height: 1.4;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
 }
 
 .papers-grid {
@@ -325,32 +321,28 @@
   grid-template-rows: auto auto 1fr auto;
   gap: 0.9rem;
   padding: 1.5rem;
-  border-radius: 14px;
-  border: 1px solid transparent;
-  background:
-    var(--lk-surface-card) padding-box,
-    var(--lk-border-rim) border-box;
-  box-shadow: var(--lk-inset-rim);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
   min-inline-size: 0;
   transition:
     border-color 180ms ease,
-    background 180ms ease,
-    transform 180ms ease;
+    background-color 180ms ease;
 }
 
 .paper-card:hover {
-  background:
-    var(--lk-surface-card-hover) padding-box,
-    var(--lk-border-rim-strong) border-box;
+  background: var(--lk-raised);
+  border-color: var(--lk-border-strong);
 }
 
 .paper-card-title {
   margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.24;
-  letter-spacing: -0.02em;
+  font-family: var(--lk-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   font-weight: 600;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   text-wrap: balance;
 }
 
@@ -363,7 +355,7 @@
   margin: 0;
   font-size: 0.9375rem;
   line-height: 1.62;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
@@ -374,7 +366,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding-block-start: 0.9rem;
-  border-block-start: 1px solid var(--lk-hairline);
+  border-block-start: 1px solid var(--lk-border);
 }
 
 /* ==========================================================================
@@ -383,9 +375,9 @@
 .papers-state-box {
   margin-block-start: 2rem;
   padding: 2rem;
-  border-radius: 14px;
-  border: 1px solid var(--lk-border-subtle);
-  background: rgb(21 25 33 / 72%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
   display: grid;
   gap: 0.85rem;
   max-inline-size: 62ch;
@@ -393,25 +385,26 @@
 
 .papers-state-box h2 {
   margin: 0;
-  font-size: 1.2rem;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
+  font-family: var(--lk-display);
+  font-size: 1.35rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .papers-state-box p {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.6;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .papers-state-box code {
   padding: 0.12rem 0.4rem;
-  border-radius: 6px;
-  background: rgb(255 255 255 / 7%);
+  border-radius: var(--lk-radius);
+  background: var(--lk-raised);
   font-family: var(--lk-mono);
   font-size: 0.85em;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   overflow-wrap: anywhere;
 }
 
@@ -423,9 +416,9 @@
 
 .papers-skeleton-card {
   min-block-size: 11rem;
-  border-radius: 14px;
-  border: 1px solid var(--lk-hairline);
-  background: linear-gradient(90deg, rgb(255 255 255 / 3%) 0%, rgb(255 255 255 / 7%) 50%, rgb(255 255 255 / 3%) 100%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: linear-gradient(90deg, var(--lk-panel) 0%, var(--lk-raised) 50%, var(--lk-panel) 100%);
   background-size: 200% 100%;
   animation: papers-shimmer 1.8s ease-in-out infinite;
 }
@@ -449,11 +442,11 @@
   margin-block-end: 1.75rem;
   font-family: var(--lk-mono);
   font-size: 0.82rem;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .paper-back-link:hover {
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
 }
 
 .paper-article-header {
@@ -461,16 +454,17 @@
   gap: 1.15rem;
   max-inline-size: 52rem;
   padding-block-end: 2rem;
-  border-block-end: 1px solid var(--lk-hairline);
+  border-block-end: 1px solid var(--lk-border);
 }
 
 .paper-article-header h1 {
   margin: 0;
+  font-family: var(--lk-display);
   font-size: clamp(2rem, 1.35rem + 2.4vw, 3.25rem);
-  line-height: 1.09;
-  letter-spacing: -0.032em;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
   font-weight: 600;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   text-wrap: balance;
 }
 
@@ -479,7 +473,7 @@
   max-inline-size: 66ch;
   font-size: clamp(1.05rem, 0.98rem + 0.35vw, 1.25rem);
   line-height: 1.58;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
@@ -489,17 +483,17 @@
   align-items: center;
   gap: 0.5rem 1.25rem;
   font-size: 0.875rem;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .paper-thesis-callout {
   margin-block: 2rem 0;
   padding: 1.35rem 1.5rem;
   max-inline-size: 52rem;
-  border-radius: 12px;
-  border: 1px solid rgb(59 158 255 / 26%);
-  border-inline-start: 3px solid #3b9eff;
-  background: linear-gradient(180deg, rgb(0 112 243 / 9%) 0%, rgb(15 18 24 / 70%) 100%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border-strong);
+  border-inline-start: 3px solid var(--lk-accent);
+  background: var(--lk-accent-wash);
   display: grid;
   gap: 0.5rem;
 }
@@ -510,7 +504,7 @@
   font-size: 0.72rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8cc8ff;
+  color: var(--lk-accent);
 }
 
 .paper-thesis-callout p:last-child {
@@ -518,7 +512,7 @@
   max-inline-size: 66ch;
   font-size: 1rem;
   line-height: 1.65;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   text-wrap: pretty;
 }
 
@@ -535,16 +529,17 @@
   max-inline-size: 68ch;
   font-size: 1.03125rem;
   line-height: 1.72;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .paper-prose h2 {
   margin: 2.6rem 0 0.9rem;
+  font-family: var(--lk-display);
   font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.85rem);
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
   font-weight: 600;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   scroll-margin-top: 6rem;
   text-wrap: balance;
 }
@@ -557,9 +552,9 @@
   margin: 2rem 0 0.65rem;
   font-size: 1.1875rem;
   line-height: 1.3;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   font-weight: 600;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   scroll-margin-top: 6rem;
   text-wrap: balance;
 }
@@ -569,12 +564,12 @@
   max-inline-size: 66ch;
   font-size: inherit;
   line-height: 1.72;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
 .paper-prose strong {
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   font-weight: 600;
 }
 
@@ -588,42 +583,42 @@
 
 .paper-prose li {
   line-height: 1.68;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .paper-prose blockquote {
   margin: 1.75rem 0;
   padding: 1rem 1.25rem;
-  border-inline-start: 2px solid rgb(245 247 250 / 42%);
-  border-radius: 0 10px 10px 0;
-  background: rgb(255 255 255 / 3.5%);
-  color: var(--lk-ink-primary);
+  border-inline-start: 2px solid var(--lk-accent);
+  border-radius: 0 var(--lk-radius) var(--lk-radius) 0;
+  background: var(--lk-panel);
+  color: var(--lk-text);
   text-wrap: pretty;
 }
 
 .paper-prose blockquote p {
   margin: 0;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   font-size: 1.0625rem;
   line-height: 1.62;
 }
 
 .paper-prose code {
   padding: 0.12rem 0.38rem;
-  border-radius: 5px;
-  background: rgb(255 255 255 / 7%);
+  border-radius: var(--lk-radius);
+  background: var(--lk-raised);
   font-family: var(--lk-mono);
   font-size: 0.86em;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   overflow-wrap: anywhere;
 }
 
 .paper-prose pre {
   margin: 1.5rem 0;
   padding: 1.1rem 1.25rem;
-  border-radius: 10px;
-  border: 1px solid var(--lk-hairline);
-  background: #0d1016;
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-alt);
   overflow-x: auto;
 }
 
@@ -633,7 +628,7 @@
 }
 
 .paper-prose a {
-  color: #8cc8ff;
+  color: var(--lk-accent);
   text-decoration: underline;
   text-underline-offset: 0.18em;
   overflow-wrap: anywhere;
@@ -644,7 +639,7 @@
   position: sticky;
   inset-block-start: 6rem;
   padding-inline-start: 1.1rem;
-  border-inline-start: 1px solid var(--lk-hairline);
+  border-inline-start: 1px solid var(--lk-border);
   display: grid;
   gap: 0.75rem;
 }
@@ -655,7 +650,7 @@
   font-size: 0.72rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
 }
 
 .paper-toc-list {
@@ -670,12 +665,12 @@
   display: block;
   font-size: 0.84rem;
   line-height: 1.45;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
   transition: color 150ms ease;
 }
 
 .paper-toc-link:hover {
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
 }
 
 .paper-toc-link--sub {
@@ -690,15 +685,15 @@
   margin-block: 1.5rem;
   overflow: auto;
   max-inline-size: 100%;
-  border-radius: 12px;
-  border: 1px solid var(--lk-border-subtle);
-  background: rgb(14 17 23 / 85%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-alt);
   container-type: inline-size;
   scrollbar-gutter: stable;
 }
 
 .paper-table-wrap:focus-visible {
-  outline: 2px solid #8cc8ff;
+  outline: 2px solid var(--lk-accent);
   outline-offset: 2px;
 }
 
@@ -717,8 +712,8 @@
   font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--lk-ink-muted);
-  border-block-end: 1px solid var(--lk-hairline);
+  color: var(--lk-dim);
+  border-block-end: 1px solid var(--lk-border);
 }
 
 .paper-table thead {
@@ -732,28 +727,28 @@
   padding: 0.78rem 0.95rem;
   text-align: start;
   vertical-align: top;
-  border-block-end: 1px solid var(--lk-hairline);
+  border-block-end: 1px solid var(--lk-border);
 }
 
 .paper-table thead th {
-  background: #151922;
+  background: var(--lk-raised);
   font-family: var(--lk-mono);
   font-size: 0.74rem;
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--lk-ink-primary);
+  color: var(--lk-text);
   text-wrap: balance;
 }
 
 .paper-table tbody th {
   font-weight: 600;
-  color: var(--lk-ink-primary);
-  background: #0e1117;
+  color: var(--lk-text);
+  background: var(--lk-panel);
 }
 
 .paper-table tbody td {
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .paper-table tbody tr:last-child th,
@@ -767,7 +762,7 @@
 .paper-benchmarks {
   margin-block-start: 3rem;
   padding-block-start: 2.5rem;
-  border-block-start: 1px solid var(--lk-hairline);
+  border-block-start: 1px solid var(--lk-border);
   scroll-margin-top: 6rem;
   display: grid;
   gap: 1.25rem;
@@ -780,9 +775,10 @@
 
 .papers-page .paper-benchmarks-head h2 {
   margin: 0;
+  font-family: var(--lk-display);
   font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.85rem);
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
@@ -791,7 +787,7 @@
   max-inline-size: 66ch;
   font-size: 0.95rem;
   line-height: 1.65;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
   text-wrap: pretty;
 }
 
@@ -803,9 +799,9 @@
 
 .paper-benchmarks-panel {
   padding: 1.15rem 1.25rem;
-  border-radius: 12px;
-  border: 1px solid var(--lk-hairline);
-  background: rgb(21 25 33 / 64%);
+  border-radius: var(--lk-radius);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
   display: grid;
   align-content: start;
   gap: 0.7rem;
@@ -817,7 +813,7 @@
   font-size: 0.74rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--lk-ink-muted);
+  color: var(--lk-dim);
 }
 
 .paper-benchmarks-list {
@@ -827,23 +823,23 @@
   gap: 0.4rem;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: var(--lk-ink-secondary);
+  color: var(--lk-muted);
 }
 
 .paper-benchmark-score {
   display: inline-flex;
   align-items: center;
   padding: 0.16rem 0.55rem;
-  border-radius: 6px;
+  border-radius: var(--lk-radius);
   font-family: var(--lk-mono);
   font-size: 0.78rem;
-  background: rgb(255 255 255 / 6%);
-  color: var(--lk-ink-primary);
+  background: var(--lk-raised);
+  color: var(--lk-text);
 }
 
 .paper-benchmark-score--pending {
-  border: 1px dashed rgb(255 255 255 / 20%);
-  color: var(--lk-ink-muted);
+  border: 1px dashed var(--lk-border-strong);
+  color: var(--lk-dim);
 }
 
 /* Stacked responsive table on narrow containers */
@@ -865,7 +861,7 @@
 
   .paper-benchmarks-table tbody tr {
     padding: 0.75rem;
-    border-block-end: 1px solid var(--lk-border-subtle);
+    border-block-end: 1px solid var(--lk-border);
   }
 
   .paper-benchmarks-table tbody th,
@@ -878,7 +874,7 @@
   .paper-benchmarks-table tbody th {
     font-size: 0.95rem;
     padding-block-end: 0.5rem;
-    border-block-end: 1px solid var(--lk-hairline);
+    border-block-end: 1px solid var(--lk-border);
     margin-block-end: 0.35rem;
   }
 
@@ -888,7 +884,7 @@
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--lk-ink-muted);
+    color: var(--lk-dim);
   }
 }
 
@@ -898,7 +894,7 @@
 .paper-related-section {
   margin-block-start: clamp(3.5rem, 6vw, 5rem);
   padding-block-start: 2.25rem;
-  border-block-start: 1px solid var(--lk-hairline);
+  border-block-start: 1px solid var(--lk-border);
   display: grid;
   gap: 1.25rem;
 }
@@ -932,9 +928,9 @@
     position: static;
     order: -1;
     padding: 1rem 1.15rem;
-    border: 1px solid var(--lk-hairline);
-    border-radius: 12px;
-    background: rgb(21 25 33 / 60%);
+    border: 1px solid var(--lk-border);
+    border-radius: var(--lk-radius);
+    background: var(--lk-panel);
   }
 
   .paper-benchmarks-meta-grid {

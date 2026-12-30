@@ -210,7 +210,7 @@ function SaveDestinationHeader({ kind, copied }: { kind: 'meeting' | 'capture'; 
   return (
     <div className={styles.cardHeader}>
       <div className={styles.cardTitleGroup}>
-        <Icon name="Check" color="#30d158" style={{ width: 14, height: 14, flexShrink: 0 }} />
+        <Icon name="Check" color="#5fb372" style={{ width: 14, height: 14, flexShrink: 0 }} />
         <span className={styles.label}>
           {heading}
           {badge}
@@ -305,7 +305,7 @@ function ResultToastPill({ detail }: { detail?: Record<string, unknown> }) {
   return (
     <div className={styles.root} role="status" aria-live="polite">
       <div className={`${styles.hexPill} ${styles.pillSuccess}`}>
-        <Icon name="Check" color="#30d158" style={{ width: 13, height: 13, flexShrink: 0 }} />
+        <Icon name="Check" color="#5fb372" style={{ width: 13, height: 13, flexShrink: 0 }} />
         <span className={styles.label}>{heading}</span>
         <button type="button" aria-label="Abrir capturas" className={styles.toolBtn} onClick={() => triggerAmbient('open_captures_library')}>
           <Icon name="FolderOpen" style={{ width: 13, height: 13 }} />
@@ -320,7 +320,7 @@ function ErrorToastPill({ detail }: { detail?: Record<string, unknown> }) {
   return (
     <div className={styles.root} role="alert" aria-live="assertive">
       <div className={`${styles.hexPill} ${styles.pillError}`}>
-        <Icon name="AlertCircle" color="#ff6961" style={{ width: 14, height: 14, flexShrink: 0 }} />
+        <Icon name="AlertCircle" color="#e05252" style={{ width: 14, height: 14, flexShrink: 0 }} />
         <span className={styles.label}>{message}</span>
         <button type="button" aria-label="Fechar" className={styles.toolBtn} onClick={() => triggerAmbient('hide_floating_bar')}>
           <Icon name="X" style={{ width: 13, height: 13 }} />

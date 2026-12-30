@@ -190,7 +190,7 @@ function createWindow(): BrowserWindow {
     height: 800,
     minWidth: 800,
     minHeight: 600,
-    backgroundColor: '#fbf9fb',
+    backgroundColor: '#000000',
     titleBarStyle: 'hiddenInset',
     ...(appIconPath ? { icon: appIconPath } : {}),
     trafficLightPosition: {

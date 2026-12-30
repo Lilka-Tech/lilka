@@ -20,12 +20,12 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--lk-ok, #30d158);
+  background: var(--lk-ok, #5fb372);
   box-shadow: 0 0 0 2px var(--lk-bg);
 }
 
 .activeDotRecording {
-  background: #ef4444;
+  background: var(--lk-err, #e05252);
 }
 
 .dropdownMenu {
@@ -86,15 +86,15 @@
 }
 
 .itemIconActive {
-  color: var(--lk-ok, #30d158);
+  color: var(--lk-ok, #5fb372);
 }
 
 .itemIconRecording {
-  color: #ef4444;
+  color: var(--lk-err, #e05252);
 }
 
 .kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--lk-ff-mono);
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 5px;
@@ -109,7 +109,7 @@
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 999px;
-  background: color-mix(in oklab, #ef4444 16%, transparent);
-  color: #ef4444;
+  background: var(--lk-err-soft);
+  color: var(--lk-err, #e05252);
   flex-shrink: 0;
 }

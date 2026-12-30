@@ -51,7 +51,7 @@ describe('Console navigation v3 (Intelligence + Providers)', () => {
     expect(legacyConsolePath('hooks')).toBe('/console/intelligence/hooks');
     expect(legacyConsolePath('ai')).toBe('/console/providers/models');
     expect(legacyConsolePath('updates')).toBe('/projects?view=settings&section=execution');
-    expect(legacyConsolePath('appearance')).toBe('/projects?view=marketplace&category=theme');
+    expect(legacyConsolePath('appearance')).toBe('/projects?view=settings&section=account');
     expect(legacyConsolePath('usage')).toBe('/projects?view=usage');
     expect(legacyConsolePath('transcription')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(legacyConsolePath('execution')).toBe('/projects?view=settings&section=execution');

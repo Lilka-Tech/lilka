@@ -36,7 +36,7 @@
 }
 
 .header:focus-visible {
-  outline: 2px solid var(--lk-accent, #60a5fa);
+  outline: 2px solid var(--lk-accent);
   outline-offset: -2px;
 }
 
@@ -46,14 +46,14 @@
   justify-content: center;
   height: 17px;
   padding: 0 5px;
-  border-radius: 4px;
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  border-radius: var(--lk-r-sm);
+  font-family: var(--lk-ff-mono);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.03em;
   flex-shrink: 0;
-  color: #38bdf8;
-  background: rgba(14, 165, 233, 0.16);
+  color: var(--lk-accent-ink);
+  background: var(--lk-accent-soft);
 }
 
 .statusBadge {
@@ -68,18 +68,18 @@
 }
 
 .statusBadge[data-status="completed"] {
-  color: #4ade80;
-  background: rgba(34, 197, 94, 0.16);
+  color: var(--lk-ok);
+  background: var(--lk-ok-soft);
 }
 
 .statusBadge[data-status="partial"] {
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.16);
+  color: var(--lk-run);
+  background: var(--lk-run-soft);
 }
 
 .statusBadge[data-status="failed"] {
-  color: #f87171;
-  background: rgba(248, 113, 113, 0.16);
+  color: var(--lk-err);
+  background: var(--lk-err-soft);
 }
 
 .titleGroup {
@@ -101,7 +101,7 @@
 }
 
 .modelChip {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   color: var(--lk-fg-3);
   background: color-mix(in oklab, var(--lk-fg-4) 16%, transparent);
@@ -114,7 +114,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 11px;
   color: var(--lk-fg-3);
   flex-shrink: 0;
@@ -160,11 +160,11 @@
 
 .tabButton[aria-selected="true"] {
   color: var(--lk-fg);
-  border-bottom-color: var(--lk-accent, #38bdf8);
+  border-bottom-color: var(--lk-accent);
 }
 
 .tabCount {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   color: var(--lk-fg-3);
   background: color-mix(in oklab, var(--lk-fg-4) 18%, transparent);
@@ -205,7 +205,7 @@
 }
 
 .severity {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -215,19 +215,19 @@
 
 .severity[data-severity="critical"],
 .severity[data-severity="high"] {
-  color: #f87171;
-  background: rgba(248, 113, 113, 0.16);
+  color: var(--lk-err);
+  background: var(--lk-err-soft);
 }
 
 .severity[data-severity="medium"] {
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.16);
+  color: var(--lk-run);
+  background: var(--lk-run-soft);
 }
 
 .severity[data-severity="low"],
 .severity[data-severity="info"] {
-  color: #38bdf8;
-  background: rgba(14, 165, 233, 0.16);
+  color: var(--lk-fg-2);
+  background: var(--lk-bg-3);
 }
 
 .itemTitle {
@@ -249,7 +249,7 @@
 }
 
 .citationPill {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   color: var(--lk-fg-2);
   background: color-mix(in oklab, var(--lk-fg-4) 16%, transparent);
@@ -266,7 +266,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   color: var(--lk-fg-3);
 }
@@ -282,7 +282,7 @@
 .relevanceFill {
   height: 100%;
   border-radius: 999px;
-  background: #38bdf8;
+  background: var(--lk-accent);
 }
 
 .excerptDetails {
@@ -302,7 +302,7 @@
   border: 1px solid var(--lk-border);
   background: var(--lk-bg);
   color: var(--lk-fg-2);
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 11px;
   line-height: 1.45;
   overflow: auto;
@@ -323,14 +323,14 @@
 }
 
 .traceStep {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   color: var(--lk-fg-3);
 }
 
 .traceKind {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
-  color: #38bdf8;
+  color: var(--lk-accent-ink);
 }
 
 .traceDetail {
@@ -342,7 +342,7 @@
 }
 
 .traceDuration {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-size: 10px;
   color: var(--lk-fg-3);
 }
@@ -365,12 +365,12 @@
 }
 
 .entityKind {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   color: var(--lk-fg-2);
 }
 
 .entityCount {
-  font-family: var(--lk-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--lk-ff-mono);
   font-weight: 700;
   color: var(--lk-fg);
 }

@@ -21,10 +21,10 @@ export class AppearanceThemeSeed {
   ) {}
 
   async runPostListenBootstrap(): Promise<void> {
-    const defaultTheme = await this.upsertTheme(this.defaultThemeData);
-    await this.upsertTheme(this.lilkaDarkThemeData);
+    await this.upsertTheme(this.defaultThemeData);
+    const lilkaDarkTheme = await this.upsertTheme(this.lilkaDarkThemeData);
     await this.removeRetiredBuiltinThemes();
-    await this.activateDefaultWhenNoThemeIsActive(defaultTheme.id);
+    await this.activateDefaultWhenNoThemeIsActive(lilkaDarkTheme.id);
   }
 
   private async upsertTheme(themeData: SeededThemeData): Promise<AppearanceThemeEntity> {

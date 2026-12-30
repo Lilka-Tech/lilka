@@ -235,7 +235,7 @@ function HandoffConfirmCard({ parsed }: { parsed: ParsedHandoffDetail }) {
       <div className={`${styles.panel} ${styles.confirmPanel}`}>
         <div className={styles.header}>
           <div className={styles.statusGroup}>
-            <Icon name="ShieldAlert" color="#ff9f0a" style={{ width: 14, height: 14, flexShrink: 0 }} />
+            <Icon name="ShieldAlert" color="#cbd500" style={{ width: 14, height: 14, flexShrink: 0 }} />
             <span className={styles.statusText}>Confirmar ação</span>
             <span className={styles.topologyBadge}>{parsed.topologyLabel}</span>
           </div>

@@ -137,7 +137,7 @@ export function legacyConsolePath(nav: string | null): string {
     usage: projectsHubPath('usage'),
     transcription: handoffSettingsPath('transcription'),
     execution: personalSettingsPath('execution'),
-    appearance: projectsHubPath('marketplace', 'theme'),
+    appearance: personalSettingsPath('account'),
     settings: personalSettingsPath('account'),
   };
   return (nav && destinations[nav]) || consolePath(DEFAULT_CONSOLE_LOCATION.category, DEFAULT_CONSOLE_LOCATION.section);

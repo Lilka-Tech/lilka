@@ -434,9 +434,9 @@ export function IconThemeRenameForm({
 }
 
 function ThemePreview({ theme }: { theme: ColorThemeManifest }) {
-  const bg = theme.preview?.background ?? theme.tokens?.['--lk-bg'] ?? '#282a36';
-  const fg = theme.preview?.foreground ?? theme.tokens?.['--lk-fg'] ?? '#f8f8f2';
-  const accent = theme.preview?.accent ?? theme.tokens?.['--lk-accent'] ?? '#bd93f9';
+  const bg = theme.preview?.background ?? theme.tokens?.['--lk-bg'] ?? '#000000';
+  const fg = theme.preview?.foreground ?? theme.tokens?.['--lk-fg'] ?? '#f2f2f2';
+  const accent = theme.preview?.accent ?? theme.tokens?.['--lk-accent'] ?? '#cbd500';
   return (
     <div className={styles.themePreview} style={{ background: bg }}>
       <div className={styles.themePreviewBar} style={{ background: accent }} />

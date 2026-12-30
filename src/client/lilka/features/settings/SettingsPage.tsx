@@ -13,6 +13,7 @@ import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { type Theme, useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { AmbientCaptureSettingsSection } from '@/client/lilka/features/ambient-capture/AmbientCaptureSettingsSection';
@@ -301,6 +302,25 @@ function InterfaceLanguageField() {
   );
 }
 
+function InterfaceThemeField() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <FormSelect
+      label={uiText('settings.theme.label')}
+      helperText={uiText('settings.theme.help')}
+      aria-label={uiText('settings.theme.label')}
+      value={theme}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (next === 'dark' || next === 'light') setTheme(next as Theme);
+      }}
+    >
+      <option value="dark">{uiText('settings.theme.dark')}</option>
+      <option value="light">{uiText('settings.theme.light')}</option>
+    </FormSelect>
+  );
+}
+
 function profileInitials(displayName: string | null): string {
   const trimmed = displayName?.trim();
   if (!trimmed) return '?';
@@ -444,6 +464,8 @@ function AccountSettings() {
             <LocalUsernameField signedIn={cloudAccount} accountName={name} />
             <hr className={styles.divider} />
             <InterfaceLanguageField />
+            <hr className={styles.divider} />
+            <InterfaceThemeField />
           </Grid>
         </SettingsPanel>
       </Stack>

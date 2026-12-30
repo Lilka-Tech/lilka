@@ -221,8 +221,8 @@ function DragVectorOverlay({ drag }: { drag: DragVisual }) {
   return (
     <svg className={styles.dragSvg} aria-hidden="true">
       <line x1={drag.x1} y1={drag.y1} x2={drag.x2} y2={drag.y2} className={styles.dragPath} />
-      <circle cx={drag.x1} cy={drag.y1} r={5} fill="rgba(100, 210, 255, 0.9)" />
-      <polygon points={`${drag.x2},${drag.y2} ${a1x},${a1y} ${a2x},${a2y}`} fill="rgba(100, 210, 255, 0.95)" />
+      <circle cx={drag.x1} cy={drag.y1} r={5} fill="#cbd500" />
+      <polygon points={`${drag.x2},${drag.y2} ${a1x},${a1y} ${a2x},${a2y}`} fill="#cbd500" />
     </svg>
   );
 }
@@ -232,7 +232,7 @@ function VirtualCursor({ cursor }: { cursor: CursorVisual }) {
   return (
     <div className={styles.cursorWrap} style={{ transform: `translate3d(${cursor.x}px, ${cursor.y}px, 0)` }}>
       <svg className={styles.cursorIcon} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 3.5L19.5 11.2L12.6 13.4L9.8 20.2L4 3.5Z" fill="#64d2ff" stroke="#121316" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M4 3.5L19.5 11.2L12.6 13.4L9.8 20.2L4 3.5Z" fill="#cbd500" stroke="#000000" strokeWidth="1.8" strokeLinejoin="round" />
       </svg>
       {cursor.label ? <span className={`${styles.actionPill} ${pillTone}`}>{cursor.label}</span> : null}
     </div>

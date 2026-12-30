@@ -16,9 +16,9 @@
 }
 
 .heroBarActive {
-  border-color: color-mix(in oklab, var(--lk-ok, #30d158) 55%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-ok, #30d158) 8%, var(--lk-bg-2));
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lk-ok, #30d158) 18%, transparent);
+  border-color: color-mix(in oklab, var(--lk-ok, #5fb372) 55%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok, #5fb372) 8%, var(--lk-bg-2));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lk-ok, #5fb372) 18%, transparent);
 }
 
 .heroLeft {
@@ -43,17 +43,16 @@
 }
 
 .heroIndicatorActive {
-  border-color: color-mix(in oklab, var(--lk-ok, #30d158) 45%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-ok, #30d158) 16%, var(--lk-bg));
-  color: var(--lk-ok, #30d158);
+  border-color: color-mix(in oklab, var(--lk-ok, #5fb372) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok, #5fb372) 16%, var(--lk-bg));
+  color: var(--lk-ok, #5fb372);
 }
 
 .livePulseDot {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: var(--lk-ok, #30d158);
-  box-shadow: 0 0 10px color-mix(in oklab, var(--lk-ok, #30d158) 70%, transparent);
+  background: var(--lk-ok, #5fb372);
   animation: handoffLivePulse 1.2s ease-in-out infinite;
 }
 
@@ -79,8 +78,8 @@
 }
 
 .heroActions .stopHeroBtn {
-  background: var(--lk-err, #ef4444);
-  border-color: var(--lk-err, #ef4444);
+  background: var(--lk-err, #e05252);
+  border-color: var(--lk-err, #e05252);
   color: #ffffff;
 }
 
@@ -96,8 +95,8 @@
   flex-wrap: wrap;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid color-mix(in oklab, var(--lk-run, #f59e0b) 45%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-run, #f59e0b) 8%, var(--lk-bg-2));
+  border: 1px solid color-mix(in oklab, var(--lk-run, #cbd500) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-run, #cbd500) 8%, var(--lk-bg-2));
   margin-bottom: 14px;
 }
 
@@ -109,8 +108,8 @@
   flex-wrap: wrap;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid color-mix(in oklab, var(--lk-ok, #30d158) 45%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-ok, #30d158) 8%, var(--lk-bg-2));
+  border: 1px solid color-mix(in oklab, var(--lk-ok, #5fb372) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-ok, #5fb372) 8%, var(--lk-bg-2));
   margin-bottom: 14px;
 }
 
@@ -179,7 +178,7 @@
   object-fit: cover;
   border-radius: 8px;
   border: 1px solid var(--lk-border);
-  background: #0d0d11;
+  background: #0a0a0a;
 }
 
 .excerpt {
@@ -200,7 +199,7 @@
 }
 
 .pathLine {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--lk-ff-mono);
   font-size: 11px;
   color: var(--lk-fg-3);
   background: var(--lk-bg);
@@ -225,7 +224,7 @@
 }
 
 .kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--lk-ff-mono);
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 6px;

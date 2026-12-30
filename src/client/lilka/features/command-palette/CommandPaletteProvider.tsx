@@ -274,7 +274,7 @@ export function DefaultCommandPaletteCommands() {
         label: uiText('commandPalette.appearance.open'),
         group: uiText('commandPalette.group.appearance'),
         icon: 'Palette',
-        run: go(projectsHubPath('marketplace', 'theme'), 'marketplace'),
+        run: go(personalSettingsPath('account'), 'settings'),
       },
       {
         id: 'settings.account',

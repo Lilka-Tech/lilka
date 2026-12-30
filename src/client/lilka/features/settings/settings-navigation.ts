@@ -83,7 +83,7 @@ export const resolveLegacySettingsRedirect = (section: string | null | undefined
     case 'lilkagent':
       return lilkagentSettingsPath();
     case 'appearance':
-      return projectsHubPath('marketplace', 'theme');
+      return personalSettingsPath('account');
     case 'notifications':
       return personalSettingsPath('account');
     case 'updates':

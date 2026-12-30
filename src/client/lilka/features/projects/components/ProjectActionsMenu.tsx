@@ -197,14 +197,14 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
           <button
             type="button"
             role="menuitem"
-            style={{ ...menuItemStyle, color: 'var(--lk-danger, #ef4444)' }}
+            style={{ ...menuItemStyle, color: 'var(--lk-danger, #e05252)' }}
             onClick={(e) => {
               e.stopPropagation();
               setMenuOpen(false);
               setConfirmOpen(true);
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'color-mix(in oklab, var(--lk-danger, #ef4444) 14%, transparent)';
+              e.currentTarget.style.background = 'color-mix(in oklab, var(--lk-danger, #e05252) 14%, transparent)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = 'transparent';

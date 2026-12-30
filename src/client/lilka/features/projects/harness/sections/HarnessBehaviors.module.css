@@ -297,7 +297,7 @@
 
 .runtimeMatrixRow[data-status="incompatible"],
 .runtimeMatrixRow[data-status="unavailable"] {
-  border-color: var(--lk-danger-fg, #c53030);
+  border-color: var(--lk-danger-fg, #e05252);
 }
 
 .runtimeOperationIdentity,
@@ -361,7 +361,7 @@
   grid-column: 1 / -1;
   margin: 0;
   overflow-wrap: anywhere;
-  color: var(--lk-danger-fg, #c53030);
+  color: var(--lk-danger-fg, #e05252);
 }
 
 @media (max-width: 640px) {

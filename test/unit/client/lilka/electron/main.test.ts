@@ -287,7 +287,7 @@ describe('Electron Main Process', () => {
       const win = await loadMainAndReady();
       expect(win.options.titleBarStyle).toBe('hiddenInset');
       expect(win.options.trafficLightPosition).toEqual({ x: 16, y: 13 });
-      expect(win.options.backgroundColor).toBe('#fbf9fb');
+      expect(win.options.backgroundColor).toBe('#000000');
     });
 
     it('disables nodeIntegration in webPreferences', async () => {

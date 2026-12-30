@@ -39,6 +39,8 @@
 }
 
 .headerName {
+  font-family: var(--lk-ff-display);
+  letter-spacing: 0.015em;
   font-weight: 600;
   color: var(--lk-fg);
   line-height: 1.3;

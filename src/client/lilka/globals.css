@@ -1,7 +1,7 @@
 @import "./components/ui/form-controls.css";
 @import "./styles/agent-ui-bridge.css";
 
-/* Oswald (OFL), DM Sans (OFL), and IBM Plex Mono (OFL) are bundled offline
+/* Oswald (OFL), DM Sans (OFL), and DM Mono (OFL) are bundled offline
    with the app so a local-first desktop tool never depends on a font CDN. */
 @font-face {
   font-family: "Oswald";
@@ -100,16 +100,9 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "IBM Plex Mono";
-  src: url("../../assets/fonts/IBMPlexMono-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("../../assets/fonts/IBMPlexMono-Medium.woff2") format("woff2");
-  font-weight: 500;
+  font-family: "DM Mono";
+  src: url("../../assets/fonts/DMMono-Regular.ttf") format("truetype");
+  font-weight: 400 500;
   font-style: normal;
   font-display: swap;
 }
@@ -144,8 +137,8 @@
 
     /* Solid bases */
     --lk-bg-solid: #f2f2f2;
-    --lk-bg-2-solid: #eaeaea;
-    --lk-bg-3-solid: #e2e2e2;
+    --lk-bg-2-solid: #e8e8e8;
+    --lk-bg-3-solid: #dcdcdc;
     --lk-panel-solid: #ffffff;
 
     /* Neutrals (opaque flat) */
@@ -169,7 +162,7 @@
     --lk-fg: #000000;
     --lk-fg-2: #262626;
     --lk-fg-3: #525252;
-    --lk-fg-4: #6e6e6e;
+    --lk-fg-4: #666666;
 
     /* Accent (single chartreuse accent + high-contrast moss ink on light) */
     --lk-accent: #cbd500;
@@ -179,11 +172,12 @@
     --lk-accent-ring: #386641;
     --lk-moss: #386641;
     --lk-moss-solid: #386641;
+    accent-color: var(--lk-accent-ink);
 
     /* Status */
     --lk-ok: #386641;
     --lk-ok-soft: #e3ece5;
-    --lk-run: #7a8000;
+    --lk-run: #5c6100;
     --lk-run-soft: #f4f5d6;
     --lk-err: #b83232;
     --lk-err-soft: #f9e6e6;
@@ -209,9 +203,9 @@
     --lk-sh-pop: 0 8px 24px rgb(0 0 0 / 0.16), 0 0 0 1px var(--lk-border-strong);
 
     /* Typography */
-    --lk-ff-display: "Oswald", ui-sans-serif, system-ui, sans-serif;
-    --lk-ff: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --lk-ff-mono: "IBM Plex Mono", "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --lk-ff-display: "Oswald", sans-serif;
+    --lk-ff: "DM Sans", sans-serif;
+    --lk-ff-mono: "DM Mono", ui-monospace, monospace;
     --lk-chat-user-bg: #e6e6e6;
     --lk-chat-user-border: #c8c8c8;
 
@@ -362,6 +356,7 @@
     --lk-on-accent: #000000;
     --lk-accent-fg: #000000;
     --lk-accent-contrast: #000000;
+    accent-color: var(--lk-accent);
 
     --lk-ok: #5fb372;
     --lk-ok-soft: #0f1f13;
@@ -898,8 +893,6 @@ body[data-electron="true"] .lk-electron-titlebar {
   box-sizing: border-box;
   border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
   background: var(--lk-bg);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
 }
 
 /*
@@ -926,8 +919,6 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   left: 0;
   right: var(--lk-right-sidebar-w, var(--lk-w-side-panel));
   background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   pointer-events: none;
   z-index: -1;
 }
@@ -946,9 +937,7 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="ha
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in oklab, var(--lk-bg-2) 78%, transparent);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  background: var(--lk-bg-2);
   pointer-events: none;
   z-index: -1;
 }
@@ -1313,8 +1302,6 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   box-sizing: border-box;
   border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
   background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   -webkit-app-region: drag;
   overflow: hidden;
 }
@@ -1553,8 +1540,8 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 
 /* Work browser favorites popover: opaque panel (webview content must not show through). */
 .lk-work-browser-tab-agent-active {
-  box-shadow: inset 0 -2px 0 var(--lk-accent, #6f4bf2);
-  background: color-mix(in srgb, var(--lk-accent, #6f4bf2) 12%, transparent);
+  box-shadow: inset 0 -2px 0 var(--lk-accent, #cbd500);
+  background: color-mix(in srgb, var(--lk-accent, #cbd500) 12%, transparent);
 }
 
 .lk-work-browser-favorites-dropdown {
@@ -1899,8 +1886,6 @@ body[data-electron="true"] [contenteditable="true"] {
 
 .lk-work-side-panel {
   background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
 }
 
 .lk-work-side-panel__resizer {
@@ -1947,8 +1932,6 @@ body[data-electron="true"] [contenteditable="true"] {
 
 .lk-work-side-panel .lk-code-editor-tabs:not(.lk-code-editor-tabs--docked) {
   background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
 }
 
 .lk-work-side-panel .lk-work-side-panel-surface {
@@ -1961,11 +1944,9 @@ body[data-electron="true"] [contenteditable="true"] {
   background: transparent;
 }
 
-/* Frost only the message composer, leaving the conversation background clear. */
+/* Flat opaque message composer. */
 .lk-chat-composer {
   background: var(--lk-bg-2);
-  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
-  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
 }
 
 .lk-chat-composer textarea[data-composer-input="true"] {
@@ -2098,7 +2079,7 @@ body[data-electron="true"] [contenteditable="true"] {
 @media (prefers-reduced-motion: reduce) { .lk-conversation-row { transition: none; } .lk-conversation-status[data-generating="true"] .lk-conversation-status__dot { animation: none; } }
 
 /* One stable creation control: keyboard focus and touch reveal both actions. */
-.lk-new-chat-control { display: flex; height: 34px; width: max-content; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: 8px; background: var(--lk-accent); color: var(--lk-on-accent, #fff); box-sizing: border-box; }
+.lk-new-chat-control { display: flex; height: 34px; width: max-content; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: var(--lk-r-sm); background: var(--lk-accent); color: var(--lk-on-accent, #000000); box-sizing: border-box; }
 .lk-new-chat-control__button { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 34px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
 .lk-work-panel-footer .lk-new-chat-control { height: var(--lk-work-footer-control-h, 30px); border-radius: 7px; }
 .lk-work-panel-footer .lk-new-chat-control__button { min-width: var(--lk-work-footer-control-h, 30px); }

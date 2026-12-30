@@ -119,7 +119,7 @@ export function MonacoCodeEditor({
         automaticLayout: true,
         fontSize: 12.5,
         lineHeight: 20,
-        fontFamily: 'var(--lk-ff-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+        fontFamily: '"DM Mono", ui-monospace, monospace',
         tabSize: 2,
         insertSpaces: true,
         wordWrap: 'off',

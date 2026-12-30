@@ -78,10 +78,10 @@ const config: Config = {
         full: 'var(--radius-full)',
       },
       fontFamily: {
-        display: ['var(--lk-ff-display)', '"Oswald"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['var(--lk-ff-display)'],
         sans: ['var(--lk-ff)'],
         mono: ['var(--lk-ff-mono)'],
-        editorial: ['var(--lk-ff-display)', '"Oswald"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        editorial: ['var(--lk-ff-display)'],
       },
       fontSize: {
         xs: ['var(--text-xs)', { lineHeight: '1.4' }],

@@ -262,7 +262,7 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
           <Button variant="ghost" size="sm" onClick={() => void handleClear({ history: true })}>
             {uiText('browser.profile.clearHistory')}
           </Button>
-          <Button variant="ghost" size="sm" style={{ color: 'var(--lk-danger, #e5484d)' }} onClick={() => setResetConfirmOpen(true)}>
+          <Button variant="ghost" size="sm" style={{ color: 'var(--lk-danger, #e05252)' }} onClick={() => setResetConfirmOpen(true)}>
             <Icon name="Trash" size="sm" />
             {uiText('browser.profile.resetAll')}
           </Button>

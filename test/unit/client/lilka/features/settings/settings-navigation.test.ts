@@ -51,7 +51,7 @@ describe('legacy Settings redirects', () => {
     expect(resolveLegacySettingsRedirect('voice')).toBe('/projects?view=settings&section=handoff&tab=transcription');
     expect(resolveLegacySettingsRedirect('annotate')).toBe('/projects?view=settings&section=handoff&tab=annotate');
     expect(resolveLegacySettingsRedirect('lilkagent')).toBe('/projects?view=home&section=lilkagent');
-    expect(resolveLegacySettingsRedirect('appearance')).toBe('/projects?view=marketplace&category=theme');
+    expect(resolveLegacySettingsRedirect('appearance')).toBe('/projects?view=settings&section=account');
     expect(resolveLegacySettingsRedirect('notifications')).toBe('/projects?view=settings&section=account');
     expect(resolveLegacySettingsRedirect('updates')).toBe('/projects?view=settings&section=execution');
     expect(resolveLegacySettingsRedirect('account')).toBeNull();

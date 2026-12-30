@@ -36,7 +36,7 @@ export function PlainTextMonacoEditor({ path, value, language = 'markdown', onCh
       theme: LILKA_MONACO_THEME_ID,
       automaticLayout: true,
       fontSize: 13,
-      fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+      fontFamily: '"DM Mono", ui-monospace, monospace',
       minimap: { enabled: false },
       fixedOverflowWidgets: true,
       scrollBeyondLastLine: false,

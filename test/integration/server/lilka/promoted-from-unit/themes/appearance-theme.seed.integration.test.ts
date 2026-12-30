@@ -51,7 +51,7 @@ describe('AppearanceThemeSeed', () => {
       expect(names).toEqual(['Lilka Dark:local', 'Lilka Default:local', 'Solarized:marketplace-solarized', 'User Custom Theme:local']);
 
       const active = await repository.findActiveAppearanceTheme();
-      expect(active.name).toBe(AppearanceThemeEntity.DEFAULT_NAME);
+      expect(active.name).toBe(AppearanceThemeEntity.DARK_NAME);
     } finally {
       await db.destroy();
     }

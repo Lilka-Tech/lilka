@@ -23,13 +23,13 @@ const panelStyle: CSSProperties = {
 const recordingPanelStyle: CSSProperties = { ...panelStyle, border: '1px solid rgba(239, 68, 68, 0.6)', boxShadow: '0 0 0 1px rgba(239,68,68,0.25)' };
 const panelHeaderStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' };
 const timerStyle: CSSProperties = { fontFamily: 'monospace', fontSize: 13, color: 'var(--lk-fg-2)' };
-const pulseStyle: CSSProperties = { width: 9, height: 9, borderRadius: '50%', background: '#ef4444', animation: 'lk-rec-pulse 1s infinite' };
+const pulseStyle: CSSProperties = { width: 9, height: 9, borderRadius: '50%', background: 'var(--lk-err)', animation: 'lk-rec-pulse 1s infinite' };
 const sectionLabelStyle: CSSProperties = { fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--lk-fg-3)' };
 const rowStyle: CSSProperties = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' };
 const micItemStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lk-fg)', cursor: 'pointer' };
 const chipsStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--lk-fg-2)' };
 const chipStyle: CSSProperties = { padding: '2px 8px', background: 'var(--lk-bg-3)', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 4 };
-const errorStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-err, #ef4444)' };
+const errorStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-err)' };
 const hintStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg-3)' };
 
 function formatDuration(ms: number) {
@@ -81,7 +81,7 @@ export function RecordingPanel({
       <div style={panelHeaderStyle}>
         <Inline gap={8} align="center">
           {(isRecording || isPaused) && <span style={pulseStyle} />}
-          <span style={{ fontSize: 13, fontWeight: 600, color: isRecording || isPaused ? '#ef4444' : 'var(--lk-fg)' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: isRecording || isPaused ? 'var(--lk-err)' : 'var(--lk-fg)' }}>
             {isRecording
               ? uiText('components.recording.afb1c4')
               : isPaused

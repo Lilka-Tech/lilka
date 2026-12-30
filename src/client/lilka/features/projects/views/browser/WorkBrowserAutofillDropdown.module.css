@@ -149,7 +149,7 @@
 .errorText {
   margin: 0;
   font-size: 11px;
-  color: var(--lk-err, #e5484d);
+  color: var(--lk-err, #e05252);
 }
 
 .footer {

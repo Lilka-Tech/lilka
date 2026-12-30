@@ -33,8 +33,9 @@ Rules:
 
 ## Type
 
-- Family: `Inter` (bundled variable font) for UI, `IBM Plex Mono` for code and
-  data. Both are shipped with the app; never load a font from a CDN.
+- Family: `Oswald` for display and page headings, `DM Sans` for UI and body,
+  `DM Mono` for code, terminal, and machine data. All three are bundled offline
+  with the app; never load a font from a CDN.
 - Base size is 13px (`body`), line-height 1.5.
 - Scale: 10 / 11 / 12 / 13 / 15 / 18 / 22. Body and controls use 12–13; 10–11 is
   reserved for metadata and micro-labels.
@@ -89,11 +90,10 @@ Rules:
 The app is themeable in three independent dimensions. Components must stay
 neutral so every dimension can change without touching them.
 
-- **Color themes** only set `--lk-*` tokens at runtime
-  (`applyThemeSurfaceTokens`). Surface tokens are split into a solid base
-  (`--lk-*-solid`) and a translucent glass paint. A component that hardcodes a
-  color opts out of theming; a component that reads a token adapts to any theme.
-  Missing tokens fall back to `:root` defaults, so themes may be partial.
+- **Official themes only**: the app ships strictly with **Lilka Dark** (default)
+  and **Lilka Light** defined in `globals.css` with flat opaque surfaces (no
+  frosted-glass transparency or external color token overrides). A component
+  that reads `--lk-*` tokens adapts cleanly to both official palettes.
 - **Backgrounds** render behind the interface (`BackgroundCanvas`). Chrome may be
   translucent; reading and content surfaces use the solid tokens so text stays
   legible over any wallpaper. Respect `prefers-reduced-transparency` and the
