@@ -12,9 +12,9 @@ import { ProjectLilkagentSeedService } from '@/server/lilka/agents/application/s
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
@@ -203,9 +203,9 @@ Run daily audit.
     'utf8',
   );
 
-  await mkdir(path.join(dotAgentsRoot, 'improvements'), { recursive: true });
+  await mkdir(path.join(dotAgentsRoot, 'evals', 'proposals'), { recursive: true });
   await writeFile(
-    path.join(dotAgentsRoot, 'improvements', 'tighten-tests.md'),
+    path.join(dotAgentsRoot, 'evals', 'proposals', 'tighten-tests.md'),
     `---
 id: a1111111-1111-4111-8111-111111111101
 title: Tighten integration coverage
@@ -313,7 +313,7 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     const triggers = await dataSource.getRepository(TriggerEntity).find({ where: { projectId: created!.id } });
     expect(triggers.map((trigger) => trigger.name)).toEqual(['Daily Audit']);
 
-    const improvements = await dataSource.getRepository(ImprovementProposalEntity).find({ where: { projectId: created!.id } });
+    const improvements = await dataSource.getRepository(EvalProposalEntity).find({ where: { projectId: created!.id } });
     expect(improvements.map((imp) => imp.title)).toEqual(['Tighten integration coverage']);
 
     const conversations = await dataSource.getRepository(ConversationEntity).find({ where: { projectId: created!.id } });
@@ -406,7 +406,7 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     const expectedLineDirs = await countDirectories(path.join(copiedDotAgents, 'lines'));
     const expectedCommandsCount = await countMarkdownFiles(path.join(copiedDotAgents, 'commands'));
     const expectedTriggersCount = await countMarkdownFiles(path.join(copiedDotAgents, 'triggers'));
-    const expectedImprovementsCount = await countMarkdownFiles(path.join(copiedDotAgents, 'improvements'));
+    const expectedImprovementsCount = await countMarkdownFiles(path.join(copiedDotAgents, 'evals', 'proposals'));
     let expectedConversationsCount = 0;
     for (const agentDir of expectedAgentDirs) {
       expectedConversationsCount += await countMarkdownFiles(path.join(copiedDotAgents, 'agents', agentDir, 'conversations'));
@@ -443,7 +443,7 @@ describe.serial('CreateProjectUseCase automatic .agents/ import integration', ()
     const triggers = await dataSource.getRepository(TriggerEntity).find({ where: { projectId: created!.id } });
     expect(triggers).toHaveLength(expectedTriggersCount);
 
-    const improvements = await dataSource.getRepository(ImprovementProposalEntity).find({ where: { projectId: created!.id } });
+    const improvements = await dataSource.getRepository(EvalProposalEntity).find({ where: { projectId: created!.id } });
     expect(improvements).toHaveLength(expectedImprovementsCount);
 
     const conversations = await dataSource.getRepository(ConversationEntity).find({ where: { projectId: created!.id } });

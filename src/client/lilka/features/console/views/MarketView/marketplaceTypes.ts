@@ -13,9 +13,20 @@ export const MARKETPLACE_TYPES = {
   theme: { label: uiText('components.theme.ed63f7'), category: uiText('components.themes.e0ea95'), icon: 'Settings' },
   iconTheme: { label: uiText('console.icons.dbc999'), category: uiText('console.icons.3cd9b3'), icon: 'Image' },
   hook: { label: 'Hook Pack', category: 'Hooks', icon: 'Zap' },
+  triggerPack: { label: 'Trigger Pack', category: 'Trigger packs', icon: 'Zap' },
 } satisfies Record<ListingType, { label: string; category: string; icon: IconName }>;
 
-export const MARKETPLACE_CAPABILITY_CATEGORIES: readonly (ListingType | 'mcp')[] = ['agent', 'line', 'skill', 'tool', 'toolPack', 'hook', 'mcp', 'plugin'];
+export const MARKETPLACE_CAPABILITY_CATEGORIES: readonly (ListingType | 'mcp')[] = [
+  'agent',
+  'line',
+  'skill',
+  'tool',
+  'toolPack',
+  'hook',
+  'triggerPack',
+  'mcp',
+  'plugin',
+];
 
 export const MARKETPLACE_APPEARANCE_CATEGORIES: readonly ListingType[] = ['iconTheme'];
 

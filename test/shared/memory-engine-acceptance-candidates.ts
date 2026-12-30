@@ -1,4 +1,4 @@
-import type { MemoryEngineAcceptanceFixture } from '@/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures';
+import type { MemoryEngineAcceptanceFixture } from '@/server/lilka/evals/domain/services/memory-engine-evaluation-fixtures';
 import type { MemoryCandidateInput } from '@/server/lilka/memories/domain/memory-candidate.types';
 export function acceptanceCandidates(fixture: MemoryEngineAcceptanceFixture): MemoryCandidateInput[] {
   if (fixture.expected === 'discard') return [];
@@ -24,7 +24,7 @@ export function acceptanceCandidates(fixture: MemoryEngineAcceptanceFixture): Me
         policyCase === 'correction'
           ? { type: 'update', recordId: fixture.existingRecord!.id, expectedRevision: fixture.existingRecord!.revision, body: text }
           : fixture.skill
-            ? { type: 'propose-improvement', skillId: fixture.skill.id, content: text, validationPlan: 'Validate with two independent source episodes' }
+            ? { type: 'propose-eval', skillId: fixture.skill.id, content: text, validationPlan: 'Validate with two independent source episodes' }
             : { type: 'create', path: 'topics/' + fixture.id + '.md', body: text },
     },
   ];

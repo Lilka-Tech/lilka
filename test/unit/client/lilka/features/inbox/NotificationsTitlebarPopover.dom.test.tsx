@@ -15,7 +15,7 @@ let prefsState = {
   agencyCompleted: true,
   agencyFailed: true,
   triggerFailed: true,
-  improvementProposal: false,
+  evalProposal: false,
 };
 
 mock.module('@/client/lilka/service', () => ({

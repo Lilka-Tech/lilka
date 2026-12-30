@@ -237,6 +237,11 @@ export async function deleteProjectLocalMetadata(manager: EntityManager, project
     const sets = await manager.getRepository(revisionSets.target).findBy({ projectId });
     for (const set of sets) await manager.getRepository(revisions.target).delete({ revisionSetId: set.id });
   }
+  if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='eval_trial_entity'")).length) {
+    if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='eval_run_entity'")).length) {
+      await manager.query('DELETE FROM eval_trial_entity WHERE runId IN (SELECT id FROM eval_run_entity WHERE projectId = ?)', [projectId]);
+    }
+  }
   for (const table of [
     'knowledge_ingestion_job_entity',
     'knowledge_audit_event',
@@ -248,7 +253,8 @@ export async function deleteProjectLocalMetadata(manager: EntityManager, project
     'system_behavior_setting_entity',
     'harness_projection_state',
     'harness_trust_decision',
-    'improvement_proposal_entity',
+    'eval_proposal_entity',
+    'eval_run_entity',
     'execution_trace_entity',
     'native_plugin_requirement',
   ]) {

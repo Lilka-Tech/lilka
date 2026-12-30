@@ -40,7 +40,7 @@ import { TriggerRepository } from '@/server/lilka/triggers/domain/repositories/t
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
-import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
+import { EVAL_MANAGER_AGENT_ID } from '@/server/shared/constants/eval-manager.constants';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -1509,7 +1509,7 @@ describe('idle project skill review lifecycle', () => {
             enabled: true,
             order: 0,
             condition: null,
-            agent: { type: 'agent', id: IMPROVEMENT_MANAGER_AGENT_ID },
+            agent: { type: 'agent', id: EVAL_MANAGER_AGENT_ID },
             inputTemplate: 'Organize skills',
             memoryScope: 'project',
             timeoutMs: 180_000,

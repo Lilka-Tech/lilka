@@ -113,6 +113,18 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [executionStatus, setExecutionStatus] = useState<string | null>(null);
+  const [promoteNotice, setPromoteNotice] = useState<string | null>(null);
+  const [promoteError, setPromoteError] = useState<string | null>(null);
+  const promoteTrace = trpc.evalRouter.promoteTraceToEvalCase.useMutation({
+    onSuccess: (res) => {
+      setPromoteError(null);
+      setPromoteNotice(uiText('evals.debugger.promoted', { caseId: res.evalCase.id, suiteSlug: res.suite.slug }));
+    },
+    onError: (err) => {
+      setPromoteNotice(null);
+      setPromoteError(err.message);
+    },
+  });
   const documentVisible = useDocumentVisible();
   const viewportRef = useRef<HTMLDivElement>(null);
   const processedPageRef = useRef<string | null>(null);
@@ -315,6 +327,24 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         <Button variant="ghost" size="sm" onClick={() => void handleExport()} disabled={exportQuery.isFetching}>
           {uiText('conversation-debugger.export.9a8523')}
         </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={promoteTrace.isPending || (!activeExecutionId && !conversationId && !taskId)}
+          onClick={() => {
+            setPromoteNotice(null);
+            setPromoteError(null);
+            promoteTrace.mutate({
+              projectId,
+              suiteSlug: 'trace-regressions',
+              ...(activeExecutionId ? { traceId: activeExecutionId } : {}),
+              ...(conversationId ? { conversationId } : {}),
+              ...(taskId ? { taskId } : {}),
+            });
+          }}
+        >
+          {promoteTrace.isPending ? uiText('evals.debugger.promoting') : uiText('evals.debugger.promoteToCase')}
+        </Button>
         {onClose && (
           <Button variant="ghost" size="sm" iconOnly aria-label={uiText('conversation-debugger.close.inspector.ce9bab')} onClick={onClose}>
             <Icon name="X" size="sm" />
@@ -328,6 +358,16 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         {request.mode === 'recovery' ? uiText('components.reconciling.gap.776006') : ''}
       </div>
       <HookExecutionInspection projectId={projectId} />
+      {promoteNotice && (
+        <Text role="status" as="div" size={11} className={styles.recoveryNotice}>
+          {promoteNotice}
+        </Text>
+      )}
+      {promoteError && (
+        <Text role="alert" as="div" size={11} tone="err" className={styles.errorNotice}>
+          {promoteError}
+        </Text>
+      )}
       {recoveryNotice && (
         <Text role="alert" as="div" size={11} className={styles.recoveryNotice}>
           {recoveryNotice}

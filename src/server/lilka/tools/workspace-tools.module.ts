@@ -9,12 +9,12 @@ import { ConversationProcessingSeedService } from '../agencies/outbound/seed/con
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { EvalsModule } from '../evals/evals.module';
 import { ExplorationModule } from '../exploration/exploration.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { GoalsModule } from '../goals/goals.module';
 import { HarnessModule } from '../harness/harness.module';
 import { HooksModule } from '../hooks/hooks.module';
-import { ImprovementsModule } from '../improvements/improvements.module';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
@@ -74,7 +74,7 @@ import { ToolsModule } from './tools.module';
     SkillsModule,
     McpsModule,
     MemoriesModule,
-    ImprovementsModule,
+    EvalsModule,
     KnowledgeLabsModule,
     NotificationsModule,
     GoalsModule,

@@ -33,7 +33,7 @@ let drafts = [
 ];
 let proposal = {
   id: 'auto-skill',
-  source: 'learning-engine',
+  source: 'eval-engine',
   targetType: 'skill',
   targetName: 'Owned skill',
   title: 'Validated automatic skill',
@@ -73,17 +73,21 @@ const utils = {
       await cache.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('engine') });
     },
   },
-  improvementRouter: { queryProposals: { invalidate: invalidate('proposals') } },
+  evalRouter: {
+    queryProposals: { invalidate: invalidate('proposals') },
+    listSuites: { invalidate: invalidate('suites') },
+    listRuns: { invalidate: invalidate('runs') },
+  },
   skillRouter: { querySkills: { invalidate: invalidate('skills') } },
   notificationRouter: { getPreferences: { invalidate: invalidate('preferences') } },
 };
-mock.module('@/client/lilka/features/improvements/components/CreateProposalDialog', () => ({ CreateProposalDialog: () => null }));
+mock.module('@/client/lilka/features/evals/components/CreateEvalProposalDialog', () => ({ CreateEvalProposalDialog: () => null }));
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => utils,
     userSettingsRouter: { queryUserSettings: query('settings', () => ({ id: 'offline', activeAccountId: principal })) },
     notificationRouter: {
-      getPreferences: query('preferences', () => ({ improvementProposal: true, autoApplyImprovementProposals: true })),
+      getPreferences: query('preferences', () => ({ evalProposal: true, autoApplyEvalPolicy: 'always' })),
       updatePreferences: mutation(),
     },
     skillRouter: { querySkills: query('skills', () => []) },
@@ -173,11 +177,15 @@ mock.module('@/client/lilka/service', () => ({
       migrateEngineConfiguration: mutation(),
       saveMemoryDomain: mutation(),
     },
-    improvementRouter: {
+    evalRouter: {
       queryProposals: query('proposals', () => [proposal]),
-      queryLearningSignals: query('signals', () => []),
-      queryLearningRuntimeStatus: query('runtime', () => ({ queued: 0, running: 0, failed: 0, replay: {} })),
-      resolveLearningSignal: mutation(),
+      queryEvalSignals: query('signals', () => []),
+      queryEvalRuntimeStatus: query('runtime', () => ({ queued: 0, running: 0, failed: 0, replay: {} })),
+      resolveEvalSignal: mutation(),
+      listSuites: query('suites', () => []),
+      listRuns: query('runs', () => []),
+      listCombinedSignals: query('combinedSignals', () => []),
+      runProposalComparison: mutation(),
       validateSkillProposal: mutation(
         (input) =>
           new Promise((resolve) => {
@@ -269,9 +277,9 @@ it('locks a genuinely pending memory save against editing, file navigation and c
 
 it('refreshes an automatically applied skill proposal after actual asynchronous validation completes', async () => {
   const ui = await setup();
-  const { ImprovementsView } = await import('@/client/lilka/features/console/views/ImprovementsView');
+  const { EvalsView } = await import('@/client/lilka/features/console/views/EvalsView');
   try {
-    await ui.render(<ImprovementsView embedded projectId="test" initialProposalId="auto-skill" />);
+    await ui.render(<EvalsView embedded projectId="test" initialProposalId="auto-skill" />);
     const dialog = ui.host.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Pending');
     await act(async () => ui.button('Validate skill package').click());

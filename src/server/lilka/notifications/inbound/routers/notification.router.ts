@@ -1,6 +1,7 @@
 import { Optional } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { AutoApplyEvalPolicy } from '@/server/shared/enums/evals/auto-apply-eval-policy.enum';
 import { ActiveNotificationContextService } from '../../domain/services/active-notification-context.service';
 import { CountUnreadNotificationsUseCase } from '../../domain/use-cases/count-unread-notifications.use-case';
 import { GetNotificationPreferencesUseCase } from '../../domain/use-cases/get-notification-preferences.use-case';
@@ -57,8 +58,8 @@ const PreferencesSchema = z.object({
   agentMessage: z.boolean(),
   conversationReply: z.boolean(),
   needsAttention: z.boolean(),
-  improvementProposal: z.boolean(),
-  autoApplyImprovementProposals: z.boolean(),
+  evalProposal: z.boolean(),
+  autoApplyEvalPolicy: z.nativeEnum(AutoApplyEvalPolicy),
   agencyCompleted: z.boolean(),
   agencyFailed: z.boolean(),
 });
@@ -70,8 +71,8 @@ const UpdatePreferencesInput = z.object({
   agentMessage: z.boolean().optional(),
   conversationReply: z.boolean().optional(),
   needsAttention: z.boolean().optional(),
-  improvementProposal: z.boolean().optional(),
-  autoApplyImprovementProposals: z.boolean().optional(),
+  evalProposal: z.boolean().optional(),
+  autoApplyEvalPolicy: z.nativeEnum(AutoApplyEvalPolicy).optional(),
   agencyCompleted: z.boolean().optional(),
   agencyFailed: z.boolean().optional(),
 });

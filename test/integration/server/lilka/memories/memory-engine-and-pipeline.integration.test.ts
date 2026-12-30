@@ -523,15 +523,15 @@ describe('Memory engine candidate pipeline and notification privacy', () => {
       const raw = db.getRepository(NotificationEntity);
       const notices = new NotificationRepository(raw, { info() {} } as never);
       const publicNotice = await notices.create({ type: NotificationType.TASK_COMPLETED, title: 'Public project event' });
-      const a = await notices.create({ type: NotificationType.IMPROVEMENT_PROPOSAL, title: 'Private engine A', metadata: { memoryPrincipalId: 'account-a' } });
+      const a = await notices.create({ type: NotificationType.EVAL_PROPOSAL, title: 'Private engine A', metadata: { memoryPrincipalId: 'account-a' } });
       const legacyA = await notices.create({
-        type: NotificationType.IMPROVEMENT_PROPOSAL,
+        type: NotificationType.EVAL_PROPOSAL,
         title: 'Legacy private A',
         metadata: { engineOwner: { type: 'user', id: 'account-a' }, evaluation: { report: { privatePrompt: 'A secret' } } },
       });
-      const b = await notices.create({ type: NotificationType.IMPROVEMENT_PROPOSAL, title: 'Private engine B', metadata: { memoryPrincipalId: 'account-b' } });
+      const b = await notices.create({ type: NotificationType.EVAL_PROPOSAL, title: 'Private engine B', metadata: { memoryPrincipalId: 'account-b' } });
       const legacyB = await notices.create({
-        type: NotificationType.IMPROVEMENT_PROPOSAL,
+        type: NotificationType.EVAL_PROPOSAL,
         title: 'Legacy private B',
         metadata: { engineOwner: { type: 'user', id: 'account-b' }, evaluation: { report: { privatePrompt: 'B secret' } } },
       });
@@ -551,7 +551,7 @@ describe('Memory engine candidate pipeline and notification privacy', () => {
       expect(await notices.countUnread()).toBe(0);
       await settings.update(identity.id, { activeAccountId: null });
       const offline = await notices.create({
-        type: NotificationType.IMPROVEMENT_PROPOSAL,
+        type: NotificationType.EVAL_PROPOSAL,
         title: 'Offline private',
         metadata: { memoryPrincipalId: identity.id },
       });

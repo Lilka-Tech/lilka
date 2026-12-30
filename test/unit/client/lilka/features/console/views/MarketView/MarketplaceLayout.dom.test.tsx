@@ -71,7 +71,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
 
     expect(groups.map((g) => g.id)).toEqual(['primary', 'capabilities', 'appearance']);
     expect(groups[0]?.items.map((i) => i.id)).toEqual(['discover', 'installed']);
-    expect(groups[1]?.items.map((i) => i.id)).toEqual(['agent', 'line', 'skill', 'tool', 'toolPack', 'hook', 'mcp', 'plugin']);
+    expect(groups[1]?.items.map((i) => i.id)).toEqual(['agent', 'line', 'skill', 'tool', 'toolPack', 'hook', 'triggerPack', 'mcp', 'plugin']);
     expect(groups[2]?.items.map((i) => i.id)).toEqual(['iconTheme']);
 
     expect(container.textContent).toContain('Capabilities');

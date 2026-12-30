@@ -8,6 +8,7 @@ import { jsonSchema } from 'ai';
 import { DataSource, EntitySchema } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { EVAL_SIGNAL_EXECUTOR } from '@/server/lilka/evals/domain/contracts/eval-signal-executor.port';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { HookReactionDispatcher } from '@/server/lilka/hooks/application/reactions';
@@ -21,7 +22,6 @@ import { HookReactionDispatchEntity } from '@/server/lilka/hooks/domain/entities
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { TypeOrmReactionRepository } from '@/server/lilka/hooks/outbound/repositories/typeorm-reaction.repository';
-import { LEARNING_SIGNAL_EXECUTOR } from '@/server/lilka/improvements/domain/contracts/learning-signal-executor.port';
 import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronicle.entity';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
@@ -351,7 +351,7 @@ describe('Hook turn memory real provider durability', () => {
       const modules = {
         get: (token: unknown) => {
           if (token === MemoryEngineStoreService) return engines;
-          if (token === LEARNING_SIGNAL_EXECUTOR) return { drain: async () => ({ processed: 0 }) };
+          if (token === EVAL_SIGNAL_EXECUTOR) return { drain: async () => ({ processed: 0 }) };
           if (token === MemoryEngineMigrationService) return { preview: async () => ({ pending: false }) };
           if (token === MemoryCandidateService) return candidates;
           if (token === MemoryEnginePipelineService) return pipeline;

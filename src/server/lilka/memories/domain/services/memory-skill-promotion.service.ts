@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { IMPROVEMENT_PROPOSAL_CREATOR, type ImprovementProposalCreator } from '@/server/lilka/improvements/domain/contracts/improvement-proposal-creator.port';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
+import { EVAL_PROPOSAL_CREATOR, type EvalProposalCreator } from '@/server/lilka/evals/domain/contracts/eval-proposal-creator.port';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { skillPackageVersion } from '@/server/lilka/skills/domain/services/skill-learning-package';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import type { MemoryCandidate } from '../memory-candidate.types';
 import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 import { MemoryCandidateService } from './memory-candidate.service';
@@ -30,7 +30,7 @@ export class MemorySkillPromotionService {
   ) {}
   async propose(input: ResolveMemoryStoreInput, candidate: MemoryCandidate) {
     const value = candidate.input;
-    if (!value || value.operation.type !== 'propose-improvement' || input.scope.type !== MemoryStoreScopeType.PROJECT)
+    if (!value || value.operation.type !== 'propose-eval' || input.scope.type !== MemoryStoreScopeType.PROJECT)
       throw new Error('Promotion requires a project procedure candidate');
     await this.domains.assertLinks(input, value.domainId, [value.operation.skillId]);
     await this.candidates.assertSources(this.db.manager, candidate);
@@ -42,10 +42,10 @@ export class MemorySkillPromotionService {
     const previousMarkdown = files.find((file) => file.path === 'SKILL.md')?.content;
     if (!previousMarkdown?.trim()) throw new Error('Existing skill has no procedure to preserve');
     proposedFiles.unshift({ path: 'SKILL.md', content: `${previousMarkdown.trimEnd()}\n\n## Supported learning\n\n${value.operation.content}\n` });
-    const prior = await this.db.getRepository(ImprovementProposalEntity).findOneBy({ idempotencyKey: `memory-skill:${candidate.id}` });
+    const prior = await this.db.getRepository(EvalProposalEntity).findOneBy({ idempotencyKey: `memory-skill:${candidate.id}` });
     if (prior) return prior;
-    return this.modules.get<ImprovementProposalCreator>(IMPROVEMENT_PROPOSAL_CREATOR, { strict: false }).execute({
-      targetType: ImprovementTargetType.SKILL,
+    return this.modules.get<EvalProposalCreator>(EVAL_PROPOSAL_CREATOR, { strict: false }).execute({
+      targetType: EvalTargetType.SKILL,
       targetId: skill.id,
       projectId: input.scope.id,
       targetName: skill.name,
@@ -69,7 +69,7 @@ export class MemorySkillPromotionService {
     });
   }
   /** Invoked by the existing improvement applier before any skill write. */
-  async validatePromotion(proposal: ImprovementProposalEntity, change: Record<string, unknown>) {
+  async validatePromotion(proposal: EvalProposalEntity, change: Record<string, unknown>) {
     if (!change.memoryPromotion) return null;
     const promotion = change.memoryPromotion as Record<string, unknown>;
     if (!proposal.projectId || !proposal.targetId || typeof promotion.candidateId !== 'string') throw new Error('Invalid project memory promotion');
@@ -83,7 +83,7 @@ export class MemorySkillPromotionService {
     if (
       !candidate?.input ||
       candidate.state === 'discarded' ||
-      candidate.input.operation.type !== 'propose-improvement' ||
+      candidate.input.operation.type !== 'propose-eval' ||
       candidate.input.operation.skillId !== proposal.targetId ||
       candidate.principalId !== promotion.principalId ||
       JSON.stringify(candidate.sourceIds) !== JSON.stringify(promotion.sourceIds)
@@ -103,7 +103,7 @@ export class MemorySkillPromotionService {
     return { input, candidate, currentPrincipal, alreadyApplied: desired };
   }
   /** Called after the existing skill writer verifies its package. */
-  async completePromotion(proposal: ImprovementProposalEntity, change: Record<string, unknown>) {
+  async completePromotion(proposal: EvalProposalEntity, change: Record<string, unknown>) {
     const context = await this.validatePromotion(proposal, change);
     if (!context) return;
     if (!context.alreadyApplied) throw new Error('Promoted skill package is not verified');

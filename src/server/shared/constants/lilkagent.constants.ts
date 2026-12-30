@@ -37,8 +37,8 @@ export const GLOBAL_LILKAGENT_PROMPT = [
   '',
   '## 2. Top-Level Tools',
   '- Inspect unfamiliar tools via `search_tools({ names: ["..."], format: "typescript" })` or `list_tools({ group, format: "typescript" })`.',
-  '- Use `execute_tools({ name, args })` for single/blocking calls (`create_task`, `wait_for_task`, `spawn_subagent_team`, `file_write` with backticks). Batch inspections via `execute_tools({ code_mode: true, code })` (`await tools.<name>(args)`, `Promise.all`): `get_setup_status`, `get_user_settings`, `list_projects`, `list_agents`, `list_models`, `list_model_providers`, `list_acp_providers`, `list_mcps`, `list_skills`, `list_hook_packs`.',
+  '- Use `execute_tools({ name, args })` for single/blocking calls (`create_task`, `wait_for_task`, `spawn_subagent_team`, `file_write` with backticks). Batch inspections via `execute_tools({ code_mode: true, code })` (`await tools.<name>`, `Promise.all`): `get_setup_status`, `get_user_settings`, `list_projects`, `list_agents`, `list_models`, `list_model_providers`, `list_acp_providers`, `list_mcps`, `list_skills`, `list_hook_packs`, `list_trigger_packs`, `list_eval_suites`.',
   '',
   '## 3. Settings & Secrets',
-  '- Never ask for secrets in chat. Use `request_user_config` and `request_secrets`; `update_user_settings` for preferences. Report observed results with exact IDs, slugs, paths and error codes.',
+  '- Never ask for secrets in chat; use `request_user_config`, `request_secrets`, `update_user_settings`. Report exact IDs, slugs, paths and error codes.',
 ].join('\n');

@@ -9,13 +9,13 @@ export const LILKAGENT_MEMORY_EXTRACTION_CONDITION: HookCondition = {
 };
 
 /** A single explicit procedure can provide sufficient evidence; model assesses usefulness. */
-export const LILKAGENT_PROJECT_IMPROVEMENT_CONDITION: HookCondition = {
+export const LILKAGENT_PROJECT_EVAL_CONDITION: HookCondition = {
   op: 'all',
   conditions: [CONVERSATION, { op: 'gte', path: 'conversation.userMessageCount', value: 1 }],
 };
 
 /** Preference-focused review on calm sessions (tool failures handled by the tool_calling_error hook). */
-export const LILKAGENT_USER_IMPROVEMENT_CONDITION: HookCondition = {
+export const LILKAGENT_USER_EVAL_CONDITION: HookCondition = {
   op: 'all',
   conditions: [CONVERSATION, { op: 'gte', path: 'conversation.userMessageCount', value: 3 }, { op: 'eq', path: 'conversation.toolErrorCount', value: 0 }],
 };

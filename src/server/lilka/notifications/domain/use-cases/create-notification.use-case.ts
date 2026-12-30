@@ -33,8 +33,9 @@ export class CreateNotificationUseCase {
       [NotificationType.AGENT_MESSAGE]: prefs.agentMessage,
       [NotificationType.CONVERSATION_REPLY]: prefs.conversationReply ?? true,
       [NotificationType.NEEDS_ATTENTION]: prefs.needsAttention ?? true,
-      [NotificationType.IMPROVEMENT_PROPOSAL]: prefs.improvementProposal,
-      [NotificationType.IMPROVEMENT_AWAITING_APPROVAL]: true, // Always notify — approval requests are critical for admins
+      [NotificationType.EVAL_PROPOSAL]: prefs.evalProposal,
+      [NotificationType.EVAL_AWAITING_APPROVAL]: true, // Always notify — approval requests are critical for admins
+      [NotificationType.EVAL_RUN_FAILED]: prefs.triggerFailed,
       [NotificationType.AGENCY_COMPLETED]: prefs.agencyCompleted,
       [NotificationType.AGENCY_FAILED]: prefs.agencyFailed ?? true,
       [NotificationType.HUMAN_GATE_PENDING]: prefs.needsAttention ?? true,

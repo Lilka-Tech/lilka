@@ -335,6 +335,74 @@ export class WorktreeService {
   }
 
   /**
+   * Provisions an ephemeral detached-HEAD worktree under `eval-sandboxes/` for
+   * sandbox eval trials. Creates no durable branch and updates no project,
+   * conversation, or task workspace assignments.
+   */
+  async createEphemeralEvalWorktree(input: {
+    repositoryPath: string;
+    runId: string;
+    trialId: string;
+    baseRef?: string;
+  }): Promise<{ worktreePath: string; repositoryPath: string; baseSha: string }> {
+    const repositoryPath = await realpath(input.repositoryPath);
+    const ref = input.baseRef?.trim() || 'HEAD';
+    const baseSha = (await this.runGit(repositoryPath, ['rev-parse', `${ref}^{commit}`])).trim();
+    const sandboxesRoot = evalSandboxRoot();
+    await mkdir(sandboxesRoot, { recursive: true });
+    const safeKey = `eval-${input.runId.slice(0, 8)}-${input.trialId.slice(0, 8)}-${Date.now()}`;
+    const worktreePath = join(sandboxesRoot, safeKey);
+    const result = await ExecHelper.execFile('git', ['worktree', 'add', '--detach', worktreePath, baseSha], {
+      cwd: repositoryPath,
+      timeout: 30_000,
+    });
+    if (result.exitCode !== 0) {
+      const detail = (result.stderr || result.stdout || '').trim();
+      throw new BadRequestException(detail ? `Failed to create eval sandbox worktree: ${detail}` : 'Failed to create eval sandbox worktree.');
+    }
+    return { worktreePath: canonicalPath(worktreePath), repositoryPath, baseSha };
+  }
+
+  async removeEphemeralEvalWorktree(worktreePath: string, repositoryPath?: string): Promise<void> {
+    const sandboxesRoot = evalSandboxRoot();
+    const target = canonicalPath(worktreePath);
+    if (!isInside(sandboxesRoot, target)) {
+      throw new BadRequestException(`Refusing to remove eval sandbox outside managed root: ${target}`);
+    }
+    if (repositoryPath) {
+      await ExecHelper.execFile('git', ['worktree', 'remove', '--force', target], {
+        cwd: repositoryPath,
+        timeout: 15_000,
+      }).catch(() => undefined);
+      await ExecHelper.execFile('git', ['worktree', 'prune'], {
+        cwd: repositoryPath,
+        timeout: 10_000,
+      }).catch(() => undefined);
+    }
+    await rm(target, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  async reapOrphanEvalWorktrees(repositoryPaths: readonly string[] = []): Promise<number> {
+    const sandboxesRoot = evalSandboxRoot();
+    const { readdir } = await import('node:fs/promises');
+    const entries = await readdir(sandboxesRoot, { withFileTypes: true }).catch(() => []);
+    let removed = 0;
+    for (const entry of entries) {
+      if (!entry.name.startsWith('eval-')) continue;
+      const target = join(sandboxesRoot, entry.name);
+      await rm(target, { recursive: true, force: true }).catch(() => undefined);
+      removed += 1;
+    }
+    for (const repoPath of repositoryPaths) {
+      await ExecHelper.execFile('git', ['worktree', 'prune'], {
+        cwd: repoPath,
+        timeout: 10_000,
+      }).catch(() => undefined);
+    }
+    return removed;
+  }
+
+  /**
    * Creates a project-scoped managed worktree from a base branch, independent of
    * any conversation/task owner. Used by the Cowork workspace switcher so users
    * can spin up a new worktree (Zed-style) and select it for the project.
@@ -1087,6 +1155,9 @@ function isInside(root: string, candidate: string): boolean {
 }
 function managedWorktreeRoot(): string {
   return canonicalPath(process.env.LILKA_WORKTREE_ROOT || join(resolveLilkaDataDirectory(), 'worktrees'));
+}
+function evalSandboxRoot(): string {
+  return canonicalPath(process.env.LILKA_EVAL_SANDBOX_ROOT || join(resolveLilkaDataDirectory(), 'eval-sandboxes'));
 }
 function workspaceBundleRoot(): string {
   return canonicalPath(process.env.LILKA_WORKSPACE_BUNDLE_ROOT || join(resolveLilkaDataDirectory(), 'workspaces'));

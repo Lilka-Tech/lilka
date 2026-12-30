@@ -27,7 +27,9 @@ import { FilesystemWatcherRouter } from '@/server/lilka/triggers/outbound/filesy
 import { ChokidarPersistentWatchAdapter } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter';
 import { NodeFsSyncWatchAdapter } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { DotAgentsTriggerPackLoaderService } from './application/services/dotagents-trigger-pack-loader.service';
 import { ConversationResumeContract } from './domain/contracts/conversation-resume.contract';
+import { EvalTriggerDispatchRegistry } from './domain/contracts/eval-trigger-dispatch.contract';
 import { IdleTimerRegistryContract } from './domain/contracts/idle-timer-registry.contract';
 import { IdleTimerTickHandlerContract } from './domain/contracts/idle-timer-tick-handler.contract';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
@@ -93,6 +95,8 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     FireAgencyTaskCompleteTriggerUseCase,
     IdleTimerManagerService,
     TriggerRuntimeRegistrationAdapter,
+    DotAgentsTriggerPackLoaderService,
+    EvalTriggerDispatchRegistry,
     TaskExecutionAdapter,
     ConversationResumeAdapter,
     {
@@ -138,6 +142,8 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     CronTickHandlerContract,
     TriggerRuntimeRegistrationAdapter,
     TriggerRuntimeNotifierContract,
+    DotAgentsTriggerPackLoaderService,
+    EvalTriggerDispatchRegistry,
     PersistentWatchRegistryContract,
     SyncWatchContract,
     FilesystemWatcherRouter,

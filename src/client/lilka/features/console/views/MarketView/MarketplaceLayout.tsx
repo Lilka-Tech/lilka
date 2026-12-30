@@ -37,6 +37,7 @@ import {
   sortMarketItems,
   toGitMarketplaceItems,
   toOfficialHookPackItems,
+  toOfficialTriggerPackItems,
   toOpenVsxAppearanceMarketItems,
 } from './marketView.mappers';
 import {
@@ -89,7 +90,8 @@ function supportsUserScope(item: MarketItem): boolean {
     item.type === 'tool' ||
     item.type === 'toolPack' ||
     item.type === 'plugin' ||
-    Boolean(item.officialHookPackSlug)
+    Boolean(item.officialHookPackSlug) ||
+    Boolean(item.officialTriggerPackSlug)
   );
 }
 
@@ -244,6 +246,9 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
   const installOfficialHookPack = trpc.hookConfigurationRouter.installOfficialHookPack.useMutation();
   const deleteOfficialHookPack = trpc.hookConfigurationRouter.deleteDotAgentsHookPack.useMutation();
   const officialHookPacksQuery = trpc.hookConfigurationRouter.listOfficialHookPacks.useQuery({ projectId: activeProjectId }, { staleTime: 30_000 });
+  const installOfficialTriggerPack = trpc.triggerRouter.installOfficialTriggerPack.useMutation();
+  const deleteOfficialTriggerPack = trpc.triggerRouter.deleteTriggerPack.useMutation();
+  const officialTriggerPacksQuery = trpc.triggerRouter.listOfficialTriggerPacks.useQuery({ projectId: activeProjectId }, { staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const installationsQuery = trpc.marketplaceCatalogRouter.listMarketplaceInstallations.useQuery(undefined, { staleTime: 30_000 });
   const recordInstallation = trpc.marketplaceCatalogRouter.recordMarketplaceInstallation.useMutation();
@@ -562,6 +567,12 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     [activeProjectId, officialHookPacksQuery.data],
   );
 
+  const officialTriggerPackItems = useMemo(
+    () =>
+      toOfficialTriggerPackItems(officialTriggerPacksQuery.data ?? [], activeProjectId ? { kind: 'project', projectId: activeProjectId } : { kind: 'user' }),
+    [activeProjectId, officialTriggerPacksQuery.data],
+  );
+
   const allCatalogItems: MarketItem[] = useMemo(() => {
     const scopeKey = activeScope;
     const paidMapped = paidItems.map((item) => {
@@ -584,15 +595,18 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       };
     });
 
-    const baseItems = [...officialHookPackItems, ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState), ...paidMapped].filter(
-      (item) => item.type !== 'theme',
-    );
+    const baseItems = [
+      ...officialHookPackItems,
+      ...officialTriggerPackItems,
+      ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
+      ...paidMapped,
+    ].filter((item) => item.type !== 'theme');
     if (search.trim().length < 2 || !openVsxQuery.data?.items?.length) {
       return baseItems;
     }
     const openVsxItems = toOpenVsxAppearanceMarketItems(openVsxQuery.data.items, localInstallState).filter((item) => item.type !== 'theme');
     return mergeOpenVsxAppearanceItems(baseItems, openVsxItems);
-  }, [activeScope, catalogQuery.data, localInstallState, officialHookPackItems, openVsxQuery.data?.items, paidItems, search]);
+  }, [activeScope, catalogQuery.data, localInstallState, officialHookPackItems, officialTriggerPackItems, openVsxQuery.data?.items, paidItems, search]);
 
   const items: MarketItem[] = useMemo(() => {
     const byCategory = filterMarketItemsByCategory(allCatalogItems, category, activeScope);
@@ -756,7 +770,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
             void recordInstallation
               .mutateAsync({
                 catalog: 'paid',
-                artifactType: marketItem.type,
+                artifactType: marketItem.type === 'triggerPack' ? 'toolPack' : marketItem.type,
                 catalogId: marketItem.artifactRef as string,
                 version: marketItem.marketplaceCatalogVersion ?? '',
                 digest: marketItem.paidDigest ?? '',
@@ -801,6 +815,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
       installDotAgentsHook: (input) => installDotAgentsHook.mutateAsync(input),
       installHookBundle: (input) => installHookBundle.mutateAsync(input),
       installOfficialHookPack: (input) => installOfficialHookPack.mutateAsync(input),
+      installOfficialTriggerPack: (input) => installOfficialTriggerPack.mutateAsync(input),
       agentName: hookInstallAgent || undefined,
       installOfficialPack: (input) => installOfficialPack.mutateAsync(input),
       saveTool: (input) => saveMarketplaceTool.mutateAsync(input as never),
@@ -812,11 +827,13 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
           !marketItem.openVsxId &&
           !marketItem.officialPackSlug &&
           !marketItem.officialHookPackSlug &&
+          !marketItem.officialTriggerPackSlug &&
           marketItem.marketplaceCatalogId &&
           marketItem.marketplaceCatalogVersion &&
           marketItem.type !== 'agent' &&
           marketItem.type !== 'line' &&
-          marketItem.type !== 'skill'
+          marketItem.type !== 'skill' &&
+          marketItem.type !== 'triggerPack'
         ) {
           await recordInstallation.mutateAsync({
             catalog: 'public',
@@ -848,6 +865,11 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
           void utils.hookConfigurationRouter.listOfficialHookPacks.invalidate();
           void utils.hookConfigurationRouter.listDotAgentsHookPacks.invalidate();
           if (projectId) void utils.hookConfigurationRouter.listDotAgentsHookFiles.invalidate({ projectId });
+        }
+        if (marketItem.type === 'triggerPack') {
+          void utils.triggerRouter.listOfficialTriggerPacks.invalidate();
+          void utils.triggerRouter.listTriggerPacks.invalidate();
+          if (projectId) void utils.triggerRouter.queryTriggers.invalidate({ projectId });
         }
       })
       .catch((error) => {
@@ -907,9 +929,16 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         await uninstallToolPack.mutateAsync({ packSlug: target.packSlug, scope: target.scope, projectId: target.projectId ?? null });
       else if (target.kind === 'officialHookPack')
         await deleteOfficialHookPack.mutateAsync({ packSlug: target.packSlug, scope: target.scope, projectId: target.projectId ?? null });
+      else if (target.kind === 'officialTriggerPack')
+        await deleteOfficialTriggerPack.mutateAsync({ packSlug: target.packSlug, scope: target.scope, projectId: target.projectId ?? null });
       else if (target.kind === 'toolPack') await removeMarketplacePack.mutateAsync({ projectId: target.projectId ?? null, packRef: target.ref, force: false });
       else await removeMarketplaceTool.mutateAsync({ projectId: target.projectId ?? null, toolRef: target.ref, force: false });
-      if (target.kind !== 'officialToolPack' && target.kind !== 'officialHookPack' && pendingRemoval?.marketplaceCatalogId) {
+      if (
+        target.kind !== 'officialToolPack' &&
+        target.kind !== 'officialHookPack' &&
+        target.kind !== 'officialTriggerPack' &&
+        pendingRemoval?.marketplaceCatalogId
+      ) {
         await forgetInstallation.mutateAsync({
           catalog: 'public',
           artifactType: pendingRemoval.type,
@@ -934,6 +963,8 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
         utils.toolRouter.listOfficialPacks.invalidate(),
         utils.hookConfigurationRouter.listOfficialHookPacks.invalidate(),
         utils.hookConfigurationRouter.listDotAgentsHookPacks.invalidate(),
+        utils.triggerRouter.listOfficialTriggerPacks.invalidate(),
+        utils.triggerRouter.listTriggerPacks.invalidate(),
         utils.toolRouter.listScopedTools.invalidate(),
         utils.toolRouter.queryTools.invalidate(),
         utils.toolGroupRouter.queryToolGroups.invalidate(),
@@ -979,6 +1010,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
     installCatalogSkill.isPending ||
     installOfficialPack.isPending ||
     installOfficialHookPack.isPending ||
+    installOfficialTriggerPack.isPending ||
     importPackage.isPending;
 
   const isAppearanceCategory = category === 'theme' || category === 'iconTheme';
@@ -1132,6 +1164,7 @@ export function MarketplaceLayout({ initialCategory }: { initialCategory?: strin
             removeMarketplacePack.isPending ||
             uninstallToolPack.isPending ||
             deleteOfficialHookPack.isPending ||
+            deleteOfficialTriggerPack.isPending ||
             removeMarketplacePlugin.isPending ||
             removeMarketplaceTheme.isPending ||
             removeMarketplaceIcon.isPending

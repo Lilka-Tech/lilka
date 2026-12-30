@@ -12,12 +12,12 @@ import { ProjectLinkContract } from '../agents/domain/contracts/project-link.con
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { EvalProposalEntity } from '../evals/domain/entities/eval-proposal.entity';
 import { HarnessModule } from '../harness/harness.module';
 import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '../hooks/domain/entities/hook-migration-diagnostic.entity';
 import { HooksModule } from '../hooks/hooks.module';
-import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
@@ -126,7 +126,7 @@ import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
       TraceEventEntity,
       RecordingEntity,
       TriggerEntity,
-      ImprovementProposalEntity,
+      EvalProposalEntity,
       HookDefinitionEntity,
       HookActionEntity,
       HookMigrationDiagnosticEntity,

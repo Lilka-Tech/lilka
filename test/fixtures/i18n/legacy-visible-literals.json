@@ -173,7 +173,6 @@
   "src/client/lilka/features/conversation-debugger/ConversationDebugger.tsx|text|bytes · digest",
   "src/client/lilka/features/conversation-debugger/ConversationDebugger.tsx|text|ms",
   "src/client/lilka/features/conversation-debugger/ConversationDebugger.tsx|text|· watermark #",
-  "src/client/lilka/features/improvements/components/CreateProposalDialog.tsx|placeholder|{\"systemPrompt\": \"...\", \"action\": \"update\"}",
   "src/client/lilka/features/logs/LogsPage.tsx|label|Tasks",
   "src/client/lilka/features/logs/LogsPage.tsx|text|chat",
   "src/client/lilka/features/logs/LogsPage.tsx|title|Logs",

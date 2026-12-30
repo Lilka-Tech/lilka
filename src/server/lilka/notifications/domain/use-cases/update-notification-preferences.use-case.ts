@@ -22,8 +22,8 @@ export class UpdateNotificationPreferencesUseCase {
         | 'agentMessage'
         | 'conversationReply'
         | 'needsAttention'
-        | 'improvementProposal'
-        | 'autoApplyImprovementProposals'
+        | 'evalProposal'
+        | 'autoApplyEvalPolicy'
         | 'agencyCompleted'
         | 'agencyFailed'
       >

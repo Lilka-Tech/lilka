@@ -166,7 +166,7 @@ export function buildScope(scope: MemoryScopeKind, agentsRoot: string, baseRoot:
     workRoot,
     workOverviewPath: join(workRoot, 'overview.md'),
     skillsRoot: join(normalizedAgentsRoot, 'skills'),
-    evalsRoot: join(normalizedAgentsRoot, 'evals'),
+    evalsRoot: join(normalizedAgentsRoot, 'evals', 'signals'),
   };
 }
 

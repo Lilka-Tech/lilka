@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { AutoApplyEvalPolicy } from '@/server/shared/enums/evals/auto-apply-eval-policy.enum';
 import { type MockAuthProvider, type MockUser, mockUserForProvider, readMockUser, saveMockUser } from '../features/account/account-session';
 import {
   type ApiSessionUser,
@@ -55,8 +56,8 @@ type LocalPreferenceSnapshot = {
     agentMessage: boolean;
     conversationReply?: boolean;
     needsAttention?: boolean;
-    improvementProposal: boolean;
-    autoApplyImprovementProposals: boolean;
+    evalProposal: boolean;
+    autoApplyEvalPolicy: AutoApplyEvalPolicy;
     agencyCompleted: boolean;
     agencyFailed?: boolean;
   };
@@ -479,8 +480,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 agentMessage: notifications.agentMessage,
                 conversationReply: notifications.conversationReply,
                 needsAttention: notifications.needsAttention,
-                improvementProposal: notifications.improvementProposal,
-                autoApplyImprovementProposals: notifications.autoApplyImprovementProposals,
+                evalProposal: notifications.evalProposal,
+                autoApplyEvalPolicy: notifications.autoApplyEvalPolicy,
                 agencyCompleted: notifications.agencyCompleted,
                 agencyFailed: notifications.agencyFailed,
               },
@@ -578,8 +579,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   agentMessage: notifications.agentMessage,
                   conversationReply: notifications.conversationReply,
                   needsAttention: notifications.needsAttention,
-                  improvementProposal: notifications.improvementProposal,
-                  autoApplyImprovementProposals: notifications.autoApplyImprovementProposals,
+                  evalProposal: notifications.evalProposal,
+                  autoApplyEvalPolicy: notifications.autoApplyEvalPolicy,
                   agencyCompleted: notifications.agencyCompleted,
                   agencyFailed: notifications.agencyFailed,
                 },

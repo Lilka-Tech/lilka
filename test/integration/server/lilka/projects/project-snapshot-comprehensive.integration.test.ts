@@ -15,11 +15,11 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/domain/entities/hook-migration-diagnostic.entity';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
@@ -306,9 +306,9 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
         runOnce: false,
       },
     ],
-    improvements: [
+    evalProposals: [
       {
-        ref: 'improvement:main',
+        ref: 'eval-proposal:main',
         targetType: 'agent',
         targetRef: 'agent:main',
         title: 'Improve prompt',
@@ -450,7 +450,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     ExecutionTraceEntity,
     RecordingEntity,
     TriggerEntity,
-    ImprovementProposalEntity,
+    EvalProposalEntity,
     ProjectSyncMappingEntity,
     ProjectWorkspaceBundleEntity,
     ProjectWorkspaceLineageEntity,
@@ -594,7 +594,7 @@ describe.serial('project snapshot comprehensive integration', () => {
       ExecutionTraceEntity: 1,
       RecordingEntity: 1,
       TriggerEntity: 1,
-      ImprovementProposalEntity: 1,
+      EvalProposalEntity: 1,
       ProviderEntity: 1,
       ModelEntity: 1,
       ProjectWorkspaceBundleEntity: 1,
@@ -643,7 +643,7 @@ describe.serial('project snapshot comprehensive integration', () => {
       'trace:main': 'trace',
       'recording:main': 'recording',
       'trigger:main': 'trigger',
-      'improvement:main': 'improvement',
+      'eval-proposal:main': 'eval-proposal',
       'workspace-bundle:main': 'workspace-bundle',
       'workspace-lineage:main': 'workspace-lineage',
       'revision-set:main': 'revision-set',
@@ -763,7 +763,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(exported.tasks.comments[0].ref).toBe('comment:main');
     expect(exported.recordings[0].ref).toBe('recording:main');
     expect(exported.triggers[0].ref).toBe('trigger:main');
-    expect(exported.improvements[0].ref).toBe('improvement:main');
+    expect(exported.evalProposals[0].ref).toBe('eval-proposal:main');
     expect(exported.harness.mcps[0].ref).toBe('mcp:main');
     expect(exported.harness.skills[0].ref).toBe('skill:main');
     const agency = exported.harness.agencies.find((item) => item.ref === 'agency:main')!;

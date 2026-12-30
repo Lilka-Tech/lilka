@@ -404,13 +404,13 @@ describe('ApplyProjectSnapshotUseCase strict reference prevalidation', () => {
     expect(() => validate(snapshot)).toThrow('self-referencing');
   });
 
-  it('rejects missing improvement targets before writes', () => {
+  it('rejects missing eval proposal targets before writes', () => {
     expect(() =>
       validate({
         ...EMPTY_PROJECT_SNAPSHOT,
-        improvements: [{ ref: 'tool:proposal', targetType: 'agent', targetRef: 'agent:missing' }],
+        evalProposals: [{ ref: 'tool:proposal', targetType: 'agent', targetRef: 'agent:missing' }],
       }),
-    ).toThrow('Snapshot improvement target ref is missing');
+    ).toThrow('Snapshot eval proposal target ref is missing');
   });
 
   it('rejects direct and indirect sub-agency cycles before writes', () => {

@@ -7,8 +7,8 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -78,7 +78,7 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(TraceEventEntity) private readonly traceEvents: Repository<TraceEventEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
-    @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
+    @InjectRepository(EvalProposalEntity) private readonly evalProposals: Repository<EvalProposalEntity>,
     @Optional() @Inject(SyncProjectGitOriginsUseCase) private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
     @Optional() @Inject(ModelsRepository) private readonly modelsRepository?: ModelsRepository,
     @Optional() @Inject(ProvidersRepository) private readonly providersRepository?: ProvidersRepository,
@@ -259,8 +259,8 @@ export class BuildProjectSnapshotUseCase {
     ]);
     const mcpsById = new Map([...permittedMcps, ...projectMcps].map((mcp) => [mcp.id, mcp]));
     const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
-    if (this.improvements.manager?.connection) {
-      for (const skill of skillsById.values()) await assertSkillMemorySources(this.improvements.manager.connection, skill.id);
+    if (this.evalProposals.manager?.connection) {
+      for (const skill of skillsById.values()) await assertSkillMemorySources(this.evalProposals.manager.connection, skill.id);
     }
     if (options.automaticSharing) {
       for (const agent of agents)
@@ -473,10 +473,10 @@ export class BuildProjectSnapshotUseCase {
     const recordingRefs = await this.portableRefs(projectId, 'recording', recordings);
     const triggers = await this.triggers.find({ where: { projectId } });
     const triggerRefs = await this.portableRefs(projectId, 'trigger', triggers);
-    const improvements = (await this.improvements.find()).filter(
+    const evalProposals = (await this.evalProposals.find()).filter(
       (item) => item.projectId === projectId || (item.targetId && (agentRefs.has(item.targetId) || agencyRefs.has(item.targetId))),
     );
-    const improvementRefs = await this.portableRefs(projectId, 'improvement', improvements);
+    const evalProposalRefs = await this.portableRefs(projectId, 'eval-proposal', evalProposals);
     const snapshot: ProjectSnapshot = {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       meta: {
@@ -723,8 +723,8 @@ export class BuildProjectSnapshotUseCase {
         runOnce: t.runOnce,
         idleDuration: t.idleDuration,
       })),
-      improvements: improvements.map((i) => ({
-        ref: improvementRefs.get(i.id)!,
+      evalProposals: evalProposals.map((i) => ({
+        ref: evalProposalRefs.get(i.id)!,
         targetType: i.targetType,
         targetRef: i.targetId ? (agentRefs.get(i.targetId) ?? agencyRefs.get(i.targetId) ?? null) : null,
         title: i.title,

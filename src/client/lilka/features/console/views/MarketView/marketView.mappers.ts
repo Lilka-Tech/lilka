@@ -408,6 +408,75 @@ export function toOfficialHookPackItems(
   });
 }
 
+export interface OfficialTriggerPackCatalogEntry {
+  slug: string;
+  name: string;
+  description: string;
+  version: string;
+  publisher: string;
+  tags: string[];
+  publishedAt: string;
+  triggers: Array<{ slug: string; name: string; description: string; type: string; targetKind: string; evalAction?: string; active: boolean }>;
+  installedInUser: boolean;
+  installedInProject: boolean;
+}
+
+export function toOfficialTriggerPackItems(
+  entries: readonly OfficialTriggerPackCatalogEntry[],
+  activeScope?: { kind: 'user' } | { kind: 'project'; projectId: string },
+): MarketItem[] {
+  return entries.map((entry) => {
+    const installedScopes: MarketScopeKind[] = [];
+    if (entry.installedInUser) installedScopes.push('user');
+    if (entry.installedInProject) installedScopes.push('project');
+
+    const installed = activeScope
+      ? activeScope.kind === 'project'
+        ? entry.installedInProject
+        : entry.installedInUser
+      : entry.installedInUser || entry.installedInProject;
+
+    const removalTarget: MarketItem['removalTarget'] = activeScope
+      ? activeScope.kind === 'project'
+        ? entry.installedInProject
+          ? { kind: 'officialTriggerPack', packSlug: entry.slug, scope: 'project', projectId: activeScope.projectId }
+          : undefined
+        : entry.installedInUser
+          ? { kind: 'officialTriggerPack', packSlug: entry.slug, scope: 'user', projectId: null }
+          : undefined
+      : entry.installedInUser
+        ? { kind: 'officialTriggerPack', packSlug: entry.slug, scope: 'user', projectId: null }
+        : undefined;
+
+    return {
+      id: `official-trigger-pack:${entry.slug}@${entry.version}`,
+      sellerId: 'lilka',
+      sellerName: entry.publisher || 'Lilka Official',
+      sellerAvatarUrl: null,
+      type: 'triggerPack',
+      title: entry.name,
+      description: entry.description,
+      tags: entry.tags.slice(0, 10),
+      price: 0,
+      currency: 'usd',
+      status: 'published',
+      downloadCount: 0,
+      createdAt: entry.publishedAt,
+      publishedAt: entry.publishedAt,
+      marketplaceCatalogId: entry.slug,
+      marketplaceCatalogVersion: entry.version,
+      officialTriggerPackSlug: entry.slug,
+      officialTriggers: entry.triggers,
+      origin: 'official',
+      sourceLabel: 'Lilka Official',
+      installed,
+      installedScopes,
+      installable: true,
+      removalTarget,
+    };
+  });
+}
+
 export type BuildMarketItemsInput = {
   agencyEntries: AgencyCatalogEntry[];
   skills: SkillCatalogEntry[];

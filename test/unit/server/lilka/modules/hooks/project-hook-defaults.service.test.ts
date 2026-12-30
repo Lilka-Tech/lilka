@@ -10,8 +10,8 @@ const BACKGROUND_LLM_HOOK_KINDS = [
   'lilkagent-memory-extraction-user-v2',
   'lilkagent-tool-failure-default',
   'lilkagent-conversation-title-v2',
-  'lilkagent-conversation-improvement-v2',
-  'lilkagent-user-improvement-default',
+  'lilkagent-conversation-eval-v2',
+  'lilkagent-user-eval-default',
 ];
 
 describe('1.9 — ProjectHookDefaultsService LILKA_DISABLE_DEFAULT_HOOKS', () => {
@@ -76,7 +76,7 @@ describe('1.9 — ProjectHookDefaultsService LILKA_DISABLE_DEFAULT_HOOKS', () =>
     const globalKinds = new Set(globalDefs.map((d) => d.migrationSource?.kind));
     expect(globalKinds.has('lilkagent-memory-extraction-user-v2')).toBe(false);
     expect(globalKinds.has('lilkagent-conversation-title-v2')).toBe(false);
-    expect(globalKinds.has('lilkagent-user-improvement-default')).toBe(false);
+    expect(globalKinds.has('lilkagent-user-eval-default')).toBe(false);
     expect(globalKinds.has('lilkagent-compression-default')).toBe(true);
     expect(globalKinds.has('lilkagent-compression-limit-default')).toBe(true);
   });

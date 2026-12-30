@@ -24,6 +24,13 @@ import { AmbientCaptureConfigPatchSchema, AmbientCaptureConfigSchema, MeetingAud
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema } from "../../../server/lilka/backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { ConversationCheckpointPageSchema, ConversationCheckpointRangeSchema, ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, ImportConversationMarkdownSchema, QueryConversationByIdSchema, QueryConversationCheckpointPageSchema, QueryConversationCheckpointRangeSchema, QueryConversationsSchema, QuerySideChildrenSchema, SetSideChatHistoryAccessSchema, TakeOverSubagentSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
+import { EvalCaseSchema, EvalSuiteSchema } from "../../../server/lilka/evals/inbound/routers/../../domain/eval-suite.types";
+import { EvalTargetType } from "@/server/shared/enums/evals/eval-target-type.enum";
+import { EvalRunMode } from "@/server/shared/enums/evals/eval-run-mode.enum";
+import { EvalRunStatus } from "@/server/shared/enums/evals/eval-run-status.enum";
+import { EvalProposalStatus } from "@/server/shared/enums/evals/eval-proposal-status.enum";
+import { MemoryStoreScopeType } from "../../../server/lilka/memories/inbound/routers/../../domain/memory-runtime.types";
+import { EvalSignalSchema, LearningRuntimeStatusSchema } from "../../../server/lilka/evals/inbound/routers/../../domain/eval-signal.types";
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, FreeSetupDescriptionSchema } from "../../../server/lilka/free-setup/inbound/routers/../dtos/free-setup.dto";
 import { ClearGoalResponseSchema, ClearGoalSchema, GoalListResponseSchema, GoalResponseSchema, ListGoalsSchema, QueryGoalSchema, UpdateGoalStatusSchema } from "../../../server/lilka/goals/inbound/routers/../dtos/goal.dto";
@@ -34,10 +41,6 @@ import { OnboardingAnswerSchema } from "@/server/lilka/harness/application/servi
 import { AgentDotAgentsBindingsInputSchema, AgentDotAgentsBindingsSchema, CloneAllGlobalHooksInputSchema, CloneAllGlobalHooksResultSchema, CreateDotAgentsHookPackInputSchema, DeleteDotAgentsHookPackInputSchema, DeleteDotAgentsPackHookInputSchema, DeleteDotAgentsTsHookInputSchema, HookDefinitionListSchema, HookDefinitionResponseSchema, HookDotAgentsFileListSchema, HookDotAgentsFileSchema, HookDotAgentsImportResultSchema, HookDotAgentsProjectInputSchema, HookDotAgentsWriteInputSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema, InstallOfficialHookPackInputSchema, InstallOfficialHookPackOutputSchema, LinkGlobalHookInputSchema, LinkGlobalHookPackInputSchema, ListDotAgentsTsHooksInputSchema, OfficialHookPackListSchema, SaveAgentDotAgentsBindingsInputSchema, SaveDotAgentsHookPackSourceInputSchema, SaveDotAgentsPackHookInputSchema, SaveDotAgentsTsHookInputSchema, ScopedDotAgentsHookPackSchema, ScopedDotAgentsHookPacksSchema, ScopedDotAgentsHookSchema, ScopedDotAgentsHooksSchema, ScopedMemoryHooksListSchema, SetDotAgentsPackHookEnabledInputSchema, UpdateDotAgentsHookModelsInputSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
 import { DotAgentsMemoryHooksFileSchema } from "@/server/shared/dotagents/dotagents-memory.schema";
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/icons/inbound/routers/../dtos/appearance-icon.dto";
-import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
-import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
-import { MemoryStoreScopeType } from "../../../server/lilka/memories/inbound/routers/../../domain/memory-runtime.types";
-import { LearningRuntimeStatusSchema, LearningSignalSchema } from "../../../server/lilka/improvements/inbound/routers/../../domain/learning-signal.types";
 import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, EmbeddingSettingsResponseSchema, EmbeddingTestResponseSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, IngestProjectHistoryResponseSchema, IngestProjectHistorySchema, KnowledgeGraphResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, PendingIngestionResponseSchema, ProcessSourceSchema, ProjectIndexStatusInputSchema, ProjectIndexStatusResponseSchema, QueryArtifactsSchema, QueryKnowledgeGraphSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QueryPendingIngestionSchema, QuerySourcesSchema, ReindexProjectIndexSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SearchProjectIndexSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, TestEmbeddingConnectionSchema, UpdateArtifactSchema, UpdateEmbeddingSettingsSchema, UpdateLabSchema, UpdateNoteSchema, UpdateProjectIndexSettingsSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
 import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
@@ -56,6 +59,7 @@ import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionE
 import { ModelExecutionSequenceSchema } from "@/server/shared/types/execution-sequence";
 import { AiUsageReportSchema, CancelLocalModelResultSchema, CostResultSchema, CreateModelSchema, DeleteLocalModelResultSchema, DeleteModelSchema, DownloadLocalModelInputSchema, EstimateCostSchema, ListLocalModelsInputSchema, LocalModelPresetIdInputSchema, LocalModelsCatalogResponseSchema, LocalModelStatusItemSchema, ModelListResponseSchema, ModelResponseSchema, QueryAiUsageInputSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { CustomModelRouterConfigSchema } from "@/server/shared/types/custom-model-router";
+import { AutoApplyEvalPolicy } from "@/server/shared/enums/evals/auto-apply-eval-policy.enum";
 import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthConnectionResponseSchema, OAuthSupportedProvidersSchema, SetDefaultOAuthConnectionSchema, UpdateOAuthConnectionLabelSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, AgentPluginBindingsInputSchema, BindPluginComponentInputSchema, DeletePluginSecretInputSchema, GitPluginInspectionResponseSchema, ImportPluginFromGitInputSchema, ImportPluginInputSchema, InspectPluginFromGitInputSchema, InspectPluginInputSchema, PluginBindingResponseSchema, PluginIdInputSchema, PluginInspectionResponseSchema, PluginListResponseSchema, PluginResponseSchema, PluginSecretStatusSchema, PluginVersionDiffSchema, PluginVersionResponseSchema, RollbackPluginInputSchema, SetPluginSecretInputSchema, SetPluginTrustInputSchema, UnbindPluginComponentInputSchema } from "../../../server/lilka/plugins/inbound/plugin.dto";
 import { StatusInputSchema, StatusResponseSchema } from "../../../server/lilka/projects/git-status/inbound/routers/../dtos/git-status.dto";
@@ -81,7 +85,7 @@ import { QueryToolByIdInput, QueryToolGroupBySlugInput, ToolGroupListResponseSch
 import { CloneAllGlobalToolsInputSchema, CloneAllGlobalToolsResponseSchema, DeleteScopedToolInputSchema, DeleteToolPackInputSchema, DotAgentsSdkTypesResponseSchema, InstallOfficialPackInputSchema, LinkGlobalPackInputSchema, LinkGlobalToolInputSchema, ListOfficialPacksInputSchema, ListProjectToolsInputSchema, ListScopedToolsInputSchema, OfficialPacksSchema, RestoreDefaultToolsInputSchema, RestoreDefaultToolsResponseSchema, SaveToolPackSourceInputSchema, SaveToolSourceInputSchema, ScopedDotAgentsToolPackSchema, ScopedDotAgentsToolSchema, ScopedDotAgentsToolsSchema, UninstallToolPackInputSchema, UpdateDotAgentsToolModelsInputSchema } from "@/server/lilka/tools/inbound/dtos/dotagents-tool.dto";
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { RemoteAdminRequestSchema } from "../../../server/lilka/tools/outbound/remote/remote-administration.schema";
-import { DeleteTriggerResponseSchema, MutationCreateTriggerInput, MutationDeleteTriggerInput, MutationUpdateTriggerInput, QueryTriggerByIdInput, QueryTriggersInput, QueryValidateCronInput, TriggerListResponseSchema, TriggerResponseSchema, ValidateCronResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
+import { CreateTriggerPackInput, DeleteTriggerPackInput, DeleteTriggerResponseSchema, InstallOfficialTriggerPackInput, ListTriggerPacksInput, MutationCreateTriggerInput, MutationDeleteTriggerInput, MutationUpdateTriggerInput, OfficialTriggerPackSummarySchema, QueryTriggerByIdInput, QueryTriggersInput, QueryValidateCronInput, SavePackTriggerInput, ScopedTriggerPackSchema, TogglePackTriggerInput, TriggerListResponseSchema, TriggerPackTriggerSummarySchema, TriggerResponseSchema, ValidateCronResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/triggers/outbound/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { DeleteUsageAliasInputSchema, DeleteUsageAliasResponseSchema, DeleteUsageSubscriptionInputSchema, QueryUsageDashboardInputSchema, QueryUsageQuotasInputSchema, SetUsageAliasInputSchema, SetUsageAliasResponseSchema, SyncUsageSourcesInputSchema, SyncUsageSourcesResponseSchema, UpdateUsageCollectorSettingsInputSchema, UpsertUsageSubscriptionInputSchema, UsageAliasListResponseSchema, UsageCollectorSettingsResponseSchema, UsageDashboardResponseSchema, UsageQuotasResponseSchema, UsageSubscriptionListResponseSchema, UsageSubscriptionResponseSchema, UsageSuccessResponseSchema } from "../../../server/lilka/usage/inbound/routers/../dtos/usage.dto";
 import { ModelTierMappingSchema, ModelTierSchema } from "@/server/shared/dotagents/dotagents-user-config.schema";
@@ -812,6 +816,545 @@ const appRouter = t.router({
       .output(DeleteConversationResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  evalRouter: t.router({
+    promoteTraceToEvalCase: publicProcedure
+      .input(z.object({
+      projectId: z.string(),
+      suiteSlug: z.string(),
+      scope: z.enum(['project', 'user']).optional(),
+      traceId: z.string().optional(),
+      conversationId: z.string().optional(),
+      taskId: z.string().optional(),
+      caseId: z.string().optional(),
+      title: z.string().optional(),
+      targetType: z.nativeEnum(EvalTargetType).optional(),
+      targetRef: z.string().optional(),
+      promptOverride: z.string().optional(),
+      expectedContains: z.string().optional(),
+    }))
+      .output(z.object({ suite: z.object({
+  scope: z.enum(['project', 'user']),
+  slug: z.string(),
+  suiteDir: z.string(),
+  fixturesDir: z.string(),
+  suite: EvalSuiteSchema,
+  cases: z.array(EvalCaseSchema),
+  fixtureFiles: z.array(z.string()),
+}), evalCase: EvalCaseSchema }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    runProposalComparison: publicProcedure
+      .input(z.object({
+      proposalId: z.string(),
+      suiteSlug: z.string().optional(),
+      modeOverride: z.nativeEnum(EvalRunMode).optional(),
+    }))
+      .output(z.object({ run: z.object({
+  id: z.string(),
+  projectId: z.string().nullable(),
+  suiteSlug: z.string(),
+  suiteScope: z.enum(['project', 'user']),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  proposalId: z.string().nullable(),
+  mode: z.nativeEnum(EvalRunMode),
+  kind: z.enum(['capability', 'regression']),
+  status: z.nativeEnum(EvalRunStatus),
+  trialsPerCase: z.number(),
+  isComparison: z.boolean(),
+  summaryJson: z.record(z.string(), z.unknown()).nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  triggeredBy: z.string().nullable(),
+  error: z.string().nullable(),
+  startedAt: z.date().nullable(),
+  finishedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}), trials: z.array(z.object({
+  id: z.string(),
+  runId: z.string(),
+  caseId: z.string(),
+  variant: z.enum(['baseline', 'candidate', 'without_skill', 'with_skill']),
+  trialIndex: z.number(),
+  status: z.nativeEnum(EvalRunStatus),
+  passed: z.boolean(),
+  score: z.number(),
+  graderResultsJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  humanOverrideJson: z.record(z.string(), z.unknown()).nullable(),
+  outputText: z.string().nullable(),
+  transcriptJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  sandboxDiff: z.string().nullable(),
+  traceId: z.string().nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  error: z.string().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listSuites: publicProcedure
+      .input(z.object({ projectId: z.string().nullable().optional(), scope: z.enum(['project', 'user', 'all']).optional() }))
+      .output(z.array(z.object({
+  scope: z.enum(['project', 'user']),
+  slug: z.string(),
+  suiteDir: z.string(),
+  fixturesDir: z.string(),
+  suite: EvalSuiteSchema,
+  cases: z.array(EvalCaseSchema),
+  fixtureFiles: z.array(z.string()),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    readSuite: publicProcedure
+      .input(z.object({ slug: z.string(), scope: z.enum(['project', 'user']).optional(), projectId: z.string().nullable().optional() }))
+      .output(z.object({
+  scope: z.enum(['project', 'user']),
+  slug: z.string(),
+  suiteDir: z.string(),
+  fixturesDir: z.string(),
+  suite: EvalSuiteSchema,
+  cases: z.array(EvalCaseSchema),
+  fixtureFiles: z.array(z.string()),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveSuite: publicProcedure
+      .input(z.object({
+      scope: z.enum(['project', 'user']),
+      projectId: z.string().nullable().optional(),
+      suite: EvalSuiteSchema,
+      cases: z.array(EvalCaseSchema).optional(),
+    }))
+      .output(z.object({
+  scope: z.enum(['project', 'user']),
+  slug: z.string(),
+  suiteDir: z.string(),
+  fixturesDir: z.string(),
+  suite: EvalSuiteSchema,
+  cases: z.array(EvalCaseSchema),
+  fixtureFiles: z.array(z.string()),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveCase: publicProcedure
+      .input(z.object({
+      scope: z.enum(['project', 'user']),
+      projectId: z.string().nullable().optional(),
+      suiteSlug: z.string(),
+      evalCase: EvalCaseSchema,
+    }))
+      .output(z.object({
+  scope: z.enum(['project', 'user']),
+  slug: z.string(),
+  suiteDir: z.string(),
+  fixturesDir: z.string(),
+  suite: EvalSuiteSchema,
+  cases: z.array(EvalCaseSchema),
+  fixtureFiles: z.array(z.string()),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteSuite: publicProcedure
+      .input(z.object({ scope: z.enum(['project', 'user']), projectId: z.string().nullable().optional(), slug: z.string() }))
+      .output(z.object({ deleted: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    runSuite: publicProcedure
+      .input(z.object({
+      suiteSlug: z.string(),
+      scope: z.enum(['project', 'user']).optional(),
+      projectId: z.string().nullable().optional(),
+      proposalId: z.string().nullable().optional(),
+      modeOverride: z.nativeEnum(EvalRunMode).optional(),
+    }))
+      .output(z.object({ run: z.object({
+  id: z.string(),
+  projectId: z.string().nullable(),
+  suiteSlug: z.string(),
+  suiteScope: z.enum(['project', 'user']),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  proposalId: z.string().nullable(),
+  mode: z.nativeEnum(EvalRunMode),
+  kind: z.enum(['capability', 'regression']),
+  status: z.nativeEnum(EvalRunStatus),
+  trialsPerCase: z.number(),
+  isComparison: z.boolean(),
+  summaryJson: z.record(z.string(), z.unknown()).nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  triggeredBy: z.string().nullable(),
+  error: z.string().nullable(),
+  startedAt: z.date().nullable(),
+  finishedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}), trials: z.array(z.object({
+  id: z.string(),
+  runId: z.string(),
+  caseId: z.string(),
+  variant: z.enum(['baseline', 'candidate', 'without_skill', 'with_skill']),
+  trialIndex: z.number(),
+  status: z.nativeEnum(EvalRunStatus),
+  passed: z.boolean(),
+  score: z.number(),
+  graderResultsJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  humanOverrideJson: z.record(z.string(), z.unknown()).nullable(),
+  outputText: z.string().nullable(),
+  transcriptJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  sandboxDiff: z.string().nullable(),
+  traceId: z.string().nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  error: z.string().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listRuns: publicProcedure
+      .input(z.object({
+      projectId: z.string().nullable().optional(),
+      suiteSlug: z.string().optional(),
+      proposalId: z.string().optional(),
+      limit: z.number().optional(),
+    }))
+      .output(z.array(z.object({
+  id: z.string(),
+  projectId: z.string().nullable(),
+  suiteSlug: z.string(),
+  suiteScope: z.enum(['project', 'user']),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  proposalId: z.string().nullable(),
+  mode: z.nativeEnum(EvalRunMode),
+  kind: z.enum(['capability', 'regression']),
+  status: z.nativeEnum(EvalRunStatus),
+  trialsPerCase: z.number(),
+  isComparison: z.boolean(),
+  summaryJson: z.record(z.string(), z.unknown()).nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  triggeredBy: z.string().nullable(),
+  error: z.string().nullable(),
+  startedAt: z.date().nullable(),
+  finishedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getRun: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ run: z.object({
+  id: z.string(),
+  projectId: z.string().nullable(),
+  suiteSlug: z.string(),
+  suiteScope: z.enum(['project', 'user']),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  proposalId: z.string().nullable(),
+  mode: z.nativeEnum(EvalRunMode),
+  kind: z.enum(['capability', 'regression']),
+  status: z.nativeEnum(EvalRunStatus),
+  trialsPerCase: z.number(),
+  isComparison: z.boolean(),
+  summaryJson: z.record(z.string(), z.unknown()).nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  triggeredBy: z.string().nullable(),
+  error: z.string().nullable(),
+  startedAt: z.date().nullable(),
+  finishedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}).nullable(), trials: z.array(z.object({
+  id: z.string(),
+  runId: z.string(),
+  caseId: z.string(),
+  variant: z.enum(['baseline', 'candidate', 'without_skill', 'with_skill']),
+  trialIndex: z.number(),
+  status: z.nativeEnum(EvalRunStatus),
+  passed: z.boolean(),
+  score: z.number(),
+  graderResultsJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  humanOverrideJson: z.record(z.string(), z.unknown()).nullable(),
+  outputText: z.string().nullable(),
+  transcriptJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  sandboxDiff: z.string().nullable(),
+  traceId: z.string().nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  error: z.string().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    overrideTrialGrade: publicProcedure
+      .input(z.object({
+      trialId: z.string(),
+      passed: z.boolean(),
+      note: z.string().nullable().optional(),
+      expectedPrincipal: z.string().optional(),
+    }))
+      .output(z.object({ trial: z.object({
+  id: z.string(),
+  runId: z.string(),
+  caseId: z.string(),
+  variant: z.enum(['baseline', 'candidate', 'without_skill', 'with_skill']),
+  trialIndex: z.number(),
+  status: z.nativeEnum(EvalRunStatus),
+  passed: z.boolean(),
+  score: z.number(),
+  graderResultsJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  humanOverrideJson: z.record(z.string(), z.unknown()).nullable(),
+  outputText: z.string().nullable(),
+  transcriptJson: z.array(z.record(z.string(), z.unknown())).nullable(),
+  sandboxDiff: z.string().nullable(),
+  traceId: z.string().nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  error: z.string().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}), run: z.object({
+  id: z.string(),
+  projectId: z.string().nullable(),
+  suiteSlug: z.string(),
+  suiteScope: z.enum(['project', 'user']),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  proposalId: z.string().nullable(),
+  mode: z.nativeEnum(EvalRunMode),
+  kind: z.enum(['capability', 'regression']),
+  status: z.nativeEnum(EvalRunStatus),
+  trialsPerCase: z.number(),
+  isComparison: z.boolean(),
+  summaryJson: z.record(z.string(), z.unknown()).nullable(),
+  tokensIn: z.number(),
+  tokensOut: z.number(),
+  costUsd: z.number(),
+  durationMs: z.number(),
+  triggeredBy: z.string().nullable(),
+  error: z.string().nullable(),
+  startedAt: z.date().nullable(),
+  finishedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listCombinedSignals: publicProcedure
+      .input(z.object({
+      projectId: z.string().nullable().optional(),
+      axis: z.string().optional(),
+      polarity: z.string().optional(),
+      limit: z.number().optional(),
+    }))
+      .output(z.array(z.object({
+  id: z.string(),
+  source: z.enum(['file', 'engine']),
+  scope: z.enum(['project', 'user']),
+  timestamp: z.string(),
+  polarity: z.string(),
+  axis: z.string(),
+  summary: z.string(),
+  filePath: z.string().optional(),
+  state: z.string().optional(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deriveCompensatingProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(EvalProposalStatus),
+  source: z.string().nullable(),
+  suiteSlug: z.string().nullable().optional(),
+  latestEvalRunId: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryEvalSignals: publicProcedure
+      .input(z.object({ scopeType: z.nativeEnum(MemoryStoreScopeType), projectId: z.string().optional(), expectedPrincipal: z.string().optional() }))
+      .output(z.array(EvalSignalSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryEvalRuntimeStatus: publicProcedure
+      .input(z.object({ scopeType: z.nativeEnum(MemoryStoreScopeType), projectId: z.string().optional(), expectedPrincipal: z.string().optional() }))
+      .output(LearningRuntimeStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveEvalSignal: publicProcedure
+      .input(z.object({
+      scopeType: z.nativeEnum(MemoryStoreScopeType),
+      projectId: z.string().optional(),
+      expectedPrincipal: z.string().optional(),
+      id: z.string().uuid(),
+      expectedState: EvalSignalSchema.shape.state,
+      resolution: z.enum(['retry', 'dismiss']),
+    }))
+      .output(EvalSignalSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    validateSkillProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+      passed: z.boolean(),
+      packageDigest: z.string(),
+      scripts: z.array(z.object({ name: z.string(), passed: z.boolean(), reason: z.string().optional() })),
+    }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProposals: publicProcedure
+      .input(z.object({
+  expectedPrincipal: z.string().optional(),
+  projectId: z.string().optional(),
+  status: z.nativeEnum(EvalProposalStatus).optional(),
+  limit: z.number().optional(),
+}))
+      .output(z.array(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(EvalProposalStatus),
+  source: z.string().nullable(),
+  suiteSlug: z.string().nullable().optional(),
+  latestEvalRunId: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(EvalProposalStatus),
+  source: z.string().nullable(),
+  suiteSlug: z.string().nullable().optional(),
+  latestEvalRunId: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createProposal: publicProcedure
+      .input(z.object({
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable().optional(),
+  targetName: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+  title: z.string().min(1).max(200),
+  rationale: z.string().nullable().optional(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable().optional(),
+  validationPlan: z.string().nullable().optional(),
+  riskAssessment: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+}))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(EvalProposalStatus),
+  source: z.string().nullable(),
+  suiteSlug: z.string().nullable().optional(),
+  latestEvalRunId: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applyProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+  proposal: z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(EvalProposalStatus),
+  source: z.string().nullable(),
+  suiteSlug: z.string().nullable().optional(),
+  latestEvalRunId: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}),
+  applyResult: z.object({
+    targetType: z.nativeEnum(EvalTargetType),
+    targetId: z.string().nullable(),
+    summary: z.string(),
+    details: z.record(z.string(), z.unknown()),
+  }),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    rejectProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(EvalTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(EvalProposalStatus),
+  source: z.string().nullable(),
+  suiteSlug: z.string().nullable().optional(),
+  latestEvalRunId: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   filesystemRouter: t.router({
     listDirectory: publicProcedure
       .input(ListDirectorySchema)
@@ -1230,179 +1773,6 @@ const appRouter = t.router({
       .input(ResolveAppearanceIconsInputSchema)
       .output(ResolvedAppearanceIconListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  improvementRouter: t.router({
-    deriveCompensatingProposal: publicProcedure
-      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
-      .output(z.object({
-  id: z.string(),
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable(),
-  projectId: z.string().nullable(),
-  targetName: z.string().nullable(),
-  title: z.string(),
-  rationale: z.string().nullable(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable(),
-  validationPlan: z.string().nullable(),
-  riskAssessment: z.string().nullable(),
-  status: z.nativeEnum(ImprovementProposalStatus),
-  source: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-}))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryLearningSignals: publicProcedure
-      .input(z.object({ scopeType: z.nativeEnum(MemoryStoreScopeType), projectId: z.string().optional(), expectedPrincipal: z.string().optional() }))
-      .output(z.array(LearningSignalSchema))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryLearningRuntimeStatus: publicProcedure
-      .input(z.object({ scopeType: z.nativeEnum(MemoryStoreScopeType), projectId: z.string().optional(), expectedPrincipal: z.string().optional() }))
-      .output(LearningRuntimeStatusSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    resolveLearningSignal: publicProcedure
-      .input(z.object({
-      scopeType: z.nativeEnum(MemoryStoreScopeType),
-      projectId: z.string().optional(),
-      expectedPrincipal: z.string().optional(),
-      id: z.string().uuid(),
-      expectedState: LearningSignalSchema.shape.state,
-      resolution: z.enum(['retry', 'dismiss']),
-    }))
-      .output(LearningSignalSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    validateSkillProposal: publicProcedure
-      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
-      .output(z.object({
-      passed: z.boolean(),
-      packageDigest: z.string(),
-      scripts: z.array(z.object({ name: z.string(), passed: z.boolean(), reason: z.string().optional() })),
-    }))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryProposals: publicProcedure
-      .input(z.object({
-  expectedPrincipal: z.string().optional(),
-  projectId: z.string().optional(),
-  status: z.nativeEnum(ImprovementProposalStatus).optional(),
-  limit: z.number().optional(),
-}))
-      .output(z.array(z.object({
-  id: z.string(),
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable(),
-  projectId: z.string().nullable(),
-  targetName: z.string().nullable(),
-  title: z.string(),
-  rationale: z.string().nullable(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable(),
-  validationPlan: z.string().nullable(),
-  riskAssessment: z.string().nullable(),
-  status: z.nativeEnum(ImprovementProposalStatus),
-  source: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-})))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getProposal: publicProcedure
-      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
-      .output(z.object({
-  id: z.string(),
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable(),
-  projectId: z.string().nullable(),
-  targetName: z.string().nullable(),
-  title: z.string(),
-  rationale: z.string().nullable(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable(),
-  validationPlan: z.string().nullable(),
-  riskAssessment: z.string().nullable(),
-  status: z.nativeEnum(ImprovementProposalStatus),
-  source: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-}))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createProposal: publicProcedure
-      .input(z.object({
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable().optional(),
-  targetName: z.string().nullable().optional(),
-  projectId: z.string().nullable().optional(),
-  title: z.string().min(1).max(200),
-  rationale: z.string().nullable().optional(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable().optional(),
-  validationPlan: z.string().nullable().optional(),
-  riskAssessment: z.string().nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
-}))
-      .output(z.object({
-  id: z.string(),
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable(),
-  projectId: z.string().nullable(),
-  targetName: z.string().nullable(),
-  title: z.string(),
-  rationale: z.string().nullable(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable(),
-  validationPlan: z.string().nullable(),
-  riskAssessment: z.string().nullable(),
-  status: z.nativeEnum(ImprovementProposalStatus),
-  source: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-}))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    applyProposal: publicProcedure
-      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
-      .output(z.object({
-  proposal: z.object({
-  id: z.string(),
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable(),
-  projectId: z.string().nullable(),
-  targetName: z.string().nullable(),
-  title: z.string(),
-  rationale: z.string().nullable(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable(),
-  validationPlan: z.string().nullable(),
-  riskAssessment: z.string().nullable(),
-  status: z.nativeEnum(ImprovementProposalStatus),
-  source: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-}),
-  applyResult: z.object({
-    targetType: z.nativeEnum(ImprovementTargetType),
-    targetId: z.string().nullable(),
-    summary: z.string(),
-    details: z.record(z.string(), z.unknown()),
-  }),
-}))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    rejectProposal: publicProcedure
-      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
-      .output(z.object({
-  id: z.string(),
-  targetType: z.nativeEnum(ImprovementTargetType),
-  targetId: z.string().nullable(),
-  projectId: z.string().nullable(),
-  targetName: z.string().nullable(),
-  title: z.string(),
-  rationale: z.string().nullable(),
-  proposedChange: z.record(z.string(), z.unknown()).nullable(),
-  validationPlan: z.string().nullable(),
-  riskAssessment: z.string().nullable(),
-  status: z.nativeEnum(ImprovementProposalStatus),
-  source: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-}))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   knowledgeLabsRouter: t.router({
     queryLabs: publicProcedure
@@ -2160,8 +2530,8 @@ const appRouter = t.router({
   agentMessage: z.boolean(),
   conversationReply: z.boolean(),
   needsAttention: z.boolean(),
-  improvementProposal: z.boolean(),
-  autoApplyImprovementProposals: z.boolean(),
+  evalProposal: z.boolean(),
+  autoApplyEvalPolicy: z.nativeEnum(AutoApplyEvalPolicy),
   agencyCompleted: z.boolean(),
   agencyFailed: z.boolean(),
 }))
@@ -2174,8 +2544,8 @@ const appRouter = t.router({
   agentMessage: z.boolean().optional(),
   conversationReply: z.boolean().optional(),
   needsAttention: z.boolean().optional(),
-  improvementProposal: z.boolean().optional(),
-  autoApplyImprovementProposals: z.boolean().optional(),
+  evalProposal: z.boolean().optional(),
+  autoApplyEvalPolicy: z.nativeEnum(AutoApplyEvalPolicy).optional(),
   agencyCompleted: z.boolean().optional(),
   agencyFailed: z.boolean().optional(),
 }))
@@ -2187,8 +2557,8 @@ const appRouter = t.router({
   agentMessage: z.boolean(),
   conversationReply: z.boolean(),
   needsAttention: z.boolean(),
-  improvementProposal: z.boolean(),
-  autoApplyImprovementProposals: z.boolean(),
+  evalProposal: z.boolean(),
+  autoApplyEvalPolicy: z.nativeEnum(AutoApplyEvalPolicy),
   agencyCompleted: z.boolean(),
   agencyFailed: z.boolean(),
 }))
@@ -3076,6 +3446,34 @@ const appRouter = t.router({
     deleteTrigger: publicProcedure
       .input(MutationDeleteTriggerInput)
       .output(DeleteTriggerResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listTriggerPacks: publicProcedure
+      .input(ListTriggerPacksInput)
+      .output(ScopedTriggerPackSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createTriggerPack: publicProcedure
+      .input(CreateTriggerPackInput)
+      .output(ScopedTriggerPackSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    savePackTrigger: publicProcedure
+      .input(SavePackTriggerInput)
+      .output(TriggerPackTriggerSummarySchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    togglePackTrigger: publicProcedure
+      .input(TogglePackTriggerInput)
+      .output(TriggerPackTriggerSummarySchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteTriggerPack: publicProcedure
+      .input(DeleteTriggerPackInput)
+      .output(DeleteTriggerResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listOfficialTriggerPacks: publicProcedure
+      .input(ListTriggerPacksInput)
+      .output(OfficialTriggerPackSummarySchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    installOfficialTriggerPack: publicProcedure
+      .input(InstallOfficialTriggerPackInput)
+      .output(ScopedTriggerPackSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   filesystemWatcherRouter: t.router({

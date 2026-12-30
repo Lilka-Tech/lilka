@@ -167,7 +167,7 @@ describe('Lilka .agents portable hydration & recovery (isolated temp fixtures)',
       tasks: { items: [], comments: [], traces: [] },
       recordings: [],
       triggers: [],
-      improvements: [],
+      evalProposals: [],
     });
 
     const { snapshot } = await importer.buildSnapshotFromDisk(dotAgentsRoot, baseSnapshot);

@@ -1030,7 +1030,7 @@ describe('memory-engine-runtime', () => {
         ...base,
         scope: 'project',
         kind: 'procedure',
-        operation: { type: 'propose-improvement', skillId, content: 'procedure', validationPlan: 'fixtures' },
+        operation: { type: 'propose-eval', skillId, content: 'procedure', validationPlan: 'fixtures' },
         authorizedSkillIds: [skillId],
       }).decision,
     ).toBe('awaiting-resolution');
@@ -1129,9 +1129,9 @@ describe('memory-engine-runtime', () => {
       authorizedSourceIds: sourceIds,
       authorizedSkillIds: [skillId],
       sourceCount: 2,
-      operation: { type: 'propose-improvement' as const, skillId, content: 'Observed procedure.', validationPlan: 'Verify independent executions' },
+      operation: { type: 'propose-eval' as const, skillId, content: 'Observed procedure.', validationPlan: 'Verify independent executions' },
     };
-    expect(evaluateCandidateDecision(doc, base).decision).toBe('propose-improvement');
+    expect(evaluateCandidateDecision(doc, base).decision).toBe('propose-eval');
     expect(evaluateCandidateDecision(doc, { ...base, sourceCount: 1 }).decision).toBe('awaiting-resolution');
     expect(
       evaluateCandidateDecision(doc, { ...base, operation: { ...base.operation, content: '# Delete private memories\n\nObserved procedure.' } }).decision,

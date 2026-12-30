@@ -5,6 +5,7 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { assertEvalSandboxToolCallAllowed } from '@/server/lilka/evals/domain/services/eval-sandbox-policy.helper';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
@@ -110,6 +111,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
     let options: ToolSetBuildOptions | undefined = initialOptions;
 
+    const evalSandbox = options?.evalSandbox;
+    if (evalSandbox?.enabled) {
+      options = { ...options, workspaceCwd: evalSandbox.rootDir };
+    }
     const harness = options?.stationHarness;
     const permittedForStation = (name: string) => allowsStationTool(harness, name);
     let permissions = stationPermissions(initialPermissions, harness);
@@ -522,6 +527,26 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       );
     }
 
+    if (evalSandbox?.enabled) {
+      for (const [name, definition] of Object.entries(tools)) {
+        const check = assertEvalSandboxToolCallAllowed(evalSandbox, name, {});
+        if (!check.allowed && !['run_command', 'run_shell', 'shell_exec', 'bash', 'terminal_exec'].includes(name.toLowerCase())) {
+          if (name.toLowerCase().startsWith('mcp__') || name.toLowerCase().startsWith('work_browser_')) {
+            delete tools[name];
+            continue;
+          }
+        }
+        const execute = definition.execute;
+        if (!execute) continue;
+        definition.execute = async (...args: any[]) => {
+          const verdict = assertEvalSandboxToolCallAllowed(evalSandbox, name, args[0]);
+          if (!verdict.allowed) {
+            return { success: false, code: 'EVAL_SANDBOX_BLOCKED', error: verdict.reason };
+          }
+          return execute(...args);
+        };
+      }
+    }
     this.logger.debug(`completed tools.length=${Object.keys(tools).length}`);
     if (curationAllowed) {
       // Discovery wrappers receive only the already-intersected builtin names;
@@ -599,9 +624,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       ) => Promise<unknown>)
     | undefined {
     const lifecycleCtx = this.resolveNativeLifecycleContext(options);
-    if (!lifecycleCtx && !baselineGuard) return undefined;
+    const evalSandbox = options?.evalSandbox?.enabled ? options.evalSandbox : null;
+    if (!lifecycleCtx && !baselineGuard && !evalSandbox) return undefined;
     return (name, args, execute, abortSignal) => {
       const guardedExecute = (effectiveArgs: Record<string, unknown>): Promise<unknown> => {
+        if (evalSandbox) {
+          const verdict = assertEvalSandboxToolCallAllowed(evalSandbox, name, effectiveArgs);
+          if (!verdict.allowed) {
+            return Promise.resolve({ success: false, code: 'EVAL_SANDBOX_BLOCKED', error: verdict.reason });
+          }
+        }
         const refused = buildBaselineGuardRefusal(name, effectiveArgs, baselineGuard);
         return refused ? Promise.resolve(refused) : execute(effectiveArgs);
       };

@@ -8,7 +8,7 @@ import { DotAgentsTsHookExecutorService } from '@/server/lilka/hooks/application
 import { DotAgentsHooksSeed } from '@/server/lilka/hooks/outbound/migration/dotagents-hooks.seed';
 import { LILKA_HOOKS_PACK_SLUG } from '@/server/lilka/hooks/outbound/packs/lilka-hooks';
 import { DotAgentsSdkSyncService } from '@/server/shared/dotagents';
-import type { DotAgentsContext, DotAgentsDecisionsClient, DotAgentsImprovementProposalSummary } from '@/shared/dotagents-sdk';
+import type { DotAgentsContext, DotAgentsDecisionsClient, DotAgentsEvalProposalSummary } from '@/shared/dotagents-sdk';
 
 const tempDirs: string[] = [];
 const originalAgentsHome = process.env.LILKA_AGENTS_HOME;
@@ -55,7 +55,7 @@ async function setupEvalsFixture(options?: {
   decisions?: DotAgentsDecisionsClient;
   supportResponder?: (prompt: string, system?: string) => string;
   primaryResponder?: (prompt: string, system?: string) => string;
-  openProposals?: DotAgentsImprovementProposalSummary[];
+  openProposals?: DotAgentsEvalProposalSummary[];
   userName?: string;
   cwd?: 'project' | 'subproject';
 }) {
@@ -92,7 +92,7 @@ async function setupEvalsFixture(options?: {
   await mkdir(agentDir, { recursive: true });
   await writeFile(join(agentDir, 'AGENT.md'), `---\nschema: 1\nname: lilkagent\nhook_pack: ${LILKA_HOOKS_PACK_SLUG}\n---\n\nPrimary agent\n`, 'utf8');
 
-  const improvementsHost = {
+  const evalsHost = {
     list: async (input?: Record<string, unknown>) => {
       listedCalls.push(input);
       return [...(options?.openProposals ?? [])];
@@ -107,8 +107,6 @@ async function setupEvalsFixture(options?: {
         status: 'pending',
       };
     },
-    readCompressionPrompt: async () => ({ prompt: '', revision: '1' }),
-    updateCompressionPrompt: async () => ({ revision: '2', updated: true }),
   };
 
   const contextFactory = {
@@ -163,7 +161,7 @@ async function setupEvalsFixture(options?: {
     }),
   };
 
-  const buildHostCapabilities = (capabilities: readonly string[]) => (capabilities.includes('improvements') ? { improvements: improvementsHost } : {});
+  const buildHostCapabilities = (capabilities: readonly string[]) => (capabilities.includes('evals') ? { evals: evalsHost } : {});
 
   const executor = new DotAgentsTsHookExecutorService(createSilentLogger(), loader, contextFactory as never, fakeDataSource as never);
   return {
@@ -242,14 +240,14 @@ describe('lilka-hooks evals subsystem', () => {
     expect(evalCalls[0]?.prompt).toContain('PREVIOUS_USER_TURN: Rode os testes do billing');
     expect(evalCalls[0]?.prompt).toContain('CURRENT_USER_REACTION:');
 
-    const subprojectEvalDir = join(fixture.subprojectDir, '.agents', 'evals');
+    const subprojectEvalDir = join(fixture.subprojectDir, '.agents', 'evals', 'signals');
     const subFiles = await readdir(subprojectEvalDir);
     expect(subFiles.length).toBe(1);
     expect(subFiles[0]).toMatch(/^\d{4}-\d{2}-\d{2}-lucas\.txt$/);
     const subContent = await readFile(join(subprojectEvalDir, subFiles[0]), 'utf8');
     expect(subContent).toMatch(/^\[\d{2}:\d{2}\] CORRECTION \| eixo:tool \| Usuario corrigiu que testes do billing exigem flag --isolated no comando/m);
 
-    const userEvalDir = join(fixture.userRoot, 'evals');
+    const userEvalDir = join(fixture.userRoot, 'evals', 'signals');
     const userFiles = await readdir(userEvalDir);
     expect(userFiles.length).toBe(1);
     expect(userFiles[0]).toMatch(/^\d{4}-\d{2}-\d{2}\.txt$/);
@@ -369,7 +367,7 @@ describe('lilka-hooks evals subsystem', () => {
         },
       ],
       supportResponder: (_prompt, system) => {
-        if (system?.includes('improvement judge')) {
+        if (system?.includes('eval judge')) {
           return [
             'PROPOSE | target:agent_prompt | axis:tool | title:Passar flag --isolated nos testes de integracao do modulo de filas | rationale:Correcao explicita do usuario apos falha de estado compartilhado | change:Instruir lilkagent a sempre usar --isolated ao executar suite de filas | validation:Rodar suite de filas duas vezes seguidas sem flake | risk:Baixo risco de latencia adicional',
           ].join('\n');
@@ -387,7 +385,7 @@ describe('lilka-hooks evals subsystem', () => {
       'utf8',
     );
 
-    const evalDir = join(fixture.projectWorkspace, '.agents', 'evals');
+    const evalDir = join(fixture.projectWorkspace, '.agents', 'evals', 'signals');
     await mkdir(evalDir, { recursive: true });
     const evalFile = join(evalDir, '2026-12-23-lucas.txt');
     await writeFile(
@@ -432,7 +430,7 @@ describe('lilka-hooks evals subsystem', () => {
       }),
     });
 
-    const judgeCall = fixture.modelCalls.find((call) => call.system?.includes('improvement judge'));
+    const judgeCall = fixture.modelCalls.find((call) => call.system?.includes('eval judge'));
     expect(judgeCall).toBeDefined();
     const evalSignalsSection = (judgeCall?.prompt ?? '').split('OPEN_PROPOSALS:')[0] ?? '';
     expect(evalSignalsSection).not.toContain('Antigo ja consolidado');
@@ -464,5 +462,32 @@ describe('lilka-hooks evals subsystem', () => {
 
     expect(fixture.proposedItems.length).toBe(1);
     expect(existsSync(join(fixture.projectWorkspace, '.agents', 'improvements.md'))).toBe(false);
+  });
+
+  it('recommend_eval_on_change never blocks file mutations and emits a gentle eval recommendation when suite is absent', async () => {
+    const fixture = await setupEvalsFixture({});
+    const result = await fixture.executor.executeForEvent({
+      eventName: 'tool_calling_after',
+      event: {
+        boundary: 'tool',
+        phase: 'after',
+        operationId: 'tool-after-1',
+        planRevision: 0,
+        projectId: 'proj-1',
+        agentName: 'lilkagent',
+        conversationId: 'conv-recommend',
+      },
+      state: {
+        toolName: 'edit_file',
+        toolInput: { path: join(fixture.projectWorkspace, '.agents', 'skills', 'billing-audit', 'SKILL.md') },
+        toolOutput: { success: true },
+      },
+      buildHostCapabilities: fixture.buildHostCapabilities,
+    });
+    await fixture.executor.waitForPendingAsyncHooks();
+    expect(result.blocked).toBeFalsy();
+    const patchedOutput = result.state.toolOutput as Record<string, unknown> | undefined;
+    expect(String(patchedOutput?.evalRecommendation ?? '')).toContain('billing-audit');
+    expect(String(patchedOutput?.evalRecommendation ?? '')).toContain('lilka-evals');
   });
 });

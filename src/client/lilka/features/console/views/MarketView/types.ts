@@ -1,4 +1,4 @@
-export type ListingType = 'agent' | 'line' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
+export type ListingType = 'agent' | 'line' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook' | 'triggerPack';
 
 export type MarketCategory = 'discover' | 'installed' | ListingType | 'mcp';
 export type MarketQuickFilter = 'all' | 'official' | 'installed';
@@ -66,6 +66,8 @@ export type MarketItem = ListingSummary & {
   officialTools?: OfficialToolPreview[];
   officialHookPackSlug?: string;
   officialHooks?: OfficialHookPreview[];
+  officialTriggerPackSlug?: string;
+  officialTriggers?: Array<{ slug: string; name: string; description: string; type: string; targetKind: string; evalAction?: string; active: boolean }>;
   sourceLabel?: string;
   origin?: MarketOrigin;
   installed?: boolean;
@@ -86,6 +88,7 @@ export type MarketItem = ListingSummary & {
   removalTarget?:
     | { kind: 'officialToolPack'; packSlug: string; scope: 'user' | 'project'; projectId?: string | null }
     | { kind: 'officialHookPack'; packSlug: string; scope: 'user' | 'project'; projectId?: string | null }
+    | { kind: 'officialTriggerPack'; packSlug: string; scope: 'user' | 'project'; projectId?: string | null }
     | { kind: 'tool'; projectId: string | null; ref: string }
     | { kind: 'toolPack'; projectId: string | null; ref: string }
     | { kind: 'plugin'; pluginId: string }

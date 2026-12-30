@@ -2,10 +2,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { LearningSignalInputSchema } from '@/server/lilka/improvements/domain/learning-signal.types';
+import { EvalSignalInputSchema } from '@/server/lilka/evals/domain/eval-signal.types';
 import { MemoryCandidateInputSchema } from '@/server/lilka/memories/domain/memory-candidate.types';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import { resolveDotAgentsUserRoot } from '@/server/shared/helpers/dotagents-home.helper';
 import { agentExecutionSequenceSchema } from '../../application/services/dotagents-agent-capability.service';
 import { DotAgentsToolFilesService } from '../../application/services/dotagents-tool-files.service';
@@ -28,6 +28,7 @@ import { SHELL_SHARED, SHELL_TOOL_SPECS, type ShellToolSpec } from './dotagents-
 import { SKILL_ADMIN_TOOL_SPECS, type SkillAdminToolSpec } from './dotagents-skill-admin-tools.data';
 import { STEP_TOOL_SPECS, type StepToolSpec } from './dotagents-step-tools.data';
 import { SUBAGENT_TOOL_SPECS, type SubagentToolSpec } from './dotagents-subagent-tools.data';
+import { TRIGGER_PACK_TOOL_SPECS, type TriggerPackToolSpec } from './dotagents-trigger-pack-tools.data';
 import { TRIGGER_TOOL_SPECS, type TriggerToolSpec } from './dotagents-trigger-tools.data';
 
 type ScriptToolSeed = {
@@ -540,6 +541,32 @@ const hookPackToolSeed = (spec: HookPackToolSpec): ScriptToolSeed => ({
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
   return context.lilka.hook_packs.execute('${spec.slug}', input, context.projectId);
+}
+`,
+});
+
+const triggerPackToolSeed = (spec: TriggerPackToolSpec): ScriptToolSeed => ({
+  slug: spec.slug,
+  packSlug: 'harness-control',
+  entrypoint: `${spec.slug}.ts`,
+  definition: {
+    schema: 1,
+    kind: 'script',
+    name: spec.slug,
+    pack: 'harness-control',
+    description: spec.description,
+    tags: ['harness-control', 'triggers', 'trigger-packs'],
+    ...(spec.readOnly ? { read_only: true } : {}),
+    executor: { type: 'bridge', runtime: 'typescript', entrypoint: `${spec.slug}.ts`, capabilities: ['trigger_packs'], seed_version: 1 },
+    parameters: spec.parameters,
+  },
+  source: `type Context = {
+  projectId: string | null;
+  lilka: { trigger_packs: { execute(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown> } };
+};
+
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.trigger_packs.execute('${spec.slug}', input, context.projectId);
 }
 `,
 });
@@ -3426,7 +3453,7 @@ export default async function execute(input: Record<string, unknown>, context: C
         description: { type: 'string', description: 'Optional longer body text (truncated in the inbox list).' },
         type: {
           type: 'string',
-          enum: ['agent_message', 'improvement_proposal', 'agency_completed'],
+          enum: ['agent_message', 'eval_proposal', 'agency_completed'],
           description: 'Notification category. Defaults to agent_message.',
         },
         metadata: { type: 'object', description: 'Optional structured payload (e.g. lineId, taskId, proposalId).' },
@@ -3443,7 +3470,7 @@ type Context = {
   };
 };
 
-const TYPES = ['agent_message', 'improvement_proposal', 'agency_completed'];
+const TYPES = ['agent_message', 'eval_proposal', 'agency_completed'];
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
   const type = typeof input.type === 'string' && TYPES.includes(input.type) ? input.type : 'agent_message';
@@ -3901,6 +3928,7 @@ export default async function execute(input: Record<string, unknown>, context: C
   ),
   ...AGENCY_TOOL_SPECS.map(agencyToolSeed),
   ...HOOK_PACK_TOOL_SPECS.map(hookPackToolSeed),
+  ...TRIGGER_PACK_TOOL_SPECS.map(triggerPackToolSeed),
   {
     packSlug: 'user_hooks',
     slug: 'manage_user_hooks',
@@ -4072,12 +4100,12 @@ export default async function execute(input: Record<string, unknown>, context: C
     'read_compression_prompt',
     'Read the context-compression system prompt and revision of the current execution project.',
     { type: 'object', properties: {}, additionalProperties: false },
-    ['improvements'],
-    `type Context = { projectId: string | null; agentId: string | null; lilka: { improvements: { readCompressionPrompt(projectId: string): Promise<unknown> } } };
+    ['conversation_processing'],
+    `type Context = { projectId: string | null; agentId: string | null; lilka: { conversation_processing: { readCompressionPrompt(projectId: string): Promise<unknown> } } };
 
 export default async function execute(_input: Record<string, unknown>, context: Context) {
   if (!context.projectId || !context.agentId) throw new Error('Permission denied: execution project and agent required');
-  return context.lilka.improvements.readCompressionPrompt(context.projectId);
+  return context.lilka.conversation_processing.readCompressionPrompt(context.projectId);
 }
 `,
     true,
@@ -4095,12 +4123,12 @@ export default async function execute(_input: Record<string, unknown>, context: 
       required: ['prompt', 'expectedRevision', 'reason'],
       additionalProperties: false,
     },
-    ['improvements'],
-    `type Context = { projectId: string | null; agentId: string | null; lilka: { improvements: { updateCompressionPrompt(projectId: string, input: { prompt: string; expectedRevision: string; reason: string }): Promise<unknown> } } };
+    ['conversation_processing'],
+    `type Context = { projectId: string | null; agentId: string | null; lilka: { conversation_processing: { updateCompressionPrompt(projectId: string, input: { prompt: string; expectedRevision: string; reason: string }): Promise<unknown> } } };
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
   if (!context.projectId || !context.agentId) throw new Error('Permission denied: execution project and agent required');
-  return context.lilka.improvements.updateCompressionPrompt(context.projectId, {
+  return context.lilka.conversation_processing.updateCompressionPrompt(context.projectId, {
     prompt: String(input.prompt ?? ''),
     expectedRevision: String(input.expectedRevision ?? ''),
     reason: String(input.reason ?? ''),
@@ -4109,30 +4137,158 @@ export default async function execute(input: Record<string, unknown>, context: C
 `,
   ),
   harnessControlBridgeTool(
-    'propose_improvement',
-    'Submit a durable, evidence-based improvement proposal for review. Persists a structured proposal (agent prompt, skill, or line flow) and notifies the user inbox. Use when you have concrete evidence and a ready-to-apply change - not for speculative advice.',
+    'list_eval_suites',
+    'List portable Eval suites in .agents/evals/suites/ and ~/.agents/evals/suites/.',
+    { type: 'object', properties: { scope: { type: 'string', enum: ['project', 'user', 'all'] } } },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { listSuites(input?: Record<string, unknown>): Promise<unknown[]> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.evals.listSuites({ projectId: context.projectId, scope: typeof input.scope === 'string' ? input.scope : 'all' });
+}
+`,
+    true,
+  ),
+  harnessControlBridgeTool(
+    'read_eval_suite',
+    'Read a portable Eval suite (suite.yaml + cases/*.md + fixtures) by slug.',
+    { type: 'object', properties: { slug: { type: 'string' }, scope: { type: 'string', enum: ['project', 'user'] } }, required: ['slug'] },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { readSuite(input: Record<string, unknown>): Promise<unknown> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.evals.readSuite({ projectId: context.projectId, slug: String(input.slug ?? ''), scope: input.scope === 'user' ? 'user' : input.scope === 'project' ? 'project' : undefined });
+}
+`,
+    true,
+  ),
+  harnessControlBridgeTool(
+    'save_eval_suite',
+    'Create or update a portable Eval suite and optional cases in .agents/evals/suites/<slug>/ (or ~/.agents/evals/suites/<slug>/).',
     {
       type: 'object',
       properties: {
-        targetType: { type: 'string', enum: Object.values(ImprovementTargetType) },
+        scope: { type: 'string', enum: ['project', 'user'] },
+        suite: { type: 'object' },
+        cases: { type: 'array', items: { type: 'object' } },
+      },
+      required: ['scope', 'suite'],
+    },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { saveSuite(input: Record<string, unknown>): Promise<unknown> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.evals.saveSuite({ ...input, projectId: context.projectId });
+}
+`,
+  ),
+  harnessControlBridgeTool(
+    'run_eval_suite',
+    'Execute an Eval suite (lightweight or sandbox mode) and return run metrics (passRate, pass@k, pass^k, cost) and trial results.',
+    {
+      type: 'object',
+      properties: {
+        suiteSlug: { type: 'string' },
+        scope: { type: 'string', enum: ['project', 'user'] },
+        proposalId: { type: 'string' },
+        modeOverride: { type: 'string', enum: ['lightweight', 'sandbox'] },
+      },
+      required: ['suiteSlug'],
+    },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { runSuite(input: Record<string, unknown>): Promise<unknown> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.evals.runSuite({ ...input, projectId: context.projectId });
+}
+`,
+  ),
+  harnessControlBridgeTool(
+    'list_eval_signals',
+    'List unified eval signals from .agents/evals/signals/*.txt and eval_signals in SQLite.',
+    {
+      type: 'object',
+      properties: {
+        axis: { type: 'string' },
+        polarity: { type: 'string' },
+        limit: { type: 'number' },
+      },
+    },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { listSignals(input?: Record<string, unknown>): Promise<unknown[]> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.evals.listSignals({ ...input, projectId: context.projectId });
+}
+`,
+    true,
+  ),
+  harnessControlBridgeTool(
+    'promote_trace_to_eval_case',
+    'Read a real execution trace via ExecutionTraceService and save a valid regression eval case in .agents/evals/suites/<suiteSlug>/cases/.',
+    {
+      type: 'object',
+      properties: {
+        suiteSlug: { type: 'string' },
+        scope: { type: 'string', enum: ['project', 'user'] },
+        traceId: { type: 'string' },
+        conversationId: { type: 'string' },
+        taskId: { type: 'string' },
+        caseId: { type: 'string' },
+        title: { type: 'string' },
+        targetType: { type: 'string', enum: Object.values(EvalTargetType) },
+        targetRef: { type: 'string' },
+        promptOverride: { type: 'string' },
+        expectedContains: { type: 'string' },
+      },
+      required: ['suiteSlug'],
+    },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { promoteTraceToEvalCase(input: Record<string, unknown>): Promise<unknown> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  if (!context.projectId) throw new Error('An execution project is required for promote_trace_to_eval_case');
+  return context.lilka.evals.promoteTraceToEvalCase({ ...input, projectId: context.projectId });
+}
+`,
+  ),
+  harnessControlBridgeTool(
+    'list_eval_proposals',
+    'List durable Eval Proposals with optional status and limit filters.',
+    {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['pending', 'applied', 'rejected'] },
+        limit: { type: 'number' },
+      },
+    },
+    ['evals'],
+    `type Context = { projectId: string | null; lilka: { evals: { list(input?: Record<string, unknown>): Promise<unknown[]> } } };
+export default async function execute(input: Record<string, unknown>, context: Context) {
+  return context.lilka.evals.list({ ...input, projectId: context.projectId });
+}
+`,
+    true,
+  ),
+  harnessControlBridgeTool(
+    'propose_eval',
+    'Submit a durable, evidence-based eval proposal for review. Persists a structured proposal (agent prompt, skill, or line flow) and notifies the user inbox. Use when you have concrete evidence and a ready-to-apply change - not for speculative advice.',
+    {
+      type: 'object',
+      properties: {
+        targetType: { type: 'string', enum: Object.values(EvalTargetType) },
         targetId: { type: 'string', description: 'UUID of the target agent, skill, or line when known.' },
         targetName: { type: 'string', description: 'Human-readable target name for inbox display.' },
         title: { type: 'string', description: 'Technical, descriptive proposal title.' },
         rationale: { type: 'string', description: 'Evidence-backed explanation linking signals to the proposed change.' },
         proposedChange: { type: 'object', description: 'Structured payload ready to apply (e.g. skill files, line stations, prompt delta).' },
-        validationPlan: { type: 'string', description: 'How a reviewer can verify the improvement works.' },
+        validationPlan: { type: 'string', description: 'How a reviewer can verify the change works.' },
         riskAssessment: { type: 'string', description: 'Risks, rigidity concerns, or conflicts with other rules.' },
         metadata: { type: 'object', description: 'Optional evidence handles (conversationId, messageId, taskId).' },
       },
       required: ['targetType', 'title', 'rationale', 'proposedChange'],
     },
-    ['improvements'],
+    ['evals'],
     `type Proposal = { id: string; title: string; targetType: string; targetId: string | null; status: string };
-type Context = { projectId: string | null; lilka: { improvements: { propose(input: Record<string, unknown>): Promise<Proposal> } } };
+type Context = { projectId: string | null; lilka: { evals: { propose(input: Record<string, unknown>): Promise<Proposal> } } };
 
 export default async function execute(input: Record<string, unknown>, context: Context) {
-  if (!context.projectId) throw new Error('An execution project is required for improvement proposals');
-  const proposal = await context.lilka.improvements.propose({
+  if (!context.projectId) throw new Error('An execution project is required for eval proposals');
+  const proposal = await context.lilka.evals.propose({
     projectId: context.projectId,
     source: 'agent',
     targetType: input.targetType,
@@ -4145,7 +4301,7 @@ export default async function execute(input: Record<string, unknown>, context: C
     riskAssessment: typeof input.riskAssessment === 'string' ? input.riskAssessment : null,
     metadata: input.metadata && typeof input.metadata === 'object' ? input.metadata : null,
   });
-  return { success: true, entity: 'improvement_proposal', action: 'created', id: proposal.id, name: proposal.title, targetType: proposal.targetType, targetId: proposal.targetId, status: proposal.status };
+  return { success: true, entity: 'eval_proposal', action: 'created', id: proposal.id, name: proposal.title, targetType: proposal.targetType, targetId: proposal.targetId, status: proposal.status };
 }
 `,
   ),
@@ -5299,7 +5455,7 @@ export default async function execute(input: Record<string, unknown>, context: C
     {
       type: 'object',
       properties: {
-        learningSignals: { type: 'array', maxItems: 30, items: z.toJSONSchema(LearningSignalInputSchema) },
+        learningSignals: { type: 'array', maxItems: 30, items: z.toJSONSchema(EvalSignalInputSchema) },
         candidates: { type: 'array', maxItems: 100, items: z.toJSONSchema(MemoryCandidateInputSchema) },
       },
       required: ['candidates'],
@@ -5713,7 +5869,7 @@ const RETIRED_SEEDS: ReadonlyArray<{ packSlug: string; slug: string }> = [
   { packSlug: 'harness-control', slug: 'manage_user_hooks' },
   { packSlug: 'workspace', slug: 'read_compression_prompt' },
   { packSlug: 'workspace', slug: 'update_compression_prompt' },
-  { packSlug: 'workspace', slug: 'propose_improvement' },
+  { packSlug: 'workspace', slug: 'propose_eval' },
   { packSlug: 'workspace', slug: 'list_mcps' },
   { packSlug: 'workspace', slug: 'create_mcp' },
   { packSlug: 'workspace', slug: 'update_mcp' },

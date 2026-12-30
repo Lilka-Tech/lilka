@@ -19,6 +19,7 @@ import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.run
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationsModule } from './conversations/conversations.module';
+import { EvalsModule } from './evals/evals.module';
 import { ExplorationModule } from './exploration/exploration.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
@@ -26,7 +27,6 @@ import { GoalsModule } from './goals/goals.module';
 import { HarnessModule } from './harness/harness.module';
 import { HooksModule } from './hooks/hooks.module';
 import { IconsModule } from './icons/icons.module';
-import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
 import { MarketplaceCatalogModule } from './marketplace-catalog/marketplace-catalog.module';
@@ -100,7 +100,7 @@ const CliDomainModules = [
   HarnessModule,
   HooksModule,
   MarketplaceCatalogModule,
-  ImprovementsModule,
+  EvalsModule,
   KnowledgeLabsModule,
   LspModule,
   McpsModule,

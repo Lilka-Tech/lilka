@@ -4,7 +4,7 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { LEARNING_SIGNAL_EXECUTOR, type LearningSignalExecutor } from '@/server/lilka/improvements/domain/contracts/learning-signal-executor.port';
+import { EVAL_SIGNAL_EXECUTOR, type EvalSignalExecutor } from '@/server/lilka/evals/domain/contracts/eval-signal-executor.port';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -462,7 +462,7 @@ export class HistoryCurationService implements OnModuleDestroy {
             let learningResources: unknown = { unavailable: true };
             if (engineRun) {
               try {
-                learningResources = await this.modules.get<LearningSignalExecutor>(LEARNING_SIGNAL_EXECUTOR, { strict: false }).resources({
+                learningResources = await this.modules.get<EvalSignalExecutor>(EVAL_SIGNAL_EXECUTOR, { strict: false }).resources({
                   scopeType: batch.authority.target.type as import('../memory-runtime.types').MemoryStoreScopeType,
                   ...(projectId ? { projectId } : {}),
                   expectedPrincipal: setting.principalId,
@@ -583,10 +583,10 @@ export class HistoryCurationService implements OnModuleDestroy {
               processed += claimed.sources.length;
               // Resolve the independent worker without delaying supported memory.
               // Paid evolution runs only after this extraction run is completed.
-              let learningService: LearningSignalExecutor | undefined;
+              let learningService: EvalSignalExecutor | undefined;
               let learning: { queued?: boolean; errorCode?: string } = { queued: true };
               try {
-                learningService = this.modules.get<LearningSignalExecutor>(LEARNING_SIGNAL_EXECUTOR, { strict: false });
+                learningService = this.modules.get<EvalSignalExecutor>(EVAL_SIGNAL_EXECUTOR, { strict: false });
               } catch {
                 learning = { errorCode: 'LEARNING_EXECUTOR_UNAVAILABLE' };
               }

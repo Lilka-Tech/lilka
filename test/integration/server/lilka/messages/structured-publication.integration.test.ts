@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { request } from 'node:http';
 import { z } from 'zod';
-import { parseOperationalEnvelope } from '@/server/lilka/improvements/domain/services/memory-engine-operational-envelope';
+import { parseOperationalEnvelope } from '@/server/lilka/evals/domain/services/memory-engine-operational-envelope';
 import { StructuredPublicationSession } from '@/server/lilka/messages/domain/services/structured-publication-session';
 import { AcpStructuredPublicationBridge } from '@/server/lilka/messages/outbound/adapters/acp-structured-publication.bridge';
 

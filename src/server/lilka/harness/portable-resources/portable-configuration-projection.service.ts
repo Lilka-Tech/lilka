@@ -265,19 +265,19 @@ export class PortableConfigurationProjectionService {
       await this.store.writeTrigger(root, trigger, slug);
     }
 
-    const usedImprovementSlugs = new Set<string>();
-    const activeImprovementIds = new Set<string>();
-    for (const improvement of [...snapshot.improvements].sort((a, b) => stableId(a.ref).localeCompare(stableId(b.ref)))) {
+    const usedEvalProposalSlugs = new Set<string>();
+    const activeEvalProposalIds = new Set<string>();
+    for (const improvement of [...snapshot.evalProposals].sort((a, b) => stableId(a.ref).localeCompare(stableId(b.ref)))) {
       const id = stableId(improvement.ref);
-      activeImprovementIds.add(id);
-      const slug = resolveUniqueSlug(toDotAgentsSlug(improvement.title, 80, id), usedImprovementSlugs);
-      usedImprovementSlugs.add(slug);
-      const previous = existingById.get(`improvement:${id}`);
-      const nextPath = `improvements/${slug}.md`;
+      activeEvalProposalIds.add(id);
+      const slug = resolveUniqueSlug(toDotAgentsSlug(improvement.title, 80, id), usedEvalProposalSlugs);
+      usedEvalProposalSlugs.add(slug);
+      const previous = existingById.get(`eval-proposal:${id}`);
+      const nextPath = `evals/proposals/${slug}.md`;
       if (previous && previous.path !== nextPath && this.filesystem) {
         await this.filesystem.remove(root, previous.path).catch(() => undefined);
       }
-      await this.store.writeImprovement(root, improvement, slug);
+      await this.store.writeEvalProposal(root, improvement, slug);
     }
 
     if (options.pruneMissing && this.filesystem) {
@@ -288,7 +288,7 @@ export class PortableConfigurationProjectionService {
         else if (entry.kind === 'agency' && !activeAgencyIds.has(id)) await this.filesystem.remove(root, entry.path);
         else if (entry.kind === 'command' && !activeCommandIds.has(id)) await this.filesystem.remove(root, entry.path);
         else if (entry.kind === 'trigger' && !activeTriggerIds.has(id)) await this.filesystem.remove(root, entry.path);
-        else if (entry.kind === 'improvement' && !activeImprovementIds.has(id)) await this.filesystem.remove(root, entry.path);
+        else if (entry.kind === 'eval-proposal' && !activeEvalProposalIds.has(id)) await this.filesystem.remove(root, entry.path);
       }
     }
   }

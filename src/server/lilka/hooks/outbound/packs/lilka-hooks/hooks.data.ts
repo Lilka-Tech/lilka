@@ -507,7 +507,7 @@ import { getSessionKey, isInternalExecution, readEffectiveMemoryConfig, resolveM
 
 export default defineHook({
   name: 'capture_eval_signal',
-  description: 'Avalia retroativamente (turno anterior, resposta anterior, reação atual) em contexto isolado e grava sinais em .agents/evals/YYYY-MM-DD*.txt.',
+  description: 'Avalia retroativamente (turno anterior, resposta anterior, reação atual) em contexto isolado e grava sinais em .agents/evals/signals/YYYY-MM-DD*.txt.',
   event: 'agent_message_after',
   enabled: true,
   async: true,
@@ -537,11 +537,11 @@ import { getSessionKey, isInternalExecution, readEffectiveMemoryConfig, resolveM
 
 export default defineHook({
   name: 'consolidate_evals',
-  description: 'Consolida sinais pendentes de .agents/evals/*.txt no fim da sessão, deduplica contra memória, skills e proposals abertas, e propõe melhorias via improvements.',
+  description: 'Consolida sinais pendentes de .agents/evals/signals/*.txt no fim da sessão, deduplica contra memória, skills e proposals abertas, e propõe melhorias via evals.',
   event: 'session_end',
   enabled: true,
   async: true,
-  capabilities: ['improvements'],
+  capabilities: ['evals'],
   onFailure: 'continue',
   timeoutMs: 45_000,
   async run(_event, ctx) {
@@ -550,6 +550,71 @@ export default defineHook({
     const config = await readEffectiveMemoryConfig(scopes);
     await consolidateScopeEvals(ctx, scopes, config.evalModelPreference);
     clearEvalSessionTracker(getSessionKey(ctx));
+  },
+});
+`;
+
+const RECOMMEND_EVAL_ON_CHANGE_SOURCE = `import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { defineHook } from '@dotagents/sdk';
+import { isInternalExecution, resolveMemoryScopes } from './_scopes';
+
+const HARNESS_TARGET_RE = /\\.agents\\/(skills|agents|lines)\\/([a-z0-9][a-z0-9_-]*)/i;
+const PATH_KEYS = ['path', 'file_path', 'filePath', 'target', 'file'];
+
+function extractChangedPath(toolInput: Record<string, unknown> | undefined): string | null {
+  if (!toolInput) return null;
+  for (const key of PATH_KEYS) {
+    const val = toolInput[key];
+    if (typeof val === 'string' && val.trim()) return val.trim().replaceAll('\\\\', '/');
+  }
+  return null;
+}
+
+export default defineHook({
+  name: 'recommend_eval_on_change',
+  description: 'Recomendação opcional e não-bloqueante: após alterações em skills/agents/lines, sugere criar uma suite em .agents/evals/suites/ quando ainda não existir cobertura.',
+  event: 'tool_calling_after',
+  enabled: true,
+  onFailure: 'continue',
+  timeoutMs: 10_000,
+  async run(event, ctx) {
+    if (isInternalExecution()) return;
+    const targetPath = extractChangedPath(event.toolInput);
+    if (!targetPath) return;
+    const match = HARNESS_TARGET_RE.exec(targetPath);
+    if (!match) return;
+    const kind = match[1].toLowerCase();
+    const slug = match[2].toLowerCase();
+    const scopes = await resolveMemoryScopes(ctx, targetPath);
+    let hasSuite = false;
+    for (const scope of scopes) {
+      const suitesRoot = join(scope.agentsRoot, 'evals', 'suites');
+      const entries = await readdir(suitesRoot, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        if (entry.name.toLowerCase().includes(slug)) {
+          hasSuite = true;
+          break;
+        }
+        const yaml = await readFile(join(suitesRoot, entry.name, 'suite.yaml'), 'utf8').catch(() => '');
+        if (yaml.toLowerCase().includes(slug)) {
+          hasSuite = true;
+          break;
+        }
+      }
+      if (hasSuite) break;
+    }
+    if (hasSuite) return;
+    const tip = \`Sugestão opcional (não bloqueante): o recurso \${kind}/\${slug} ainda não possui suite em .agents/evals/suites/. Você pode criar uma suite lightweight via save_eval_suite ou instalar o trigger pack opcional lilka-evals.\`;
+    if (typeof event.toolOutput === 'string') {
+      return { patchOutput: \`\${event.toolOutput}\\n\\n\${tip}\` };
+    }
+    if (event.toolOutput && typeof event.toolOutput === 'object' && !Array.isArray(event.toolOutput)) {
+      return { patchOutput: { ...(event.toolOutput as Record<string, unknown>), evalRecommendation: tip } };
+    }
+    ctx.log.info(tip);
+    return undefined;
   },
 });
 `;
@@ -670,17 +735,26 @@ export const LILKA_HOOKS_PACK_DEFINITION: OfficialHookPackDefinition = {
       slug: 'capture_eval_signal',
       name: 'Captura retroativa de sinais de eval (.agents/evals)',
       event: 'agent_message_after',
-      description: 'Avalia (turno anterior, resposta anterior, reação atual) em contexto isolado e grava sinais append-only em .agents/evals/*.txt.',
+      description: 'Avalia (turno anterior, resposta anterior, reação atual) em contexto isolado e grava sinais append-only em .agents/evals/signals/*.txt.',
       enabled: true,
       source: CAPTURE_EVAL_SIGNAL_SOURCE,
     },
     {
       slug: 'consolidate_evals',
-      name: 'Consolidação de evals para improvements (fim de sessão)',
+      name: 'Consolidação de evals em proposals (fim de sessão)',
       event: 'session_end',
-      description: 'Consolida sinais pendentes de evals/*.txt após checkpoint, deduplica contra memória/skills/proposals abertas e chama improvements.propose.',
+      description:
+        'Consolida sinais pendentes de evals/signals/*.txt após checkpoint, deduplica contra memória/skills/proposals abertas e chama evals.propose.',
       enabled: true,
       source: CONSOLIDATE_EVALS_SOURCE,
+    },
+    {
+      slug: 'recommend_eval_on_change',
+      name: 'Recomendação não-bloqueante de eval ao editar harness',
+      event: 'tool_calling_after',
+      description: 'Apenas recomenda criar uma suite em .agents/evals/suites/ quando skills/agents/lines são alterados sem cobertura (nunca bloqueia).',
+      enabled: true,
+      source: RECOMMEND_EVAL_ON_CHANGE_SOURCE,
     },
   ],
 };

@@ -37,6 +37,7 @@ export type MarketInstallDispatch = {
   installGitPlugin?: (input: { id: string; version: string; scope: 'personal' | 'project'; projectId?: string | null }) => Promise<unknown>;
   installOfficialPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null }) => Promise<unknown>;
   installOfficialHookPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null; agentName?: string }) => Promise<unknown>;
+  installOfficialTriggerPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null }) => Promise<unknown>;
   saveTool: (input: { projectId?: string | null; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
   savePack: (input: { projectId?: string | null; artifact: Record<string, unknown> }) => Promise<unknown>;
   installDotAgentsHook?: (input: { projectId: string; name: string; yaml: string }) => Promise<unknown>;
@@ -72,6 +73,15 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       scope: dispatch.projectId ? 'project' : 'user',
       projectId: dispatch.projectId ?? null,
       ...(dispatch.agentName ? { agentName: dispatch.agentName } : {}),
+    });
+  }
+
+  if (item.officialTriggerPackSlug) {
+    if (!dispatch.installOfficialTriggerPack) throw new Error('Official trigger pack installation is unavailable.');
+    return dispatch.installOfficialTriggerPack({
+      packSlug: item.officialTriggerPackSlug,
+      scope: dispatch.projectId ? 'project' : 'user',
+      projectId: dispatch.projectId ?? null,
     });
   }
 

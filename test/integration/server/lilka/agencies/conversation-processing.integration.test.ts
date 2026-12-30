@@ -10,12 +10,12 @@ import { ConversationProcessingSeedService } from '@/server/lilka/agencies/outbo
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
-import { ImprovementProposalRepository } from '@/server/lilka/improvements/domain/repositories/improvement-proposal.repository';
-import { ImprovementProposalApplierService } from '@/server/lilka/improvements/domain/services/improvement-proposal-applier.service';
-import { MemoryProposalTargetService } from '@/server/lilka/improvements/domain/services/memory-proposal-target.service';
-import { ApplyImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/apply-improvement-proposal.use-case';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
+import { EvalProposalRepository } from '@/server/lilka/evals/domain/repositories/eval-proposal.repository';
+import { EvalProposalApplierService } from '@/server/lilka/evals/domain/services/eval-proposal-applier.service';
+import { MemoryProposalTargetService } from '@/server/lilka/evals/domain/services/memory-proposal-target.service';
+import { ApplyEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/apply-eval-proposal.use-case';
+import { CreateEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/create-eval-proposal.use-case';
 import { AdvisorExecutorContract } from '@/server/lilka/messages/domain/contracts/advisor-executor.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
@@ -84,14 +84,14 @@ async function setup(
     content:
       'For Project A adopt the evidence-based release check. Project B was only mentioned. In this task you asked the same question twice; ask once when information is missing.',
   });
-  const repository = new ImprovementProposalRepository(db.getRepository(ImprovementProposalEntity));
+  const repository = new EvalProposalRepository(db.getRepository(EvalProposalEntity));
   let draftCalls = 0;
   const captured: any[] = [];
   const dependencies = new Map<any, any>([
     [QueryAgentsUseCase, { execute: async () => [agent, writer, target] }],
     [
-      CreateImprovementProposalUseCase,
-      new CreateImprovementProposalUseCase(repository, undefined, undefined, undefined, undefined, undefined, { assertAllowed: async () => {} } as any),
+      CreateEvalProposalUseCase,
+      new CreateEvalProposalUseCase(repository, undefined, undefined, undefined, undefined, undefined, { assertAllowed: async () => {} } as any),
     ],
     [
       MemoryProposalTargetService,
@@ -183,7 +183,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     expect(run.status, JSON.stringify(run.events.map((event) => event.routes))).toBe('completed');
     expect(run.events[0]!.routes.map((route) => route.status)).toEqual(['cataloged', 'proposed', 'no_action', 'proposed']);
     expect(run.events[0]!.subjects.map((subject) => subject.outcome)).toEqual(['yes', 'no']);
-    const proposals = await db.getRepository(ImprovementProposalEntity).find();
+    const proposals = await db.getRepository(EvalProposalEntity).find();
     expect(proposals.map((proposal) => proposal.targetType).sort()).toEqual(['agent_prompt', 'memory']);
     expect(
       proposals.every((proposal) => proposal.status === 'pending' && proposal.projectId === f.project.id && proposal.metadata?.requiresReview === true),
@@ -195,7 +195,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
       conversationId: f.conversation.id,
     });
     expect(replay.id).toBe(run.id);
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(2);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(2);
     expect(f.draftCalls).toBe(2);
     expect((await f.service.runs(f.agency.id))[0]!.events[0]!.routes[1]!.handoff).toMatchObject({
       returnControl: 'caller',
@@ -213,7 +213,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     expect(run.events[0]!.subjects.map((subject) => subject.outcome)).toEqual(['yes', 'yes']);
     expect(run.events[0]!.routes.find((route) => route.destination === 'memory')!.handoff!.subjects).toEqual(['a']);
     expect(run.events[0]!.routeSubjects!.memory!.map((subject) => subject.outcome)).toEqual(['yes', 'no']);
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(1);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(1);
   });
   it('fails before any engine call when evidence exceeds the explicit context budget', async () => {
     const f = await setup(['evaluation_event', 'evaluation_durable'], {
@@ -253,7 +253,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
       generativeCalls: 0,
       delegations: 0,
     });
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(0);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(0);
   });
   it('trivial evidence needs one decision call and activates no consequence or writer', async () => {
     const f = await setup([]);
@@ -286,7 +286,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     });
     expect(second.status).toBe('completed');
     expect(second.events[0]!.routes[1]!.proposalId).toBe(first.events[0]!.routes[1]!.proposalId);
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(2);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(2);
     expect(f.captured.filter((request) => request.space.questions[0]?.id !== 'novelty')).toHaveLength(1);
     expect(f.captured.filter((request) => request.space.questions[0]?.id === 'novelty')).toHaveLength(2);
     expect(f.draftCalls).toBe(3);
@@ -315,7 +315,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     });
     expect(f.captured.filter((request) => request.space.questions[0]?.id === 'novelty')).toHaveLength(1);
     expect(f.captured.at(-1)?.state.goal).toContain(record.body);
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(0);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(0);
     expect(f.draftCalls).toBe(0);
   });
   it('abstains before novelty inference when authorized existing records exceed the explicit context budget', async () => {
@@ -347,7 +347,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     expect(second.events[1]!.routes[1]!.status).toBeOneOf(['abstained', 'no_action']);
     expect(second.events[1]!.routes[1]!.reason).toMatch(/Existing proposal|Equivalent information/);
     if (second.events[1]!.routes[1]!.status === 'abstained') expect(second.events[1]!.routes[1]!.proposalId).toBe(proposalId);
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(1);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(1);
     const noveltyRequest = f.captured.find((request) => request.space.questions[0]?.id === 'novelty');
     expect(noveltyRequest.state.goal).toContain('Project A adopted the evidence-based release check');
   });
@@ -358,17 +358,17 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     const f = await setup(['evaluation_event', 'evaluation_durable', 'subject_a'], { writer: true, novelty: 'yes', additionalMessagesHaveNoEvent: true });
     const first = await f.service.run({ agencyId: f.agency.id, conversationId: f.conversation.id });
     const proposalId = first.events[0]!.routes[1]!.proposalId!;
-    if (status === 'rejected') await db.getRepository(ImprovementProposalEntity).update(proposalId, { status: status as any });
+    if (status === 'rejected') await db.getRepository(EvalProposalEntity).update(proposalId, { status: status as any });
     await db.getRepository(MessageEntity).save({ conversationId: f.conversation.id, role: 'user' as any, content: 'Thanks, acknowledged.' });
     const second = await f.service.run({ agencyId: f.agency.id, conversationId: f.conversation.id });
     expect(second.events.flatMap((event) => event.routes).some((route) => route.proposalId === proposalId)).toBe(true);
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(1);
-    expect((await db.getRepository(ImprovementProposalEntity).findOneByOrFail({ id: proposalId })).status).toBe(status);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(1);
+    expect((await db.getRepository(EvalProposalEntity).findOneByOrFail({ id: proposalId })).status).toBe(status);
     expect(f.draftCalls).toBe(1);
     if (status === 'pending') {
-      const repository = new ImprovementProposalRepository(db.getRepository(ImprovementProposalEntity));
-      const applier = new ImprovementProposalApplierService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-      const apply = new ApplyImprovementProposalUseCase(
+      const repository = new EvalProposalRepository(db.getRepository(EvalProposalEntity));
+      const applier = new EvalProposalApplierService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const apply = new ApplyEvalProposalUseCase(
         { execute: (id: string) => repository.findById(id) } as any,
         repository,
         applier,
@@ -391,9 +391,9 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
       .save({ conversationId: f.conversation.id, role: 'user' as any, content: 'Correction: that staging checklist was only a brainstorm, not adopted.' });
     const second = await f.service.run({ agencyId: f.agency.id, conversationId: f.conversation.id });
     expect(second.events.every((event) => event.routes.find((route) => route.destination === 'memory')!.status === 'no_action')).toBe(true);
-    const repository = new ImprovementProposalRepository(db.getRepository(ImprovementProposalEntity));
-    const applier = new ImprovementProposalApplierService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-    const apply = new ApplyImprovementProposalUseCase(
+    const repository = new EvalProposalRepository(db.getRepository(EvalProposalEntity));
+    const applier = new EvalProposalApplierService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const apply = new ApplyEvalProposalUseCase(
       { execute: (id: string) => repository.findById(id) } as any,
       repository,
       applier,
@@ -404,7 +404,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
     expect(original!.metadata!.reconciliationRequired).toMatchObject({ latestSourceHash: second.sourceHash });
     await expect(apply.execute(proposalId)).rejects.toThrow('evidence or process policy changed');
     expect((await repository.findById(proposalId))!.status).toBe('pending');
-    expect(await db.getRepository(ImprovementProposalEntity).count()).toBe(1);
+    expect(await db.getRepository(EvalProposalEntity).count()).toBe(1);
     expect(f.draftCalls).toBe(1);
   });
   it('preserves later corrections in the actual writer handoff and rejects malicious scope as data', async () => {
@@ -426,7 +426,7 @@ describe('COMP-08/11/13/15/16 persisted conversation processing', () => {
       mayExecuteTools: false,
       approvalRequired: true,
     });
-    expect((await db.getRepository(ImprovementProposalEntity).find()).every((proposal) => proposal.projectId === f.project.id)).toBe(true);
+    expect((await db.getRepository(EvalProposalEntity).find()).every((proposal) => proposal.projectId === f.project.id)).toBe(true);
   });
   it('rejects a cross-project source, inactive automatic run and self-generated source before inference', async () => {
     const f = await setup([]);

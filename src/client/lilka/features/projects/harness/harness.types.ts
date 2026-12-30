@@ -164,12 +164,12 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
     group: 'operations',
   },
   {
-    id: 'improvements',
-    label: uiText('components.improvements.944ffb'),
+    id: 'evals',
+    label: uiText('evals.title'),
     icon: 'Sparkles',
     category: 'resources',
-    path: 'resources/improvements',
-    sourcePath: '.agents/improvements/',
+    path: 'resources/evals',
+    sourcePath: '.agents/evals/',
     group: 'operations',
   },
   {

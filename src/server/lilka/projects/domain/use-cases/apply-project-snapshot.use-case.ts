@@ -11,10 +11,10 @@ import { normalizeAgentCapabilityModes } from '@/server/lilka/agents/domain/serv
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/domain/entities/hook-migration-diagnostic.entity';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
@@ -39,7 +39,7 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import type { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
-import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
+import { EvalProposalStatus } from '@/server/shared/enums/evals/eval-proposal-status.enum';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import type { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
@@ -97,7 +97,7 @@ export class ApplyProjectSnapshotUseCase {
     @InjectRepository(SkillFileEntity) private readonly skillFiles: Repository<SkillFileEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
-    @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
+    @InjectRepository(EvalProposalEntity) private readonly evalProposals: Repository<EvalProposalEntity>,
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
@@ -946,25 +946,25 @@ export class ApplyProjectSnapshotUseCase {
       });
     }
     // Crossing machines never carries permission to apply a proposal automatically.
-    for (const item of snapshot.improvements) {
+    for (const item of snapshot.evalProposals) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const existing = existingId
-        ? await this.improvements.findOne({
+        ? await this.evalProposals.findOne({
             where: { id: existingId, projectId },
           })
         : null;
-      const saved = await this.improvements.save(
-        this.improvements.create({
+      const saved = await this.evalProposals.save(
+        this.evalProposals.create({
           ...(existing ?? {}),
           projectId,
           targetType: item.targetType as never,
-          targetId: item.targetRef ? this.requiredMapping(ids, item.targetRef, 'improvement target') : null,
+          targetId: item.targetRef ? this.requiredMapping(ids, item.targetRef, 'eval proposal target') : null,
           title: item.title,
           rationale: item.rationale ?? null,
           proposedChange: item.proposedChange ?? null,
           validationPlan: item.validationPlan ?? null,
           riskAssessment: item.riskAssessment ?? null,
-          status: ImprovementProposalStatus.PENDING,
+          status: EvalProposalStatus.PENDING,
           metadata: {
             sharedImport: {
               sourceRef: item.ref,
@@ -976,7 +976,7 @@ export class ApplyProjectSnapshotUseCase {
       );
       await this.refs.registerMapping({
         projectId,
-        entityType: 'improvement',
+        entityType: 'eval-proposal',
         harnessRef: item.ref,
         localId: saved.id,
         remoteRef: item.ref,
@@ -1025,8 +1025,8 @@ export class ApplyProjectSnapshotUseCase {
         await this.commands.deleteCommand(projectId, localId).catch(() => undefined);
       } else if (deleted.kind === 'trigger') {
         await this.triggers.delete({ id: localId as UUID, projectId: projectId as UUID });
-      } else if (deleted.kind === 'improvement') {
-        await this.improvements.delete({ id: localId as UUID, projectId: projectId as UUID });
+      } else if (deleted.kind === 'eval-proposal') {
+        await this.evalProposals.delete({ id: localId as UUID, projectId: projectId as UUID });
       }
     }
     await this.applyProjectHooks(projectId, snapshot, ids);
@@ -1488,7 +1488,7 @@ export class ApplyProjectSnapshotUseCase {
         ...snapshot.tasks.traces,
         ...snapshot.recordings,
         ...snapshot.triggers,
-        ...snapshot.improvements,
+        ...snapshot.evalProposals,
         ...snapshot.workspaces.bundles,
         ...snapshot.workspaces.lineages,
         ...snapshot.workspaces.revisionSets,
@@ -1670,9 +1670,9 @@ export class ApplyProjectSnapshotUseCase {
       if (trigger.conversationRef && !conversations.has(trigger.conversationRef))
         throw new NotFoundException(`Snapshot trigger conversation ref is missing: ${trigger.conversationRef}`);
     }
-    for (const improvement of snapshot.improvements) {
-      if (improvement.targetRef && !agents.has(improvement.targetRef) && !agencies.has(improvement.targetRef) && !skills.has(improvement.targetRef)) {
-        throw new NotFoundException(`Snapshot improvement target ref is missing: ${improvement.targetRef}`);
+    for (const proposal of snapshot.evalProposals) {
+      if (proposal.targetRef && !agents.has(proposal.targetRef) && !agencies.has(proposal.targetRef) && !skills.has(proposal.targetRef)) {
+        throw new NotFoundException(`Snapshot eval proposal target ref is missing: ${proposal.targetRef}`);
       }
     }
     const bundles = new Set(snapshot.workspaces.bundles.map((item) => item.ref));

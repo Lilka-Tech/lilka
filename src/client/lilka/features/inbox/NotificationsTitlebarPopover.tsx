@@ -28,7 +28,7 @@ type NotificationPrefKey =
   | 'agencyCompleted'
   | 'agencyFailed'
   | 'triggerFailed'
-  | 'improvementProposal';
+  | 'evalProposal';
 
 interface NotificationPrefGroup {
   readonly id: string;
@@ -64,7 +64,7 @@ function buildNotificationPrefGroups(): readonly NotificationPrefGroup[] {
       label: uiText('settings.notifications.group.system'),
       items: [
         { key: 'triggerFailed', label: uiText('settings.trigger.failure.75975f') },
-        { key: 'improvementProposal', label: uiText('components.improvement.proposal.27fd6a') },
+        { key: 'evalProposal', label: uiText('evals.notification.proposal') },
       ],
     },
   ];
@@ -271,11 +271,19 @@ export function NotificationsTitlebarPopover() {
       return;
     }
 
-    if (notification.type === 'improvement_proposal' || notification.type === 'improvement_awaiting_approval') {
+    if (notification.type === 'eval_proposal' || notification.type === 'eval_awaiting_approval') {
       const proposalId = readString(notification.metadata, 'proposalId');
       const targetProjectId = projectId ?? readLastActiveProjectId();
       setMode('projects');
-      navigate(targetProjectId ? projectHarnessPath(targetProjectId, { section: 'harness-improvements', proposal: proposalId }) : '/projects');
+      navigate(targetProjectId ? projectHarnessPath(targetProjectId, { section: 'harness-evals', proposal: proposalId }) : '/projects');
+      closePopover();
+      return;
+    }
+
+    if (notification.type === 'eval_run_failed') {
+      const targetProjectId = projectId ?? readLastActiveProjectId();
+      setMode('projects');
+      navigate(targetProjectId ? projectHarnessPath(targetProjectId, { section: 'harness-evals' }) : '/projects');
       closePopover();
       return;
     }

@@ -4,6 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { EvalTriggerDispatchRegistry } from '../contracts/eval-trigger-dispatch.contract';
 import { IdleTimerRegistryContract } from '../contracts/idle-timer-registry.contract';
 import { type IdleTimerTickEvent, IdleTimerTickHandlerContract } from '../contracts/idle-timer-tick-handler.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
@@ -23,6 +24,7 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
     private readonly moduleRef: ModuleRef,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
+    @Optional() private readonly evalTriggerDispatch?: EvalTriggerDispatchRegistry,
   ) {
     super();
   }
@@ -39,6 +41,17 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
       await this.triggerScopePolicy.assertRunnable(trigger);
     } catch (error) {
       this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale idle trigger');
+      return;
+    }
+
+    if (trigger.targetKind === 'eval' && trigger.projectId) {
+      await this.evalTriggerDispatch?.dispatch({ trigger, projectId: trigger.projectId });
+      if (trigger.runOnce) {
+        const changeTriggerStatusUseCase = this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false });
+        await changeTriggerStatusUseCase.execute(trigger.projectId, trigger.id, false);
+      } else if (trigger.idleDuration) {
+        this.idleTimerRegistry.register(trigger.id, trigger.idleDuration, trigger.projectId);
+      }
       return;
     }
 

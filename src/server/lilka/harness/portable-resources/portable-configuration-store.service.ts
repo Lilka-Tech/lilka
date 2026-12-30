@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { parseFrontmatterMarkdown, serializeFrontmatterMarkdown, toDotAgentsSlug } from '@/server/shared/dotagents';
 import { snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
-import { PortableCommandCodec, PortableImprovementCodec, PortableTriggerCodec } from './portable-harness-extras.codecs';
+import { PortableCommandCodec, PortableEvalProposalCodec, PortableTriggerCodec } from './portable-harness-extras.codecs';
 import { type PortableInvestigativeMemory, PortableInvestigativeMemoryCodec } from './portable-investigative-memory.codec';
 import { PortableAgencyCodec, type PortableAgencyDocument, PortableAgentCodec, type PortableAgentDocument } from './portable-resource.codecs';
 import { PortableResourcePaths } from './portable-resource.paths';
@@ -136,10 +136,10 @@ export class PortableConfigurationStore {
     return path;
   }
 
-  async writeImprovement(root: string, document: Parameters<typeof PortableImprovementCodec.serialize>[0], slug?: string): Promise<string> {
+  async writeEvalProposal(root: string, document: Parameters<typeof PortableEvalProposalCodec.serialize>[0], slug?: string): Promise<string> {
     const fileSlug = this.segment(slug ?? toDotAgentsSlug(document.title, 80, document.ref));
-    const path = PortableResourcePaths.improvement(fileSlug);
-    await this.filesystem.writeTextAtomic(root, path, PortableImprovementCodec.serialize(document));
+    const path = PortableResourcePaths.evalProposal(fileSlug);
+    await this.filesystem.writeTextAtomic(root, path, PortableEvalProposalCodec.serialize(document));
     return path;
   }
 

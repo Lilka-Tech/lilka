@@ -6,12 +6,12 @@ import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
-import { ImprovementApprovalPolicyService } from '@/server/lilka/improvements/domain/services/improvement-approval-policy.service';
-import { improvementTargetVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
-import { MemoryProposalTargetService } from '@/server/lilka/improvements/domain/services/memory-proposal-target.service';
-import { ApplyImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/apply-improvement-proposal.use-case';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
+import { EvalApprovalPolicyService } from '@/server/lilka/evals/domain/services/eval-approval-policy.service';
+import { evalTargetVersion } from '@/server/lilka/evals/domain/services/eval-target-version';
+import { MemoryProposalTargetService } from '@/server/lilka/evals/domain/services/memory-proposal-target.service';
+import { ApplyEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/apply-eval-proposal.use-case';
+import { CreateEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/create-eval-proposal.use-case';
 import { KnowledgeNoteRepository } from '@/server/lilka/knowledge-labs/domain/repositories/knowledge-note.repository';
 import { KnowledgeAccessPolicyService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-access-policy.service';
 import { CreateKnowledgeNoteUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/create-knowledge-note.use-case';
@@ -19,8 +19,8 @@ import { UpdateKnowledgeNoteUseCase } from '@/server/lilka/knowledge-labs/domain
 import { AdvisorExecutorContract } from '@/server/lilka/messages/domain/contracts/advisor-executor.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
-import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalProposalStatus } from '@/server/shared/enums/evals/eval-proposal-status.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import {
   type ConversationProcessingPolicy,
@@ -227,9 +227,9 @@ export class ConversationProcessingService {
     ]);
     const runIds = new Set(originRuns.map((run) => run.id));
     await serializeDataSourceWrite(this.db, async () => {
-      const repository = this.db.getRepository(ImprovementProposalEntity);
+      const repository = this.db.getRepository(EvalProposalEntity);
       const pending = await repository.find({
-        where: { projectId: agency.projectId!, source: 'conversation-processing', status: ImprovementProposalStatus.PENDING },
+        where: { projectId: agency.projectId!, source: 'conversation-processing', status: EvalProposalStatus.PENDING },
       });
       for (const proposal of pending) {
         const metadata = proposal.metadata;
@@ -247,7 +247,7 @@ export class ConversationProcessingService {
           .createQueryBuilder()
           .update()
           .set({ metadata: () => ':metadata' })
-          .where('id = :id AND status = :status', { id: proposal.id, status: ImprovementProposalStatus.PENDING })
+          .where('id = :id AND status = :status', { id: proposal.id, status: EvalProposalStatus.PENDING })
           .setParameter('metadata', JSON.stringify(updated))
           .execute();
       }
@@ -289,7 +289,7 @@ export class ConversationProcessingService {
     const key = processingHash([run.projectId, event.id, route.id, route.destination, route.targetId]);
     // Stable consequence identity outranks probabilistic novelty and survives source append/retry.
     if (route.destination !== 'knowledge') {
-      const existing = await this.db.getRepository(ImprovementProposalEntity).findOne({ where: { idempotencyKey: key } });
+      const existing = await this.db.getRepository(EvalProposalEntity).findOne({ where: { idempotencyKey: key } });
       if (existing)
         return {
           ...base,
@@ -358,7 +358,7 @@ export class ConversationProcessingService {
     if (route.destination === 'knowledge') await this.get(KnowledgeAccessPolicyService).assertLabInProject(route.targetId as UUID, run.projectId as UUID);
     if (route.deduplicate) {
       const priorProposals = await this.db
-        .getRepository(ImprovementProposalEntity)
+        .getRepository(EvalProposalEntity)
         .find({ where: { projectId: run.projectId }, order: { createdAt: 'DESC' }, take: 100 });
       const prior = priorProposals
         .filter(
@@ -412,13 +412,13 @@ export class ConversationProcessingService {
           proposedBy: policy.draftingAgentId,
           metadata: { processingKey: key, runId: run.id, eventId: event.id, evidence: event.evidence, sourceHash: run.sourceHash, policyHash: run.policyHash },
         });
-      if (route.policy === 'automatic' && (await this.get(ImprovementApprovalPolicyService).canAutoApply(run.projectId)))
+      if (route.policy === 'automatic' && (await this.get(EvalApprovalPolicyService).canAutoApply(run.projectId)))
         note = await this.get(UpdateKnowledgeNoteUseCase).execute(note.id, { status: 'accepted' });
       return { ...base, status: note.status === 'accepted' ? 'applied' : 'proposed', knowledgeNoteId: note.id, handoff };
     }
-    const proposal = await this.get(CreateImprovementProposalUseCase).execute({
+    const proposal = await this.get(CreateEvalProposalUseCase).execute({
       projectId: run.projectId,
-      targetType: route.destination === 'memory' ? ImprovementTargetType.MEMORY : ImprovementTargetType.AGENT_PROMPT,
+      targetType: route.destination === 'memory' ? EvalTargetType.MEMORY : EvalTargetType.AGENT_PROMPT,
       targetId: route.targetId,
       title: route.label,
       rationale: `Evidence from message ${event.evidence.messageId}; evaluations: ${event.evaluations
@@ -428,7 +428,7 @@ export class ConversationProcessingService {
       proposedChange:
         route.destination === 'memory'
           ? { path: memoryPath, body, expectedVersion: snapshot!.version }
-          : { systemPromptDelta: body, expectedVersion: improvementTargetVersion(currentPrompt) },
+          : { systemPromptDelta: body, expectedVersion: evalTargetVersion(currentPrompt) },
       source: 'conversation-processing',
       idempotencyKey: key,
       metadata: {
@@ -446,8 +446,8 @@ export class ConversationProcessingService {
     });
     if (proposal.status === 'rejected')
       return { ...base, status: 'no_action', reason: 'This consequence was previously rejected', proposalId: proposal.id, handoff };
-    if (route.policy === 'automatic' && proposal.status === 'pending' && (await this.get(ImprovementApprovalPolicyService).canAutoApply(run.projectId))) {
-      await this.get(ApplyImprovementProposalUseCase).execute(proposal.id);
+    if (route.policy === 'automatic' && proposal.status === 'pending' && (await this.get(EvalApprovalPolicyService).canAutoApply(run.projectId))) {
+      await this.get(ApplyEvalProposalUseCase).execute(proposal.id);
       return { ...base, status: 'applied', proposalId: proposal.id, handoff };
     }
     return { ...base, status: proposal.status === 'applied' ? 'applied' : 'proposed', proposalId: proposal.id, handoff };

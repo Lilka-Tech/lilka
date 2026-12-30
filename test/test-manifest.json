@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-29T23:31:34.700Z",
-  "totalFiles": 1276,
-  "totalBatches": 765,
+  "generatedAt": "2026-12-30T05:01:39.786Z",
+  "totalFiles": 1285,
+  "totalBatches": 773,
   "batches": [
     {
       "id": "native-history:file:test/integration/server/lilka/history/history-capture-spool-diagnostics.integration.test.ts",
@@ -1528,6 +1528,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/evals/evals-view-and-trigger-packs.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/evals/evals-view-and-trigger-packs.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/evals/evals-view-and-trigger-packs.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/home/HomeProjectCatalog.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -2584,15 +2596,15 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/memories/improvement-review-approver.dom.test.tsx",
+      "id": "pure:file:test/unit/client/lilka/memories/eval-review-approver.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
       "paths": [
-        "test/unit/client/lilka/memories/improvement-review-approver.dom.test.tsx"
+        "test/unit/client/lilka/memories/eval-review-approver.dom.test.tsx"
       ],
       "concurrency": 8,
       "files": [
-        "test/unit/client/lilka/memories/improvement-review-approver.dom.test.tsx"
+        "test/unit/client/lilka/memories/eval-review-approver.dom.test.tsx"
       ]
     },
     {
@@ -4840,6 +4852,54 @@
       ]
     },
     {
+      "id": "pure:test/unit/server/lilka/modules/evals",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/lilka/modules/evals/memory-engine-acceptance-grader.test.ts",
+        "test/unit/server/lilka/modules/evals/memory-engine-portuguese-provenance.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/server/lilka/modules/evals/memory-engine-acceptance-grader.test.ts",
+        "test/unit/server/lilka/modules/evals/memory-engine-portuguese-provenance.test.ts"
+      ]
+    },
+    {
+      "id": "pure:test/unit/server/lilka/modules/evals/domain/services",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/lilka/modules/evals/domain/services/eval-approval-policy.service.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/eval-grader.service.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/eval-project-scope.service.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/eval-suite-codec-and-metrics.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/memory-proposal-target.service.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/server/lilka/modules/evals/domain/services/eval-approval-policy.service.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/eval-grader.service.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/eval-project-scope.service.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/eval-suite-codec-and-metrics.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/services/memory-proposal-target.service.test.ts"
+      ]
+    },
+    {
+      "id": "pure:test/unit/server/lilka/modules/evals/domain/use-cases",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/lilka/modules/evals/domain/use-cases/apply-eval-proposal.use-case.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/use-cases/create-eval-proposal.use-case.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/server/lilka/modules/evals/domain/use-cases/apply-eval-proposal.use-case.test.ts",
+        "test/unit/server/lilka/modules/evals/domain/use-cases/create-eval-proposal.use-case.test.ts"
+      ]
+    },
+    {
       "id": "pure:test/unit/server/lilka/modules/execution-traces/domain/services",
       "tier": "pure",
       "mode": "directory",
@@ -4984,7 +5044,7 @@
         "test/unit/server/lilka/modules/harness/harness-history-file.controller.test.ts",
         "test/unit/server/lilka/modules/harness/harness-location-resolver.service.test.ts",
         "test/unit/server/lilka/modules/harness/harness-stability-and-lines.test.ts",
-        "test/unit/server/lilka/modules/harness/portable-commands-triggers-improvements.test.ts",
+        "test/unit/server/lilka/modules/harness/portable-commands-triggers-evals.test.ts",
         "test/unit/server/lilka/modules/harness/portable-configuration-projection.test.ts",
         "test/unit/server/lilka/modules/harness/portable-document-codec.test.ts",
         "test/unit/server/lilka/modules/harness/portable-filesystem.test.ts",
@@ -5003,7 +5063,7 @@
         "test/unit/server/lilka/modules/harness/harness-history-file.controller.test.ts",
         "test/unit/server/lilka/modules/harness/harness-location-resolver.service.test.ts",
         "test/unit/server/lilka/modules/harness/harness-stability-and-lines.test.ts",
-        "test/unit/server/lilka/modules/harness/portable-commands-triggers-improvements.test.ts",
+        "test/unit/server/lilka/modules/harness/portable-commands-triggers-evals.test.ts",
         "test/unit/server/lilka/modules/harness/portable-configuration-projection.test.ts",
         "test/unit/server/lilka/modules/harness/portable-document-codec.test.ts",
         "test/unit/server/lilka/modules/harness/portable-filesystem.test.ts",
@@ -5075,52 +5135,6 @@
       "concurrency": 8,
       "files": [
         "test/unit/server/lilka/modules/icons/domain/use-cases/resolve-appearance-icons.use-case.test.ts"
-      ]
-    },
-    {
-      "id": "pure:test/unit/server/lilka/modules/improvements",
-      "tier": "pure",
-      "mode": "directory",
-      "paths": [
-        "test/unit/server/lilka/modules/improvements/memory-engine-acceptance-grader.test.ts",
-        "test/unit/server/lilka/modules/improvements/memory-engine-acp-client.test.ts",
-        "test/unit/server/lilka/modules/improvements/memory-engine-portuguese-provenance.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/server/lilka/modules/improvements/memory-engine-acceptance-grader.test.ts",
-        "test/unit/server/lilka/modules/improvements/memory-engine-acp-client.test.ts",
-        "test/unit/server/lilka/modules/improvements/memory-engine-portuguese-provenance.test.ts"
-      ]
-    },
-    {
-      "id": "pure:test/unit/server/lilka/modules/improvements/domain/services",
-      "tier": "pure",
-      "mode": "directory",
-      "paths": [
-        "test/unit/server/lilka/modules/improvements/domain/services/improvement-approval-policy.service.test.ts",
-        "test/unit/server/lilka/modules/improvements/domain/services/improvement-project-scope.service.test.ts",
-        "test/unit/server/lilka/modules/improvements/domain/services/memory-proposal-target.service.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/server/lilka/modules/improvements/domain/services/improvement-approval-policy.service.test.ts",
-        "test/unit/server/lilka/modules/improvements/domain/services/improvement-project-scope.service.test.ts",
-        "test/unit/server/lilka/modules/improvements/domain/services/memory-proposal-target.service.test.ts"
-      ]
-    },
-    {
-      "id": "pure:test/unit/server/lilka/modules/improvements/domain/use-cases",
-      "tier": "pure",
-      "mode": "directory",
-      "paths": [
-        "test/unit/server/lilka/modules/improvements/domain/use-cases/apply-improvement-proposal.use-case.test.ts",
-        "test/unit/server/lilka/modules/improvements/domain/use-cases/create-improvement-proposal.use-case.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/server/lilka/modules/improvements/domain/use-cases/apply-improvement-proposal.use-case.test.ts",
-        "test/unit/server/lilka/modules/improvements/domain/use-cases/create-improvement-proposal.use-case.test.ts"
       ]
     },
     {
@@ -5623,12 +5637,12 @@
       "mode": "directory",
       "paths": [
         "test/unit/server/lilka/modules/notifications/domain/use-cases/create-notification.use-case.test.ts",
-        "test/unit/server/lilka/modules/notifications/domain/use-cases/improvement-awaiting-approval-notification.test.ts"
+        "test/unit/server/lilka/modules/notifications/domain/use-cases/eval-awaiting-approval-notification.test.ts"
       ],
       "concurrency": 8,
       "files": [
         "test/unit/server/lilka/modules/notifications/domain/use-cases/create-notification.use-case.test.ts",
-        "test/unit/server/lilka/modules/notifications/domain/use-cases/improvement-awaiting-approval-notification.test.ts"
+        "test/unit/server/lilka/modules/notifications/domain/use-cases/eval-awaiting-approval-notification.test.ts"
       ]
     },
     {
@@ -6519,6 +6533,18 @@
         "test/unit/server/lilka/modules/tools/outbound/tools/register-tool.test.ts",
         "test/unit/server/lilka/modules/tools/outbound/tools/tool-result.test.ts",
         "test/unit/server/lilka/modules/tools/outbound/tools/workspace-mappers.test.ts"
+      ]
+    },
+    {
+      "id": "pure:test/unit/server/lilka/modules/triggers",
+      "tier": "pure",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/lilka/modules/triggers/dotagents-trigger-pack-loader.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/server/lilka/modules/triggers/dotagents-trigger-pack-loader.test.ts"
       ]
     },
     {
@@ -7464,6 +7490,90 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/evals/eval-proposals-and-authority.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/eval-proposals-and-authority.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/eval-proposals-and-authority.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/evals/eval-runner-lightweight.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/eval-runner-lightweight.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/eval-runner-lightweight.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/evals/eval-sandbox-runner.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/eval-sandbox-runner.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/eval-sandbox-runner.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/evals/eval-signal-runtime.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/eval-signal-runtime.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/eval-signal-runtime.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/evals/memory-engine-evolution-and-upgrade.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/memory-engine-evolution-and-upgrade.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/memory-engine-evolution-and-upgrade.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/evals/memory-engine-noquota-cycle.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/memory-engine-noquota-cycle.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/memory-engine-noquota-cycle.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/evals/promote-trace-and-trigger-pack-tools.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/evals/promote-trace-and-trigger-pack-tools.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/evals/promote-trace-and-trigger-pack-tools.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/exploration/datadog-to-code-pivot.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7848,51 +7958,15 @@
       ]
     },
     {
-      "id": "sqlite:file:test/integration/server/lilka/improvements/improvement-proposals-and-authority.integration.test.ts",
+      "id": "sqlite:file:test/integration/server/lilka/hooks/station-memory-context.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
       "paths": [
-        "test/integration/server/lilka/improvements/improvement-proposals-and-authority.integration.test.ts"
+        "test/integration/server/lilka/hooks/station-memory-context.integration.test.ts"
       ],
       "concurrency": 2,
       "files": [
-        "test/integration/server/lilka/improvements/improvement-proposals-and-authority.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/improvements/learning-signal-runtime.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/improvements/learning-signal-runtime.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/improvements/learning-signal-runtime.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/improvements/memory-engine-evolution-and-upgrade.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/improvements/memory-engine-evolution-and-upgrade.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/improvements/memory-engine-evolution-and-upgrade.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/improvements/memory-engine-noquota-cycle.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/improvements/memory-engine-noquota-cycle.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/improvements/memory-engine-noquota-cycle.integration.test.ts"
+        "test/integration/server/lilka/hooks/station-memory-context.integration.test.ts"
       ]
     },
     {
@@ -8520,6 +8594,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/promoted-from-unit/evals/eval-proposal-dotagents.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/promoted-from-unit/evals/eval-proposal-dotagents.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/promoted-from-unit/evals/eval-proposal-dotagents.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/promoted-from-unit/execution-traces/context-checkpoint.service.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8649,18 +8735,6 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/promoted-from-unit/hooks/dotagents-workspace-smoke.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/promoted-from-unit/improvements/improvement-proposal-dotagents.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/promoted-from-unit/improvements/improvement-proposal-dotagents.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/promoted-from-unit/improvements/improvement-proposal-dotagents.integration.test.ts"
       ]
     },
     {
@@ -9252,6 +9326,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/skills/lilkagent-skill-discovery.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/skills/lilkagent-skill-discovery.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/skills/lilkagent-skill-discovery.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/skills/skill-catalog-pagination.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9513,6 +9599,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/triggers/trigger-attempt-journal.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/triggers/trigger-packs-and-eval-targets.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/triggers/trigger-packs-and-eval-targets.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/triggers/trigger-packs-and-eval-targets.integration.test.ts"
       ]
     },
     {

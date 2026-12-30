@@ -171,7 +171,7 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
       'harness-memories': 'resources/memories',
       'harness-browser': 'resources/browser',
       'harness-triggers': 'resources/triggers',
-      'harness-improvements': 'resources/improvements',
+      'harness-evals': 'resources/evals',
       'harness-settings': 'resources/general',
       'harness-team': 'resources/general',
     };

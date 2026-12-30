@@ -9,8 +9,8 @@ const defaultPrefs = {
   agentMessage: true,
   conversationReply: true,
   needsAttention: true,
-  improvementProposal: true,
-  autoApplyImprovementProposals: false,
+  evalProposal: true,
+  autoApplyEvalPolicy: 'off',
   agencyCompleted: true,
   agencyFailed: true,
   taskReportReady: true,
@@ -58,7 +58,7 @@ describe('CreateNotificationUseCase', () => {
   });
 
   it('respects improvementProposal preference', async () => {
-    const created = { id: 'n-2', title: 'Improve', type: NotificationType.IMPROVEMENT_PROPOSAL };
+    const created = { id: 'n-2', title: 'Improve', type: NotificationType.EVAL_PROPOSAL };
     const repository = { create: mock(() => Promise.resolve(created)) } as any;
     const getPreferences = {
       execute: mock(() => Promise.resolve(defaultPrefs)),
@@ -66,13 +66,13 @@ describe('CreateNotificationUseCase', () => {
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 
     const result = await useCase.execute({
-      type: NotificationType.IMPROVEMENT_PROPOSAL,
+      type: NotificationType.EVAL_PROPOSAL,
       title: 'Improve',
       description: 'Add a lint skill',
     });
 
     expect(repository.create).toHaveBeenCalledWith({
-      type: NotificationType.IMPROVEMENT_PROPOSAL,
+      type: NotificationType.EVAL_PROPOSAL,
       title: 'Improve',
       description: 'Add a lint skill',
     });

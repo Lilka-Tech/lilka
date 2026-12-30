@@ -75,7 +75,16 @@ export type SubagentDiscoveryContext = {
 
 export type SubagentRole = 'team-leader' | 'worker';
 
+export type EvalSandboxPolicy = {
+  enabled: true;
+  rootDir: string;
+  allowShell: boolean;
+  allowedTools?: string[];
+  allowNetwork?: boolean;
+};
+
 export type ToolSetBuildOptions = {
+  evalSandbox?: EvalSandboxPolicy;
   stationHarness?: import('./agency.type').StationHarness;
   /** Server-captured account assertion for this run; never supplied by the model. */
   memoryPrincipal?: string | null;

@@ -64,12 +64,12 @@ export const RETIRED_SEEDED_SYSTEM_AGENT_NAMES = [
   'Conversation Titler',
   'Chronicle Curator',
   'Operational Memory Curator',
-  'Improvement Manager',
+  'Eval Manager',
 ] as const;
 
 export const RETIRED_GLOBAL_AGENT_DIR_SLUGS = [
   'orch',
-  'improvement-manager',
+  'eval-manager',
   'operational-memory-curator',
   'context-compressor',
   'conversation-titler',

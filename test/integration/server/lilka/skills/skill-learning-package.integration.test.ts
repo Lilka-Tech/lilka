@@ -1,13 +1,13 @@
-import { ImprovementProposalApplierService } from '@/server/lilka/improvements/domain/services/improvement-proposal-applier.service';
-import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalProposalApplierService } from '@/server/lilka/evals/domain/services/eval-proposal-applier.service';
+import { EvalProposalStatus } from '@/server/shared/enums/evals/eval-proposal-status.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { SkillProposalValidationService, skillValidationDigest } from '@/server/lilka/improvements/domain/services/skill-proposal-validation.service';
+import { SkillProposalValidationService, skillValidationDigest } from '@/server/lilka/evals/domain/services/skill-proposal-validation.service';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import { buildDirectSkillInstructionBlocks } from '@/server/lilka/messages/domain/services/capability-context';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
@@ -218,8 +218,8 @@ describe('learned skill package: disk SQLite, filesystem and isolated subprocess
   it('requires a server-persisted exact digest, rejecting an LLM success flag and changed script', async () => {
     const validator = Object.assign(Object.create(SkillProposalValidationService.prototype), { db }) as SkillProposalValidationService;
     await expect(validator.assertValidated('proposal', packageFiles())).rejects.toThrow('successful isolated validation');
-    await db.query('CREATE TABLE skill_package_validations (proposal_id TEXT PRIMARY KEY,package_digest TEXT,result TEXT)');
-    await db.query('INSERT INTO skill_package_validations VALUES (?,?,?)', [
+    await db.query('CREATE TABLE eval_skill_package_validations (proposal_id TEXT PRIMARY KEY,package_digest TEXT,result TEXT)');
+    await db.query('INSERT INTO eval_skill_package_validations VALUES (?,?,?)', [
       'proposal',
       skillValidationDigest(packageFiles()),
       JSON.stringify({ passed: true }),
@@ -232,28 +232,28 @@ describe('learned skill package: disk SQLite, filesystem and isolated subprocess
     const validation = await validateSkillScripts(files);
     if (!validation.every((result) => result.passed)) return; // Unsupported platforms have an explicit negative validation gate above.
     const validator = Object.assign(Object.create(SkillProposalValidationService.prototype), { db }) as SkillProposalValidationService;
-    await db.query('CREATE TABLE skill_package_validations (proposal_id TEXT PRIMARY KEY,package_digest TEXT,result TEXT)');
-    await db.query('INSERT INTO skill_package_validations VALUES (?,?,?)', [
+    await db.query('CREATE TABLE eval_skill_package_validations (proposal_id TEXT PRIMARY KEY,package_digest TEXT,result TEXT)');
+    await db.query('INSERT INTO eval_skill_package_validations VALUES (?,?,?)', [
       'proposal',
       skillValidationDigest(files),
       JSON.stringify({ passed: true, scripts: validation }),
     ]);
-    const applier = Object.assign(Object.create(ImprovementProposalApplierService.prototype), {
+    const applier = Object.assign(Object.create(EvalProposalApplierService.prototype), {
       projectScope: { assertAllowed: async () => {} },
       moduleRef: { get: (token: { name: string }) => (token.name === 'SkillProposalValidationService' ? validator : undefined) },
       createSkillUseCase: {
         execute: async (data: Parameters<SkillMutationService['create']>[0]) => [await service.create(data), null],
       },
-    }) as ImprovementProposalApplierService;
+    }) as EvalProposalApplierService;
     const result = await applier.apply({
       id: 'proposal',
-      targetType: ImprovementTargetType.SKILL,
+      targetType: EvalTargetType.SKILL,
       targetId: null,
       projectId: 'project-a',
       title: 'Create publication workflow',
       targetName: 'CDS publication',
       source: 'human',
-      status: ImprovementProposalStatus.PENDING,
+      status: EvalProposalStatus.PENDING,
       proposedChange: {
         action: 'create',
         learningPackage: true,

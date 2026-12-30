@@ -5,6 +5,7 @@ import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
+import { DotAgentsTriggerPackLoaderService } from '../../application/services/dotagents-trigger-pack-loader.service';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from '../../domain/use-cases/delete-trigger.use-case';
 import { QueryTriggerByIdUseCase } from '../../domain/use-cases/query-trigger-by-id.use-case';
@@ -12,14 +13,23 @@ import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-
 import { UpdateTriggerUseCase } from '../../domain/use-cases/update-trigger.use-case';
 import {
   type CreateTriggerInput,
+  CreateTriggerPackInput,
+  DeleteTriggerPackInput,
   DeleteTriggerResponseSchema,
+  InstallOfficialTriggerPackInput,
+  ListTriggerPacksInput,
   MutationCreateTriggerInput,
   MutationDeleteTriggerInput,
   MutationUpdateTriggerInput,
+  OfficialTriggerPackSummarySchema,
   QueryTriggerByIdInput,
   QueryTriggersInput,
   QueryValidateCronInput,
+  SavePackTriggerInput,
+  ScopedTriggerPackSchema,
+  TogglePackTriggerInput,
   TriggerListResponseSchema,
+  TriggerPackTriggerSummarySchema,
   TriggerResponseSchema,
   toTriggerListResponse,
   toTriggerResponse,
@@ -38,6 +48,7 @@ export class TriggerRouter {
     private readonly updateTriggerUseCase: UpdateTriggerUseCase,
     private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
     @Optional() private readonly scheduler?: CronJobRegistryContract,
+    @Optional() private readonly packLoader?: DotAgentsTriggerPackLoaderService,
   ) {}
 
   @Query({
@@ -143,6 +154,78 @@ export class TriggerRouter {
     await this.deleteTriggerUseCase.execute(data.projectId, data.id);
 
     return { success: true };
+  }
+
+  @Query({
+    input: ListTriggerPacksInput,
+    output: ScopedTriggerPackSchema.array(),
+  })
+  async listTriggerPacks(@Input() data: { projectId?: string | null }) {
+    if (!this.packLoader) return [];
+    return this.packLoader.listTriggerPacks({ projectId: data.projectId ?? null });
+  }
+
+  @Mutation({
+    input: CreateTriggerPackInput,
+    output: ScopedTriggerPackSchema,
+  })
+  async createTriggerPack(@Input() data: Parameters<DotAgentsTriggerPackLoaderService['createTriggerPack']>[0], @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
+    if (!this.packLoader) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Trigger pack loader unavailable' });
+    return this.packLoader.createTriggerPack(data).catch(throwDomainError);
+  }
+
+  @Mutation({
+    input: SavePackTriggerInput,
+    output: TriggerPackTriggerSummarySchema,
+  })
+  async savePackTrigger(@Input() data: Parameters<DotAgentsTriggerPackLoaderService['savePackTrigger']>[0], @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
+    if (!this.packLoader) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Trigger pack loader unavailable' });
+    return this.packLoader.savePackTrigger(data).catch(throwDomainError);
+  }
+
+  @Mutation({
+    input: TogglePackTriggerInput,
+    output: TriggerPackTriggerSummarySchema,
+  })
+  async togglePackTrigger(@Input() data: Parameters<DotAgentsTriggerPackLoaderService['togglePackTrigger']>[0], @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
+    if (!this.packLoader) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Trigger pack loader unavailable' });
+    return this.packLoader.togglePackTrigger(data).catch(throwDomainError);
+  }
+
+  @Mutation({
+    input: DeleteTriggerPackInput,
+    output: DeleteTriggerResponseSchema,
+  })
+  async deleteTriggerPack(@Input() data: Parameters<DotAgentsTriggerPackLoaderService['deleteTriggerPack']>[0], @Ctx() ctx?: { userId?: string | null }) {
+    assertOptionalDesktopActor(ctx);
+    if (!this.packLoader) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Trigger pack loader unavailable' });
+    await this.packLoader.deleteTriggerPack(data).catch(throwDomainError);
+    return { success: true };
+  }
+
+  @Query({
+    input: ListTriggerPacksInput,
+    output: OfficialTriggerPackSummarySchema.array(),
+  })
+  async listOfficialTriggerPacks(@Input() data: { projectId?: string | null }) {
+    if (!this.packLoader) return [];
+    return this.packLoader.listOfficialTriggerPacks({ projectId: data.projectId ?? null });
+  }
+
+  @Mutation({
+    input: InstallOfficialTriggerPackInput,
+    output: ScopedTriggerPackSchema,
+  })
+  async installOfficialTriggerPack(
+    @Input() data: Parameters<DotAgentsTriggerPackLoaderService['installOfficialTriggerPack']>[0],
+    @Ctx() ctx?: { userId?: string | null },
+  ) {
+    assertOptionalDesktopActor(ctx);
+    if (!this.packLoader) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Trigger pack loader unavailable' });
+    return this.packLoader.installOfficialTriggerPack(data).catch(throwDomainError);
   }
 }
 

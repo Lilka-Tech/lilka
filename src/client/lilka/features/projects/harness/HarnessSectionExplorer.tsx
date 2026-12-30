@@ -141,7 +141,8 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const knowledgeQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId: projectId as never }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const secretsQuery = trpc.localSecretRouter.listUserProjectSecrets.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
-  const improvementsQuery = trpc.improvementRouter.queryProposals.useQuery({ limit: 200, projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const evalsQuery = trpc.evalRouter.queryProposals.useQuery({ limit: 200, projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const evalSuitesQuery = trpc.evalRouter.listSuites.useQuery({ projectId, scope: 'all' }, { enabled: Boolean(projectId), staleTime: 15_000 });
 
   const [browserBookmarkCount, setBrowserBookmarkCount] = useState(() =>
     projectId ? collectWorkBrowserBookmarkEntries(readWorkBrowserFavorites(projectId).roots).length : 0,
@@ -197,7 +198,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
       secrets: secretsQuery.data?.length ?? 0,
       recordings: recordingsQuery.data?.length ?? 0,
       triggers: triggersQuery.data?.length ?? 0,
-      improvements: improvementsQuery.data?.length ?? 0,
+      evals: (evalSuitesQuery.data?.length ?? 0) + (evalsQuery.data?.length ?? 0),
       browser: browserBookmarkCount,
     } as Record<string, number>;
   }, [
@@ -217,7 +218,8 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     secretsQuery.data?.length,
     recordingsQuery.data?.length,
     triggersQuery.data?.length,
-    improvementsQuery.data?.length,
+    evalSuitesQuery.data?.length,
+    evalsQuery.data?.length,
     browserBookmarkCount,
   ]);
 

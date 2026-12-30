@@ -2,9 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
+import { EvalProposalStatus } from '@/server/shared/enums/evals/eval-proposal-status.enum';
 import { assertSafeLearningPayload } from '@/server/shared/helpers/learning-payload-safety.helper';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { CurationBatchEntity } from '../entities/curation-batch.entity';
@@ -113,7 +113,7 @@ export class MemoryCandidateService {
     for (const value of values) {
       if (value.operation.type === 'create') nativeMemoryPath(value.operation.path);
       await this.domains.assertLinks(input, value.domainId, [
-        ...new Set([...value.skillIds, ...(value.operation.type === 'propose-improvement' ? [value.operation.skillId] : [])]),
+        ...new Set([...value.skillIds, ...(value.operation.type === 'propose-eval' ? [value.operation.skillId] : [])]),
       ]);
     }
     return runSerializedTransaction(this.db, async (manager) => {
@@ -172,16 +172,16 @@ export class MemoryCandidateService {
     });
   }
   async accumulateProcedure(input: ResolveMemoryStoreInput, candidate: MemoryCandidate): Promise<MemoryCandidate> {
-    if (candidate.input?.operation.type !== 'propose-improvement') return candidate;
+    if (candidate.input?.operation.type !== 'propose-eval') return candidate;
     const operation = candidate.input.operation;
     const rows = await this.db.query(
-      "SELECT payload FROM memory_candidates WHERE scope=? AND state!='discarded' AND json_extract(payload,'$.principalId')=? AND json_extract(payload,'$.input.operation.type')='propose-improvement' AND json_extract(payload,'$.input.operation.skillId')=? AND json_extract(payload,'$.input.operation.content')=? ORDER BY id LIMIT 100",
+      "SELECT payload FROM memory_candidates WHERE scope=? AND state!='discarded' AND json_extract(payload,'$.principalId')=? AND json_extract(payload,'$.input.operation.type')='propose-eval' AND json_extract(payload,'$.input.operation.skillId')=? AND json_extract(payload,'$.input.operation.content')=? ORDER BY id LIMIT 100",
       [nativeMemoryScope(input), candidate.principalId, operation.skillId, operation.content],
     );
     const records: MemoryCandidate[] = rows.map((row: { payload: string }) => JSON.parse(row.payload));
     const peers = records.filter(
       (peer) =>
-        peer.input?.operation.type === 'propose-improvement' &&
+        peer.input?.operation.type === 'propose-eval' &&
         peer.principalId === candidate.principalId &&
         peer.input.operation.skillId === operation.skillId &&
         peer.input.operation.content === operation.content &&
@@ -255,10 +255,7 @@ export class MemoryCandidateService {
     const value = options.revisedInput === undefined ? candidate.input : MemoryCandidateInputSchema.parse(options.revisedInput);
     if (JSON.stringify([...new Set(value.claims.flatMap((claim) => claim.sourceIds))].sort()) !== JSON.stringify([...candidate.sourceIds].sort()))
       throw new Error('Candidate review cannot add or remove evidence');
-    await this.domains.assertLinks(input, value.domainId, [
-      ...value.skillIds,
-      ...(value.operation.type === 'propose-improvement' ? [value.operation.skillId] : []),
-    ]);
+    await this.domains.assertLinks(input, value.domainId, [...value.skillIds, ...(value.operation.type === 'propose-eval' ? [value.operation.skillId] : [])]);
     return runSerializedTransaction(this.db, async (manager) => {
       await this.assertSources(manager, candidate);
       const current = await this.get(input, candidate.id);
@@ -331,14 +328,14 @@ export async function redactDeletedMemoryCandidates(manager: EntityManager, prin
         record.revision,
       ]);
     }
-  if (manager.connection.hasMetadata(ImprovementProposalEntity)) {
+  if (manager.connection.hasMetadata(EvalProposalEntity)) {
     await manager.query(
       'CREATE TABLE IF NOT EXISTS memory_skill_source_review (skill_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, proposal_id TEXT NOT NULL)',
     );
-    for (const proposal of await manager.getRepository(ImprovementProposalEntity).find()) {
+    for (const proposal of await manager.getRepository(EvalProposalEntity).find()) {
       const promotion = proposal.proposedChange?.memoryPromotion as { principalId?: string; sourceIds?: string[] } | undefined;
       if (promotion?.principalId !== principalId || !promotion.sourceIds?.some((id) => sourceIds.includes(id))) continue;
-      if (proposal.status === ImprovementProposalStatus.APPLIED && proposal.targetId && proposal.projectId)
+      if (proposal.status === EvalProposalStatus.APPLIED && proposal.targetId && proposal.projectId)
         await manager.query('INSERT OR REPLACE INTO memory_skill_source_review VALUES (?,?,?)', [proposal.targetId, proposal.projectId, proposal.id]);
       proposal.proposedChange = null;
       proposal.rationale = null;
@@ -346,8 +343,8 @@ export async function redactDeletedMemoryCandidates(manager: EntityManager, prin
       proposal.riskAssessment = null;
       proposal.title = 'Memory-derived proposal requires source review';
       proposal.metadata = { sourceDeleted: true };
-      if (proposal.status === ImprovementProposalStatus.PENDING) proposal.status = ImprovementProposalStatus.REJECTED;
-      await manager.getRepository(ImprovementProposalEntity).save(proposal);
+      if (proposal.status === EvalProposalStatus.PENDING) proposal.status = EvalProposalStatus.REJECTED;
+      await manager.getRepository(EvalProposalEntity).save(proposal);
     }
   }
   const [table] = await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='memory_candidates'");

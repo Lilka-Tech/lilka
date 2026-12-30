@@ -73,21 +73,21 @@ export class MemoryEnginePipelineService {
     const value = candidate.input!;
     await this.candidates.assertSources(this.db.manager, candidate);
     await this.domains.assertLinks(input, value.domainId, [
-      ...new Set([...value.skillIds, ...(value.operation.type === 'propose-improvement' ? [value.operation.skillId] : [])]),
+      ...new Set([...value.skillIds, ...(value.operation.type === 'propose-eval' ? [value.operation.skillId] : [])]),
     ]);
     const decision = evaluateCandidateDecision(run.snapshot.document, {
       ...value,
       scope: input.scope.type,
       authorizedSourceIds: candidate.sourceIds,
       sourceCount: new Set(candidate.sourceReferences.map((ref) => ref.episodeKey)).size,
-      authorizedSkillIds: [...value.skillIds, ...(value.operation.type === 'propose-improvement' ? [value.operation.skillId] : [])],
+      authorizedSkillIds: [...value.skillIds, ...(value.operation.type === 'propose-eval' ? [value.operation.skillId] : [])],
     });
     if (decision.decision === 'discard' || decision.decision === 'awaiting-resolution') {
       const state = decision.decision === 'discard' ? 'discarded' : 'awaiting-resolution';
       await this.candidates.transition(input, candidate.id, candidate.revision, state, { reason: decision.reason });
       return state;
     }
-    if (decision.decision === 'propose-improvement') {
+    if (decision.decision === 'propose-eval') {
       if (new Set(candidate.sourceReferences.map((ref) => ref.episodeKey)).size < 2) {
         await this.candidates.transition(input, candidate.id, candidate.revision, 'awaiting-resolution', { reason: 'procedure-needs-independent-episodes' });
         return 'awaiting-resolution';
@@ -103,7 +103,7 @@ export class MemoryEnginePipelineService {
       return 'awaiting-resolution';
     }
     const operation = value.operation;
-    if (operation.type === 'discard' || operation.type === 'propose-improvement') throw new Error('Invalid candidate operation');
+    if (operation.type === 'discard' || operation.type === 'propose-eval') throw new Error('Invalid candidate operation');
     const records = await this.store.all(input);
     const current =
       operation.type === 'create'

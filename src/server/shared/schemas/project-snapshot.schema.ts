@@ -643,8 +643,15 @@ export const TriggerSnapshotSchema = z.object({
   resumePrompt: SafeTextSchema.nullable().optional(),
   runOnce: z.boolean().default(false),
   idleDuration: z.string().nullable().optional(),
+  packSlug: z.string().nullable().optional(),
+  packScope: z.enum(['project', 'user']).nullable().optional(),
+  packTriggerSlug: z.string().nullable().optional(),
+  targetKind: z.enum(['agency', 'agent', 'conversation', 'eval']).nullable().optional(),
+  evalAction: z.enum(['run_suite', 'run_regression_suites', 'consolidate_signals']).nullable().optional(),
+  evalSuiteSlug: z.string().nullable().optional(),
+  evalOptionsJson: z.string().nullable().optional(),
 });
-export const ImprovementSnapshotSchema = z.object({
+export const EvalProposalSnapshotSchema = z.object({
   ref: RefSchema,
   targetType: z.string(),
   targetRef: RefSchema.nullable().optional(),
@@ -773,7 +780,7 @@ const snapshotBody = {
   }),
   recordings: z.array(RecordingMetadataSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   triggers: z.array(TriggerSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
-  improvements: z.array(ImprovementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
+  evalProposals: z.array(EvalProposalSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   workspaces: ProjectSnapshotWorkspacesSchema,
 } as const;
 
@@ -892,6 +899,6 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   tasks: { items: [], comments: [], traces: [] },
   recordings: [],
   triggers: [],
-  improvements: [],
+  evalProposals: [],
   workspaces: { bundles: [], lineages: [], revisionSets: [], promotions: [] },
 };

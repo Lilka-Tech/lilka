@@ -61,6 +61,11 @@ mock.module('@/client/lilka/service', () => ({
         useQuery: () => ({ isLoading: false, data: {} }),
       },
     },
+    evalRouter: {
+      promoteTraceToEvalCase: {
+        useMutation: () => ({ mutate: () => undefined, isPending: false }),
+      },
+    },
   },
 }));
 

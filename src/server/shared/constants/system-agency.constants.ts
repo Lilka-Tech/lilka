@@ -15,7 +15,7 @@ export const SELF_IMPROVEMENT_WORKSPACE_STEP_DESCRIPTION = `For each accepted ca
 
 export const SELF_IMPROVEMENT_SKILL_STEP_DESCRIPTION = `Review the classified plan for evidenced reusable domain procedures, including successful work and explicitly taught methods. Skills are working guidance; scripts are optional. Search existing skills and prefer updating an adequate package. Split only independent activities with distinct triggers or validation; consolidate genuine overlaps while preserving supporting files and references. Do not create a skill per ticket or a vague skill for an entire profession. Never automatically archive, delete, disable or retire skills for age or low usage. Do not create duplicate or speculative skills or persist memory facts/preferences in skills. Return the proposed skill decision, package diff and validation needed; do not edit resources directly.`;
 
-export const SELF_IMPROVEMENT_APPLY_STEP_DESCRIPTION = `Submit only the evidence-backed plan from the previous stations through propose_improvement, with the live target revision, proposed diff, dependencies and validation. The existing approval policy and server executor apply changes. Do not directly edit AGENTS.md, files, skills, agent prompts or line flows to bypass approval. Preserve source boundaries; private feedback cannot silently become a shared project proposal. Return an audit of proposals, no-ops and unresolved evidence gaps.`;
+export const SELF_IMPROVEMENT_APPLY_STEP_DESCRIPTION = `Submit only the evidence-backed plan from the previous stations through propose_eval, with the live target revision, proposed diff, dependencies and validation. The existing approval policy and server executor apply changes. Do not directly edit AGENTS.md, files, skills, agent prompts or line flows to bypass approval. Preserve source boundaries; private feedback cannot silently become a shared project proposal. Return an audit of proposals, no-ops and unresolved evidence gaps.`;
 
 export const MEMORY_NOTIFICATION_STEP_DESCRIPTION = `You are the final station of the Memory Extraction line. The Input contains the previous station's extraction and consolidation output.
 
@@ -24,7 +24,7 @@ For a private curation batch (triggerExecution.curation), do not call send_notif
 Your ONLY job in this station:
 1. Read the previous station output carefully.
 2. Call send_notification exactly once with:
-   - type: agent_message for routine runs, or improvement_proposal when skill/prompt gaps were identified.
+   - type: agent_message for routine runs, or eval_proposal when skill/prompt gaps were identified.
    - title: a short headline summarizing the extraction run.
    - description: concise summary of conversations processed, memories created/updated/deleted, and any skill/prompt gaps.
    - metadata: include lineName "Memory Extraction".
@@ -37,7 +37,7 @@ export const SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION = `You are the final
 Your ONLY job in this station:
 1. Read the previous station output carefully.
 2. Call send_notification exactly once with:
-   - type: improvement_proposal.
+   - type: eval_proposal.
    - title: name the top proposal or state that no durable proposals were found.
    - description: summarize skill/prompt/line changes and reviewer next steps.
    - metadata: include lineName "Self Improvement".

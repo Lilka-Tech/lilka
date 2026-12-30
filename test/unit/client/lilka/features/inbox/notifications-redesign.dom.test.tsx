@@ -45,8 +45,8 @@ let preferencesData = {
   agentMessage: true,
   conversationReply: true,
   needsAttention: true,
-  improvementProposal: true,
-  autoApplyImprovementProposals: false,
+  evalProposal: true,
+  autoApplyEvalPolicy: 'off',
   agencyCompleted: true,
   agencyFailed: true,
 };

@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { AutoApplyEvalPolicy } from '@/server/shared/enums/evals/auto-apply-eval-policy.enum';
 
 @Entity()
 export class NotificationPreferencesEntity {
@@ -24,10 +25,10 @@ export class NotificationPreferencesEntity {
   needsAttention!: boolean;
 
   @Column({ default: true })
-  improvementProposal!: boolean;
+  evalProposal!: boolean;
 
-  @Column({ default: false })
-  autoApplyImprovementProposals!: boolean;
+  @Column({ type: 'varchar', default: AutoApplyEvalPolicy.OFF })
+  autoApplyEvalPolicy!: AutoApplyEvalPolicy;
 
   @Column({ default: true })
   agencyCompleted!: boolean;

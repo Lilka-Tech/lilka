@@ -137,7 +137,7 @@ describe('ProjectSnapshotSchema & gitOrigins', () => {
       tasks: { items: [], revisions: [], comments: [], traces: [] },
       recordings: [],
       triggers: [],
-      improvements: [],
+      evalProposals: [],
     };
 
     const parsed = ProjectSnapshotSchema.parse(snapshot);

@@ -213,12 +213,10 @@ function makeHarnessTrpcHandlers(overrides: TrpcHandlerMap = {}): TrpcHandlerMap
       id: 'settings-1',
       localDisplayName: 'QA Lead',
     }),
-    'improvementRouter.queryProposals': () => [],
-    'improvementRouter.listProposals': () => [],
-    'improvementRouter.getPolicy': () => ({
-      autoApprove: false,
-      schedule: null,
-    }),
+    'evalRouter.queryProposals': () => [],
+    'evalRouter.listSuites': () => [],
+    'evalRouter.listRuns': () => [],
+    'evalRouter.listCombinedSignals': () => [],
     ...overrides,
   };
 }
@@ -374,7 +372,7 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
     expect(findExplorerButton(view.container, 'Tasks and runs')).toBeUndefined();
 
     // Countable sections with 0 items still show a "0" badge
-    for (const emptyLabel of ['Tasks', 'Conversations', 'Commands', 'Knowledge', 'Secrets', 'Recordings', 'Improvements', 'Browser']) {
+    for (const emptyLabel of ['Tasks', 'Conversations', 'Commands', 'Knowledge', 'Secrets', 'Recordings', 'Evals', 'Browser']) {
       const btn = findExplorerButton(view.container, emptyLabel);
       expect(btn).toBeDefined();
       expect(btn?.querySelector('[data-section-count]')?.textContent).toBe('0');
@@ -504,7 +502,7 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
     });
   });
 
-  it('redirects legacy harness routes (settings/system-one, overview, sharing, workshop/:type/:id/:section, harness-improvements) to canonical paths', async () => {
+  it('redirects legacy harness routes (settings/system-one, overview, sharing, workshop/:type/:id/:section, harness-evals) to canonical paths', async () => {
     const cases: Array<{ from: string; expected: string }> = [
       {
         from: `/projects/${PROJECT_ID}/harness/settings/system-one`,
@@ -523,8 +521,8 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
         expected: `/projects/${PROJECT_ID}/harness/resources/lines/line-1/flow`,
       },
       {
-        from: `/projects/${PROJECT_ID}/harness/harness-improvements`,
-        expected: `/projects/${PROJECT_ID}/harness/resources/improvements`,
+        from: `/projects/${PROJECT_ID}/harness/harness-evals`,
+        expected: `/projects/${PROJECT_ID}/harness/resources/evals`,
       },
     ];
 

@@ -1,7 +1,7 @@
 ---
 context:
   inject_skill_markdown: false
-description: "Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session improvement review."
+description: "Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session eval review."
 id: 76eed65b-fdf5-4460-b492-93a06213fbac
 name: lilkagent
 parameters:
@@ -76,7 +76,20 @@ tools:
     - tool:builtin/file_find
     - tool:builtin/project_structure
     - tool:builtin/read_conversation_messages
-    - tool:builtin/propose_improvement
+    - tool:builtin/propose_eval
+    - tool:builtin/list_eval_suites
+    - tool:builtin/read_eval_suite
+    - tool:builtin/save_eval_suite
+    - tool:builtin/run_eval_suite
+    - tool:builtin/list_eval_signals
+    - tool:builtin/promote_trace_to_eval_case
+    - tool:builtin/list_eval_proposals
+    - tool:builtin/list_trigger_packs
+    - tool:builtin/create_trigger_pack
+    - tool:builtin/install_official_trigger_pack
+    - tool:builtin/save_pack_trigger
+    - tool:builtin/toggle_pack_trigger
+    - tool:builtin/delete_trigger_pack
     - tool:builtin/cloud_admin
     - tool:builtin/query_notifications
     - tool:builtin/file_edit_range
@@ -343,8 +356,34 @@ tools:
       ref: tool:builtin/project_structure
     - name: read_conversation_messages
       ref: tool:builtin/read_conversation_messages
-    - name: propose_improvement
-      ref: tool:builtin/propose_improvement
+    - name: propose_eval
+      ref: tool:builtin/propose_eval
+    - name: list_eval_suites
+      ref: tool:builtin/list_eval_suites
+    - name: read_eval_suite
+      ref: tool:builtin/read_eval_suite
+    - name: save_eval_suite
+      ref: tool:builtin/save_eval_suite
+    - name: run_eval_suite
+      ref: tool:builtin/run_eval_suite
+    - name: list_eval_signals
+      ref: tool:builtin/list_eval_signals
+    - name: promote_trace_to_eval_case
+      ref: tool:builtin/promote_trace_to_eval_case
+    - name: list_eval_proposals
+      ref: tool:builtin/list_eval_proposals
+    - name: list_trigger_packs
+      ref: tool:builtin/list_trigger_packs
+    - name: create_trigger_pack
+      ref: tool:builtin/create_trigger_pack
+    - name: install_official_trigger_pack
+      ref: tool:builtin/install_official_trigger_pack
+    - name: save_pack_trigger
+      ref: tool:builtin/save_pack_trigger
+    - name: toggle_pack_trigger
+      ref: tool:builtin/toggle_pack_trigger
+    - name: delete_trigger_pack
+      ref: tool:builtin/delete_trigger_pack
     - name: cloud_admin
       ref: tool:builtin/cloud_admin
     - name: query_notifications

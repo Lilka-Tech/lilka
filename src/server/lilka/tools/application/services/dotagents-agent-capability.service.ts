@@ -8,8 +8,8 @@ import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delet
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import { evalTargetVersion } from '@/server/lilka/evals/domain/services/eval-target-version';
 import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
-import { improvementTargetVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import type { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcps.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -300,7 +300,7 @@ function mapAgentRuntimeDetail(agent: AgentEntity) {
       skillId,
       advisorAgentId,
     })),
-    expectedVersion: improvementTargetVersion(agent.systemPrompt ?? ''),
+    expectedVersion: evalTargetVersion(agent.systemPrompt ?? ''),
   };
 }
 
@@ -420,7 +420,7 @@ export class DotAgentsAgentCapabilityService {
     const agents = await this.queryAgents.execute();
     return agents
       .filter((agent) => !projectId || agent.scopeProjectId === projectId)
-      .map((agent: AgentEntity) => ({ ...this.workspaceMappers.mapAgentSummary(agent), expectedVersion: improvementTargetVersion(agent.systemPrompt ?? '') }));
+      .map((agent: AgentEntity) => ({ ...this.workspaceMappers.mapAgentSummary(agent), expectedVersion: evalTargetVersion(agent.systemPrompt ?? '') }));
   }
 
   private async listTools({ query, includeParameterSchema = false, limit = 30 }: ListToolsInput = {}, projectId: string | null = null) {

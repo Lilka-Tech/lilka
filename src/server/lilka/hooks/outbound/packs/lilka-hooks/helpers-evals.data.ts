@@ -1,6 +1,6 @@
 export const LILKA_HOOKS_EVALS_HELPER = `import { appendFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { DotAgentsContext, DotAgentsImprovementProposalSummary, DotAgentsImprovementsCapability, DotAgentsModelClient } from '@dotagents/sdk';
+import type { DotAgentsContext, DotAgentsEvalProposalSummary, DotAgentsEvalsCapability, DotAgentsModelClient } from '@dotagents/sdk';
 import {
   type EvalModelPreference,
   evalFilePathForScope,
@@ -79,12 +79,12 @@ const ISOLATED_CAPTURE_RUBRIC = [
 ].join('\\n');
 
 const ISOLATED_CONSOLIDATION_RUBRIC = [
-  'You are an isolated, skeptical engineering improvement judge reviewing session eval logs.',
+  'You are an isolated, skeptical engineering eval judge reviewing session eval logs.',
   'ANTI-BIAS RUBRIC:',
   '- Anti-sycophancy: reject vague praise or generic advice ("be better", "be careful").',
   '- Anti-recency bias: do NOT overreact to a single isolated minor slip unless backed by concrete repeatable evidence.',
   '- Skepticism on root cause: verify the proposed target (agent_prompt, skill, memory, or agency) matches the actual cause.',
-  '- Deduplication: reject anything already covered by existing memory, skills, or open improvement proposals.',
+  '- Deduplication: reject anything already covered by existing memory, skills, or open eval proposals.',
   '- Output ONLY plain-text lines (NO JSON, NO markdown fences). Either exactly: NONE',
   '- Or up to 3 lines in exact format:',
   '  PROPOSE | target:agent_prompt|skill|memory|agency | axis:prompt|memoria|skill|tool|hook|ambiguidade | title:<concise title> | rationale:<evidence-backed rationale> | change:<concrete ready-to-apply change> | validation:<how reviewer verifies> | risk:<risks or conflicts>',
@@ -445,7 +445,7 @@ async function buildDeduplicationCorpus(scopes: readonly ResolvedMemoryScope[]):
 
 function isDuplicatedAgainstOpenProposals(
   candidateText: string,
-  proposals: readonly DotAgentsImprovementProposalSummary[],
+  proposals: readonly DotAgentsEvalProposalSummary[],
 ): boolean {
   for (const proposal of proposals) {
     if (proposal.status === 'rejected') continue;
@@ -487,6 +487,7 @@ interface CandidateProposalSpec {
   readonly change: string;
   readonly validation: string;
   readonly risk: string;
+  readonly suggestEvalCase?: boolean;
 }
 
 function targetTypeForAxis(axis: EvalAxis): 'agent_prompt' | 'skill' | 'memory' | 'agency' {
@@ -540,21 +541,25 @@ function buildDeterministicProposals(entries: readonly ParsedEvalEntry[]): Candi
     const hasCorrection = group.some((item) => item.polarity === 'CORRECTION');
     if (group.length < 2 && !hasCorrection) continue;
     const primary = group[group.length - 1];
+    const recurring = group.length >= 2;
     proposals.push({
       targetType: targetTypeForAxis(axis),
       axis,
       title: 'Refinar ' + axis + ': ' + primary.summary.slice(0, 72),
       rationale: group.map((item) => '[' + item.timestamp + '] ' + item.polarity + ': ' + item.summary).join(' ; '),
       change: 'Incorporar ajuste concreto no eixo ' + axis + ' baseado em: ' + primary.summary,
-      validation: 'Reproduzir cenário equivalente e confirmar aderência sem regressão.',
+      validation: recurring
+        ? 'Reproduzir cenário equivalente e criar caso de regressão em .agents/evals/suites/ para este eixo recorrente (' + axis + ').'
+        : 'Reproduzir cenário equivalente e confirmar aderência sem regressão.',
       risk: 'Validar se a regra não adiciona rigidez excessiva fora deste contexto.',
+      suggestEvalCase: recurring,
     });
   }
   return proposals.slice(0, 3);
 }
 
 export async function consolidateScopeEvals(
-  ctx: DotAgentsContext<{ improvements?: DotAgentsImprovementsCapability }>,
+  ctx: DotAgentsContext<{ evals?: DotAgentsEvalsCapability }>,
   scopes: readonly ResolvedMemoryScope[],
   preference: EvalModelPreference,
   now = new Date(),
@@ -562,10 +567,10 @@ export async function consolidateScopeEvals(
   const processedFiles: string[] = [];
   let proposedCount = 0;
 
-  const improvementsApi = ctx.host?.improvements;
-  const openProposals: DotAgentsImprovementProposalSummary[] =
-    improvementsApi && typeof improvementsApi.list === 'function'
-      ? await improvementsApi.list({ projectId: ctx.workspace.projectId ?? null, limit: 100 }).catch(() => [])
+  const evalsApi = ctx.host?.evals;
+  const openProposals: DotAgentsEvalProposalSummary[] =
+    evalsApi && typeof evalsApi.list === 'function'
+      ? await evalsApi.list({ projectId: ctx.workspace.projectId ?? null, limit: 100 }).catch(() => [])
       : [];
   const corpus = await buildDeduplicationCorpus(scopes);
 
@@ -604,7 +609,7 @@ export async function consolidateScopeEvals(
           try {
             const worthProposing = await ctx.decisions.predicate({
               prompt:
-                'Do these unconsolidated eval signals contain concrete, non-noise evidence justifying a formal improvement proposal for user review?',
+                'Do these unconsolidated eval signals contain concrete, non-noise evidence justifying a formal eval proposal for user review?',
               state: JSON.stringify({
                 scope: scope.label,
                 entries: filteredPending.map((e) => ({ polarity: e.polarity, axis: e.axis, summary: e.summary })),
@@ -644,13 +649,18 @@ export async function consolidateScopeEvals(
       });
     }
 
-    if (improvementsApi && typeof improvementsApi.propose === 'function') {
+    if (evalsApi && typeof evalsApi.propose === 'function') {
+      const axisCounts = new Map<EvalAxis, number>();
+      for (const entry of filteredPending) {
+        axisCounts.set(entry.axis, (axisCounts.get(entry.axis) ?? 0) + 1);
+      }
       for (const proposal of proposals) {
+        const isRecurring = proposal.suggestEvalCase || (axisCounts.get(proposal.axis) ?? 0) >= 2;
         const candidateText = proposal.title + ' ' + proposal.rationale + ' ' + proposal.change;
         if (await isDuplicatedAgainstMemoryOrSkills(candidateText, scopes, corpus)) continue;
         if (isDuplicatedAgainstOpenProposals(candidateText, openProposals)) continue;
         try {
-          const created = await improvementsApi.propose({
+          const created = await evalsApi.propose({
             projectId: scope.scope === 'user' ? null : (ctx.workspace.projectId ?? null),
             source: 'agent',
             targetType: proposal.targetType,
@@ -665,13 +675,17 @@ export async function consolidateScopeEvals(
               change: proposal.change,
               sourceFiles: pendingByFile.map((item) => item.filePath),
             },
-            validationPlan: proposal.validation,
+            validationPlan:
+              isRecurring && !proposal.validation.includes('.agents/evals/suites/')
+                ? proposal.validation + ' Sugestão opcional: crie um caso de eval de regressão em .agents/evals/suites/ para o eixo ' + proposal.axis + '.'
+                : proposal.validation,
             riskAssessment: proposal.risk,
             metadata: {
               requiresReview: true,
               origin: 'lilka-hooks/consolidate_evals',
               evalScope: scope.scope,
               conversationId: ctx.session.conversationId,
+              ...(isRecurring ? { suggestEvalCase: true, recurringAxisCount: axisCounts.get(proposal.axis) ?? 2 } : {}),
             },
           });
           proposedCount += 1;
@@ -686,7 +700,7 @@ export async function consolidateScopeEvals(
             projectId: scope.scope === 'user' ? null : (ctx.workspace.projectId ?? null),
           });
         } catch (error) {
-          ctx.log.warn('Failed to submit eval improvement proposal', {
+          ctx.log.warn('Failed to submit eval proposal', {
             title: proposal.title,
             error: error instanceof Error ? error.message : String(error),
           });

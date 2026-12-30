@@ -5,11 +5,11 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { CONTEXT_COMPRESSION_INPUT_PROMPT, CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-compressor.constants';
 import { CONVERSATION_TITLE_HOOK_PROMPT, CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import {
-  IMPROVEMENT_MANAGER_AGENT_ID,
-  LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT,
+  EVAL_MANAGER_AGENT_ID,
+  LILKAGENT_CONVERSATION_EVAL_HOOK_PROMPT,
   LILKAGENT_TOOL_FAILURE_HOOK_PROMPT,
-  LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
-} from '@/server/shared/constants/improvement-manager.constants';
+  LILKAGENT_USER_EVAL_HOOK_PROMPT,
+} from '@/server/shared/constants/eval-manager.constants';
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { isDefaultHooksDisabled } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -18,9 +18,9 @@ import { HookActionEntity } from '../entities/hook-action.entity';
 import { HookDefinitionEntity } from '../entities/hook-definition.entity';
 import {
   LILKAGENT_MEMORY_EXTRACTION_CONDITION,
-  LILKAGENT_PROJECT_IMPROVEMENT_CONDITION,
+  LILKAGENT_PROJECT_EVAL_CONDITION,
   LILKAGENT_TOOL_FAILURE_CONDITION,
-  LILKAGENT_USER_IMPROVEMENT_CONDITION,
+  LILKAGENT_USER_EVAL_CONDITION,
 } from './lilkagent-default-hook-conditions';
 import { isLilkagentDefaultDismissed } from './lilkagent-hook-default-dismissal';
 
@@ -31,8 +31,8 @@ const DEFAULT_BACKGROUND_LLM_HOOK_SOURCE_KINDS = new Set([
   'lilkagent-memory-extraction-user-v2',
   'lilkagent-tool-failure-default',
   'lilkagent-conversation-title-v2',
-  'lilkagent-conversation-improvement-v2',
-  'lilkagent-user-improvement-default',
+  'lilkagent-conversation-eval-v2',
+  'lilkagent-user-eval-default',
 ]);
 
 @Injectable()
@@ -85,7 +85,7 @@ export class ProjectHookDefaultsService {
         condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
       });
       await this.ensureDefinition(manager, {
-        sourceKind: 'lilkagent-user-improvement-default',
+        sourceKind: 'lilkagent-user-eval-default',
         sourceId: agentId,
         ownerType: 'agent',
         ownerId: agentId,
@@ -93,14 +93,14 @@ export class ProjectHookDefaultsService {
         order: 56,
         event: 'session_end',
         actionKind: 'agent',
-        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        referenceId: EVAL_MANAGER_AGENT_ID,
         config: {
-          inputTemplate: LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
+          inputTemplate: LILKAGENT_USER_EVAL_HOOK_PROMPT,
           engineSource: 'conversation',
           memoryScope: 'user',
           timeoutMs: 120_000,
         },
-        condition: LILKAGENT_USER_IMPROVEMENT_CONDITION,
+        condition: LILKAGENT_USER_EVAL_CONDITION,
       });
     });
   }
@@ -191,7 +191,7 @@ export class ProjectHookDefaultsService {
         order: 0,
         event: 'tool_calling_error',
         actionKind: 'agent',
-        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        referenceId: EVAL_MANAGER_AGENT_ID,
         config: {
           inputTemplate: LILKAGENT_TOOL_FAILURE_HOOK_PROMPT,
           engineSource: 'conversation',
@@ -219,7 +219,7 @@ export class ProjectHookDefaultsService {
         condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
       });
       await this.ensureDefinition(manager, {
-        sourceKind: 'lilkagent-conversation-improvement-v2',
+        sourceKind: 'lilkagent-conversation-eval-v2',
         sourceId: agentId,
         ownerType: 'agent',
         ownerId: agentId,
@@ -227,17 +227,17 @@ export class ProjectHookDefaultsService {
         order: 55,
         event: 'session_end',
         actionKind: 'agent',
-        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        referenceId: EVAL_MANAGER_AGENT_ID,
         config: {
-          inputTemplate: LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT,
+          inputTemplate: LILKAGENT_CONVERSATION_EVAL_HOOK_PROMPT,
           engineSource: 'conversation',
           memoryScope: 'project',
           timeoutMs: 180_000,
         },
-        condition: LILKAGENT_PROJECT_IMPROVEMENT_CONDITION,
+        condition: LILKAGENT_PROJECT_EVAL_CONDITION,
       });
       await this.ensureDefinition(manager, {
-        sourceKind: 'lilkagent-user-improvement-default',
+        sourceKind: 'lilkagent-user-eval-default',
         sourceId: agentId,
         ownerType: 'agent',
         ownerId: agentId,
@@ -245,14 +245,14 @@ export class ProjectHookDefaultsService {
         order: 56,
         event: 'session_end',
         actionKind: 'agent',
-        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        referenceId: EVAL_MANAGER_AGENT_ID,
         config: {
-          inputTemplate: LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
+          inputTemplate: LILKAGENT_USER_EVAL_HOOK_PROMPT,
           engineSource: 'conversation',
           memoryScope: 'user',
           timeoutMs: 120_000,
         },
-        condition: LILKAGENT_USER_IMPROVEMENT_CONDITION,
+        condition: LILKAGENT_USER_EVAL_CONDITION,
       });
     });
   }
@@ -368,7 +368,7 @@ export class ProjectHookDefaultsService {
 
   private resolveDefaultFailurePolicyKind(sourceKind: string, actionKind: string): 'continue' | 'stop' {
     if (actionKind !== 'agent') return 'continue';
-    if (sourceKind === 'lilkagent-conversation-title-v2' || sourceKind === 'lilkagent-user-improvement-default') {
+    if (sourceKind === 'lilkagent-conversation-title-v2' || sourceKind === 'lilkagent-user-eval-default') {
       return 'continue';
     }
     return 'stop';

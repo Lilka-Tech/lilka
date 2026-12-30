@@ -2,8 +2,8 @@ import { expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalProposalStatus } from '@/server/shared/enums/evals/eval-proposal-status.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import { type ConversationProcessingPolicy, conversationProcessingSeedPolicy } from '@/server/shared/types/conversation-processing';
 
 async function renderEditor(
@@ -106,20 +106,20 @@ it('blocks applying an obsolete interpretation while retaining explicit rejectio
   let rejected = false;
   await renderEditor(
     async () => {
-      const { ImprovementProposalReviewDialog } = await import('@/client/lilka/features/improvements/components/ImprovementProposalReviewDialog');
+      const { EvalProposalReviewDialog } = await import('@/client/lilka/features/evals/components/EvalProposalReviewDialog');
       return (
-        <ImprovementProposalReviewDialog
+        <EvalProposalReviewDialog
           isOpen
           proposal={{
             id: 'proposal',
-            targetType: ImprovementTargetType.MEMORY,
+            targetType: EvalTargetType.MEMORY,
             targetName: 'Project memory',
             title: 'Prior interpretation',
             rationale: 'Prior evidence',
             proposedChange: { body: 'Prior content', expectedVersion: 'version' },
             validationPlan: null,
             riskAssessment: null,
-            status: ImprovementProposalStatus.PENDING,
+            status: EvalProposalStatus.PENDING,
             metadata: { reconciliationRequired: { reason: 'Source changed' } },
           }}
           onApply={() => {

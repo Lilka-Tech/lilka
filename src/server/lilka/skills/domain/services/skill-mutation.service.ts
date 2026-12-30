@@ -392,7 +392,7 @@ export class SkillMutationService {
     return this.change(input.after.skillId, async (manager, previous) => {
       const current = await captureSkillCompensationSnapshot(manager, input.after.skillId, input.after.projectId);
       if (!previous || !current || JSON.stringify(current) !== JSON.stringify(input.after))
-        throw new BadRequestException('Skill changed since improvement application; compensation requires review');
+        throw new BadRequestException('Skill changed since eval application; compensation requires review');
       if (input.before && (input.before.skillId !== input.after.skillId || input.before.projectId !== input.after.projectId))
         throw new BadRequestException('Compensation snapshots belong to different skills');
       if (!input.before) {

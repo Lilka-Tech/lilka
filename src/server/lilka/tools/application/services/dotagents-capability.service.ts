@@ -25,6 +25,14 @@ import { QueryCommandsUseCase } from '@/server/lilka/commands/domain/use-cases/q
 import { UpdateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/update-command.use-case';
 import { QueryCommandByIdSchema, UpdateCommandSchema } from '@/server/lilka/commands/inbound/dtos/command.dto';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
+import { DotAgentsEvalSuiteStoreService } from '@/server/lilka/evals/domain/services/dotagents-eval-suite-store.service';
+import { EvalRunnerService } from '@/server/lilka/evals/domain/services/eval-runner.service';
+import { EvalSignalService } from '@/server/lilka/evals/domain/services/eval-signal.service';
+import { agencyEvalVersion } from '@/server/lilka/evals/domain/services/eval-target-version';
+import { MemoryEngineEvolutionService } from '@/server/lilka/evals/domain/services/memory-engine-evolution.service';
+import { PromoteTraceToEvalCaseService } from '@/server/lilka/evals/domain/services/promote-trace-to-eval-case.service';
+import { CreateEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/create-eval-proposal.use-case';
 import { QueryGoalUseCase } from '@/server/lilka/goals/domain/use-cases/query-goal.use-case';
 import { UpdateGoalStatusUseCase } from '@/server/lilka/goals/domain/use-cases/update-goal-status.use-case';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
@@ -39,11 +47,6 @@ import {
   HookPreviewInputSchema,
 } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
 import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
-import { agencyImprovementVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
-import { LearningSignalService } from '@/server/lilka/improvements/domain/services/learning-signal.service';
-import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
 import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
 import { LspEntity } from '@/server/lilka/lsp/domain/entities/lsp.entity';
 import { LspAdapter } from '@/server/lilka/lsp/outbound/adapters/lsp.adapter';
@@ -114,6 +117,7 @@ import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { CreateStepSchema, type UpdateStepInput, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { DotAgentsTriggerPackLoaderService } from '@/server/lilka/triggers/application/services/dotagents-trigger-pack-loader.service';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
@@ -297,13 +301,13 @@ function agencyDetail(agency: AgencyEntity) {
       stationConfig: step.stationConfig ?? null,
       parallelChildIds: step.parallelChildren?.map((child) => child.id),
     })),
-    expectedVersion: agencyImprovementVersion(agency),
+    expectedVersion: agencyEvalVersion(agency),
   };
 }
 
-type ImprovementListInput = { projectId?: string | null; status?: 'pending' | 'applied' | 'rejected'; limit?: number };
+type EvalProposalListInput = { projectId?: string | null; status?: 'pending' | 'applied' | 'rejected'; limit?: number };
 
-function buildImprovementListWhere(input: ImprovementListInput | undefined, scopeProjectId: string | undefined): Record<string, unknown> {
+function buildEvalListWhere(input: EvalProposalListInput | undefined, scopeProjectId: string | undefined): Record<string, unknown> {
   const effectiveProjectId = input?.projectId !== undefined ? input.projectId : scopeProjectId;
   const where: Record<string, unknown> = {};
   if (effectiveProjectId != null) where.projectId = effectiveProjectId;
@@ -311,7 +315,7 @@ function buildImprovementListWhere(input: ImprovementListInput | undefined, scop
   return where;
 }
 
-function mapImprovementProposalSummary(row: ImprovementProposalEntity) {
+function mapEvalProposalSummary(row: EvalProposalEntity) {
   return {
     id: row.id,
     title: row.title,
@@ -385,7 +389,7 @@ export class DotAgentsCapabilityService {
     private readonly updateTrigger: UpdateTriggerUseCase,
     private readonly deleteTrigger: DeleteTriggerUseCase,
     private readonly changeTriggerStatus: ChangeTriggerStatusUseCase,
-    private readonly createImprovementProposal: CreateImprovementProposalUseCase,
+    private readonly createEvalProposal: CreateEvalProposalUseCase,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly memoryEngineAccess: MemoryEngineAccessService,
     private readonly memoryEngines: MemoryEngineStoreService,
@@ -422,13 +426,17 @@ export class DotAgentsCapabilityService {
     private readonly nativeStore: NativeMemoryStoreService,
     private readonly nativeMigration: NativeMemoryMigrationService,
     private readonly candidates: MemoryCandidateService,
-    private readonly learning: LearningSignalService,
+    private readonly learning: EvalSignalService,
     private readonly dotAgentsScope: DotAgentsMemoryScopeService,
     private readonly dotAgentsFiles: DotAgentsMemoryFilesService,
     @Optional() private readonly curationSources?: CurationSourceAccessService,
     @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
     @Optional() private readonly localSecretVault?: LocalSecretVaultService,
     @Optional() private readonly dotAgentsHooks?: DotAgentsHookLoaderService,
+    @Optional() private readonly evalSuiteStore?: DotAgentsEvalSuiteStoreService,
+    @Optional() private readonly evalRunner?: EvalRunnerService,
+    @Optional() private readonly promoteTrace?: PromoteTraceToEvalCaseService,
+    @Optional() private readonly triggerPackLoader?: DotAgentsTriggerPackLoaderService,
     @Optional() private readonly updateUserSettings?: UpdateUserSettingsUseCase,
     @Optional() private readonly userConfigFile?: UserConfigFileService,
     @Optional() private readonly workBrowserExecuteRunner?: WorkBrowserExecuteRunnerService,
@@ -823,37 +831,82 @@ export class DotAgentsCapabilityService {
         },
       };
     }
-    if (granted.has('improvements')) {
-      api.improvements = {
-        readCompressionPrompt: async (projectId: string) => {
-          const action = await this.compressionAction(projectId);
-          return {
-            prompt: typeof action.config.config.systemPrompt === 'string' ? action.config.config.systemPrompt : CODEX_COMPACTION_PROMPT,
-            revision: action.id + ':' + action.revision,
-          };
-        },
-        updateCompressionPrompt: async (projectId: string, input: { prompt: string; expectedRevision: string; reason: string }) => {
-          const action = await this.compressionAction(projectId);
-          if (input.expectedRevision !== action.id + ':' + action.revision) throw new ConflictException('HOOK_REVISION_CONFLICT');
-          const config = HookActionConfigSchema.parse({ ...action.config, config: { ...action.config.config, systemPrompt: input.prompt } });
-          const update = await this.dataSource
-            .getRepository(HookActionEntity)
-            .update({ id: action.id, revision: action.revision }, { config: config as never, revision: action.revision + 1 });
-          if (update.affected !== 1) throw new ConflictException('HOOK_REVISION_CONFLICT');
-          return { revision: action.id + ':' + (action.revision + 1), updated: true };
-        },
-        list: async (input?: ImprovementListInput) => {
-          const repo = this.dataSource.getRepository(ImprovementProposalEntity);
+    if (granted.has('evals')) {
+      api.evals = {
+        list: async (input?: EvalProposalListInput) => {
+          const repo = this.dataSource.getRepository(EvalProposalEntity);
           const rows = await repo.find({
-            where: buildImprovementListWhere(input, scope?.projectId ?? undefined),
+            where: buildEvalListWhere(input, scope?.projectId ?? undefined),
             order: { createdAt: 'DESC' },
             take: Math.max(1, Math.min(200, input?.limit ?? 100)),
           });
-          return rows.map(mapImprovementProposalSummary);
+          return rows.map(mapEvalProposalSummary);
         },
         propose: async (input: Record<string, unknown>) => {
-          const proposal = await this.createImprovementProposal.execute(input as never);
+          const proposal = await this.createEvalProposal.execute(input as never);
           return { id: proposal.id, title: proposal.title, targetType: proposal.targetType, targetId: proposal.targetId, status: proposal.status };
+        },
+        listSuites: async (input?: { projectId?: string | null; scope?: 'project' | 'user' | 'all' }) => {
+          if (!this.evalSuiteStore) throw new Error('EVAL_SUITE_STORE_UNAVAILABLE');
+          return this.evalSuiteStore.listSuites({
+            projectId: input?.projectId !== undefined ? input.projectId : (scope?.projectId ?? null),
+            scope: input?.scope,
+          });
+        },
+        readSuite: async (input: { projectId?: string | null; slug: string; scope?: 'project' | 'user' }) => {
+          if (!this.evalSuiteStore) throw new Error('EVAL_SUITE_STORE_UNAVAILABLE');
+          return this.evalSuiteStore.readSuite({
+            slug: String(input.slug ?? ''),
+            scope: input.scope,
+            projectId: input.projectId !== undefined ? input.projectId : (scope?.projectId ?? null),
+          });
+        },
+        saveSuite: async (input: Record<string, unknown>) => {
+          if (!this.evalSuiteStore) throw new Error('EVAL_SUITE_STORE_UNAVAILABLE');
+          return this.evalSuiteStore.saveSuite({
+            scope: input.scope === 'user' ? 'user' : 'project',
+            projectId: input.projectId !== undefined ? (input.projectId as string | null) : (scope?.projectId ?? null),
+            suite: input.suite as never,
+            cases: input.cases as never,
+          });
+        },
+        runSuite: async (input: Record<string, unknown>) => {
+          if (!this.evalRunner) throw new Error('EVAL_RUNNER_UNAVAILABLE');
+          return this.evalRunner.runSuite({
+            suiteSlug: String(input.suiteSlug ?? ''),
+            scope: input.scope === 'user' ? 'user' : input.scope === 'project' ? 'project' : undefined,
+            projectId: input.projectId !== undefined ? (input.projectId as string | null) : (scope?.projectId ?? null),
+            proposalId: typeof input.proposalId === 'string' ? input.proposalId : null,
+            modeOverride: input.modeOverride as never,
+            triggeredBy: 'agent',
+          });
+        },
+        listSignals: async (input?: { projectId?: string | null; axis?: string; polarity?: string; limit?: number }) => {
+          return this.learning.listCombinedSignals({
+            projectId: input?.projectId !== undefined ? input.projectId : (scope?.projectId ?? null),
+            axis: input?.axis,
+            polarity: input?.polarity,
+            limit: input?.limit,
+          });
+        },
+        promoteTraceToEvalCase: async (input: Record<string, unknown>) => {
+          if (!this.promoteTrace) throw new Error('PROMOTE_TRACE_SERVICE_UNAVAILABLE');
+          const projectId = String(input.projectId ?? scope?.projectId ?? '');
+          if (!projectId) throw new Error('An execution project is required for promote_trace_to_eval_case');
+          return this.promoteTrace.promote({
+            projectId,
+            suiteSlug: String(input.suiteSlug ?? ''),
+            scope: input.scope === 'user' ? 'user' : 'project',
+            traceId: typeof input.traceId === 'string' ? input.traceId : undefined,
+            conversationId: typeof input.conversationId === 'string' ? input.conversationId : undefined,
+            taskId: typeof input.taskId === 'string' ? input.taskId : undefined,
+            caseId: typeof input.caseId === 'string' ? input.caseId : undefined,
+            title: typeof input.title === 'string' ? input.title : undefined,
+            targetType: input.targetType as never,
+            targetRef: typeof input.targetRef === 'string' ? input.targetRef : undefined,
+            promptOverride: typeof input.promptOverride === 'string' ? input.promptOverride : undefined,
+            expectedContains: typeof input.expectedContains === 'string' ? input.expectedContains : undefined,
+          });
         },
       };
     }
@@ -981,6 +1034,23 @@ export class DotAgentsCapabilityService {
           return { agencyId: task.agencyId ?? null, conversationId: conversationId ?? null, projectId: task.projectId ?? null };
         },
         process: (input: { agencyId: string; conversationId: string; projectId: string }) => this.conversationProcessing.run({ ...input, automatic: true }),
+        readCompressionPrompt: async (projectId: string) => {
+          const action = await this.compressionAction(projectId);
+          return {
+            prompt: typeof action.config.config.systemPrompt === 'string' ? action.config.config.systemPrompt : CODEX_COMPACTION_PROMPT,
+            revision: action.id + ':' + action.revision,
+          };
+        },
+        updateCompressionPrompt: async (projectId: string, input: { prompt: string; expectedRevision: string; reason: string }) => {
+          const action = await this.compressionAction(projectId);
+          if (input.expectedRevision !== action.id + ':' + action.revision) throw new ConflictException('HOOK_REVISION_CONFLICT');
+          const config = HookActionConfigSchema.parse({ ...action.config, config: { ...action.config.config, systemPrompt: input.prompt } });
+          const update = await this.dataSource
+            .getRepository(HookActionEntity)
+            .update({ id: action.id, revision: action.revision }, { config: config as never, revision: action.revision + 1 });
+          if (update.affected !== 1) throw new ConflictException('HOOK_REVISION_CONFLICT');
+          return { revision: action.id + ':' + (action.revision + 1), updated: true };
+        },
       };
     }
     if (granted.has('mcps')) {
@@ -1020,6 +1090,11 @@ export class DotAgentsCapabilityService {
     if (granted.has('hook_packs')) {
       api.hook_packs = {
         execute: (name: string, input: Record<string, unknown>, projectId: string | null) => this.executeHookPackTool(name, input, projectId),
+      };
+    }
+    if (granted.has('trigger_packs')) {
+      api.trigger_packs = {
+        execute: (name: string, input: Record<string, unknown>, projectId: string | null) => this.executeTriggerPackTool(name, input, projectId),
       };
     }
     if (granted.has('memory_engine')) {
@@ -1447,6 +1522,37 @@ export class DotAgentsCapabilityService {
     return action as HookActionEntity & { config: Extract<HookActionEntity['config'], { kind: 'transform' }> };
   }
 
+  private executeTriggerPackTool(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown> {
+    if (!this.triggerPackLoader) throw new Error('TRIGGER_PACK_SERVICE_UNAVAILABLE');
+    const loader = this.triggerPackLoader;
+    const scope: 'project' | 'user' = input.scope === 'user' ? 'user' : 'project';
+    const scopedProjectId = scope === 'project' ? projectId : null;
+    const packSlug = String(input.packSlug ?? '');
+    const triggerSlug = String(input.triggerSlug ?? '');
+
+    switch (name) {
+      case 'list_trigger_packs':
+        return this.listTriggerPacksForTool(loader, projectId);
+      case 'create_trigger_pack':
+        return loader.createTriggerPack(buildCreateTriggerPackInput(input, scope, scopedProjectId, packSlug));
+      case 'install_official_trigger_pack':
+        return loader.installOfficialTriggerPack({ packSlug, scope, projectId: scopedProjectId });
+      case 'save_pack_trigger':
+        return loader.savePackTrigger(buildSavePackTriggerInput(input, scope, scopedProjectId, packSlug, triggerSlug));
+      case 'toggle_pack_trigger':
+        return loader.togglePackTrigger({ scope, projectId: scopedProjectId, packSlug, triggerSlug, active: Boolean(input.active) });
+      case 'delete_trigger_pack':
+        return loader.deleteTriggerPack({ scope, projectId: scopedProjectId, packSlug });
+      default:
+        throw new Error(`Unknown trigger pack tool: ${name}`);
+    }
+  }
+
+  private async listTriggerPacksForTool(loader: DotAgentsTriggerPackLoaderService, projectId: string | null): Promise<unknown> {
+    const [packs, official] = await Promise.all([loader.listTriggerPacks({ projectId }), loader.listOfficialTriggerPacks({ projectId })]);
+    return { packs, official };
+  }
+
   private async executeHookPackTool(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown> {
     if (!this.dotAgentsHooks) throw new Error('HOOK_PACK_SERVICE_UNAVAILABLE');
     const resolveScope = (raw: unknown): 'project' | 'user' => (raw === 'user' ? 'user' : 'project');
@@ -1751,7 +1857,7 @@ export class DotAgentsCapabilityService {
     const format = (agency: AgencyEntity, lineScope: 'project' | 'global') => ({
       ...this.workspaceMappers.mapAgencySummary(agency),
       scope: lineScope,
-      expectedVersion: agencyImprovementVersion(agency),
+      expectedVersion: agencyEvalVersion(agency),
     });
 
     if (projectId === null || normalizedScope === 'global') {
@@ -2250,4 +2356,46 @@ export class DotAgentsCapabilityService {
       navigateTo: { panel: 'AGENCY_DETAIL', agencyId: input.agencyId },
     };
   }
+}
+
+function optionalTextField(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function nullableTextField(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function buildCreateTriggerPackInput(input: Record<string, unknown>, scope: 'project' | 'user', projectId: string | null, packSlug: string) {
+  return {
+    scope,
+    projectId,
+    packSlug,
+    name: optionalTextField(input.name),
+    description: optionalTextField(input.description),
+    tags: Array.isArray(input.tags) ? input.tags.filter((tag): tag is string => typeof tag === 'string') : undefined,
+  };
+}
+
+function buildSavePackTriggerInput(input: Record<string, unknown>, scope: 'project' | 'user', projectId: string | null, packSlug: string, triggerSlug: string) {
+  return {
+    scope,
+    projectId,
+    packSlug,
+    triggerSlug,
+    name: optionalTextField(input.name),
+    description: optionalTextField(input.description),
+    type: input.type as never,
+    active: typeof input.active === 'boolean' ? input.active : true,
+    targetKind: (input.targetKind as never) ?? 'eval',
+    evalAction: (input.evalAction as never) ?? null,
+    evalSuiteSlug: nullableTextField(input.evalSuiteSlug),
+    evalOptions: input.evalOptions && typeof input.evalOptions === 'object' ? (input.evalOptions as never) : null,
+    folderPath: nullableTextField(input.folderPath),
+    filePattern: nullableTextField(input.filePattern),
+    cronExpression: nullableTextField(input.cronExpression),
+    timezone: nullableTextField(input.timezone),
+    idleDuration: nullableTextField(input.idleDuration),
+    body: optionalTextField(input.body),
+  };
 }

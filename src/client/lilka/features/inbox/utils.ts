@@ -17,8 +17,9 @@ export const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: s
   ['agency_failed', { icon: 'CircleX', label: uiText('notifications.type.agencyFailed') }],
   ['human_gate_pending', { icon: 'User', label: uiText('notifications.type.humanGatePending') }],
   ['trigger_failed', { icon: 'TriangleAlert', label: uiText('components.trigger.failed.d8214a') }],
-  ['improvement_proposal', { icon: 'Sparkles', label: uiText('components.improvement.proposal.27fd6a') }],
-  ['improvement_awaiting_approval', { icon: 'Sparkles', label: uiText('inbox.improvement.awaiting.approval.54cb6e') }],
+  ['eval_proposal', { icon: 'Sparkles', label: uiText('evals.notification.proposal') }],
+  ['eval_awaiting_approval', { icon: 'Sparkles', label: uiText('evals.notification.awaitingApproval') }],
+  ['eval_run_failed', { icon: 'TriangleAlert', label: uiText('evals.notification.runFailed') }],
   ['task_report_ready', { icon: 'File', label: uiText('inbox.report.ready.906fe4') }],
 ]);
 

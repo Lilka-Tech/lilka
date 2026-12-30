@@ -625,8 +625,8 @@ describe('Console providers, 4-category models catalog, usage & settings integra
         taskFailed: true,
         triggerFailed: true,
         agentMessage: true,
-        improvementProposal: true,
-        autoApplyImprovementProposals: false,
+        evalProposal: true,
+        autoApplyEvalPolicy: 'off',
         agencyCompleted: true,
       },
     };

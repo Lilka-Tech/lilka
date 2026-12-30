@@ -42,7 +42,10 @@ export const DOTAGENTS_LAYOUT = {
   knowledgeDir: 'knowledges',
   legacyKnowledgeDir: 'knowledge',
   pluginsDir: 'plugins',
-  improvementsDir: 'improvements',
+  evalsDir: 'evals',
+  evalSignalsDir: 'evals/signals',
+  evalSuitesDir: 'evals/suites',
+  evalProposalsDir: 'evals/proposals',
   standaloneTasksDir: 'tasks',
   taskCommentsDir: 'comments',
   // Resource entry filenames

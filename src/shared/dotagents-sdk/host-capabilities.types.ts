@@ -117,7 +117,7 @@ export interface DotAgentsGenericCapability {
   [method: string]: (...args: unknown[]) => unknown;
 }
 
-export interface DotAgentsImprovementProposalSummary {
+export interface DotAgentsEvalProposalSummary {
   readonly id: string;
   readonly title: string;
   readonly targetType: string;
@@ -128,8 +128,18 @@ export interface DotAgentsImprovementProposalSummary {
   readonly projectId: string | null;
 }
 
-export interface DotAgentsImprovementsCapability {
-  list(input?: { projectId?: string | null; status?: 'pending' | 'applied' | 'rejected'; limit?: number }): Promise<DotAgentsImprovementProposalSummary[]>;
+export interface DotAgentsConversationProcessingCapability {
+  activeTask(taskId: string): Promise<{ agencyId: string | null; conversationId: string | null; projectId: string | null } | null>;
+  process(input: { agencyId: string; conversationId: string; projectId: string }): Promise<unknown>;
+  readCompressionPrompt(projectId: string): Promise<{ prompt: string; revision: string }>;
+  updateCompressionPrompt(
+    projectId: string,
+    input: { prompt: string; expectedRevision: string; reason: string },
+  ): Promise<{ revision: string; updated: boolean }>;
+}
+
+export interface DotAgentsEvalsCapability {
+  list(input?: { projectId?: string | null; status?: 'pending' | 'applied' | 'rejected'; limit?: number }): Promise<DotAgentsEvalProposalSummary[]>;
   propose(input: Record<string, unknown>): Promise<{
     id: string;
     title: string;
@@ -137,11 +147,16 @@ export interface DotAgentsImprovementsCapability {
     targetId: string | null;
     status: string;
   }>;
-  readCompressionPrompt(projectId: string): Promise<{ prompt: string; revision: string }>;
-  updateCompressionPrompt(
-    projectId: string,
-    input: { prompt: string; expectedRevision: string; reason: string },
-  ): Promise<{ revision: string; updated: boolean }>;
+  listSuites?(input?: { projectId?: string | null; scope?: 'project' | 'user' | 'all' }): Promise<unknown[]>;
+  readSuite?(input: { projectId?: string | null; slug: string; scope?: 'project' | 'user' }): Promise<unknown>;
+  saveSuite?(input: Record<string, unknown>): Promise<unknown>;
+  runSuite?(input: Record<string, unknown>): Promise<unknown>;
+  listSignals?(input?: { projectId?: string | null; axis?: string; polarity?: string; limit?: number }): Promise<unknown[]>;
+  promoteTraceToEvalCase?(input: Record<string, unknown>): Promise<unknown>;
+}
+
+export interface DotAgentsTriggerPacksCapability {
+  execute(name: string, input: Record<string, unknown>, projectId: string | null): Promise<unknown>;
 }
 
 /**
@@ -184,9 +199,10 @@ export interface DotAgentsHostCapabilityMap {
   hooks: DotAgentsGenericCapability;
   memory_engine: DotAgentsGenericCapability;
   goals: DotAgentsGenericCapability;
-  conversation_processing: DotAgentsGenericCapability;
+  conversation_processing: DotAgentsConversationProcessingCapability;
   triggers: DotAgentsGenericCapability;
-  improvements: DotAgentsImprovementsCapability;
+  trigger_packs?: DotAgentsTriggerPacksCapability;
+  evals: DotAgentsEvalsCapability;
   skills_admin: DotAgentsGenericCapability;
   mcps: DotAgentsGenericCapability;
   schedule: DotAgentsGenericCapability;

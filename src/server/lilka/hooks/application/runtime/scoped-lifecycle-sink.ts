@@ -3,7 +3,7 @@ import type { DataSource } from 'typeorm';
 import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
-import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
+import { EVAL_MANAGER_AGENT_ID } from '@/server/shared/constants/eval-manager.constants';
 import { isDefaultHooksDisabled } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
@@ -277,7 +277,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       const deferredIds = new Set(
         plan.definitions
           .flatMap((definition) => definition.actions)
-          .filter((action) => action.applicable && isProjectImprovement(action))
+          .filter((action) => action.applicable && isProjectEval(action))
           .map((action) => action.id),
       );
       if (deferredIds.size) {
@@ -298,7 +298,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
             currentPlan.definitions = currentPlan.definitions
               .map((definition) => ({
                 ...definition,
-                actions: definition.actions.filter((action) => deferredIds.has(action.id) && isProjectImprovement(action)),
+                actions: definition.actions.filter((action) => deferredIds.has(action.id) && isProjectEval(action)),
               }))
               .filter((definition) => definition.actions.length);
             await this.runtime.execute({
@@ -414,7 +414,7 @@ function numberOrZero(value: unknown): number {
 }
 
 function isInternalHookContextActive(): boolean {
-  if (process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1') return true;
+  if (process.env.LILKA_INTERNAL === '1' || process.env.DOTAGENTS_INTERNAL === '1' || process.env.DOTAGENTS_EVAL_SANDBOX === '1') return true;
   const als = (globalThis as Record<symbol, { getStore?: () => unknown } | undefined>)[Symbol.for('lilka.hooks.dotagents.internalExecutionAls')];
   return als?.getStore?.() === true;
 }
@@ -470,10 +470,10 @@ function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookP
   };
 }
 
-function isProjectImprovement(action: RuntimeAction): boolean {
+function isProjectEval(action: RuntimeAction): boolean {
   return (
     action.config.kind === 'agent' &&
-    (action.config.agent as { id?: string } | undefined)?.id === IMPROVEMENT_MANAGER_AGENT_ID &&
+    (action.config.agent as { id?: string } | undefined)?.id === EVAL_MANAGER_AGENT_ID &&
     action.config.memoryScope === 'project'
   );
 }
@@ -513,7 +513,7 @@ function filterPlanDefinitions<T extends { actions: RuntimeAction[] }>(
     .filter((definition) => definition.actions.length > 0);
 }
 
-const SUPERSEDED_IMPROVEMENT_EVENTS = new Set<HookEventName>(['tool_calling_error', 'session_end']);
+const SUPERSEDED_EVAL_EVENTS = new Set<HookEventName>(['tool_calling_error', 'session_end']);
 
 function readActionTargetId(action: RuntimeAction, key: 'transform' | 'source' | 'agent'): string {
   const target = action.config[key] as { id?: string } | undefined;
@@ -527,7 +527,7 @@ function isSupersededByLilkaHooks(action: RuntimeAction, eventName: HookEventNam
     case 'retrieval':
       return LEGACY_MEMORY_RETRIEVAL_IDS.has(readActionTargetId(action, 'source'));
     case 'agent':
-      return SUPERSEDED_IMPROVEMENT_EVENTS.has(eventName) && readActionTargetId(action, 'agent') === IMPROVEMENT_MANAGER_AGENT_ID;
+      return SUPERSEDED_EVAL_EVENTS.has(eventName) && readActionTargetId(action, 'agent') === EVAL_MANAGER_AGENT_ID;
     default:
       return false;
   }

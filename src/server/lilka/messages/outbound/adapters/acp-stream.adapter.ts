@@ -13,6 +13,7 @@ import { DataSource } from 'typeorm';
 import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { resolveAgentCapabilityMode, resolveAgentToolUseMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { assertEvalSandboxToolCallAllowed } from '@/server/lilka/evals/domain/services/eval-sandbox-policy.helper';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
@@ -51,6 +52,7 @@ import type {
   AssistantGenerationResult,
   DomainLanguageModelUsage,
   DomainToolSet,
+  EvalSandboxPolicy,
   MessageStreamChunk,
   StoredStreamPart,
 } from '@/server/shared/types/message-generation.type';
@@ -443,6 +445,23 @@ function buildAcpGenerationUsage(input: {
   return enforceAcpUsageBudget(usage);
 }
 
+function isEvalSandboxEnv(): boolean {
+  return process.env.DOTAGENTS_EVAL_SANDBOX === '1';
+}
+
+function injectEvalSandboxEnv(rawEnv?: string | null): string {
+  let base: Record<string, string | number | boolean | null> = {};
+  if (rawEnv?.trim()) {
+    try {
+      const parsed = JSON.parse(rawEnv);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) base = { ...(parsed as Record<string, string | number | boolean | null>) };
+    } catch {
+      base = {};
+    }
+  }
+  return JSON.stringify({ ...base, DOTAGENTS_EVAL_SANDBOX: '1', LILKA_INTERNAL: '1', DOTAGENTS_INTERNAL: '1' });
+}
+
 function escapeSandboxLiteral(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 }
@@ -525,6 +544,7 @@ export type OpenAcpConnectionParams = {
   readinessProbe?: boolean;
   structuredPublication?: StructuredPublicationDefinition;
   isolatedEvaluation?: boolean;
+  evalSandbox?: EvalSandboxPolicy;
   nativePermissionPolicy?: 'deny';
   userPrompt?: string;
   taskId?: string;
@@ -552,6 +572,7 @@ type AcpStreamParams = {
   readinessProbe?: boolean;
   structuredPublication?: StructuredPublicationDefinition;
   isolatedEvaluation?: boolean;
+  evalSandbox?: EvalSandboxPolicy;
   memoryPrincipal?: string | null;
   nativePermissionPolicy?: 'deny';
   agent: AgentEntity;
@@ -663,15 +684,19 @@ export class AcpStreamAdapter {
     if (params.isolatedEvaluation && !params.structuredPublication) throw new Error('Isolated ACP requires structured publication');
     const privateCuration = Boolean(await this.curationPolicy?.allowedTools(params.taskId));
     const isolated = !!params.isolatedEvaluation;
+    const inEvalSandbox = Boolean(params.evalSandbox?.enabled || isEvalSandboxEnv());
     const { stationHarness } = params;
     const skills = privateCuration || isolated ? [] : stationCapabilities({ skills: suppliedSkills, toolPermissions: [] }, stationHarness).skills;
     const permittedMcps =
-      privateCuration || isolated ? [] : (params.permittedMcps ?? []).filter((mcp) => !stationHarness?.mcpNames || stationHarness.mcpNames.includes(mcp.name));
+      privateCuration || isolated || inEvalSandbox
+        ? []
+        : (params.permittedMcps ?? []).filter((mcp) => !stationHarness?.mcpNames || stationHarness.mcpNames.includes(mcp.name));
     // Never inherit the prior station's context, grants or live workspace bridge.
-    const ephemeral = privateCuration || isolated || !!stationHarness;
+    const ephemeral = privateCuration || isolated || inEvalSandbox || !!stationHarness;
     const existingConnection = ephemeral ? undefined : suppliedConnection;
     const keepAlive = ephemeral ? false : requestedKeepAlive;
     const nativePermissionPolicy = isolated || stationHarness?.toolNames ? 'deny' : params.nativePermissionPolicy;
+    const effectiveOrchestration = inEvalSandbox ? undefined : orchestration;
     const [toolAfterPlan, activeProject] = await Promise.all([
       Promise.resolve(EMPTY_TOOL_AFTER_PLAN),
       isolated || params.readinessProbe ? Promise.resolve(null) : this.resolveActiveProject(params.projectId),
@@ -691,7 +716,7 @@ export class AcpStreamAdapter {
         abortSignal,
         skills,
         permittedMcps,
-        orchestration,
+        orchestration: effectiveOrchestration,
         acpCommand: params.acpCommand,
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
@@ -699,6 +724,7 @@ export class AcpStreamAdapter {
         nativePermissionPolicy,
         readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
+        evalSandbox: params.evalSandbox,
         structuredPublication: params.structuredPublication,
         subagentExecutionContext: params.subagentExecutionContext,
       }));
@@ -1547,7 +1573,13 @@ export class AcpStreamAdapter {
 
   private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
     const { agent, workspaceCwd, abortSignal } = params;
-    const orchestration = params.isolatedEvaluation ? undefined : params.orchestration;
+    const inEvalSandbox = Boolean(params.evalSandbox?.enabled || isEvalSandboxEnv());
+    const sandboxPolicy: EvalSandboxPolicy | undefined = params.evalSandbox?.enabled
+      ? params.evalSandbox
+      : inEvalSandbox && workspaceCwd
+        ? { enabled: true, rootDir: workspaceCwd, allowShell: true, allowNetwork: false }
+        : undefined;
+    const orchestration = params.isolatedEvaluation || inEvalSandbox ? undefined : params.orchestration;
     if (params.isolatedEvaluation && !params.structuredPublication) throw new Error('Isolated ACP requires structured publication');
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
@@ -1567,6 +1599,7 @@ export class AcpStreamAdapter {
     const requestContext: AcpIncomingRequestContext = {
       clientCapabilities,
       nativePermissionPolicy: params.isolatedEvaluation ? 'deny' : params.nativePermissionPolicy,
+      evalSandbox: sandboxPolicy,
       workspaceCwd,
       projectId: params.projectId,
       agentId: params.agent.id,
@@ -1612,7 +1645,7 @@ export class AcpStreamAdapter {
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
       args: params.acpArgs ?? undefined,
-      env: params.acpEnv ?? undefined,
+      env: inEvalSandbox ? injectEvalSandboxEnv(params.acpEnv ?? agent.acpEnv) : (params.acpEnv ?? undefined),
       ...(params.isolatedEvaluation ? { isolatedEvaluation: { cwd: workspaceCwd ?? '', publicationToolName: params.structuredPublication!.name } } : {}),
     });
     acpProcess.stdin.on('error', () => this.logger.warn({ code: 'ACP_STDIN_WRITE_FAILED' }, 'ACP stdin write failed'));
@@ -2318,6 +2351,10 @@ export class AcpStreamAdapter {
   private async handleReadTextFile(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<{ content: string }> {
     const path = params?.path;
     if (typeof path !== 'string') throw new Error('fs/read_text_file requires an absolute "path" string');
+    if (context.evalSandbox?.enabled) {
+      const verdict = assertEvalSandboxToolCallAllowed(context.evalSandbox, 'read_file', { path });
+      if (!verdict.allowed) throw new Error(verdict.reason);
+    }
 
     const validatedPath = await this.fileValidator.validatePath(path, context.workspaceCwd);
     const content = await readFile(validatedPath, 'utf-8');
@@ -2337,6 +2374,10 @@ export class AcpStreamAdapter {
     const content = params?.content;
     if (typeof path !== 'string') throw new Error('fs/write_text_file requires an absolute "path" string');
     if (typeof content !== 'string') throw new Error('fs/write_text_file requires a "content" string');
+    if (context.evalSandbox?.enabled) {
+      const verdict = assertEvalSandboxToolCallAllowed(context.evalSandbox, 'write_file', { path });
+      if (!verdict.allowed) throw new Error(verdict.reason);
+    }
 
     const validatedPath = await this.fileValidator.validateWritablePath(path, context.workspaceCwd);
     await mkdir(dirname(validatedPath), { recursive: true });
@@ -2348,6 +2389,11 @@ export class AcpStreamAdapter {
 
   private async handleCreateTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<{ terminalId: string }> {
     const { command, args, requestedCwd, workspaceCwd, envEntries, outputByteLimit } = this.parseTerminalRequest(params, context);
+    if (context.evalSandbox?.enabled) {
+      const fullCommand = [command, ...args].join(' ');
+      const verdict = assertEvalSandboxToolCallAllowed(context.evalSandbox, 'run_command', { command: fullCommand, cwd: requestedCwd });
+      if (!verdict.allowed) throw new Error(verdict.reason);
+    }
     this.workspaceCommandSafety.assertExecutableAllowed(command, args);
     const cwd = await this.fileValidator.validatePath(requestedCwd, workspaceCwd);
     const env = await this.createTerminalEnvironment(workspaceCwd, envEntries);

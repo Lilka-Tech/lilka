@@ -2,9 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import { EffectiveHookPlanResolver } from '@/server/lilka/hooks/application/planning/effective-hook-plan-resolver';
 import {
   LILKAGENT_MEMORY_EXTRACTION_CONDITION,
-  LILKAGENT_PROJECT_IMPROVEMENT_CONDITION,
+  LILKAGENT_PROJECT_EVAL_CONDITION,
   LILKAGENT_TOOL_FAILURE_CONDITION,
-  LILKAGENT_USER_IMPROVEMENT_CONDITION,
+  LILKAGENT_USER_EVAL_CONDITION,
 } from '@/server/lilka/hooks/domain/services/lilkagent-default-hook-conditions';
 
 const resolver = new EffectiveHookPlanResolver();
@@ -63,10 +63,10 @@ describe('lilkagent default hook conditions', () => {
       trigger: { kind: 'conversation' },
       conversation: { userMessageCount, toolErrorCount },
     });
-    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(0, 0))).toBe(false);
-    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(1, 0))).toBe(true);
-    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(2, 1))).toBe(true);
-    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(4, 0))).toBe(true);
+    expect(matches(LILKAGENT_PROJECT_EVAL_CONDITION, meta(0, 0))).toBe(false);
+    expect(matches(LILKAGENT_PROJECT_EVAL_CONDITION, meta(1, 0))).toBe(true);
+    expect(matches(LILKAGENT_PROJECT_EVAL_CONDITION, meta(2, 1))).toBe(true);
+    expect(matches(LILKAGENT_PROJECT_EVAL_CONDITION, meta(4, 0))).toBe(true);
   });
 
   it('runs user improvement only on calm multi-turn sessions', () => {
@@ -74,8 +74,8 @@ describe('lilkagent default hook conditions', () => {
       trigger: { kind: 'conversation' },
       conversation: { userMessageCount, toolErrorCount },
     });
-    expect(matches(LILKAGENT_USER_IMPROVEMENT_CONDITION, meta(3, 0))).toBe(true);
-    expect(matches(LILKAGENT_USER_IMPROVEMENT_CONDITION, meta(3, 1))).toBe(false);
+    expect(matches(LILKAGENT_USER_EVAL_CONDITION, meta(3, 0))).toBe(true);
+    expect(matches(LILKAGENT_USER_EVAL_CONDITION, meta(3, 1))).toBe(false);
   });
 
   it('matches tool failure hook metadata', () => {

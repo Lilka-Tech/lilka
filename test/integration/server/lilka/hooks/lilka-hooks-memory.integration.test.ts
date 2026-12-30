@@ -178,6 +178,7 @@ describe('lilka-hooks native DotAgents memory & skills lifecycle (v2)', () => {
       'guard_destructive_shell',
       'pre_compact_reset_cache',
       'pre_tool_memory_guard',
+      'recommend_eval_on_change',
       'session_context_injection',
       'session_reset_cache',
       'stop_memory_pipeline',
