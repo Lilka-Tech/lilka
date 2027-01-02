@@ -18,12 +18,14 @@ export interface ClaudeHooksImportResult {
 const CLAUDE_EVENT_TO_HOOK_EVENT = new Map<string, HookEventName>([
   ['SessionStart', 'session_start'],
   ['SessionEnd', 'session_end'],
+  ['SessionReset', 'session_reset'],
   ['UserPromptSubmit', 'user_message_before'],
   ['PreToolUse', 'tool_calling_before'],
   ['PostToolUse', 'tool_calling_after'],
   ['Stop', 'agent_message_after'],
   ['SubagentStop', 'subagent_stop'],
   ['PreCompact', 'context_compression_before'],
+  ['Compact', 'context_compression_after'],
 ]);
 
 const TOOL_MATCHER_EVENTS = new Set(['PreToolUse', 'PostToolUse']);

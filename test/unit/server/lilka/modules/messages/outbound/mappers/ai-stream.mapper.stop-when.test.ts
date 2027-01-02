@@ -48,18 +48,25 @@ describe('AiStreamMapper buildStreamResult', () => {
       settings: { temperature: 0.2 },
       model: { modelId: 'test-model' } as never,
       messages: [{ role: 'user', content: 'handoff' }],
-      tools: { send_task: {} as never },
+      tools: { send_task: {} as never, execute_tools: {} as never, search_tools: {} as never },
       toolChoice: 'required',
       activeTools: ['send_task'],
     });
 
-    const call = streamTextMock.mock.calls.at(-1)?.[0] as { toolChoice?: string; activeTools?: string[]; stopWhen: Array<unknown> };
+    const call = streamTextMock.mock.calls.at(-1)?.[0] as {
+      toolChoice?: string;
+      activeTools?: string[];
+      tools: Record<string, unknown>;
+      stopWhen: Array<unknown>;
+    };
     expect(call.toolChoice).toBe('required');
     expect(call.activeTools).toEqual(['send_task']);
-    expect(call.stopWhen).toHaveLength(5);
-    const stop = call.stopWhen.at(-1) as (input: unknown) => boolean;
+    expect(Object.keys(call.tools)).toEqual(['send_task']);
+    expect(call.stopWhen).toHaveLength(6);
+    const stopOnSuccess = call.stopWhen.at(-2) as (input: unknown) => boolean;
+    const stopOnHookBlocked = call.stopWhen.at(-1) as (input: unknown) => boolean;
     expect(
-      stop({
+      stopOnSuccess({
         steps: [
           {
             toolCalls: [{ toolName: 'send_task', toolCallId: 'handoff' }],
@@ -68,6 +75,53 @@ describe('AiStreamMapper buildStreamResult', () => {
         ],
       }),
     ).toBe(true);
+    expect(
+      stopOnSuccess({
+        steps: [
+          {
+            toolCalls: [{ toolName: 'execute_tools', toolCallId: 'proxy-handoff', input: { name: 'send_task', args: {} } }],
+            toolResults: [{ toolName: 'execute_tools', toolCallId: 'proxy-handoff', output: { success: true } }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      stopOnHookBlocked({
+        steps: [
+          {
+            toolCalls: [{ toolName: 'send_task', toolCallId: 'blocked' }],
+            toolResults: [{ toolName: 'send_task', toolCallId: 'blocked', output: { success: false, code: 'HOOK_BLOCKED', error: 'Queue follow-up first' } }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      stopOnHookBlocked({
+        steps: [
+          {
+            toolCalls: [{ toolName: 'send_task', toolCallId: 'bad-target' }],
+            toolResults: [
+              { toolName: 'send_task', toolCallId: 'bad-target', output: { success: false, code: 'INVALID_DESTINATION', error: 'Unknown target' } },
+            ],
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it('does not attach hook-blocked early stop when full station tools remain enabled', async () => {
+    const { AiStreamMapper } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
+    const mapper = new AiStreamMapper();
+
+    await mapper.buildStreamResult({
+      settings: { temperature: 0.2 },
+      model: { modelId: 'test-model' } as never,
+      messages: [{ role: 'user', content: 'work' }],
+      tools: { send_task: {} as never, execute_tools: {} as never },
+    });
+
+    const call = streamTextMock.mock.calls.at(-1)?.[0] as { stopWhen: Array<unknown> };
+    expect(call.stopWhen).toHaveLength(5);
   });
 });
 

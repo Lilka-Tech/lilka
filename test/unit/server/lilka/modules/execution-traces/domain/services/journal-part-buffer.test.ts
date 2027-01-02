@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES, JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import { StreamResourceBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 
 describe('JournalPartBuffer', () => {
@@ -20,6 +20,24 @@ describe('JournalPartBuffer', () => {
     expect(batches[0]?.parts[0]?.type).toBe('tool-call');
     await buffer.flush();
     expect(batches).toHaveLength(1);
+  });
+
+  it('flushes finish-step chunks immediately without waiting for volume or cadence timer', async () => {
+    const batches: Array<{ parts: Array<{ type: string }> }> = [];
+    const buffer = new JournalPartBuffer(
+      {
+        appendPartBatch: async (batch: any) => {
+          batches.push(batch);
+        },
+      } as any,
+      'execution',
+      'call',
+    );
+    await buffer.append({ type: 'finish-step', usage: { inputTokens: 1200, outputTokens: 80 } } as any);
+    await Promise.resolve();
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.parts[0]?.type).toBe('finish-step');
+    await buffer.flush();
   });
   it('SC19/SC22 awaits blocked storage with 2000 tool results and charges pending/inflight/input together', async () => {
     let release!: () => void;
@@ -146,7 +164,8 @@ describe('JournalPartBuffer', () => {
     expect(writes.flatMap((write) => write.parts).map((part) => part.partIndex)).toEqual([0, 1]);
   });
 
-  it('bounds a single oversized UTF-8 tool result including its serialized part wrapper', async () => {
+  it('accepts rich tool results up to the 256 KiB single-part ceiling and rejects payloads exceeding it', async () => {
+    expect(DEFAULT_JOURNAL_PART_MAX_BYTES).toBe(256 * 1024);
     const writes: Array<{ parts: Array<Record<string, unknown>> }> = [];
     const journal = {
       appendPartBatch: async (input: (typeof writes)[number]) => {
@@ -155,10 +174,14 @@ describe('JournalPartBuffer', () => {
       },
     };
     const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1');
-    await expect(buffer.append({ type: 'tool-result', toolCallId: 'tool-1', toolName: 'large', output: '€'.repeat(120_000) })).rejects.toThrow(
+    await buffer.append({ type: 'tool-result', toolCallId: 'tool-rich', toolName: 'search_tools', output: 'x'.repeat(120_000) });
+    await buffer.flush();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.parts).toHaveLength(1);
+
+    await expect(buffer.append({ type: 'tool-result', toolCallId: 'tool-oversized', toolName: 'large', output: '€'.repeat(120_000) })).rejects.toThrow(
       'no silent truncation',
     );
-    expect(writes).toHaveLength(0);
     expect(buffer.snapshot().durability).toBe('failed');
   });
   it('flushes a confirmed prefix on cadence without waiting for terminal or a tool', async () => {

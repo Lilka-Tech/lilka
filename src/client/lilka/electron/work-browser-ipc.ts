@@ -11,12 +11,15 @@ import type {
 } from '../features/projects/views/browser/workBrowserProfile.types';
 import { detectExternalBrowsers } from './importers/browser-detector';
 import { executeExternalBrowserImport, executeFileBrowserImport, previewExternalBrowserImport } from './importers/browser-import-orchestrator';
+import { registerWorkBrowserAutofillIpcHandlers, unregisterWorkBrowserAutofillIpcHandlers } from './work-browser-autofill-ipc';
 import { getActiveWorkBrowserCollab, resolveWorkBrowserCollabFromUi } from './work-browser-collab';
 import { closeHeadlessWorkBrowser } from './work-browser-headless';
 import {
+  clearPendingBookmarkImports,
   clearPendingLocalStorageSeeds,
   clearWorkBrowserAuditEntries,
   clearWorkBrowserHistory,
+  consumePendingBookmarkImports,
   listWorkBrowserAuditEntries,
   listWorkBrowserHistory,
   measureDirectoryBytes,
@@ -44,6 +47,7 @@ const WORK_BROWSER_IPC_CHANNELS = [
   'work-browser-import-execute',
   'work-browser-import-pick-file',
   'work-browser-import-file',
+  'work-browser-bookmarks-consume-pending',
   'work-browser-open-fda-settings',
   'work-browser-open-devtools',
   'work-browser-collab-status',
@@ -138,6 +142,7 @@ export function registerWorkBrowserIpcHandlers(): void {
       clearWorkBrowserHistory(id);
       clearWorkBrowserAuditEntries(id);
       clearPendingLocalStorageSeeds(id);
+      clearPendingBookmarkImports(id);
       clearWorkBrowserTelemetry(id);
       return { ok: true };
     }
@@ -320,6 +325,11 @@ export function registerWorkBrowserIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle('work-browser-bookmarks-consume-pending', (event, projectId: unknown) => {
+    assertTrustedWindowSender(event);
+    return consumePendingBookmarkImports(assertProjectId(projectId));
+  });
+
   ipcMain.handle('work-browser-open-fda-settings', async (event) => {
     assertTrustedWindowSender(event);
     if (process.platform !== 'darwin') return { ok: false };
@@ -355,6 +365,11 @@ export function registerWorkBrowserIpcHandlers(): void {
       return resolveWorkBrowserCollabFromUi(id, collabId, resolution);
     },
   );
+  registerWorkBrowserAutofillIpcHandlers({ isProjectAutofillEnabled: isAutofillEnabledForProject });
+}
+
+function isAutofillEnabledForProject(projectId: string): boolean {
+  return readWorkBrowserProfileConfig(projectId).autofillEnabled;
 }
 
 export function unregisterWorkBrowserIpcHandlers(): void {
@@ -362,4 +377,5 @@ export function unregisterWorkBrowserIpcHandlers(): void {
   for (const channel of WORK_BROWSER_IPC_CHANNELS) {
     ipcMain.removeHandler(channel);
   }
+  unregisterWorkBrowserAutofillIpcHandlers();
 }

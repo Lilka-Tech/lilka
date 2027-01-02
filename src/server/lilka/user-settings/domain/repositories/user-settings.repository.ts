@@ -4,6 +4,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import type { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { AmbientCaptureConfig } from '@/shared/models/ambient-capture.schema';
 import type { DefaultCapabilityModelsMap } from '@/shared/models/capability-defaults.schema';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
@@ -24,7 +25,7 @@ export type UserSettingsUpdatePayload = {
   activeAccountName?: string | null;
   localDisplayName?: string | null;
   interfaceLanguage?: string;
-  defaultTemperature?: number;
+  defaultTemperature?: number | null;
   defaultTopP?: number;
   defaultPresencePenalty?: number;
   defaultFrequencyPenalty?: number;
@@ -46,6 +47,7 @@ export type UserSettingsUpdatePayload = {
   embeddingModelId?: string | null;
   embeddingCredentialId?: string | null;
   defaultCapabilityModels?: DefaultCapabilityModelsMap | null;
+  ambientCaptureConfig?: AmbientCaptureConfig | null;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };

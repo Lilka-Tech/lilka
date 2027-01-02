@@ -1,13 +1,16 @@
 import type { CSSProperties } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useProjectActivity } from '@/client/lilka/features/inbox/useProjectActivity';
 import { focusFirstMenuItem, rovingFocusOnKeyDown } from '@/client/lilka/hooks/useRovingFocus';
 import { t as uiText } from '@/client/lilka/i18n';
+import { useOrderedProjects } from '@/client/lilka/lib/projectOrderStorage';
 import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
+import styles from './ProjectSwitcherDropdown.module.css';
 
 interface ProjectSwitcherDropdownProps {
   currentProjectId?: string | null;
@@ -107,6 +110,9 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; position: 'before' | 'after' } | null>(null);
+  const suppressNextClickRef = useRef(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -117,7 +123,19 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const isInHarness = harnessSuffix !== null;
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const { byProjectId } = useProjectActivity(Boolean(currentProjectId));
   const utils = trpc.useUtils();
+
+  const otherProjectActivity = useMemo(() => {
+    let running = false;
+    let unread = false;
+    for (const [projectId, entry] of byProjectId) {
+      if (projectId === currentProjectId) continue;
+      if (entry.runningCount > 0) running = true;
+      if (entry.unreadCount > 0) unread = true;
+    }
+    return { running, unread, any: running || unread };
+  }, [byProjectId, currentProjectId]);
 
   // Same warm-up as the projects list: prefetch the target project's data so the
   // switch does not wait for the request to start only after the shell mounts.
@@ -161,9 +179,13 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     };
   }, [open]);
 
-  const projects = (projectsQuery.data ?? []).slice().sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  const { orderedProjects: projects, reorderProjects, moveProjectByOffset } = useOrderedProjects(projectsQuery.data ?? []);
 
   const handleSelect = (projectId: string) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     writeLastActiveProjectId(projectId);
     if (isInHarness) {
       const target = harnessSuffix ? `/projects/${projectId}/harness/${harnessSuffix}` : projectWorkspacePath(projectId, 'harness');
@@ -176,7 +198,12 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   };
 
   useEffect(() => {
-    if (open) focusFirstMenuItem(menuRef.current);
+    if (!open) {
+      setDraggingId(null);
+      setDropTarget(null);
+      return;
+    }
+    focusFirstMenuItem(menuRef.current);
   }, [open]);
 
   return currentProjectId ? (
@@ -193,6 +220,16 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
         aria-label={currentProjectName ? uiText('projects.current.project.d848fc', { value0: currentProjectName }) : uiText('components.select.project.3d8174')}
       >
         <span style={nameSpanStyle}>{currentProjectName || uiText('components.projects.2ae76d')}</span>
+        {otherProjectActivity.any ? (
+          <span
+            className={otherProjectActivity.running ? `${styles.triggerIndicator} ${styles.triggerIndicatorRunning}` : styles.triggerIndicator}
+            data-testid="project-switcher-other-activity-dot"
+            data-running={otherProjectActivity.running ? 'true' : 'false'}
+            data-unread={otherProjectActivity.unread ? 'true' : 'false'}
+            title={uiText('projects.switcher.otherActivity')}
+            aria-hidden="true"
+          />
+        ) : null}
         <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
       </button>
 
@@ -203,22 +240,119 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
               role="menu"
               style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }}
               aria-label={uiText('components.select.project.3d8174')}
-              onKeyDown={(event) => rovingFocusOnKeyDown(event)}
+              onKeyDown={(event) => {
+                if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                  const focused = document.activeElement as HTMLElement | null;
+                  const projectId = focused?.dataset.projectId;
+                  if (projectId) {
+                    event.preventDefault();
+                    moveProjectByOffset(projectId, event.key === 'ArrowUp' ? -1 : 1);
+                    requestAnimationFrame(() => {
+                      menuRef.current?.querySelector<HTMLButtonElement>(`[data-project-id="${projectId}"]`)?.focus();
+                    });
+                    return;
+                  }
+                }
+                rovingFocusOnKeyDown(event);
+              }}
             >
-              {projects.map((project) => (
-                <button
-                  key={project.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={project.id === currentProjectId}
-                  style={{ ...itemStyle, ...(project.id === currentProjectId ? { color: 'var(--lk-accent)' } : {}) }}
-                  onClick={() => handleSelect(project.id)}
-                  onMouseEnter={() => prefetchProject(project.id)}
-                >
-                  <Icon name={project.id === currentProjectId ? 'Check' : 'Folder'} size="sm" />
-                  <span style={nameSpanStyle}>{project.name}</span>
-                </button>
-              ))}
+              {projects.map((project) => {
+                const activity = byProjectId.get(project.id);
+                const isRunning = (activity?.runningCount ?? 0) > 0;
+                const unreadCount = activity?.unreadCount ?? 0;
+                const isDragging = draggingId === project.id;
+                const isDropBefore = dropTarget?.id === project.id && dropTarget.position === 'before';
+                const isDropAfter = dropTarget?.id === project.id && dropTarget.position === 'after';
+                const rowClassName = [
+                  styles.menuItem,
+                  isDragging ? styles.menuItemDragging : '',
+                  isDropBefore ? styles.menuItemDropBefore : '',
+                  isDropAfter ? styles.menuItemDropAfter : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={project.id === currentProjectId}
+                    data-testid={`project-switcher-item-${project.id}`}
+                    data-project-id={project.id}
+                    draggable={projects.length > 1}
+                    className={rowClassName}
+                    style={{ ...itemStyle, ...(project.id === currentProjectId ? { color: 'var(--lk-accent)' } : {}) }}
+                    onClick={() => handleSelect(project.id)}
+                    onMouseEnter={() => prefetchProject(project.id)}
+                    onDragStart={(event) => {
+                      setDraggingId(project.id);
+                      suppressNextClickRef.current = true;
+                      event.dataTransfer?.setData('text/plain', project.id);
+                      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(event) => {
+                      if (!draggingId || draggingId === project.id) return;
+                      event.preventDefault();
+                      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const position: 'before' | 'after' = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                      setDropTarget((current) => (current?.id === project.id && current.position === position ? current : { id: project.id, position }));
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const sourceId = draggingId || event.dataTransfer?.getData('text/plain') || '';
+                      if (sourceId && sourceId !== project.id) {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const position: 'before' | 'after' =
+                          dropTarget?.id === project.id ? dropTarget.position : event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                        reorderProjects(sourceId, project.id, position);
+                      }
+                      setDraggingId(null);
+                      setDropTarget(null);
+                      setTimeout(() => {
+                        suppressNextClickRef.current = false;
+                      }, 0);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingId(null);
+                      setDropTarget(null);
+                      setTimeout(() => {
+                        suppressNextClickRef.current = false;
+                      }, 0);
+                    }}
+                  >
+                    {projects.length > 1 ? (
+                      <span className={styles.dragHandle} aria-hidden="true">
+                        <Icon name="Dots2" size="sm" />
+                      </span>
+                    ) : null}
+                    <Icon name={project.id === currentProjectId ? 'Check' : 'Folder'} size="sm" />
+                    <span style={nameSpanStyle}>{project.name}</span>
+                    {isRunning || unreadCount > 0 ? (
+                      <span className={styles.itemIndicators}>
+                        {isRunning ? (
+                          <span
+                            className={styles.runningSpinner}
+                            data-testid={`project-switcher-running-${project.id}`}
+                            title={uiText('projects.switcher.running')}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        {unreadCount > 0 ? (
+                          <span
+                            className={styles.unreadCount}
+                            data-testid={`project-switcher-unread-${project.id}`}
+                            title={uiText('projects.switcher.unread', { count: unreadCount })}
+                            aria-hidden="true"
+                          >
+                            {unreadCount > 9 ? '9+' : unreadCount}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
             </div>,
             document.body,
           )

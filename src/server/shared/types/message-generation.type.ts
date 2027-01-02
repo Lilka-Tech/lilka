@@ -25,6 +25,9 @@ export type LocalAttachmentRef = {
 
 export type WorkspaceContext = {
   currentPath?: string;
+  originConversationId?: string;
+  originAgentId?: string;
+  originModelId?: string;
   worktree?: {
     repoPath: string;
     worktreePath: string;
@@ -72,19 +75,31 @@ export type SubagentDiscoveryContext = {
 
 export type SubagentRole = 'team-leader' | 'worker';
 
+export type EvalSandboxPolicy = {
+  enabled: true;
+  rootDir: string;
+  allowShell: boolean;
+  allowedTools?: string[];
+  allowNetwork?: boolean;
+};
+
 export type ToolSetBuildOptions = {
+  evalSandbox?: EvalSandboxPolicy;
+  stationHarness?: import('./agency.type').StationHarness;
   /** Server-captured account assertion for this run; never supplied by the model. */
   memoryPrincipal?: string | null;
-  /** Active LLM model for the current turn (primary agent or subagent). */
   activeModel?: import('./ai-provider.type').AiModelConfig | null;
-  /** Optional support/fast LLM model override for the current turn. */
   supportModel?: import('./ai-provider.type').AiModelConfig | null;
-  /** Executing agent or subagent display name. */
+  agentCapabilityModels?: import('@/shared/models/capability-defaults.schema').AgentCapabilityModelsConfig | null;
+  deniedToolNames?: string[];
+  deniedToolPacks?: string[];
   agentName?: string | null;
   /** Agnostic actor identity (identical surface for agent and subagent). */
   actor?: import('@/shared/dotagents-sdk').DotAgentsActor | null;
   engineCapabilities?: import('./agent-harness-engine-capabilities').AgentHarnessEngineCapabilities;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
+  /** Reports dynamically loaded or proxied runtime tools (e.g. `.agents/tools/` or agency runtime helpers) so execution context reflects the true discovery catalog. */
+  onDiscoveryCatalogTools?: (tools: Array<{ name: string; group: string }>) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
   mcpUseMode?: AgentCapabilityMode;
@@ -110,8 +125,10 @@ export type ToolSetBuildOptions = {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
+    continuousLoop?: boolean;
     completionMode?: import('@/server/shared/types/agency-completion-mode').AgencyCompletionMode;
     stepVisitId?: string | null;
+    onSendTaskCaptured?: (handoff: import('@/server/shared/types/send-task-handoff.type').SendTaskHandoff) => void;
     finalStepId?: string | null;
     failStepId?: string | null;
     allowedNextStepIds?: string[];
@@ -125,6 +142,10 @@ export type ToolSetBuildOptions = {
         attempt?: number;
         input: string;
         output?: string | null;
+        observations?: string | null;
+        artifacts?: string[] | null;
+        verification?: string | null;
+        walkthrough?: string | null;
         startedAt?: string;
         completedAt?: string;
         validation?: { status: string; feedback?: string } | null;
@@ -359,10 +380,17 @@ export type DomainLanguageModelUsage = {
   completionTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
+  cacheWriteTokens?: number;
   costUsd?: number;
   costStatus?: 'local' | 'calculated' | 'unavailable';
   contextWindow?: number;
   effectiveContextWindow?: number;
+  tokenAccuracy?: 'exact' | 'estimated';
+  acpProviderId?: string;
+  acpProviderName?: string;
+  acpRegistryId?: string;
+  acpModel?: string;
+  acpSessionId?: string;
 };
 
 /** Frozen conversation identities captured when an agent sends a message. */
@@ -423,6 +451,7 @@ export type AssistantDomainStreamChunk =
       toolCallId?: string;
       toolName?: string;
       output: unknown;
+      preliminary?: boolean;
     }
   | {
       type: 'tool-error';
@@ -665,6 +694,7 @@ export function isSubagentToolAvailable(
   // a persisted subagent (a child conversation with a parentConversationId), in which
   // case the question is routed to the parent conversation even at depth 0.
   if (toolName === 'ask_parent') return depth > 0 || context.hasParentConversation === true;
+  if (toolName === 'submit_result') return depth > 0;
   return true;
 }
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

@@ -6,7 +6,7 @@ Repository-owned scripts, quality gates and baselines live here.
 - `scripts/contributions/` — contributor agreement policy and generation.
 - `scripts/marketplace/` — catalog validation, signing and publication.
 - `scripts/releases/` — desktop release asset validation and publication.
-- `scripts/website/` — website demo, tours, screenshots and generated assets.
+- `scripts/website/` — website demo, screenshots and static assets.
 - `*.json` baselines and gates — quality, coverage, bundle and mutation ratchets.
 
 Shared developer commands stay in `../tooling/`, native build helpers in

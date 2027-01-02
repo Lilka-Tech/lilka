@@ -95,7 +95,7 @@ describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () 
   }, 60_000);
 
   it('rejects an unsupported Whisper model before touching the filesystem', async () => {
-    await expect(service.transcribeAudio({ path: AUDIO_PATH, model: 'giant-v9' as never })).rejects.toThrow(/Unsupported Whisper model/);
+    await expect(service.transcribeAudio({ path: AUDIO_PATH, model: 'giant-v9' as never })).rejects.toThrow(/Unsupported local transcription model/);
   });
 
   it('rejects a path that does not exist', async () => {
@@ -143,7 +143,7 @@ describe('TranscriptionService — transcribeVideo (real ffmpeg + whisper)', () 
   });
 
   it('rejects an unsupported Whisper model before probing the file', async () => {
-    await expect(service.transcribeVideo({ path: VIDEO_PATH, model: 'giant-v9' as never })).rejects.toThrow(/Unsupported Whisper model/);
+    await expect(service.transcribeVideo({ path: VIDEO_PATH, model: 'giant-v9' as never })).rejects.toThrow(/Unsupported local transcription model/);
   });
 
   it('rejects a path that does not exist', async () => {

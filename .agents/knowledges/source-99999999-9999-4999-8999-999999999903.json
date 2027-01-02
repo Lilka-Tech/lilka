@@ -12,6 +12,6 @@
     "language": "typescript",
     "guardrail": "nestjs-di"
   },
-  "indexed": false,
+  "indexed": true,
   "disabled": false
 }

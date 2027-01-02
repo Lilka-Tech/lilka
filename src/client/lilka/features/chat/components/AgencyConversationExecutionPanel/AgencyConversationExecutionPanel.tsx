@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -85,7 +85,7 @@ export function AgencyConversationExecutionPanel({
 
   const resolvedTaskId = activeTask?.id ?? linkedTaskId ?? null;
 
-  const taskQuery = trpc.taskRouter.queryTaskByIdMetadata.useQuery(
+  const taskQuery = trpc.taskRouter.queryTaskById.useQuery(
     { id: resolvedTaskId ?? '' },
     {
       enabled: Boolean(resolvedTaskId),
@@ -106,7 +106,31 @@ export function AgencyConversationExecutionPanel({
     subscribe: Boolean(resolvedTaskId) && !isCloudTask,
     executionVenue: queryTask?.executionVenue,
   });
-  const hydratedTask = timelineTask?.id === resolvedTaskId ? timelineTask : queryTask;
+
+  // Refresh the full task payload whenever live status or active step advances so
+  // stepExecutions and full input stay hydrated rather than overwritten by metadata summaries.
+  const liveStatusSignal = timelineTask?.id === resolvedTaskId ? `${timelineTask.status}:${timelineTask.stepId ?? ''}:${timelineTask.updatedAt ?? ''}` : '';
+  const refetchFullTask = taskQuery.refetch;
+  useEffect(() => {
+    if (!resolvedTaskId || !liveStatusSignal) return;
+    void refetchFullTask();
+  }, [liveStatusSignal, refetchFullTask, resolvedTaskId]);
+
+  const hydratedTask = useMemo(() => {
+    if (timelineTask?.id !== resolvedTaskId) return queryTask;
+    if (!queryTask || queryTask.id !== resolvedTaskId) return timelineTask;
+    const timelineHasRealSteps = Boolean(timelineTask.stepExecutions?.length);
+    const timelineInput = timelineTask.input?.trim();
+    const timelineHasRealInput = Boolean(timelineInput && timelineInput !== '[Full task input is available in task details]');
+    return {
+      ...queryTask,
+      ...timelineTask,
+      input: timelineHasRealInput ? timelineTask.input : queryTask.input,
+      stepExecutions: timelineHasRealSteps ? timelineTask.stepExecutions : queryTask.stepExecutions,
+      output: timelineTask.output ?? queryTask.output,
+      terminalOutcome: timelineTask.terminalOutcome ?? queryTask.terminalOutcome,
+    };
+  }, [queryTask, resolvedTaskId, timelineTask]);
   const taskStatus = hydratedTask ? mapTaskStatus(hydratedTask.status) : null;
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {

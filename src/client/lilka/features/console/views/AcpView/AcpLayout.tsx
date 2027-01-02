@@ -13,6 +13,8 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
+import frame from '@/client/lilka/features/console/consolePageFrame.module.css';
 import { consoleCatalogHighlightBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -146,6 +148,7 @@ export function AcpLayout({ embedded = false }: { embedded?: boolean } = {}) {
   const unconfiguredRegistryAgents = useMemo(() => registryAgents.filter((agent) => !agent.installedProviderId), [registryAgents]);
 
   const selected = useMemo(() => providers.find((p) => p.id === selectedId) ?? null, [providers, selectedId]);
+  const connectedCount = useMemo(() => installedProviders.filter((p) => providerConnectStatus(p) === 'connected').length, [installedProviders]);
 
   const openCreate = () => {
     setSelectedId(null);
@@ -268,39 +271,65 @@ export function AcpLayout({ embedded = false }: { embedded?: boolean } = {}) {
         title={uiText('components.configured.providers.4eee73')}
         description={uiText('components.manage.agent.communication.protocol.providers.6f3770')}
         icon="Model"
+        constrainWidth={false}
         hideHeader={embedded}
+        headerActions={embedded ? undefined : <OwnershipChip owner="runtime" />}
       >
-        {statusNotice && (
-          <InlineStatus tone="success" compact>
-            {statusNotice}
-          </InlineStatus>
-        )}
-        {showEmptyState ? (
-          <EmptyState
-            icon="Model"
-            title={uiText('components.configure.an.acp.provider.0dfc8b')}
-            description={uiText('console.choose.an.agent.from.the.official.registry.claude.codex.0f91d2')}
-            density="fill"
-            actions={[{ label: uiText('console.custom.agent.8cff71'), variant: 'primary', onClick: openCreate }]}
-          />
-        ) : (
-          <ConsoleCatalogGrid
-            sections={sections}
-            searchValue={search}
-            onSearchChange={setSearch}
-            isLoading={isLoading}
-            errorMessage={errorMessage}
-            emptyTitle={uiText('console.no.providers.7637dc')}
-            emptyDescription={uiText('console.install.an.agent.from.the.catalog.or.create.a.310861')}
-            searchPlaceholder={uiText('console.search.acp.1fdc77')}
-            ariaLabel={uiText('components.configured.acp.providers.86ea57')}
-            toolbar={
-              <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-                {uiText('console.new.provider.ea5c07')}
-              </Button>
-            }
-          />
-        )}
+        <div className={frame.page}>
+          <section className={frame.kpiGrid3} aria-label={uiText('components.configured.providers.4eee73')}>
+            <div className={frame.kpiCard}>
+              <div className={frame.kpiLabelRow}>
+                <span className={frame.kpiLabel}>{uiText('console.acp.kpi.configured')}</span>
+              </div>
+              <span className={frame.kpiValue}>{installedProviders.length}</span>
+            </div>
+            <div className={frame.kpiCard}>
+              <div className={frame.kpiLabelRow}>
+                <span className={frame.kpiDotOk} aria-hidden="true" />
+                <span className={frame.kpiLabel}>{uiText('console.acp.kpi.connected')}</span>
+              </div>
+              <span className={frame.kpiValue}>{connectedCount}</span>
+            </div>
+            <div className={frame.kpiCard}>
+              <div className={frame.kpiLabelRow}>
+                <span className={frame.kpiLabel}>{uiText('console.acp.kpi.registry')}</span>
+              </div>
+              <span className={frame.kpiValue}>{unconfiguredRegistryAgents.length}</span>
+            </div>
+          </section>
+
+          {statusNotice && (
+            <InlineStatus tone="success" compact>
+              {statusNotice}
+            </InlineStatus>
+          )}
+          {showEmptyState ? (
+            <EmptyState
+              icon="Model"
+              title={uiText('components.configure.an.acp.provider.0dfc8b')}
+              description={uiText('console.choose.an.agent.from.the.official.registry.claude.codex.0f91d2')}
+              density="fill"
+              actions={[{ label: uiText('console.custom.agent.8cff71'), variant: 'primary', onClick: openCreate }]}
+            />
+          ) : (
+            <ConsoleCatalogGrid
+              sections={sections}
+              searchValue={search}
+              onSearchChange={setSearch}
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+              emptyTitle={uiText('console.no.providers.7637dc')}
+              emptyDescription={uiText('console.install.an.agent.from.the.catalog.or.create.a.310861')}
+              searchPlaceholder={uiText('console.search.acp.1fdc77')}
+              ariaLabel={uiText('components.configured.acp.providers.86ea57')}
+              toolbar={
+                <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
+                  {uiText('console.new.provider.ea5c07')}
+                </Button>
+              }
+            />
+          )}
+        </div>
       </ContentShell>
     </WorkspaceShellOrFrame>
   );

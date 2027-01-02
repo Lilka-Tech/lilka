@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://lilka.tech/</loc>
+    <loc>https://lilka.tech</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://lilka.tech/lilka</loc>
+    <loc>https://lilka.tech/pt</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -16,9 +16,29 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://lilka.tech/pt/company</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://lilka.tech/security</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://lilka.tech/pt/security</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://lilka.tech/contributors</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://lilka.tech/pt/contributors</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://lilka.tech/privacy</loc>
@@ -38,11 +58,6 @@
   <url>
     <loc>https://lilka.tech/contribute</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://lilka.tech/contributors</loc>
-    <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
 </urlset>

@@ -7,40 +7,42 @@
 }
 
 .summaryCard {
-  padding: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--lk-panel-solid);
+}
+
+.providerList {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.providerRow {
+  padding: 8px 10px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 10px;
-  align-items: center;
-  background: var(--lk-accent-soft);
 }
 
-.cardSpaced {
-  padding: 12px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-sm);
+.providerMeta {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.cardFlush {
-  padding: 12px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-sm);
-  display: grid;
-  gap: 10px;
-  margin-top: 0;
+  gap: 4px;
 }
 
 .flexOne {
   flex: 1;
-}
-
-.agentName {
-  flex: 1;
-  min-width: 120px;
 }
 
 .dialogBody {

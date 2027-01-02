@@ -65,18 +65,9 @@ describe('ACP and provider candidate CAS semantics', () => {
           } as any,
           { execute: (id: string) => repository.findById(id) } as any,
         );
-        const orchestrator = new FreeSetupOrchestrator(
-          logger,
-          repository,
-          update,
-          {} as any,
-          {} as any,
-          {} as any,
-          {} as any,
-          {} as any,
-          {} as any,
-          { testProviderConnection: async () => ({ ok: true, modelCount: 1 }) } as any,
-        );
+        const orchestrator = new FreeSetupOrchestrator(logger, repository, update, {
+          testProviderConnection: async () => ({ ok: true, modelCount: 1 }),
+        } as any);
         await expect(orchestrator.applyApiKey('groq', 'candidate-key')).rejects.toThrow('preservada');
         expect((await repository.findById(original.id))?.apiKey ?? undefined).toBe(previous);
       } finally {

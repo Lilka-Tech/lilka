@@ -57,6 +57,7 @@ const inertMutation = {
   useMutation: () => ({
     mutate: () => undefined,
     mutateAsync: async () => undefined,
+    reset: () => undefined,
     isPending: false,
     isError: false,
     isSuccess: false,
@@ -72,16 +73,41 @@ mock.module('@/client/lilka/features/console/views/AiView/LilkaFreeWizard', () =
   LilkaFreeWizard: () => null,
 }));
 
+let lastAgentUpdatePayload: Record<string, unknown> | null = null;
+
+const agentsFixture = [
+  {
+    id: 'agent-global',
+    name: 'lilkagent',
+    scopeProjectId: null,
+    toolCallPermissions: [],
+  },
+];
+
+const toolsFixture = [
+  { id: 'tool-gen-img', name: 'generate_image', group: { id: 'g-img', name: 'Media · Image', slug: 'media-image', icon: 'image' } },
+  { id: 'tool-edit-img', name: 'edit_image', group: { id: 'g-img', name: 'Media · Image', slug: 'media-image', icon: 'image' } },
+];
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
       modelRouter: { queryModels: { invalidate: async () => undefined } },
       agentRouter: { queryAgents: { invalidate: async () => undefined } },
+      toolRouter: { queryCapabilityCatalog: { invalidate: async () => undefined } },
       userSettingsRouter: { queryUserSettings: { invalidate: async () => undefined } },
-      knowledgeLabsRouter: { getEmbeddingSettings: { invalidate: async () => undefined } },
+      knowledgeLabsRouter: {
+        getEmbeddingSettings: { invalidate: async () => undefined },
+        getProjectIndexStatus: { invalidate: async () => undefined },
+      },
     }),
     modelRouter: {
       queryModels: { useQuery: () => ({ data: catalogModels, isLoading: false, isError: false }) },
+      listLocalModels: { useQuery: () => ({ data: { ollamaAvailable: false, models: [] }, isLoading: false, refetch: async () => undefined }) },
+      downloadLocalModel: inertMutation,
+      cancelLocalModelDownload: inertMutation,
+      activateLocalModel: inertMutation,
+      deleteLocalModel: inertMutation,
       syncAccountModels: inertMutation,
       createModel: inertMutation,
       updateModel: inertMutation,
@@ -90,6 +116,26 @@ mock.module('@/client/lilka/service', () => ({
     providerRouter: {
       queryProviders: { useQuery: () => ({ data: providers, isLoading: false, isError: false }) },
       syncAllModels: inertMutation,
+    },
+    agentRouter: {
+      queryAgents: { useQuery: () => ({ data: agentsFixture, isLoading: false, isError: false }) },
+      updateAgent: {
+        useMutation: () => ({
+          mutate: (payload: Record<string, unknown>) => {
+            lastAgentUpdatePayload = payload;
+          },
+          mutateAsync: async (payload: Record<string, unknown>) => {
+            lastAgentUpdatePayload = payload;
+          },
+          isPending: false,
+          isError: false,
+          isSuccess: false,
+          error: null,
+        }),
+      },
+    },
+    toolRouter: {
+      queryTools: { useQuery: () => ({ data: toolsFixture, isLoading: false, isError: false }) },
     },
     userSettingsRouter: {
       queryUserSettings: {
@@ -143,10 +189,60 @@ describe('ModelsTab multi-capability catalog & direction filters', () => {
       );
 
       // Default tab is Text/Generation: shows gemini-2.5-flash-image and gemini-2.5-pro, excludes image-only flux-1.1-pro and audio-only tts-1
+      expect(container.textContent).toContain(uiText('models.tasks.sectionTitle'));
+      const tableHeaders = [...container.querySelectorAll('table thead th')].map((th) => th.textContent?.trim());
+      expect(tableHeaders).toEqual([
+        uiText('models.catalog.col.model'),
+        uiText('models.catalog.col.capabilities'),
+        uiText('models.catalog.col.contextWindow'),
+        uiText('models.catalog.col.source'),
+        uiText('models.catalog.col.actions'),
+      ]);
+      expect(container.querySelector('table tbody .lk-chip')).not.toBeNull();
       expect(container.querySelector('[aria-label="gemini-2.5-flash-image"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="flux-1.1-pro"]')).toBeNull();
       expect(container.querySelector('[aria-label="tts-1"]')).toBeNull();
+
+      // Quick filters (Provider, Capabilities, Source) filter rows and Clear filters restores them
+      const providerSelect = container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('models.catalog.filterProviderAria')}"]`);
+      const capabilitySelect = container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('models.catalog.filterCapabilityAria')}"]`);
+      const sourceSelect = container.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('models.catalog.filterSourceAria')}"]`);
+      expect(providerSelect).not.toBeNull();
+      expect(capabilitySelect).not.toBeNull();
+      expect(sourceSelect).not.toBeNull();
+
+      await act(async () => {
+        if (!sourceSelect) return;
+        sourceSelect.value = 'manual';
+        sourceSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+      });
+      expect(container.textContent).toContain(uiText('models.catalog.emptyFiltered'));
+      const clearBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent?.trim() === uiText('models.catalog.clearFilters')) as
+        | HTMLButtonElement
+        | undefined;
+      expect(clearBtn).toBeDefined();
+      await act(async () => clearBtn?.click());
+      expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).not.toBeNull();
+
+      // Row action menu opens with Edit / Copy ID / Delete actions
+      const rowActionsBtn = container.querySelector<HTMLButtonElement>(
+        `button[aria-label="${uiText('models.catalog.rowActionsAria', { value0: 'gemini-2.5-pro' })}"]`,
+      );
+      expect(rowActionsBtn).not.toBeNull();
+      await act(async () => rowActionsBtn?.click());
+      const menu = container.querySelector('[role="menu"]');
+      expect(menu).not.toBeNull();
+      const editMenuItem = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((btn) =>
+        btn.textContent?.includes(uiText('models.catalog.action.edit')),
+      );
+      expect(editMenuItem).toBeDefined();
+      await act(async () => editMenuItem?.click());
+      expect(container.textContent).toContain(`${uiText('console.edit.model.f12ef3')} gemini-2.5-pro`);
+      const cancelEditBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent?.trim() === uiText('console.cancel.editing.f62a5f')) as
+        | HTMLButtonElement
+        | undefined;
+      await act(async () => cancelEditBtn?.click());
 
       // Switch to Image tab: shows hybrid, omni (image input), and flux (image output), hides tts-1
       const imageTab = findTabByText(uiText('models.catalog.tab.image'));
@@ -157,6 +253,23 @@ describe('ModelsTab multi-capability catalog & direction filters', () => {
       expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="flux-1.1-pro"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="tts-1"]')).toBeNull();
+
+      // Pipeline task chips and task filter pills appear in HF format
+      expect(container.textContent).toContain('text-to-image');
+      expect(container.textContent).toContain('image-text-to-text');
+      const t2iPill = [...container.querySelectorAll('[role="group"] button')].find((btn) => btn.textContent?.includes('text-to-image')) as
+        | HTMLButtonElement
+        | undefined;
+      expect(t2iPill).toBeDefined();
+      await act(async () => t2iPill?.click());
+      expect(container.querySelector('[aria-label="flux-1.1-pro"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="gemini-2.5-pro"]')).toBeNull();
+
+      // Reset task filter to All tasks
+      const allTasksPill = [...container.querySelectorAll('[role="group"] button')].find((btn) =>
+        btn.textContent?.includes(uiText('models.tasks.filterAll')),
+      ) as HTMLButtonElement | undefined;
+      await act(async () => allTasksPill?.click());
 
       // Filter Image tab to "Input" only: hides flux-1.1-pro (output-only), keeps gemini-2.5-pro and gemini-2.5-flash-image
       const inputPill = findDirectionPillByText(uiText('models.catalog.direction.input'));
@@ -193,6 +306,23 @@ describe('ModelsTab multi-capability catalog & direction filters', () => {
       expect(container.textContent).toContain(uiText('models.defaults.groupCognitionTitle'));
       expect(container.textContent).toContain(uiText('models.defaults.groupMediaTitle'));
       expect(container.textContent).toContain(uiText('models.defaults.slot.imageGeneration'));
+      expect(container.textContent).toContain('describe_image');
+      expect(container.textContent).toContain('generate_audio');
+
+      // 1-click pack activation button grants the slot's tools to the selected agent
+      const enableBtn = [...container.querySelectorAll('button')].find((btn) =>
+        btn.textContent?.includes(uiText('models.defaults.enablePackAction', { value0: 'media-image', value1: 'lilkagent' })),
+      ) as HTMLButtonElement | undefined;
+      expect(enableBtn).toBeDefined();
+      lastAgentUpdatePayload = null;
+      await act(async () => enableBtn?.click());
+      expect(lastAgentUpdatePayload).toMatchObject({
+        id: 'agent-global',
+        toolCallPermissions: [
+          { kind: 'tool', toolId: 'tool-gen-img' },
+          { kind: 'tool', toolId: 'tool-edit-img' },
+        ],
+      });
     } finally {
       await act(async () => root.unmount());
       container.remove();

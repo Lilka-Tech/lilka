@@ -35,9 +35,9 @@ export const memoryContentStyle: CSSProperties = {
 };
 
 export const memoryCardStyle: CSSProperties = {
-  border: '1px solid color-mix(in srgb, var(--lk-border) 72%, transparent)',
-  borderRadius: 18,
-  background: 'linear-gradient(145deg, color-mix(in srgb, var(--lk-bg-2) 92%, #18283a 8%), var(--lk-bg-1))',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-sm)',
+  background: 'var(--lk-panel)',
   padding: 20,
   minWidth: 0,
 };

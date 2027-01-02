@@ -7,6 +7,7 @@ import {
   checkWorkBrowserAgentPolicy,
   clearWorkBrowserAuditEntries,
   clearWorkBrowserHistory,
+  consumePendingBookmarkImports,
   consumePendingLocalStorageSeed,
   deleteWorkBrowserProfileFiles,
   listStoredWorkBrowserProfileIds,
@@ -16,6 +17,7 @@ import {
   readWorkBrowserProfileConfig,
   recordWorkBrowserHistory,
   sanitizeWorkBrowserProjectKey,
+  savePendingBookmarkImport,
   savePendingLocalStorageSeeds,
   updateWorkBrowserProfileConfig,
 } from '@/client/lilka/electron/work-browser-profile-store';
@@ -47,7 +49,6 @@ describe('work-browser-profile-store', () => {
       projectId,
       {
         label: 'Client A',
-        homeUrl: 'https://staging.client.com/dashboard',
         userAgentMode: 'custom',
         customUserAgent: 'CustomUA/1.0',
         blockedAgentDomains: ['https://vault.bank.com/login', '*.secret.corp'],
@@ -55,7 +56,6 @@ describe('work-browser-profile-store', () => {
       baseDir,
     );
     expect(updated.label).toBe('Client A');
-    expect(updated.homeUrl).toBe('https://staging.client.com/dashboard');
     expect(updated.blockedAgentDomains).toEqual(['vault.bank.com', 'secret.corp']);
 
     const subBlocked = checkWorkBrowserAgentPolicy(projectId, 'https://api.secret.corp/v1', baseDir);
@@ -117,6 +117,19 @@ describe('work-browser-profile-store', () => {
     expect(saved).toBe(1);
     expect(consumePendingLocalStorageSeed('proj-audit', 'https://app.example.com', baseDir)).toEqual({ token: 'abc' });
     expect(consumePendingLocalStorageSeed('proj-audit', 'https://app.example.com', baseDir)).toBeNull();
+
+    const savedBookmarks = savePendingBookmarkImport(
+      'proj-audit',
+      [{ kind: 'bookmark', id: 'bm-1', title: 'Okta', url: 'https://okta.example.com/' }],
+      'Dia (TW)',
+      baseDir,
+    );
+    expect(savedBookmarks).toBe(1);
+    const consumed = consumePendingBookmarkImports('proj-audit', baseDir);
+    expect(consumed).toHaveLength(1);
+    expect(consumed[0]?.folderTitle).toBe('Dia (TW)');
+    expect(consumed[0]?.nodes).toHaveLength(1);
+    expect(consumePendingBookmarkImports('proj-audit', baseDir)).toHaveLength(0);
   });
 
   it('deletes all persisted profile files for a project', () => {

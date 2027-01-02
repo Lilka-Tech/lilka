@@ -6,16 +6,22 @@ import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './Toast.module.css';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastProps {
   message: string;
   type?: 'error' | 'success' | 'info';
   duration?: number;
+  action?: ToastAction;
   onClose: () => void;
   /** Renders inside a viewport instead of fixing itself to the corner. */
   inline?: boolean;
 }
 
-export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration = 5000, onClose, inline = false }) => {
+export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration = 5000, action, onClose, inline = false }) => {
   const [isVisible, setIsVisible] = useState(true);
   const reducedMotion = useReducedMotion();
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,6 +82,18 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
           <Icon name={currentTone.icon} size="sm" />
         </span>
         <span className={styles.message}>{message}</span>
+        {action ? (
+          <button
+            type="button"
+            className={styles.actionButton}
+            onClick={() => {
+              action.onClick();
+              dismiss();
+            }}
+          >
+            {action.label}
+          </button>
+        ) : null}
         <button type="button" onClick={dismiss} aria-label={closeLabel} className={styles.closeButton}>
           <Icon name="X" size="sm" aria-hidden="true" />
         </button>

@@ -20,7 +20,7 @@ export const HARNESS_REF_TYPES = [
   'trace',
   'recording',
   'trigger',
-  'improvement',
+  'eval-proposal',
   'workspace-bundle',
   'workspace-lineage',
   'revision-set',

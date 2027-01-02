@@ -68,6 +68,29 @@ describe('desktop runtime lifecycle', () => {
     await controller.stop();
   }, 15_000);
 
+  it('reuses a compatible scoped CLI daemon from .cli-server.json in the same userDataPath', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'lilka-cli-attach-'));
+    try {
+      await writeFile(path.join(dir, '.cli-server.json'), JSON.stringify({ host: '127.0.0.1', port: 43210, pid: process.pid }), 'utf8');
+      const controller = await startDesktopRuntime({
+        resourcesPath: '/unused',
+        userDataPath: dir,
+        logsPath: dir,
+        version: '1.2.3',
+        reuseLegacyServer: false,
+        fetchImpl: (async () => Response.json({ ...healthy, runtime: 'development' })) as typeof fetch,
+      });
+
+      expect(controller.owned).toBe(false);
+      expect(controller.pid).toBe(process.pid);
+      expect(controller.port).toBe(43210);
+      expect(controller.baseUrl).toBe('http://127.0.0.1:43210');
+      await controller.stop();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('never attaches an isolated profile to the legacy server', async () => {
     const fetchImpl = mock(async () => Response.json(healthy));
     await expect(
@@ -123,6 +146,9 @@ describe('owned backend exit acknowledgement', () => {
           fetchImpl: (async () => Response.json(healthy)) as typeof fetch,
           spawnImpl: ((_executable, _args, options) => {
             expect(options?.env?.LILKA_PLATFORM_API_URL).toBe(resolveDesktopPlatformApiOrigin(true));
+            expect(options?.env?.LILKA_COMPUTER_USE_PATH).toBe(
+              path.join(paths.root, 'native', process.platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use'),
+            );
             child = spawn(
               process.execPath,
               ['-e', "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),250));setInterval(()=>{},1000);console.log('READY');"],

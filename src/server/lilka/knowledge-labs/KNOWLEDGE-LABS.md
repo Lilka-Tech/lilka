@@ -22,27 +22,26 @@ Automatic context injection is opt-in per agent, controlled by two `AgentEntity`
 Both toggles are edited on the agent Config tab ("Context injection" card) and carried over on
 cross-project agent copy (they are behavior, not project-owned data).
 
-### 0b. Project Default Knowledge Lab ("Project Memory")
+### 0b. Built-in Project Index (Separate from Knowledge Labs)
 
-Every project owns exactly one **default Knowledge Lab** (`KnowledgeLabEntity.isDefault = true`),
-created on project creation and backfilled for existing projects by an idempotent migration. The
-default lab is system-managed: it cannot be renamed, archived, or deleted through ordinary lab
-operations (description, tags and ingestion settings remain editable).
+Every project owns an internal, system-managed **Project Index** row (`KnowledgeLabEntity.isDefault = true`).
+It is **excluded from user Knowledge Labs listings and counts** (`QueryKnowledgeLabsUseCase` filters
+`!lab.isDefault` by default) and cannot be manually bound to agents, renamed, archived through ordinary
+lab operations, or deleted.
 
-It is the ingestion target for the project's own history — conversations, chronicles and memories —
-turned into derived `TEXT` sources marked by `metadata.origin` (`conversation` | `chronicle` |
-`memory`) and `metadata.sourceRefId`. Ingestion is idempotent: sources are deduplicated by
-origin+refId and reprocessed only when their content hash changes, bounding growth.
+It is configured explicitly in **Project Settings (`HarnessGeneralContent` › `ProjectIndexSettingsPanel`)**
+and indexes five origins as idempotent derived `TEXT` sources keyed by `metadata.origin` + `metadata.sourceRefId`:
 
-- **Manual ingestion**: the default lab's "Project memory" panel shows pending counts and an
-  "Ingest pending now" button (`ingestProjectHistory`).
-- **Automatic ingestion**: a per-project opt-in (`autoIngestConversations` on the default lab)
-  ingests each conversation after its post-chat memory extraction completes. Failures are
-  non-fatal and never block the conversation.
+- `dotagents`: project `.agents/` (agents, lines, skills, commands, tools, hooks, triggers, improvements, work), root `AGENTS.md`, and registered subproject `.agents/` (excluding `.env`, keys/certs, lockfiles, `.git`, `node_modules`, and `knowledges/`).
+- `conversation`: project conversations and non-excluded messages.
+- `task`: tasks, reports, terminal outcomes, step summaries, and task comments.
+- `memory`: native project facts (`native_memories`) and completed, unsuperseded curation writes.
+- `chronicle`: local project chronicles and optional history capture segments.
 
-Boundary: chronicles are local-only derived artifacts; only their summary/entries are ingested,
-never Harness snapshots. Memory ingestion reads completed, unsuperseded project-scoped curation
-writes.
+Agents consume the Project Index automatically during context retrieval when both `agent.injectProjectMemory`
+and `project.injectMemoryContext` are enabled (and the index is active), and via `search_project_knowledge`.
+
+Boundary: chronicles and the Project Index remain local-only and are never exported into portable `.agents/knowledges/`.
 
 ### 0c. Entity Co-occurrence Graph
 

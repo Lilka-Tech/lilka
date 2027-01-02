@@ -674,6 +674,39 @@ describe('AcpStreamAdapter', () => {
     expect(customResolutions).toBe(0);
   });
 
+  it('keeps station limits when the ACP bridge refreshes live agent permissions', async () => {
+    const adapter: any = createAcpStreamAdapter();
+    const grants = ['file_read', 'file_write'].map((name) => ({ kind: ToolCallPermissionKind.TOOL, tool: { name } }));
+    const agent = createAgent({ toolCallPermissions: grants });
+    const station = { toolNames: ['file_read'], skillNames: [], mcpNames: [] };
+    let current = grants;
+    adapter.agentCapabilityResolver = { resolve: async () => ({ skills: [{ id: 's', name: 'editing' }], toolPermissions: current }) };
+    adapter.toolSetBuilder = {
+      buildToolSet: async (permissions: typeof grants, options: any) => {
+        expect(options.stationHarness).toEqual(station);
+        expect(options.skillRefs).toEqual([]);
+        return Object.fromEntries(
+          permissions.map(({ tool }) => [tool.name, { description: tool.name, inputSchema: { type: 'object' }, execute: async () => 'ok' }]),
+        );
+      },
+    };
+    const bridge = await adapter.createWorkspaceBridge(agent, undefined, {}, undefined, ...Array(10).fill(undefined), station);
+    expect(bridge.toolNames).toEqual(['file_read']);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map((item: any) => [item.name, item.value]));
+    const headers = { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'content-type': 'application/json' };
+    const call = (name: string) => fetch(`${env.LILKA_WORKSPACE_URL}/execute`, { method: 'POST', headers, body: JSON.stringify({ name, arguments: {} }) });
+    try {
+      expect((await call('file_read')).status).toBe(200);
+      expect((await call('file_write')).status).toBe(400);
+      current = [grants[1]];
+      expect((await call('file_read')).status).toBe(400);
+      expect((await call('file_write')).status).toBe(400);
+    } finally {
+      await bridge.close();
+    }
+  });
+
   it('exposes actual discovery proxies and rechecks live permissions without Action Surface', async () => {
     const adapter: any = createAcpStreamAdapter();
     let live: any = {
@@ -2412,92 +2445,6 @@ describe('AcpStreamAdapter', () => {
     expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('[Memory context]');
     expect(contextSnapshot?.requestMetadata).not.toHaveProperty('skills');
     expect(contextSnapshot?.requestMetadata).not.toHaveProperty('tools');
-  });
-
-  describe('Lilka Free native defaults', () => {
-    function freeSession(): ScriptStep {
-      return (msg, write) =>
-        write({
-          jsonrpc: '2.0',
-          id: msg.id,
-          result: {
-            sessionId: 's1',
-            configOptions: [
-              {
-                id: 'model',
-                name: 'Model',
-                category: 'model',
-                type: 'select',
-                currentValue: 'paid',
-                options: [
-                  { value: 'paid', name: 'Paid' },
-                  { value: 'default-free', name: 'Default Free' },
-                ],
-              },
-            ],
-            modes: {
-              currentModeId: 'plan',
-              availableModes: [
-                { id: 'plan', name: 'Plan' },
-                { id: 'agent', name: 'Agent' },
-              ],
-            },
-          },
-        });
-    }
-    function freeAdapter(process: any) {
-      return new AcpStreamAdapter(
-        createProcessManager(process),
-        createFileValidator(),
-        createWorkspaceDispatcher(),
-        createToolRegistry(),
-        { assertExecutableAllowed: () => undefined } as any,
-        new AcpUserPromptCoordinator(),
-        new StreamIdlePauseTracker(),
-        createPinoLoggerMock() as any,
-      );
-    }
-    it('applies default free and agent mode instead of persisted paid/plan options', async () => {
-      const confirmFree: ScriptStep = (msg, write) =>
-        write({
-          jsonrpc: '2.0',
-          id: msg.id,
-          result: {
-            configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'default-free', options: [] }],
-          },
-        });
-      const { process, received } = createScriptedAgent([respondOk(), freeSession(), confirmFree, respondOk(), respondOk()]);
-      const adapter = freeAdapter(process);
-      await drain(
-        adapter.generateStream({ agent: createAgent({ lilkaFreeRouting: true, acpOptions: { model: 'paid', mode: 'plan' } }), history: [], userPrompt: 'go' }),
-      );
-      expect(received.find((item) => item.method === 'session/set_config_option')?.params.value).toBe('default-free');
-      expect(received.find((item) => item.method === 'session/set_mode')?.params.modeId).toBe('agent');
-      expect(received.some((item) => item.method === 'session/prompt')).toBe(true);
-    });
-    it('never sends a prompt when applying the free model fails', async () => {
-      const fail: ScriptStep = (msg, write) => write({ jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: 'free unavailable' } });
-      const { process, received } = createScriptedAgent([respondOk(), freeSession(), fail]);
-      await expect(
-        drain(freeAdapter(process).generateStream({ agent: createAgent({ lilkaFreeRouting: true }), history: [], userPrompt: 'go' })),
-      ).rejects.toThrow('free unavailable');
-      expect(received.some((item) => item.method === 'session/prompt')).toBe(false);
-    });
-    it('never sends a prompt if the agent acknowledges but keeps the paid model selected', async () => {
-      const unchanged: ScriptStep = (msg, write) =>
-        write({
-          jsonrpc: '2.0',
-          id: msg.id,
-          result: {
-            configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'paid', options: [] }],
-          },
-        });
-      const { process, received } = createScriptedAgent([respondOk(), freeSession(), unchanged]);
-      await expect(
-        drain(freeAdapter(process).generateStream({ agent: createAgent({ lilkaFreeRouting: true }), history: [], userPrompt: 'go' })),
-      ).rejects.toThrow('não confirmou');
-      expect(received.some((item) => item.method === 'session/prompt')).toBe(false);
-    });
   });
 
   describe('applySavedAcpOptions', () => {

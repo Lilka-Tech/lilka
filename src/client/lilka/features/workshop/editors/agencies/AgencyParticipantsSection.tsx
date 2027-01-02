@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { Text } from '@/client/lilka/components/ui/text';
+import { resolveAgentModelName } from '@/client/lilka/features/console/views/AgenciesView/lineStationsModel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -75,23 +76,43 @@ export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionP
       <Text as="h2" size={14} weight={700} tone="secondary" style={{ margin: 0 }}>
         {uiText('components.participants.da5613')} {participants.length}
       </Text>
-      {participants.map((agent) => (
-        <button
-          key={agent.id}
-          type="button"
-          style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }}
-          onClick={() =>
-            navigate(projectId ? `/projects/${projectId}/harness/resources/agents/${encodeURIComponent(agent.id)}/identity` : '/console/intelligence/catalog')
-          }
-          aria-label={uiText('harness.implementation.openAgent', { name: agent.name })}
-        >
-          <Icon name="Agents" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-          <div>
-            <div style={nameStyle}>{agent.name}</div>
-            {agent.description && <div style={descStyle}>{agent.description}</div>}
-          </div>
-        </button>
-      ))}
+      {participants.map((agent) => {
+        const modelName = resolveAgentModelName(agent);
+        return (
+          <button
+            key={agent.id}
+            type="button"
+            style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }}
+            onClick={() =>
+              navigate(projectId ? `/projects/${projectId}/harness/resources/agents/${encodeURIComponent(agent.id)}/identity` : '/console/intelligence/catalog')
+            }
+            aria-label={uiText('harness.implementation.openAgent', { name: agent.name })}
+          >
+            <Icon name="Agents" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={nameStyle}>{agent.name}</span>
+                {modelName ? (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontFamily: 'var(--lk-ff-mono)',
+                      color: 'var(--lk-fg-3)',
+                      padding: '1px 6px',
+                      borderRadius: 999,
+                      border: '1px solid var(--lk-border)',
+                      background: 'var(--lk-bg-2-solid)',
+                    }}
+                  >
+                    {modelName}
+                  </span>
+                ) : null}
+              </div>
+              {agent.description && <div style={descStyle}>{agent.description}</div>}
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 }

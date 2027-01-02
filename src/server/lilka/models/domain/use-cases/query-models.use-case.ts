@@ -10,7 +10,7 @@ const ACCOUNT_MODEL_SYNC_TTL_MS = 2 * 60 * 1000;
 
 @Injectable()
 export class QueryModelsUseCase {
-  private readonly lastAccountModelSyncByProvider = new Map<string, number>();
+  private readonly lastAccountModelSyncByConnection = new Map<string, number>();
 
   constructor(
     @InjectPinoLogger(QueryModelsUseCase.name)
@@ -44,6 +44,7 @@ export class QueryModelsUseCase {
   private async syncConnectedAccountModels(force = false): Promise<void> {
     const connections = await this.oauthConnectionsRepository.findAll();
     const now = Date.now();
+    const byProvider = new Map<string, { baseUrl: string; models: Map<string, Awaited<ReturnType<OAuthModelDiscoveryService['discoverModels']>>[number]> }>();
 
     for (const connection of connections) {
       const providerKey = connection.providerName.replace('-account', '');
@@ -51,14 +52,22 @@ export class QueryModelsUseCase {
       if (!config || !isLlmSubscriptionOAuthProvider(config)) continue;
       if (connection.status !== 'connected' && config.strategy !== 'github_copilot_cli') continue;
 
-      const lastSyncAt = this.lastAccountModelSyncByProvider.get(connection.providerName) ?? 0;
+      const syncKey = connection.id || connection.providerName;
+      const lastSyncAt = this.lastAccountModelSyncByConnection.get(syncKey) ?? 0;
       if (!force && now - lastSyncAt < ACCOUNT_MODEL_SYNC_TTL_MS) continue;
 
       try {
         const models = await this.oauthModelDiscoveryService.discoverModels(connection);
-        await this.modelsRepository.syncAccountProviderModels(connection.providerName, config.codexBaseUrl, models);
+        let bucket = byProvider.get(connection.providerName);
+        if (!bucket) {
+          bucket = { baseUrl: config.codexBaseUrl, models: new Map() };
+          byProvider.set(connection.providerName, bucket);
+        }
+        for (const model of models) {
+          if (!bucket.models.has(model.id)) bucket.models.set(model.id, model);
+        }
         if (connection.status !== 'connected') await this.oauthConnectionsRepository.updateStatus(connection.id, 'connected');
-        this.lastAccountModelSyncByProvider.set(connection.providerName, now);
+        this.lastAccountModelSyncByConnection.set(syncKey, now);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (config.strategy === 'github_copilot_cli') {
@@ -71,6 +80,10 @@ export class QueryModelsUseCase {
         }
         this.logger.warn(`Unable to sync account models for ${connection.providerName}: ${error}`);
       }
+    }
+
+    for (const [providerName, bucket] of byProvider.entries()) {
+      await this.modelsRepository.syncAccountProviderModels(providerName, bucket.baseUrl, [...bucket.models.values()]);
     }
   }
 }

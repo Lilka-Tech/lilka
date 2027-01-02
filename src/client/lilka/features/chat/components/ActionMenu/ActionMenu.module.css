@@ -43,7 +43,7 @@
 }
 
 .dangerItem {
-  color: var(--lk-danger, #c53030);
+  color: var(--lk-danger, #e05252);
 }
 
 .disabledItem {

@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { DotAgentsDeferredTask } from '@/server/lilka/hooks/application/runtime/dotagents-memory-runtime.contract';
+import type { DotAgentsDeferredTask, DotAgentsMemoryRuntimeInput } from '@/server/lilka/hooks/application/runtime/dotagents-memory-runtime.contract';
 import { SessionReadCache } from '@/server/lilka/hooks/application/runtime/session-read-cache';
 import { DotAgentsMemoryHooksService } from '@/server/lilka/hooks/application/services/dotagents-memory-hooks.service';
 import {
@@ -22,15 +22,7 @@ import {
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents/dotagents-slug';
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents/dotagents-yaml.codec';
 
-export interface DotAgentsMemoryRuntimeInput {
-  eventName: string;
-  projectId?: string | null;
-  conversationId?: string | null;
-  runId?: string | null;
-  toolName?: string | null;
-  toolInput?: Record<string, unknown> | null;
-  state: Record<string, unknown>;
-}
+export type { DotAgentsMemoryRuntimeInput };
 
 export interface DotAgentsMemoryRuntimeOutput {
   state: Record<string, unknown>;
@@ -40,16 +32,20 @@ export interface DotAgentsMemoryRuntimeOutput {
 
 // Assembly is the first point where injected context is consumed by the prompt.
 const INTERNAL_EVENTS: readonly (readonly [string, DotAgentsMemoryHookEvent])[] = [
+  ['session_start', 'SessionStart'],
   ['user_message_before', 'SessionStart'],
   ['tool_calling_before', 'PreToolUse'],
+  ['context_compression_before', 'PreCompact'],
   ['context_compression_after', 'Compact'],
+  ['session_reset', 'SessionReset'],
   ['agent_message_after', 'Stop'],
 ];
 
 const DEFAULT_HIERARCHY_TARGETS = [
   DOTAGENTS_LAYOUT.agentsMd,
+  DOTAGENTS_LAYOUT.memoryBriefFile,
   DOTAGENTS_LAYOUT.memoryDomainsOverviewFile,
-  DOTAGENTS_LAYOUT.memoryWorkHistoryFile,
+  DOTAGENTS_LAYOUT.memoryWorkOverviewFile,
   `${DOTAGENTS_LAYOUT.skillsDir}/*/SKILL.md`,
 ];
 const DEFAULT_EDIT_TOOLS = ['edit_file', 'write_file', 'multi_edit', 'file_write', 'file_replace_text'];
@@ -89,7 +85,7 @@ export class DotAgentsMemoryHookRuntime {
     for (const definition of definitions) {
       switch (definition.action) {
         case 'inject_hierarchy':
-          state = await this.injectHierarchy(state, definition, roots, sessionKey);
+          state = await this.injectHierarchy(state, definition, roots, sessionKey, input.stationHarness);
           break;
         case 'enforce_glob_read':
           state = await this.enforceGlobRead(state, definition, roots, sessionKey, input.toolName ?? null, toolInput);
@@ -150,17 +146,23 @@ export class DotAgentsMemoryHookRuntime {
     definition: DotAgentsMemoryHookDefinition,
     roots: DotAgentsMemoryRoot[],
     sessionKey: string,
+    station: DotAgentsMemoryRuntimeInput['stationHarness'],
   ): Promise<Record<string, unknown>> {
     const ordered = this.scope.communicationOrder(roots);
+    const memoryRoots = ordered.filter(({ scope }) => (scope === 'user' ? station?.userMemory : station?.projectMemory) !== false);
     const targets = definition.targets?.length ? definition.targets : DEFAULT_HIERARCHY_TARGETS;
     let next = state;
     for (const target of targets) {
-      if (target.includes('*')) {
-        for (const root of ordered) next = await this.injectGlobTarget(next, root, target, sessionKey);
-        continue;
-      }
-      for (const root of ordered) {
-        const content = await readFirstExisting(root.root, target === 'agents.md' ? AGENTS_MD_CANDIDATES : [target]);
+      // Hierarchy entries are rendered as instructions, so select eligible memory roots before reading.
+      const candidates = isGeneralInstruction(target) ? ordered : memoryRoots;
+      const isGlob = target.includes('*');
+      const files = target === 'agents.md' ? AGENTS_MD_CANDIDATES : [target];
+      for (const root of candidates) {
+        if (isGlob) {
+          next = await this.injectGlobTarget(next, root, target, sessionKey);
+          continue;
+        }
+        const content = await readFirstExisting(root.root, files);
         if (!content) continue;
         next = appendSection(next, 'instructions', `# ${target} (${root.scope})\n${content}`);
         this.readCache.mark(sessionKey, `${root.root}:${target}`);
@@ -327,6 +329,11 @@ function stringField(input: Record<string, unknown>, fieldNames: string[]): stri
     if (typeof value === 'string' && value.trim()) return value.trim();
   }
   return null;
+}
+
+function isGeneralInstruction(target: string): boolean {
+  const path = posix.normalize(target.replaceAll('\\', '/'));
+  return AGENTS_MD_CANDIDATES.includes(path) || path.startsWith(`${DOTAGENTS_LAYOUT.skillsDir}/`);
 }
 
 async function readFirstExisting(root: string, candidates: string[]): Promise<string | null> {

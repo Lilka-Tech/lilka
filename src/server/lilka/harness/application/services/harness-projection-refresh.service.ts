@@ -19,8 +19,10 @@ import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/proj
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
+import { isLilkaHeadless } from '@/server/shared/helpers/cli-runtime-flags.helper';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -29,6 +31,41 @@ import type { ResolvedPortableRoot } from '../../portable/portable-root.types';
 const INVALIDATION_DEBOUNCE_MS = 300;
 const FAILURE_BACKOFF_BASE_MS = 5_000;
 const FAILURE_BACKOFF_MAX_MS = 5 * 60_000;
+const TERMINAL_TASK_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+const LIVE_TASK_ONLY_COLUMNS = new Set([
+  'executionRunnerId',
+  'executionHeartbeatAt',
+  'updatedAt',
+  'stepId',
+  'stepExecutions',
+  'completedStepIds',
+  'pendingHumanGate',
+  'pendingResumeRoute',
+  'tokensIn',
+  'tokensOut',
+  'costUsd',
+  'costStatus',
+  'durationMs',
+]);
+const NON_PROJECTED_MESSAGE_COLUMNS = new Set([
+  'persistedAt',
+  'lifecycleStatus',
+  'firstPartAt',
+  'completedAt',
+  'failedAt',
+  'cancelledAt',
+  'acceptedAt',
+  'generationStartedAt',
+  'usage',
+  'finishReason',
+  'providerMetadata',
+  'providerOptions',
+  'contextExcluded',
+  'contextExclusionReason',
+  'contextExcludedAt',
+  'supersededAt',
+  'supersessionReason',
+]);
 type ProjectionBackoff = { until: number; failures: number; fingerprint?: string; mutationVersion: number };
 type ProjectionAttempt = { backoff?: ProjectionBackoff; mutationVersion: number; now: number; epoch: number };
 const PROJECTED_TABLES = new Set([
@@ -48,7 +85,7 @@ const PROJECTED_TABLES = new Set([
   'mcp_entity',
   'skill_entity',
   'skill_file_entity',
-  'improvement_proposal_entity',
+  'eval_proposal_entity',
   'conversation_entity',
   'message_entity',
   'task_entity',
@@ -119,6 +156,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   onApplicationBootstrap(): void {
     this.stopped = false;
+    if (isLilkaHeadless()) return;
     setTimeout(() => {
       if (this.stopped) return;
       void this.refresh().catch((error) => this.logger.warn(`Initial Harness refresh failed: ${this.message(error)}`));
@@ -201,21 +239,55 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.timer.unref?.();
   }
 
+  private extractProjectId(tableName: string, record: Record<string, unknown> | null): string | null {
+    if (!record) return null;
+    if (tableName === 'project_entity' && typeof record.id === 'string') return record.id;
+    if (typeof record.projectId === 'string') return record.projectId;
+    if (typeof record.originProjectId === 'string') return record.originProjectId;
+    if (typeof record.scopeProjectId === 'string') return record.scopeProjectId;
+    return null;
+  }
+
   private captureMutation(event: InsertEvent<unknown> | UpdateEvent<unknown> | RemoveEvent<unknown>): void {
-    if (!PROJECTED_TABLES.has(event.metadata.tableName)) return;
+    const tableName = event.metadata.tableName;
+    if (!PROJECTED_TABLES.has(tableName)) return;
     if (this.projectionContext.getStore()) return;
-    const entity = (event.entity ?? ('databaseEntity' in event ? event.databaseEntity : null)) as Record<string, unknown> | null;
-    const projectId =
-      typeof entity?.projectId === 'string'
-        ? entity.projectId
-        : typeof entity?.originProjectId === 'string'
-          ? entity.originProjectId
-          : typeof entity?.scopeProjectId === 'string'
-            ? entity.scopeProjectId
+    const entity = (event.entity ?? null) as Record<string, unknown> | null;
+    const databaseEntity = ('databaseEntity' in event ? event.databaseEntity : null) as Record<string, unknown> | null;
+
+    if (tableName === 'task_entity') {
+      const nextStatus = typeof entity?.status === 'string' ? entity.status : null;
+      const prevStatus = typeof databaseEntity?.status === 'string' ? databaseEntity.status : null;
+      const effectiveStatus = nextStatus ?? prevStatus;
+      if (effectiveStatus && !TERMINAL_TASK_STATUSES.has(effectiveStatus) && (!prevStatus || !TERMINAL_TASK_STATUSES.has(prevStatus))) {
+        return;
+      }
+      if ('updatedColumns' in event && Array.isArray(event.updatedColumns) && event.updatedColumns.length > 0) {
+        const touchesOnlyLiveFields = event.updatedColumns.every((column) => LIVE_TASK_ONLY_COLUMNS.has(column.propertyName));
+        if (touchesOnlyLiveFields && (!effectiveStatus || !TERMINAL_TASK_STATUSES.has(effectiveStatus))) return;
+      }
+      if (entity && !databaseEntity && !effectiveStatus) {
+        const keys = Object.keys(entity).filter((key) => entity[key] !== undefined);
+        if (keys.length > 0 && keys.every((key) => LIVE_TASK_ONLY_COLUMNS.has(key))) return;
+      }
+    }
+
+    const projectId = this.extractProjectId(tableName, entity) ?? this.extractProjectId(tableName, databaseEntity);
+    if (tableName === 'message_entity' && !projectId) {
+      if (entity && !databaseEntity) {
+        const keys = Object.keys(entity).filter((key) => entity[key] !== undefined);
+        if (keys.length > 0 && keys.every((key) => NON_PROJECTED_MESSAGE_COLUMNS.has(key))) return;
+      }
+      const conversationId =
+        typeof entity?.conversationId === 'string'
+          ? entity.conversationId
+          : typeof databaseEntity?.conversationId === 'string'
+            ? databaseEntity.conversationId
             : null;
-    if (event.metadata.tableName === 'message_entity' && !projectId) {
-      const conversationId = typeof entity?.conversationId === 'string' ? entity.conversationId : null;
       if (!conversationId) {
+        // Line/task-scoped messages without a conversation are not projected to `.agents/conversations/`.
+        const taskId = typeof entity?.taskId === 'string' ? entity.taskId : typeof databaseEntity?.taskId === 'string' ? databaseEntity.taskId : null;
+        if (taskId) return;
         this.mutationVersions.set('*', ++this.mutationVersion);
         this.invalidate();
         return;
@@ -231,12 +303,45 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         .catch((error) => this.logger.warn(`Message projection invalidation failed: ${this.message(error)}`));
       return;
     }
+
+    if (tableName === 'task_comment_entity' && !projectId) {
+      const taskId = typeof entity?.taskId === 'string' ? entity.taskId : typeof databaseEntity?.taskId === 'string' ? databaseEntity.taskId : null;
+      if (taskId && event.manager) {
+        void event.manager
+          .getRepository(TaskEntity)
+          .findOne({ where: { id: taskId as UUID }, select: { id: true, projectId: true } })
+          .then((task) => {
+            if (!task?.projectId) return;
+            this.mutationVersions.set(task.projectId, ++this.mutationVersion);
+            this.invalidate(task.projectId);
+          })
+          .catch((error) => this.logger.warn(`Task comment projection invalidation failed: ${this.message(error)}`));
+        return;
+      }
+    }
+
+    if (tableName === 'task_entity' && !projectId) {
+      const taskId = typeof entity?.id === 'string' ? entity.id : typeof databaseEntity?.id === 'string' ? databaseEntity.id : null;
+      if (taskId && event.manager) {
+        void event.manager
+          .getRepository(TaskEntity)
+          .findOne({ where: { id: taskId as UUID }, select: { id: true, projectId: true, status: true } })
+          .then((task) => {
+            if (!task?.projectId || !TERMINAL_TASK_STATUSES.has(task.status)) return;
+            this.mutationVersions.set(task.projectId, ++this.mutationVersion);
+            this.invalidate(task.projectId);
+          })
+          .catch((error) => this.logger.warn(`Task projection invalidation failed: ${this.message(error)}`));
+        return;
+      }
+    }
+
     this.mutationVersions.set(projectId ?? '*', ++this.mutationVersion);
     this.invalidate(projectId);
   }
 
   private projectMutationVersion(projectId: string): number {
-    return Math.max(this.mutationVersions.get(projectId) ?? 0, this.mutationVersions.get('*') ?? 0);
+    return this.mutationVersions.get(projectId) ?? 0;
   }
 
   private async refreshDirty(): Promise<void> {
@@ -456,7 +561,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       () => {
         this.backoffTimer = undefined;
         if (this.stopped) return;
-        this.invalidate();
+        void this.refresh().catch((error) => this.logger.warn(`Harness backoff refresh failed: ${this.message(error)}`));
       },
       Math.max(soonest - now, 0),
     );
@@ -498,7 +603,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       DOTAGENTS_LAYOUT.linesDir,
       DOTAGENTS_LAYOUT.commandsDir,
       DOTAGENTS_LAYOUT.triggersDir,
-      DOTAGENTS_LAYOUT.improvementsDir,
+      DOTAGENTS_LAYOUT.evalProposalsDir,
       'conversations',
       DOTAGENTS_LAYOUT.knowledgeDir,
     ])

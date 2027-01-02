@@ -1,141 +1,702 @@
 .root {
+  width: 100%;
+  max-width: 1220px;
+  margin-inline: auto;
+  padding: 24px 28px 48px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 24px;
+  min-width: 0;
+  container: models-view / inline-size;
 }
 
 .flexOne {
   flex: 1;
 }
 
-.categoryTabs {
+/* =========================================================================
+   1. Category selector grid (8 cards, 4x2 on desktop, 2x4 on narrow panes)
+   ========================================================================= */
+.categoryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.categoryCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.categoryCard:hover {
+  background: var(--lk-panel-solid);
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
+}
+
+.categoryCard:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 2px;
+}
+
+.categoryCard[aria-selected="true"] {
+  background: var(--lk-accent-soft);
+  border-color: var(--lk-accent);
+  color: var(--lk-fg);
+}
+
+/* WCAG 1.4.1 non-color active indicator; border on pseudo-element stays visible in forced-colors mode without shifting card size. */
+.categoryCard[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--lk-accent);
+}
+
+.categoryCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.categoryCard[aria-selected="true"] .categoryCardIcon {
+  background: var(--lk-accent);
+  border-color: var(--lk-accent);
+  color: var(--lk-on-accent);
+}
+
+.categoryCardLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.categoryCardCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 26px;
+  block-size: 22px;
+  padding: 0 7px;
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff-display);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.categoryCard[aria-selected="true"] .categoryCardCount {
+  background: var(--lk-accent);
+  border-color: var(--lk-accent);
+  color: var(--lk-on-accent);
+}
+
+/* =========================================================================
+   2. Active category context banner
+   ========================================================================= */
+.contextBanner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel-solid);
+}
+
+.contextCopy {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.categoryHint {
+  margin: 0;
+  font-family: var(--lk-ff);
+  font-size: 13px;
+  color: var(--lk-fg-2);
+  line-height: 1.5;
+}
+
+.syncMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.syncMeta {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding: 4px;
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.syncWarningBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in oklab, var(--lk-err) 40%, var(--lk-border));
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* =========================================================================
+   3. Explicit "Filter by task" section & media direction pills
+   ========================================================================= */
+.taskSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-md);
   background: var(--lk-bg-2);
 }
 
-.categoryTab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--lk-r-sm);
-  background: transparent;
-  color: var(--lk-fg-2);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background 0.14s ease,
-    color 0.14s ease,
-    border-color 0.14s ease;
-}
-
-.categoryTab:hover {
-  color: var(--lk-fg-1);
-  background: var(--lk-bg-3);
-}
-
-.categoryTabActive {
-  color: var(--lk-fg-1);
-  background: var(--lk-bg-1);
-  border-color: var(--lk-border);
-  font-weight: 600;
-}
-
-.categoryCount {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--lk-bg-3);
-  color: var(--lk-fg-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.categoryTabActive .categoryCount {
-  color: var(--lk-fg-1);
-}
-
-.directionBar {
+.taskSectionHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.taskSectionTitle {
+  margin: 0;
+  font-family: var(--lk-ff-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lk-fg-2);
+}
+
+.mediaControls {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .directionPills {
   display: inline-flex;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
   min-inline-size: 0;
-  padding: 3px;
+  padding: 2px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
-  background: var(--lk-bg-2);
+  background: var(--lk-panel-solid);
 }
 
 .directionPill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 4px 10px;
   border: 1px solid transparent;
   border-radius: var(--lk-r-xs);
   background: transparent;
-  color: var(--lk-fg-2);
-  font-size: 11px;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff);
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .directionPill:hover {
-  color: var(--lk-fg-1);
+  color: var(--lk-fg);
+}
+
+.directionPill:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: -1px;
 }
 
 .directionPillActive {
-  background: var(--lk-bg-1);
-  border-color: var(--lk-border);
-  color: var(--lk-fg-1);
+  background: var(--lk-accent-soft);
+  border-color: var(--lk-accent);
+  color: var(--lk-fg);
   font-weight: 600;
 }
 
-.categoryHint {
-  padding: 10px 12px;
+.pillCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 20px;
+  padding: 0 5px;
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.directionPillActive .pillCount {
+  background: var(--lk-accent);
+  color: var(--lk-on-accent);
+}
+
+.taskFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+}
+
+.taskFilterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 30px;
+  padding: 4px 11px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.taskFilterPill:hover {
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
+}
+
+.taskFilterPill:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 2px;
+}
+
+.taskFilterPill[aria-pressed="true"] {
+  background: var(--lk-accent-soft);
+  border-color: var(--lk-accent);
+  color: var(--lk-fg);
+  font-weight: 600;
+}
+
+.taskFilterPill[aria-pressed="true"] .pillCount {
+  background: var(--lk-accent);
+  color: var(--lk-on-accent);
+}
+
+/* =========================================================================
+   4. Catalog search + quick filters toolbar
+   ========================================================================= */
+.catalogSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.catalogToolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.searchField {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  inset-inline-start: 12px;
+  color: var(--lk-fg-3);
+  pointer-events: none;
+}
+
+.catalogSearchInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+  color: var(--lk-fg);
+  font-family: var(--lk-ff);
+  font-size: 12.5px;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.catalogSearchInput::placeholder {
+  color: var(--lk-fg-4);
+}
+
+.catalogSearchInput:hover {
+  border-color: var(--lk-border-strong);
+}
+
+.catalogSearchInput:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: -1px;
+  border-color: var(--lk-accent);
+}
+
+.filterSelects {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+/* Explicitly override form-controls.css global select:not([data-unstyled]) { width: 100%; max-width: 100% } so filters stay compact on one row. */
+.filterSelects .filterSelect {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 124px;
+  max-width: 184px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background-color: var(--lk-panel-solid);
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.filterSelects .filterSelectActive {
+  border-color: var(--lk-accent);
+  background-color: var(--lk-accent-soft);
+  color: var(--lk-fg);
+  font-weight: 600;
+}
+
+/* =========================================================================
+   5. Catalog table (5 columns, grouped by provider, crisp contrast)
+   ========================================================================= */
+.tableCard {
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel-solid);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.tableEmpty {
+  padding: 20px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tableWrap:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: -2px;
+}
+
+.modelTable {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+.modelTable thead th {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--lk-border-strong);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.actionsHeader {
+  text-align: right;
+  width: 72px;
+}
+
+.modelGroupRow td {
+  padding: 12px 16px 9px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+}
+
+.providerGroupContent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.providerGroupName {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lk-fg-2);
+}
+
+.providerGroupCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-xs);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.modelRow {
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+
+.modelRow td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--lk-border);
+  vertical-align: middle;
+}
+
+.modelRow:last-child td {
+  border-bottom: none;
+}
+
+.modelRow:hover td {
+  background: var(--lk-bg-2);
+}
+
+.modelRowSelected td {
+  background: var(--lk-accent-soft);
+}
+
+.modelRowSelected td:first-child {
+  box-shadow: inset 3px 0 0 var(--lk-accent);
+}
+
+.modelNameButton {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--lk-fg);
+  font-family: var(--lk-ff-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.modelNameButton:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 2px;
+  border-radius: var(--lk-r-xs);
+}
+
+.modelCapsCell {
+  min-width: 220px;
+}
+
+.capsList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.capChip {
+  font-size: 10.5px;
+  height: 22px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.capOverflow {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
   background: var(--lk-bg-2);
-  font-size: 12px;
-  color: var(--lk-fg-2);
-  line-height: 1.45;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
 }
 
+.mutedDash {
+  color: var(--lk-fg-4);
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+}
+
+.modelContext {
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sourcePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sourcePillSynced {
+  border-color: color-mix(in oklab, var(--lk-ok) 35%, var(--lk-border));
+  background: var(--lk-ok-soft);
+  color: var(--lk-ok);
+}
+
+.sourcePillSubscription {
+  border-color: color-mix(in oklab, var(--lk-info) 35%, var(--lk-border));
+  background: var(--lk-info-soft);
+  color: var(--lk-info);
+}
+
+.sourcePillManual {
+  border-color: var(--lk-border-strong);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg-2);
+}
+
+.sourceDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lk-ok);
+  flex-shrink: 0;
+}
+
+.actionsCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   6. Add / Edit model inline forms
+   ========================================================================= */
 .addModelGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   align-items: end;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-sm);
-  background: var(--lk-bg-2);
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--lk-border-strong);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel-solid);
   min-width: 0;
 }
 
 .fieldLabel {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -161,10 +722,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 9px;
+  padding: 5px 10px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-sm);
-  background: var(--lk-bg-1);
+  background: var(--lk-bg-2);
   font-size: 12px;
   color: var(--lk-fg-2);
   cursor: pointer;
@@ -173,10 +734,58 @@
 
 .modalityToggleActive {
   border-color: var(--lk-accent);
-  color: var(--lk-fg-1);
+  background: var(--lk-accent-soft);
+  color: var(--lk-fg);
   font-weight: 600;
 }
 
 .fullRow {
   grid-column: 1 / -1;
+}
+
+/* =========================================================================
+   Responsive container adaptations
+   ========================================================================= */
+@container models-view (inline-size < 840px) {
+  .root {
+    padding: 20px 20px 40px;
+    gap: 20px;
+  }
+
+  .catalogToolbar {
+    grid-template-columns: minmax(180px, 1fr) auto;
+  }
+
+  .filterSelects .filterSelect {
+    min-width: 116px;
+  }
+}
+
+@container models-view (inline-size < 740px) {
+  .contextBanner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topActions {
+    justify-content: flex-start;
+  }
+
+  .catalogToolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterSelects {
+    flex-wrap: wrap;
+  }
+}
+
+@container models-view (inline-size < 720px) {
+  .categoryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filterSelect {
+    flex: 1 1 140px;
+    max-width: none;
+  }
 }

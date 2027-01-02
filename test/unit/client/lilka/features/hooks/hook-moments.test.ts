@@ -13,9 +13,9 @@ import { HookEventNameSchema } from '@/server/shared/hooks';
 const ALL_EVENTS = HookEventNameSchema.options;
 
 describe('hook events catalog', () => {
-  it('covers exactly the 16 named events from the contract', () => {
+  it('covers exactly the named events from the contract', () => {
     expect(HOOK_EVENTS.map((descriptor) => descriptor.event).sort()).toEqual([...ALL_EVENTS].sort());
-    expect(HOOK_EVENTS).toHaveLength(16);
+    expect(HOOK_EVENTS).toHaveLength(ALL_EVENTS.length);
   });
 
   it('assigns every event to a known display family', () => {

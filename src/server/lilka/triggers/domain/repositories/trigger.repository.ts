@@ -26,6 +26,13 @@ export type TriggerCreateData = {
   scheduledAt?: string;
   idleDuration?: string;
   sourceAgencyId?: string;
+  packSlug?: string | null;
+  packScope?: 'project' | 'user' | null;
+  packTriggerSlug?: string | null;
+  targetKind?: 'agency' | 'agent' | 'conversation' | 'eval' | null;
+  evalAction?: 'run_suite' | 'run_regression_suites' | 'consolidate_signals' | null;
+  evalSuiteSlug?: string | null;
+  evalOptionsJson?: string | null;
 };
 
 export type TriggerUpdateData = {
@@ -48,6 +55,13 @@ export type TriggerUpdateData = {
   scheduledAt?: string | null;
   idleDuration?: string | null;
   sourceAgencyId?: string | null;
+  packSlug?: string | null;
+  packScope?: 'project' | 'user' | null;
+  packTriggerSlug?: string | null;
+  targetKind?: 'agency' | 'agent' | 'conversation' | 'eval' | null;
+  evalAction?: 'run_suite' | 'run_regression_suites' | 'consolidate_signals' | null;
+  evalSuiteSlug?: string | null;
+  evalOptionsJson?: string | null;
 };
 
 const UPDATABLE_FIELDS = [
@@ -68,6 +82,13 @@ const UPDATABLE_FIELDS = [
   'scheduledAt',
   'idleDuration',
   'sourceAgencyId',
+  'packSlug',
+  'packScope',
+  'packTriggerSlug',
+  'targetKind',
+  'evalAction',
+  'evalSuiteSlug',
+  'evalOptionsJson',
 ] as const satisfies ReadonlyArray<keyof Omit<TriggerUpdateData, 'id'>>;
 
 @Injectable()
@@ -196,8 +217,17 @@ export class TriggerRepository {
     return this.repo.find({ where: { projectId, type, isActive: true } });
   }
 
+  findByProjectAndPack(projectId: string, packSlug: string): Promise<TriggerEntity[]> {
+    return this.repo.find({ where: { projectId, packSlug } });
+  }
+
   findByProjectTypeAndSourceAgency(projectId: string, type: TriggerType, sourceAgencyId: string): Promise<TriggerEntity[]> {
-    return this.repo.find({ where: { projectId, type, sourceAgencyId, isActive: true } });
+    return this.repo.find({
+      where: [
+        { projectId, type, sourceAgencyId, isActive: true },
+        { projectId, type, sourceAgencyId: IsNull(), targetKind: 'eval', isActive: true },
+      ],
+    });
   }
 
   findByProjectAndId(projectId: string, id: string): Promise<TriggerEntity | null> {

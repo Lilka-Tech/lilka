@@ -47,8 +47,13 @@ export function defaultBaseUrlForProvider(provider: ProjectSystemOneSettings['pr
 
 export function resolveSystemOneEndpoint(settings: ProjectSystemOneSettings): string {
   const base = (settings.baseUrl?.trim() || defaultBaseUrlForProvider(settings.provider)).replace(/\/+$/, '');
-  if (settings.provider === 'typesafe-systemone' || settings.provider === 'openai-compat') {
-    return `${base}/systemone`;
+  if (settings.provider === 'typesafe-systemone') {
+    if (/\/systemone$/i.test(base)) return base;
+    const versionedBase = /\/v\d+$/i.test(base) ? base : `${base}/v1`;
+    return `${versionedBase}/systemone`;
   }
-  return `${base}/decisions`;
+  if (settings.provider === 'openai-compat') {
+    return /\/systemone$/i.test(base) ? base : `${base}/systemone`;
+  }
+  return /\/decisions$/i.test(base) ? base : `${base}/decisions`;
 }

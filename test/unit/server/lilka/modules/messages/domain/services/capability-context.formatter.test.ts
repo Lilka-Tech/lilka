@@ -39,6 +39,8 @@ describe('formatDirectSkillInstructions', () => {
     expect(blocks[0].content).not.toContain('using read_skill');
     const metadata = buildDirectSkillInstructionBlocks([skill]);
     expect(metadata[0].content).toContain('using read_skill');
+    expect(metadata[0].content).toContain('execute_tools({ name: "read_skill", args: { ref: "Shared" } })');
+    expect(metadata[0].content).toContain('tools.read_skill({ ref: "Shared" }) inside execute_tools({ code_mode: true })');
     expect(metadata[0].content).not.toContain('UNIQUE PROCEDURE');
   });
 
@@ -62,7 +64,8 @@ describe('formatDirectSkillInstructions', () => {
       { includeSkillMarkdown: true },
     );
 
-    expect(result).toContain('As seguintes skills foram dadas diretamente a este agente: First, Second.');
+    expect(result).toContain('Available skills on this agent:');
+    expect(result).toContain('The following skills are attached directly to this agent: First, Second.');
     expect(result).toContain('### SKILL.md\n---\nname: first\n---\n\nFollow every step.\n');
     expect(result).toContain('### SKILL.md\n# Second instructions');
     expect(result).not.toContain('MUST NOT BE INJECTED');

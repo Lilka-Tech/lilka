@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "featurebench-subset",
+  "title": "FeatureBench Curated CPU-Safe Multi-File Feature Implementation Subset",
+  "dataset": "featurebench-lite@1.0",
+  "fullDataset": "featurebench@1.0",
+  "registrySource": "harbor-legacy-registry:https://raw.githubusercontent.com/laude-institute/harbor/main/registry.json",
+  "verifiedAt": "2026-12-22",
+  "unrestrictedFs": false,
+  "defaultTimeoutSec": 1200,
+  "repeatsK": 3,
+  "budget": {
+    "maxUsdPerTask": 2.5,
+    "maxUsdTotal": 120.0
+  },
+  "filterSpec": {
+    "levels": ["lv1", "lv2"],
+    "excludePatterns": ["linkedin__liger-kernel*"],
+    "excludeGpuRequired": true,
+    "targetSize": 15,
+    "notes": "15 CPU-safe multi-file feature implementation tasks (12 lv1 + 3 lv2) across 11 repositories from featurebench-lite@1.0, excluding GPU-only liger-kernel tasks."
+  },
+  "tasks": [
+    {
+      "id": "pandas-dev__pandas.82fa2715.test_iceberg.85771c70.lv2",
+      "category": "lv2-feature",
+      "repo": "pandas-dev/pandas"
+    },
+    {
+      "id": "pydata__xarray.97f3a746.test_treenode.aa8ba777.lv2",
+      "category": "lv2-feature",
+      "repo": "pydata/xarray"
+    },
+    {
+      "id": "huggingface__transformers.e2e8dbed.test_modeling_seggpt.f9e83f60.lv2",
+      "category": "lv2-feature",
+      "repo": "huggingface/transformers"
+    },
+    {
+      "id": "mlflow__mlflow.93dab383.test_responses_agent.072c4133.lv1",
+      "category": "lv1-feature",
+      "repo": "mlflow/mlflow"
+    },
+    {
+      "id": "mlflow__mlflow.93dab383.test_judge_tool_search_traces.cad8fc4b.lv1",
+      "category": "lv1-feature",
+      "repo": "mlflow/mlflow"
+    },
+    {
+      "id": "mlflow__mlflow.93dab383.test_serialization.2c029be6.lv1",
+      "category": "lv1-feature",
+      "repo": "mlflow/mlflow"
+    },
+    {
+      "id": "pydantic__pydantic.e1dcaf9e.test_deprecated_fields.40a2ec54.lv1",
+      "category": "lv1-feature",
+      "repo": "pydantic/pydantic"
+    },
+    {
+      "id": "astropy__astropy.b0db0daa.test_table.48eef659.lv1",
+      "category": "lv1-feature",
+      "repo": "astropy/astropy"
+    },
+    {
+      "id": "pandas-dev__pandas.82fa2715.test_list_accessor.7ab0b2ea.lv1",
+      "category": "lv1-feature",
+      "repo": "pandas-dev/pandas"
+    },
+    {
+      "id": "pydata__xarray.97f3a746.test_backends_chunks.fa55f68a.lv1",
+      "category": "lv1-feature",
+      "repo": "pydata/xarray"
+    },
+    {
+      "id": "sphinx-doc__sphinx.e347e59c.test_domain_c.4068b9e8.lv1",
+      "category": "lv1-feature",
+      "repo": "sphinx-doc/sphinx"
+    },
+    {
+      "id": "sympy__sympy.c1097516.test_nullspace.f14fc970.lv1",
+      "category": "lv1-feature",
+      "repo": "sympy/sympy"
+    },
+    {
+      "id": "netflix__metaflow.b390a8d4.test_stub_generator.7bf08c98.lv1",
+      "category": "lv1-feature",
+      "repo": "netflix/metaflow"
+    },
+    {
+      "id": "mwaskom__seaborn.7001ebe7.test_regression.ce8c62e2.lv1",
+      "category": "lv1-feature",
+      "repo": "mwaskom/seaborn"
+    },
+    {
+      "id": "lightning-ai__pytorch-lightning.126fa6f1.test_connector.825ef3b1.lv1",
+      "category": "lv1-feature",
+      "repo": "lightning-ai/pytorch-lightning"
+    }
+  ]
+}

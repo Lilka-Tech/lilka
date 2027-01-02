@@ -4,6 +4,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeleteResult } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { UUID } from '@/server/shared/types/uuid';
 
 import { StepRepository } from '../repositories/step.repository';
 
@@ -25,45 +26,63 @@ export class DeleteStepUseCase {
     this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const step = await this.stepRepository.findById(id);
-      if (step?.stepKind === 'final') {
-        throw new Error(`Cannot delete the mandatory "${step.name}" station from a line.`);
-      }
-
-      // A parent can be deleted without destroying independently persisted
-      // parallel-agent children. Detach them first to satisfy SQLite's
-      // self-referential parentId foreign key.
-      const children = await this.stepRepository.findChildrenByParentId(id);
-      await Promise.all(children.map((child) => this.stepRepository.update({ id: child.id, parentId: null })));
-
-      if (step) {
-        const agency = await this.agencyRepository.findById(step.agencyId);
-        if (agency.entryStepId === step.id)
-          await this.agencyRepository.update(step.agencyId, {
-            entryStepId: null,
-          });
-        for (const source of agency.steps ?? []) {
-          if (!(source.allowedNextStepIds ?? []).includes(step.id)) continue;
-          await this.stepRepository.update({
-            id: source.id,
-            allowedNextStepIds: source.allowedNextStepIds.filter((targetId) => targetId !== step.id),
-          });
-        }
-      }
-
+      this.assertDeletableStep(step);
+      await this.detachParallelChildren(id);
+      if (step) await this.clearAgencyReferences(step.agencyId, step.id);
       const result = await this.stepRepository.delete(id);
       this.logger.debug(`completed`);
       return result;
     } catch (error) {
-      if (this.isRestrictForeignKeyError(error)) {
-        const step = await this.stepRepository.findById(id);
-        this.logger.error(
-          `error=Cannot delete station "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`,
-        );
-        throw new Error(`Cannot delete station "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`);
-      }
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      await this.handleDeleteError(id, error);
       throw error;
     }
+  }
+
+  private assertDeletableStep(step: { name: string; stepKind?: string | null } | null): void {
+    if (step?.stepKind === 'final' || step?.stepKind === 'fail') {
+      throw new Error(`Cannot delete the mandatory "${step.name}" station from a line.`);
+    }
+  }
+
+  private async detachParallelChildren(parentId: string): Promise<void> {
+    // Detach parallel children first to satisfy SQLite's self-referential parentId FK.
+    const children = await this.stepRepository.findChildrenByParentId(parentId);
+    await Promise.all(children.map((child) => this.stepRepository.update({ id: child.id, parentId: null })));
+  }
+
+  private async clearAgencyReferences(agencyId: UUID, deletedStepId: string): Promise<void> {
+    const agency = await this.agencyRepository.findById(agencyId);
+    if (agency.entryStepId === deletedStepId) {
+      await this.agencyRepository.update(agencyId, { entryStepId: null });
+    }
+    for (const source of agency.steps ?? []) {
+      await this.clearStepReference(source, deletedStepId);
+    }
+  }
+
+  private async clearStepReference(
+    source: { id: string; allowedNextStepIds?: string[] | null; returnStepId?: string | null },
+    deletedStepId: string,
+  ): Promise<void> {
+    const allowedNext = source.allowedNextStepIds ?? [];
+    const hasNextRef = allowedNext.includes(deletedStepId);
+    const hasReturnRef = source.returnStepId === deletedStepId;
+    if (!hasNextRef && !hasReturnRef) return;
+    await this.stepRepository.update({
+      id: source.id,
+      ...(hasNextRef ? { allowedNextStepIds: allowedNext.filter((targetId) => targetId !== deletedStepId) } : {}),
+      ...(hasReturnRef ? { returnStepId: null } : {}),
+    });
+  }
+
+  private async handleDeleteError(id: string, error: unknown): Promise<void> {
+    if (this.isRestrictForeignKeyError(error)) {
+      const step = await this.stepRepository.findById(id);
+      const message = `Cannot delete station "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`;
+      this.logger.error(`error=${message}`);
+      throw new Error(message);
+    }
+    this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
   }
 
   private isRestrictForeignKeyError(error: unknown): boolean {

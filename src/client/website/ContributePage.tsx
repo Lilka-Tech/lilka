@@ -1,21 +1,31 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
+import { WebsiteBackground } from './components/WebsiteBackground';
 import { agreement, agreementSha256 } from './contribution-agreement';
-import { LegalFooter, LegalHeader } from './LegalPage';
+import { getSiteCopy } from './copy';
+import type { WebsiteLocale } from './i18n/routing';
+import './lilka-landing.css';
 import './contribution.css';
 
-export function ContributePage() {
+export function ContributePage({ fromLocale }: { fromLocale?: WebsiteLocale }) {
   const [name, setName] = useState('');
   const [number, setNumber] = useState('');
   const [reviewed, setReviewed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const reduced = useReducedMotion();
+  const ptNotice = fromLocale === 'pt-BR' ? getSiteCopy('pt-BR').legalNotice.englishOnlyNotice : null;
   const valid = reviewed && name.trim().length >= 2 && name.trim().length <= 120 && !/[\r\n]/.test(name) && /^[1-9]\d{0,8}$/.test(number);
   const declaration = `I agree to the Lilka Contributor Agreement v${agreement.version} (SHA-256: ${agreementSha256}).\nName: ${name.trim()}`;
+
   return (
-    <div className={`legal-shell${reduced ? ' is-reduced' : ''}`}>
-      <LegalHeader />
+    <div className={`site-shell landing lilka-landing legal-shell${reduced ? ' is-reduced' : ''}`}>
+      <WebsiteBackground reduced={reduced} />
+      <SiteHeader locale="en" />
+
       <main className="legal-main contribution-main">
         <div className="legal-hero">
           <p className="eyebrow">Contribute to Lilka</p>
@@ -29,16 +39,20 @@ export function ContributePage() {
             Version {agreement.version} · Effective {agreement.effectiveDate}
           </p>
         </div>
+
+        {ptNotice ? <aside className="legal-notice">{ptNotice}</aside> : null}
+
         <section className="legal-summary">
           <h2>Before you contribute</h2>
           <ul>
             <li>You keep authorship and license use, adaptation, and distribution in Lilka, including commercial releases.</li>
             <li>Acceptance must be published by you on GitHub. Visiting this page does not record a signature.</li>
             <li>
-              Integration still requires review and tests. <a href="/contributors">Meet the contributors →</a>
+              Integration still requires review and tests. <Link to="/contributors">Meet the contributors →</Link>
             </li>
           </ul>
         </section>
+
         <nav className="legal-toc" aria-label="Agreement contents">
           <ol>
             {agreement.sections.map((section) => (
@@ -48,6 +62,7 @@ export function ContributePage() {
             ))}
           </ol>
         </nav>
+
         <div className="legal-sections">
           {agreement.sections.map((section) => (
             <section id={section.id} key={section.id}>
@@ -56,6 +71,7 @@ export function ContributePage() {
             </section>
           ))}
         </div>
+
         <section className="contribution-accept" aria-labelledby="record-agreement">
           <h2 id="record-agreement">Record your acceptance on the PR</h2>
           <p>
@@ -111,11 +127,11 @@ export function ContributePage() {
             >
               Copy declaration
             </button>
-            {valid && (
+            {valid ? (
               <a className="contribution-open" href={`https://github.com/Lilka-Tech/lilka/pull/${number}#issuecomment-new`} target="_blank" rel="noreferrer">
                 Open PR to publish →
               </a>
-            )}
+            ) : null}
           </div>
           <p role="status" aria-live="polite">
             {copyError
@@ -133,7 +149,8 @@ export function ContributePage() {
           </details>
         </section>
       </main>
-      <LegalFooter />
+
+      <SiteFooter locale="en" />
     </div>
   );
 }

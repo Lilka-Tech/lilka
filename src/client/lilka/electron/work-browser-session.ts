@@ -81,19 +81,33 @@ export function attachWorkBrowserGuestObservers(contents: WebContents, projectId
       .executeJavaScript(
         `(() => {
           const entries = ${JSON.stringify(entries)};
+          let written = 0;
           for (const [k, v] of Object.entries(entries)) {
-            try { if (localStorage.getItem(k) === null) localStorage.setItem(k, v); } catch {}
+            try {
+              if (localStorage.getItem(k) === null) {
+                localStorage.setItem(k, v);
+                written += 1;
+              }
+            } catch {}
           }
+          return written;
         })()`,
         true,
       )
+      .then((written) => {
+        // Reload once on first-visit seed so early-boot SPAs (e.g. Teams MSAL, Slack) pick up the imported tokens.
+        if (typeof written === 'number' && written > 0 && !contents.isDestroyed() && typeof contents.reload === 'function') {
+          contents.reload();
+        }
+      })
       .catch(() => undefined);
   };
 
   contents.on('did-navigate', (_event, url) => {
     if (typeof url === 'string') recordWorkBrowserHistory(projectId, url, typeof contents.getTitle === 'function' ? contents.getTitle() : undefined);
   });
-  contents.on('did-navigate-in-page', (_event, url) => {
+  contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+    if (isMainFrame === false) return;
     if (typeof url === 'string') recordWorkBrowserHistory(projectId, url, typeof contents.getTitle === 'function' ? contents.getTitle() : undefined);
   });
   contents.on('page-title-updated', (_event, title) => {

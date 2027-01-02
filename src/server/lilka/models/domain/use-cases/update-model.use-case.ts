@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { inferInteractionKindFromModalities, modelSupportsTextChat, normalizeModalityList } from '@/shared/models/model-capabilities';
+import { hfPipelineTagToProfile } from '@/shared/models/model-pipeline-tasks';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository, type ModelUpdatePayload } from '../repositories/models.repository';
 import { classifyModelProfile } from '../services/model-kind-classifier';
@@ -21,7 +22,8 @@ export class UpdateModelUseCase {
       data = { ...data, name: data.name.trim() };
     }
 
-    const resettingAutoDetection = data.capabilitiesManualOverride === false && data.inputModalities === undefined && data.outputModalities === undefined;
+    const resettingAutoDetection =
+      data.capabilitiesManualOverride === false && data.inputModalities === undefined && data.outputModalities === undefined && data.pipelineTag === undefined;
     if (resettingAutoDetection) {
       const existing = await this.modelsRepository.findById(id);
       if (existing) {
@@ -31,24 +33,42 @@ export class UpdateModelUseCase {
           interactionKind: inferred.interactionKind,
           inputModalities: inferred.inputModalities,
           outputModalities: inferred.outputModalities,
+          pipelineTag: inferred.pipelineTag ?? null,
           supportsTools: inferred.supportsTools,
           supportsStreaming: inferred.supportsStreaming,
           capabilitiesManualOverride: false,
         };
       }
-    } else if (data.inputModalities !== undefined || data.outputModalities !== undefined || data.interactionKind !== undefined) {
+    } else if (
+      data.inputModalities !== undefined ||
+      data.outputModalities !== undefined ||
+      data.interactionKind !== undefined ||
+      data.pipelineTag !== undefined
+    ) {
       const existing = await this.modelsRepository.findById(id);
+      const tagProfile = data.pipelineTag ? hfPipelineTagToProfile(data.pipelineTag) : null;
       const inputModalities =
-        data.inputModalities !== undefined ? normalizeModalityList(data.inputModalities) : normalizeModalityList(existing?.inputModalities);
+        data.inputModalities !== undefined
+          ? normalizeModalityList(data.inputModalities)
+          : tagProfile
+            ? tagProfile.inputModalities
+            : normalizeModalityList(existing?.inputModalities);
       const outputModalities =
-        data.outputModalities !== undefined ? normalizeModalityList(data.outputModalities) : normalizeModalityList(existing?.outputModalities);
+        data.outputModalities !== undefined
+          ? normalizeModalityList(data.outputModalities)
+          : tagProfile
+            ? tagProfile.outputModalities
+            : normalizeModalityList(existing?.outputModalities);
       const interactionKind =
-        data.interactionKind ?? inferInteractionKindFromModalities(inputModalities, outputModalities, existing?.interactionKind ?? 'generative');
+        data.interactionKind ??
+        tagProfile?.interactionKind ??
+        inferInteractionKindFromModalities(inputModalities, outputModalities, existing?.interactionKind ?? 'generative');
       const supportsText = modelSupportsTextChat({ interactionKind, inputModalities, outputModalities });
       data = {
         ...data,
-        ...(data.inputModalities !== undefined ? { inputModalities } : {}),
-        ...(data.outputModalities !== undefined ? { outputModalities } : {}),
+        ...(data.inputModalities !== undefined || tagProfile ? { inputModalities } : {}),
+        ...(data.outputModalities !== undefined || tagProfile ? { outputModalities } : {}),
+        ...(data.pipelineTag !== undefined ? { pipelineTag: tagProfile?.pipelineTag ?? data.pipelineTag } : {}),
         interactionKind,
         capabilitiesManualOverride: data.capabilitiesManualOverride ?? true,
         supportsTools: data.supportsTools ?? (supportsText ? (existing?.supportsTools ?? true) : false),

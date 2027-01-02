@@ -3,7 +3,6 @@ import type { BrowserWindow, WebContents } from 'electron';
 import { getWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
 import type { WorkBrowserHost } from './work-browser-bridge.types';
 import type { WorkBrowserWaitUntil } from './work-browser-driver.types';
-import { readWorkBrowserProfileConfig } from './work-browser-profile-store';
 import { applyWorkBrowserSessionConfig, attachWorkBrowserGuestObservers } from './work-browser-session';
 import {
   findWorkBrowserTab,
@@ -201,8 +200,7 @@ export async function ensureWorkBrowserWebContents(
     return listWorkBrowserTabs(projectId).length === 0 ? 'no_tab' : 'stale_webcontents';
   }
 
-  const profile = readWorkBrowserProfileConfig(projectId);
-  const startUrl = options.initialUrl ?? profile.homeUrl ?? 'about:blank';
+  const startUrl = options.initialUrl ?? 'about:blank';
 
   // Step 1: Ask an open Lilka window to boot the project's WorkBrowserPanel tabs so
   // the user sees live navigation when the project is open.

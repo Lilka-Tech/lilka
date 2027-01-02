@@ -11,12 +11,11 @@ import {
   deleteWorkBrowserNode,
   getWorkBrowserFavoritesStorageKey,
   moveWorkBrowserNode,
+  parseWorkBrowserFavorites,
   readWorkBrowserFavorites,
-  readWorkBrowserHomeUrl,
   readWorkBrowserLastUrl,
   renameWorkBrowserNode,
   updateWorkBrowserBookmarkUrl,
-  writeWorkBrowserHomeUrl,
   writeWorkBrowserLastUrl,
 } from '@/client/lilka/features/projects/views/browser/workBrowserFavoritesStorage';
 
@@ -109,10 +108,8 @@ describe('work browser favorites storage', () => {
     expect(readWorkBrowserLastUrl('project-a')).toBe('https://keep.example/');
   });
 
-  it('stores homeUrl separately from lastUrl', () => {
-    writeWorkBrowserHomeUrl('project-a', 'https://home.example/');
-    writeWorkBrowserLastUrl('project-a', 'https://last.example/');
-    expect(readWorkBrowserHomeUrl('project-a')).toBe('https://home.example/');
-    expect(readWorkBrowserLastUrl('project-a')).toBe('https://last.example/');
+  it('ignores legacy homeUrl fields when parsing persisted snapshots', () => {
+    const parsed = parseWorkBrowserFavorites(JSON.stringify({ roots: [], lastUrl: 'https://last.example/', homeUrl: 'https://home.example/' }));
+    expect(parsed).toEqual({ roots: [], lastUrl: 'https://last.example/' });
   });
 });

@@ -23,6 +23,8 @@ export interface AgencyKanbanMonitorPaneProps {
   initialCreateOpen?: boolean;
   createRequestKey?: number;
   active?: boolean;
+  /** Hides the toolbar "+ New task" button when task creation lives next to the Line in the sidebar. */
+  hideCreateButton?: boolean;
 }
 
 type MonitorTab = 'stations' | 'tasks';
@@ -58,6 +60,7 @@ export function AgencyKanbanMonitorPane({
   initialCreateOpen = false,
   createRequestKey = 0,
   active = true,
+  hideCreateButton = false,
 }: AgencyKanbanMonitorPaneProps) {
   const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: active, projectId });
   const { columns, tasks, steps, isLoading, agencyName, entryStepId, agentOptions } = kanban;
@@ -254,7 +257,22 @@ export function AgencyKanbanMonitorPane({
             <div className={styles.panelsGrid}>
               <div role="tabpanel" aria-labelledby={stationsTabId} hidden={activeTab !== 'stations'} tabIndex={activeTab === 'stations' ? 0 : undefined}>
                 <div className={styles.panelInner}>
-                  <h2 className={styles.sectionTitle}>{uiText('lines.monitor.stationTrackTitle')}</h2>
+                  <div className={styles.sectionHeaderRow}>
+                    <h2 className={styles.sectionTitle}>{uiText('lines.monitor.stationTrackTitle')}</h2>
+                    {!hideCreateButton ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Icon name="Plus" size="sm" />}
+                        onClick={() => {
+                          setActiveTab('tasks');
+                          setCreatingTask(true);
+                        }}
+                      >
+                        {uiText('work.newTask')}
+                      </Button>
+                    ) : null}
+                  </div>
 
                   {orderedStations.length === 0 ? (
                     <p className={styles.emptyState}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</p>
@@ -264,7 +282,15 @@ export function AgencyKanbanMonitorPane({
                         const parallelTracks = childrenByParentId.get(station.id) ?? [];
                         const agentName = station.agentId ? (agentNameById.get(station.agentId) ?? null) : null;
                         const activeHere = activeCountByStepId.get(station.id) ?? 0;
-                        const roleLabel = agentName ?? (station.stepKind === 'quality_gate' ? 'Quality Gate' : station.subAgencyId ? 'Sub-Line' : null);
+                        const roleLabel =
+                          agentName ??
+                          (station.stepKind === 'human_gate'
+                            ? uiText('lines.stations.humanGateBadge')
+                            : station.stepKind === 'quality_gate'
+                              ? 'Quality Gate'
+                              : station.subAgencyId
+                                ? 'Sub-Line'
+                                : null);
                         const allRoutes = (station.allowedNextStepIds ?? [])
                           .map((targetId) => stepById.get(targetId))
                           .filter((target): target is StepResponse => Boolean(target));
@@ -380,15 +406,17 @@ export function AgencyKanbanMonitorPane({
                         </button>
                       ))}
                     </fieldset>
-                    <Button
-                      variant={creatingTask ? 'ghost' : 'primary'}
-                      size="sm"
-                      leftIcon={<Icon name={creatingTask ? 'X' : 'Plus'} size="sm" />}
-                      aria-expanded={creatingTask}
-                      onClick={() => setCreatingTask((open) => !open)}
-                    >
-                      {creatingTask ? uiText('components.cancel.c111e0') : uiText('work.newTask')}
-                    </Button>
+                    {!hideCreateButton || creatingTask ? (
+                      <Button
+                        variant={creatingTask ? 'ghost' : 'primary'}
+                        size="sm"
+                        leftIcon={<Icon name={creatingTask ? 'X' : 'Plus'} size="sm" />}
+                        aria-expanded={creatingTask}
+                        onClick={() => setCreatingTask((open) => !open)}
+                      >
+                        {creatingTask ? uiText('components.cancel.c111e0') : uiText('work.newTask')}
+                      </Button>
+                    ) : null}
                   </div>
 
                   {creatingTask ? (

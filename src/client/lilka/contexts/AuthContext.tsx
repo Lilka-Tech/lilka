@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { AutoApplyEvalPolicy } from '@/server/shared/enums/evals/auto-apply-eval-policy.enum';
 import { type MockAuthProvider, type MockUser, mockUserForProvider, readMockUser, saveMockUser } from '../features/account/account-session';
 import {
   type ApiSessionUser,
@@ -41,7 +42,7 @@ const GOOGLE_CLIENT_ID = env.VITE_GOOGLE_CLIENT_ID;
 const LOCAL_PREFERENCES_PREFIX = 'lilka:private-preferences:';
 
 type LocalPreferenceSnapshot = {
-  defaultTemperature: number;
+  defaultTemperature: number | null;
   defaultTopP: number | null;
   defaultPresencePenalty: number | null;
   defaultFrequencyPenalty: number | null;
@@ -53,9 +54,12 @@ type LocalPreferenceSnapshot = {
     taskFailed: boolean;
     triggerFailed: boolean;
     agentMessage: boolean;
-    improvementProposal: boolean;
-    autoApplyImprovementProposals: boolean;
+    conversationReply?: boolean;
+    needsAttention?: boolean;
+    evalProposal: boolean;
+    autoApplyEvalPolicy: AutoApplyEvalPolicy;
     agencyCompleted: boolean;
+    agencyFailed?: boolean;
   };
 };
 
@@ -460,7 +464,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const notifications = await trpcClient.notificationRouter.getPreferences.query().catch(() => null);
       assertCurrent();
       writeLocalPreferenceSnapshot(principal, {
-        defaultTemperature: settings.defaultTemperature ?? 0.7,
+        defaultTemperature: settings.defaultTemperature ?? null,
         defaultTopP: settings.defaultTopP,
         defaultPresencePenalty: settings.defaultPresencePenalty,
         defaultFrequencyPenalty: settings.defaultFrequencyPenalty,
@@ -474,9 +478,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 taskFailed: notifications.taskFailed,
                 triggerFailed: notifications.triggerFailed,
                 agentMessage: notifications.agentMessage,
-                improvementProposal: notifications.improvementProposal,
-                autoApplyImprovementProposals: notifications.autoApplyImprovementProposals,
+                conversationReply: notifications.conversationReply,
+                needsAttention: notifications.needsAttention,
+                evalProposal: notifications.evalProposal,
+                autoApplyEvalPolicy: notifications.autoApplyEvalPolicy,
                 agencyCompleted: notifications.agencyCompleted,
+                agencyFailed: notifications.agencyFailed,
               },
             }
           : {}),
@@ -489,7 +496,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       assertCurrent();
       await trpcClient.userSettingsRouter.updateUserSettings.mutate({
         id: settings.id,
-        defaultTemperature: snapshot.defaultTemperature,
+        defaultTemperature: snapshot.defaultTemperature ?? null,
         defaultTopP: snapshot.defaultTopP ?? undefined,
         defaultPresencePenalty: snapshot.defaultPresencePenalty ?? undefined,
         defaultFrequencyPenalty: snapshot.defaultFrequencyPenalty ?? undefined,
@@ -570,9 +577,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   taskFailed: notifications.taskFailed,
                   triggerFailed: notifications.triggerFailed,
                   agentMessage: notifications.agentMessage,
-                  improvementProposal: notifications.improvementProposal,
-                  autoApplyImprovementProposals: notifications.autoApplyImprovementProposals,
+                  conversationReply: notifications.conversationReply,
+                  needsAttention: notifications.needsAttention,
+                  evalProposal: notifications.evalProposal,
+                  autoApplyEvalPolicy: notifications.autoApplyEvalPolicy,
                   agencyCompleted: notifications.agencyCompleted,
+                  agencyFailed: notifications.agencyFailed,
                 },
               }
             : {}),

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { ToastProvider } from '@/client/lilka/components/molecules/Toast/ToastProvider';
 import { Stack } from '@/client/lilka/components/ui/layout';
@@ -11,19 +11,29 @@ import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { LoginPage } from '@/client/lilka/features/account/LoginPage';
+import { DrawingOverlayApp } from '@/client/lilka/features/ambient-capture/DrawingOverlayApp';
+import { FloatingBarApp } from '@/client/lilka/features/ambient-capture/FloatingBarApp';
 import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { CommandPaletteProvider, DefaultCommandPaletteCommands } from '@/client/lilka/features/command-palette/CommandPaletteProvider';
-import { isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
+import { resolveConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
+import { NotificationContextSync } from '@/client/lilka/features/inbox/NotificationContextSync';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
-import { isPersonalSettingsSection, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import {
+  handoffSettingsPath,
+  isPersonalSettingsSection,
+  personalSettingsPath,
+  projectsHubPath,
+  resolveLegacySettingsRedirect,
+} from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
-import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+import { getElectronAPI } from '@/client/lilka/lib/electron';
+import { OPEN_NOTIFICATIONS_POPOVER_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 
 // Lazy factories are shared with the prefetch utility so an eager prefetch
@@ -87,7 +97,6 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
   if (segment === 'projects') {
     const view = new URLSearchParams(search).get('view');
     if (view === 'settings') return 'settings';
-    if (view === 'notifications') return 'inbox';
     if (view === 'marketplace') return 'marketplace';
     if (view === 'usage') return 'usage';
     if (view === 'console') return 'console';
@@ -97,8 +106,19 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
   return candidate && isAppMode(candidate) ? candidate : null;
 }
 
+function LegacyNotificationsRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/projects', { replace: true });
+    window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_POPOVER_EVENT));
+  }, [navigate]);
+  return null;
+}
+
 function LegacySettingsRedirect() {
   const { section } = useParams<{ section?: string }>();
+  const legacyTarget = resolveLegacySettingsRedirect(section);
+  if (legacyTarget) return <Navigate to={legacyTarget} replace />;
   const target = isPersonalSettingsSection(section) ? personalSettingsPath(section) : personalSettingsPath('account');
   return <Navigate to={target} replace />;
 }
@@ -106,9 +126,11 @@ function LegacySettingsRedirect() {
 function LegacyConsoleRedirect() {
   const { section } = useParams<{ section?: string }>();
   if (section === 'usage') return <Navigate to={projectsHubPath('usage')} replace />;
-  if (section === 'transcription') return <Navigate to={personalSettingsPath('transcription')} replace />;
+  if (section === 'transcription') return <Navigate to={handoffSettingsPath('transcription')} replace />;
   if (section === 'execution') return <Navigate to={personalSettingsPath('execution')} replace />;
-  const target = isConsoleSectionId(section) ? projectsHubPath('console', section) : projectsHubPath('console');
+  if (section === 'updates') return <Navigate to={personalSettingsPath('execution')} replace />;
+  const resolved = resolveConsoleSectionId(section);
+  const target = resolved ? projectsHubPath('console', resolved) : projectsHubPath('console');
   return <Navigate to={target} replace />;
 }
 
@@ -123,6 +145,11 @@ function ModeRouteSync() {
       projects: uiText('components.projects.2ae76d'),
       work: uiText('projects.open.work.9312b8'),
       console: 'Console',
+      overview: uiText('console.nav.overview'),
+      lines: uiText('console.nav.lines'),
+      tools: uiText('console.tools.1edaef'),
+      hooks: uiText('console.nav.hooks'),
+      updates: uiText('console.updates.cfeb11'),
       voice: uiText('components.voice.0d1c9a'),
       marketplace: 'Marketplace',
       logs: 'Logs',
@@ -132,7 +159,7 @@ function ModeRouteSync() {
       implementation: uiText('workshop.implementation.09af8e'),
       commands: uiText('components.commands.0c3e00'),
       tasks: uiText('projects.tasks.and.runs.1c0514'),
-      usage: uiText('components.usage.and.costs.5fc88f'),
+      usage: uiText('usage.nav.usage'),
       settings: uiText('chat.settings.cfe85a'),
       account: uiText('components.account.4d0751'),
       lilkagent: uiText('settings.lilkagent.nav'),
@@ -151,6 +178,10 @@ function ModeRouteSync() {
 }
 
 export function AppShell() {
+  const location = useLocation();
+  if (location.pathname === '/floating-bar') return <FloatingBarApp />;
+  if (location.pathname === '/drawing-overlay') return <DrawingOverlayApp />;
+
   return (
     <ThemeProvider>
       <WorkspacePreferencesProvider>
@@ -168,6 +199,12 @@ export function AppShell() {
       </WorkspacePreferencesProvider>
     </ThemeProvider>
   );
+}
+
+function AmbientNavigationBridge() {
+  const navigate = useNavigate();
+  useEffect(() => getElectronAPI()?.ambient?.onNavigate((routePath) => navigate(routePath)), [navigate]);
+  return null;
 }
 
 function AppShellRoutes() {
@@ -193,6 +230,8 @@ function AppShellRoutes() {
     <CommandPaletteProvider>
       <ToastProvider>
         <DefaultCommandPaletteCommands />
+        <NotificationContextSync />
+        <AmbientNavigationBridge />
         <AppStartupRedirect />
         <ModeRouteSync />
         <RecordingNavigationGuard />
@@ -284,6 +323,8 @@ function AppShellRoutes() {
               />
 
               {/* Legacy redirects — all work routes redirect to projects */}
+              <Route path="/inbox/*" element={<LegacyNotificationsRedirect />} />
+              <Route path="/notifications/*" element={<LegacyNotificationsRedirect />} />
               <Route path="/chat/*" element={<Navigate to="/projects" replace />} />
               <Route path="/code/*" element={<Navigate to="/projects" replace />} />
               <Route path="/cowork/*" element={<Navigate to="/projects" replace />} />

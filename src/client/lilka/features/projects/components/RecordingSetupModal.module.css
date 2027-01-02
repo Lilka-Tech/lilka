@@ -115,7 +115,7 @@
 }
 
 .recordButton {
-  background: #ef4444;
+  background: var(--lk-err);
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -140,7 +140,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ef4444;
+  background: var(--lk-err);
 }
 
 .whiteDot {

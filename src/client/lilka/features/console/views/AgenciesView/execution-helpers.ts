@@ -14,9 +14,46 @@ export const AGENCY_KANBAN_TASK_LIMIT = 50;
 /** Maximum tasks rendered per workflow step on the agency board. */
 export const AGENCY_KANBAN_STEP_TASK_LIMIT = 3;
 
-export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
-export type StepExecutionStatus = 'running' | 'completed' | 'failed' | 'skipped';
+export type TaskStatus = 'pending' | 'running' | 'waiting_human' | 'completed' | 'failed' | 'cancelled';
+export type StepExecutionStatus = 'running' | 'waiting_human' | 'completed' | 'failed' | 'skipped';
 export type ValidationStatus = 'pending' | 'approved' | 'changes_requested';
+
+export interface PendingHumanGateDestinationLike {
+  id: string;
+  name: string;
+  description?: string | null;
+  stepKind: string;
+  agentName?: string | null;
+  isReturn: boolean;
+  isTerminal: boolean;
+}
+
+export interface PendingHumanGateHandoffLike {
+  fromStepId?: string | null;
+  fromStationName?: string | null;
+  instruction: string;
+  observations?: string | null;
+  artifacts?: string[] | null;
+  verification?: string | null;
+  rawInput: string;
+}
+
+export interface PendingHumanGateLike {
+  stepId: string;
+  stepName: string;
+  stepDescription?: string | null;
+  visitId: string;
+  attempt: number;
+  agencyId: string;
+  completionMode: string;
+  allowedNextStepIds: string[];
+  finalStepId: string | null;
+  failStepId: string | null;
+  destinations: PendingHumanGateDestinationLike[];
+  receivedHandoff: PendingHumanGateHandoffLike;
+  suggestedWalkthrough?: string | null;
+  pausedAt: string;
+}
 
 export interface StepExecutionRecord {
   visitId?: string;
@@ -36,6 +73,9 @@ export interface StepExecutionRecord {
   agentName?: string | null;
   input: string;
   output?: string | null;
+  observations?: string | null;
+  artifacts?: string[] | null;
+  verification?: string | null;
   status: StepExecutionStatus;
   attempt?: number;
   startedAt?: string;
@@ -56,11 +96,13 @@ export interface AgentIdentitySnapshot {
 export interface TaskLike {
   presentation?: { detailAvailable: boolean; originalBytes: number; taskId: string };
   id: string;
+  title?: string | null;
   status: TaskStatus;
   executionVenue?: 'cloud' | null;
   input: string | null;
   attachments?: Array<{ path: string; mimeType?: string }> | null;
   output?: string | null;
+  terminalOutcome?: Record<string, unknown> | null;
   agencyId?: string | null;
   projectId?: string | null;
   debugTraceId?: string | null;
@@ -70,6 +112,7 @@ export interface TaskLike {
   completedStepIds?: string[] | null | undefined;
   stepExecutions?: StepExecutionRecord[] | null | undefined;
   agentVersions?: AgentIdentitySnapshot[] | null | undefined;
+  pendingHumanGate?: PendingHumanGateLike | null | undefined;
   useWorktree?: boolean;
   worktreeBaseBranch?: string | null;
   worktreeBranch?: string | null;
@@ -85,6 +128,7 @@ export interface TaskLike {
 export function mapTaskStatus(status: TaskStatus): StatusKind {
   if (status === 'pending') return 'queued';
   if (status === 'running') return 'running';
+  if (status === 'waiting_human') return 'waiting_human';
   if (status === 'completed') return 'done';
   if (status === 'cancelled') return 'cancelled';
   return 'error';
@@ -107,6 +151,8 @@ export function toStartedLabel(createdAt: Date | string): string {
 }
 
 export function taskLabel(task: TaskLike, agencyName: string): string {
+  const title = task.title?.trim();
+  if (title) return title.length > 58 ? `${title.slice(0, 55)}...` : title;
   const input = task.input?.trim();
   if (!input) return agencyName;
   return input.length > 58 ? `${input.slice(0, 55)}...` : input;
@@ -119,6 +165,7 @@ export function latestRecordForStep(task: TaskLike, stepId: string): StepExecuti
 export function mapStepExecutionStatus(status: StepExecutionStatus): StatusKind {
   if (status === 'completed') return 'done';
   if (status === 'running') return 'running';
+  if (status === 'waiting_human') return 'waiting_human';
   if (status === 'failed') return 'error';
   return 'skipped';
 }

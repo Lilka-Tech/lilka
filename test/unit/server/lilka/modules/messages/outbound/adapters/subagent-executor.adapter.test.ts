@@ -416,6 +416,46 @@ describe('SubagentExecutorAdapter', () => {
       expect(next.value.text).toBe('final');
     });
 
+    it('processStream pauses on ask_parent and accepts submit_result arriving through execute_tools', async () => {
+      const service = createService();
+      const askResult = {
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'et1', toolName: 'execute_tools', input: { name: 'ask_parent', args: { question: 'Which schema?' } } };
+          yield {
+            type: 'tool-result',
+            toolCallId: 'et1',
+            toolName: 'execute_tools',
+            output: { control: 'ask_parent', questionId: 'q-et', question: 'Which schema?', status: 'pending' },
+          };
+        })(),
+      };
+      const askStream = (service as any).processStream(askResult, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings);
+      let askNext = await askStream.next();
+      while (!askNext.done) askNext = await askStream.next();
+      expect(askNext.value.pausedForParent).toEqual({ questionId: 'q-et', question: 'Which schema?', context: undefined });
+
+      const submitResult = {
+        fullStream: (async function* () {
+          yield {
+            type: 'tool-call',
+            toolCallId: 'et2',
+            toolName: 'execute_tools',
+            input: { name: 'submit_result', args: { result: 'done via execute_tools' } },
+          };
+          yield {
+            type: 'tool-result',
+            toolCallId: 'et2',
+            toolName: 'execute_tools',
+            output: { control: 'submit_result', accepted: true, result: 'done via execute_tools' },
+          };
+        })(),
+      };
+      const submitStream = (service as any).processStream(submitResult, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings);
+      let submitNext = await submitStream.next();
+      while (!submitNext.done) submitNext = await submitStream.next();
+      expect(submitNext.value.text).toBe('done via execute_tools');
+    });
+
     it('processStream surfaces an inline error for a malformed ask_parent (empty question) and does not pause', async () => {
       const service = createService();
       const result = {
@@ -503,8 +543,57 @@ describe('SubagentExecutorAdapter', () => {
   });
 
   describe('static properties', () => {
-    it('has MAX_DEPTH of 3', () => {
+    it('has MAX_DEPTH of 3 and MAX_TOOL_STEPS of 100', () => {
       expect(SubagentExecutorAdapter.MAX_DEPTH).toBe(3);
+      expect(SubagentExecutorAdapter.MAX_TOOL_STEPS).toBe(100);
+    });
+
+    it('passes parent abortSignal directly to runtime.generateStream without imposing a 120s wall-clock cap', async () => {
+      let receivedStreamOptions: any;
+      const fakeAi = {
+        generateStream: (opts: any) => {
+          receivedStreamOptions = opts;
+          return (async function* () {
+            yield { type: 'text-delta', text: 'ok' };
+            yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+          })();
+        },
+      };
+      const fakeModuleRef = {
+        get: (token: any) => {
+          if (token?.name === 'AiContract') return fakeAi;
+          if (token?.name === 'MemoryContextContract') return { buildContext: async () => undefined };
+          if (token?.name === 'KnowledgeContextContract') return { buildContext: async () => ({ context: undefined }) };
+          if (token?.name === 'CognitiveContextSelectionContract')
+            return { select: async (args: any) => ({ memoryContext: args.memoryContext, knowledge: { context: undefined } }) };
+          return undefined;
+        },
+      };
+      const service = new SubagentExecutorAdapter(
+        createPinoLoggerMock() as any,
+        mockToolSetBuilder,
+        mockBindingResolver,
+        mockAdvisorExecutor,
+        undefined,
+        fakeModuleRef as any,
+      );
+      const parentController = new AbortController();
+      await (service as any).startStream(
+        { id: 'm1', name: 'model', provider: { name: 'openai', apiKey: 'k' } },
+        'sys',
+        'prompt',
+        { id: 'parent', name: 'Parent' },
+        { ...mockUserSettings, defaultTimeout: 120_000 },
+        1,
+        'worker',
+        undefined,
+        undefined,
+        parentController.signal,
+        { projectId: null },
+      );
+
+      expect(receivedStreamOptions.abortSignal).toBe(parentController.signal);
+      expect(receivedStreamOptions.childExecution.maxToolSteps).toBe(100);
     });
 
     it('exposes SUBAGENT_TOOL_NAMES from shared constant', () => {

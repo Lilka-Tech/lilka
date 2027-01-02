@@ -4,6 +4,22 @@ import { transcriptRetainedBytes } from '../../domain/services/journal-transcrip
 
 type ExtractTextFn = (value: unknown) => string;
 
+export type AcpUsageCost = {
+  amount: number;
+  currency: string;
+};
+
+/** Parses an optional ACP `{ cost: { amount, currency? } }` field cleanly without altering stream chunks. */
+export function extractAcpUsageCost(candidate: unknown): AcpUsageCost | null {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const rawCost = (candidate as Record<string, unknown>).cost;
+  if (!rawCost || typeof rawCost !== 'object') return null;
+  const cost = rawCost as Record<string, unknown>;
+  if (typeof cost.amount !== 'number' || !Number.isFinite(cost.amount) || cost.amount < 0) return null;
+  const currency = typeof cost.currency === 'string' && cost.currency.trim() ? cost.currency.trim().toUpperCase() : 'USD';
+  return { amount: cost.amount, currency };
+}
+
 /** Current map entries own credit; emitted terminal inputs transfer on the next
  * map call, after the caller has consumed the prior returned chunk batch. */
 export class AcpMapperRetention {
@@ -64,6 +80,7 @@ export class AcpSessionUpdateMapper {
   constructor(
     private readonly extractText: ExtractTextFn,
     private readonly retention?: AcpMapperRetention,
+    private readonly onUsageCost?: (cost: AcpUsageCost) => void,
   ) {}
 
   close(): void {
@@ -136,6 +153,8 @@ export class AcpSessionUpdateMapper {
   }
 
   private mapUsageUpdate(candidate: Record<string, unknown>): MessageStreamChunk[] {
+    const cost = extractAcpUsageCost(candidate);
+    if (cost) this.onUsageCost?.(cost);
     const usedTokens = typeof candidate.used === 'number' && candidate.used >= 0 ? candidate.used : null;
     const contextWindow = typeof candidate.size === 'number' && candidate.size > 0 ? candidate.size : null;
     if (usedTokens === null || contextWindow === null) return [];

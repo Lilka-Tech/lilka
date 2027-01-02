@@ -71,26 +71,31 @@ export function conversationMessageIdentity(message: ConversationMessage & { del
   return JSON.stringify([message.sourceConversationId, message.targetConversationId, message.message]);
 }
 
+const PROXY_MESSAGE_TOOL_NAMES = new Set([
+  'call_tool',
+  'execute_tool',
+  'execute_tools',
+  '@lilka-workspace/call_tool',
+  '@lilka-workspace/execute_tool',
+  '@lilka-workspace/execute_tools',
+  'lilka-workspace/call_tool',
+  'lilka-workspace/execute_tool',
+  'lilka-workspace/execute_tools',
+  'lilka-workspace: call_tool',
+  'lilka-workspace: execute_tool',
+  'lilka-workspace: execute_tools',
+]);
+
+const WRAPPED_PROXY_TOOL_NAMES = new Set(['call_tool', 'execute_tool', 'execute_tools']);
+
 function effectiveMessageTool(tool: MessageTool): string | null {
   const directName = tool.name.split('/').pop() ?? tool.name;
   if (MESSAGE_TOOLS.has(directName)) return directName;
-  if (
-    ![
-      'call_tool',
-      'execute_tool',
-      '@lilka-workspace/call_tool',
-      '@lilka-workspace/execute_tool',
-      'lilka-workspace/call_tool',
-      'lilka-workspace/execute_tool',
-      'lilka-workspace: call_tool',
-      'lilka-workspace: execute_tool',
-    ].includes(tool.name)
-  )
-    return null;
+  if (!PROXY_MESSAGE_TOOL_NAMES.has(tool.name)) return null;
   try {
     let input = JSON.parse(tool.input ?? '') as Record<string, unknown>;
     if (!input || typeof input !== 'object') return null;
-    if (input.providerIdentifier === 'lilka-workspace' && (input.toolName === 'call_tool' || input.toolName === 'execute_tool')) {
+    if (input.providerIdentifier === 'lilka-workspace' && typeof input.toolName === 'string' && WRAPPED_PROXY_TOOL_NAMES.has(input.toolName)) {
       if (!input.args || typeof input.args !== 'object') return null;
       input = input.args as Record<string, unknown>;
     }

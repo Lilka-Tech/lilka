@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isHumanGateStepKind } from '@/server/shared/constants/step-kind.constants';
 import type { ExecutableAgencyStep } from '../../domain/use-cases/types';
 
 @Injectable()
@@ -61,7 +62,9 @@ export class StepPreparationService {
   }
 
   isExecutableStep(step: ExecutableAgencyStep): boolean {
-    return Boolean(step.agent?.id || step.subAgency?.id || step.parallelChildren?.some((child) => this.isExecutableStep(child)));
+    return Boolean(
+      isHumanGateStepKind(step.stepKind) || step.agent?.id || step.subAgency?.id || step.parallelChildren?.some((child) => this.isExecutableStep(child)),
+    );
   }
 
   initializeAttemptCounters(records: { stepId: string; attempt?: number }[]): Map<string, number> {

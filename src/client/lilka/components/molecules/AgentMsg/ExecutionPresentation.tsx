@@ -4,7 +4,12 @@ import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationP
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import styles from './ExecutionPresentation.module.css';
-import { isPromotedExplorationDossierPart, isPromotedFileEditPart, isPromotedSecretRequestPart } from './tool-action-summary.helpers';
+import {
+  isPromotedExplorationDossierPart,
+  isPromotedFileEditPart,
+  isPromotedInlineDelegationPart,
+  isPromotedSecretRequestPart,
+} from './tool-action-summary.helpers';
 
 export { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
 export const ExecutionDisclosureKeysContext = createContext<ReadonlyMap<AgentMsgPart, string> | undefined>(undefined);
@@ -86,6 +91,7 @@ export function segmentExecutionParts(parts: AgentMsgPart[]): ExecutionRenderSeg
       isPromotedFileEditPart(part) ||
       isPromotedSecretRequestPart(part) ||
       isPromotedExplorationDossierPart(part) ||
+      isPromotedInlineDelegationPart(part) ||
       !isActivityEligible(part)
     ) {
       flushActivity();

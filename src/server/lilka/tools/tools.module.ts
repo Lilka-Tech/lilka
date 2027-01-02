@@ -8,6 +8,7 @@ import { CustomToolCatalogService } from '@/server/lilka/tools/application/servi
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { DotAgentsScriptRunnerService } from '@/server/lilka/tools/application/services/dotagents-script-runner.service';
 import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
+import { ProjectPermissionsSeederRegistry } from '@/server/lilka/tools/application/services/project-permissions-seeder-registry.service';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { WorkBrowserExecuteRunnerService } from '@/server/lilka/tools/application/services/work-browser-execute-runner.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
@@ -19,6 +20,7 @@ import { FilesystemModule } from '../filesystem/filesystem.module';
 import { LspModule } from '../lsp/lsp.module';
 import { McpEntity } from '../mcps/domain/entities/mcp.entity';
 import { McpsModule } from '../mcps/mcps.module';
+import { ModelsModule } from '../models/models.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProvidersModule } from '../providers/providers.module';
 import { TerminalModule } from '../terminal/terminal.module';
@@ -89,6 +91,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     ]),
     GlobalModule,
     ProvidersModule,
+    ModelsModule,
     SkillsModule,
     McpsModule,
     TerminalModule,
@@ -101,6 +104,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
     ToolRouter,
     DotAgentsSdkSyncService,
     DotAgentsToolFilesService,
+    ProjectPermissionsSeederRegistry,
     DotAgentsScriptRunnerService,
     DotAgentsScriptToolsSeed,
     CustomToolRouter,
@@ -167,6 +171,7 @@ import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
   exports: [
     DotAgentsSdkSyncService,
     DotAgentsToolFilesService,
+    ProjectPermissionsSeederRegistry,
     DotAgentsScriptRunnerService,
     DotAgentsScriptToolsSeed,
     QueryToolsUseCase,

@@ -4,7 +4,6 @@ import { Inline } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
-import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -46,9 +45,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       buildEntry({
         id: agent.id,
         name: agent.name,
-        role: isAcpAgent(agent)
-          ? `ACP · ${agent.description || uiText('components.external.agent.f0e5e0')}`
-          : agent.description || uiText('components.agent.354b2d'),
+        role: agent.description || uiText('components.agent.354b2d'),
         kind: 'agent',
       }),
     );
@@ -104,6 +101,16 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
     };
   }, [open, updateFloatingStyle]);
 
+  const { customAgents, directAcpAgents } = useMemo(() => {
+    const custom: AgentPickerItem[] = [];
+    const direct: AgentPickerItem[] = [];
+    for (const agent of visibleAgents) {
+      if (agent.type === 'acp_direct') direct.push(agent);
+      else custom.push(agent);
+    }
+    return { customAgents: custom, directAcpAgents: direct };
+  }, [visibleAgents]);
+
   if (compact) {
     return (
       <Inline align="center" className={styles.compactRoot}>
@@ -142,12 +149,30 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
               {uiText('components.agent.unavailable.0f7897')}
             </option>
           )}
-          {visibleAgents.map((agent) => (
-            <option key={agent.id} value={agent.id}>
-              {agent.name}
-              {isAcpAgent(agent) ? ' · ACP' : ''}
-            </option>
-          ))}
+          {directAcpAgents.length > 0 && customAgents.length > 0 ? (
+            <>
+              <optgroup label={uiText('acp.picker.groupAgents')}>
+                {customAgents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={uiText('acp.picker.groupHarnesses')}>
+                {directAcpAgents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            visibleAgents.map((agent) => (
+              <option key={agent.id} value={agent.id}>
+                {agent.name}
+              </option>
+            ))
+          )}
         </select>
         <Icon name="Chev" size="sm" className={styles.compactChevron} />
       </Inline>

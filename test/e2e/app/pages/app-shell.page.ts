@@ -1,7 +1,22 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-export type HubConsoleSection = 'catalog' | 'knowledge' | 'plugins' | 'mcp' | 'acp' | 'models' | 'providers' | 'oauth' | 'updates';
-export type HubSettingsSection = 'account' | 'lilkagent' | 'appearance' | 'transcription' | 'execution' | 'notifications';
+export type HubConsoleSection =
+  | 'overview'
+  | 'catalog'
+  | 'agents'
+  | 'lines'
+  | 'commands'
+  | 'skills'
+  | 'tools'
+  | 'hooks'
+  | 'mcp'
+  | 'plugins'
+  | 'knowledge'
+  | 'providers'
+  | 'models'
+  | 'acp'
+  | 'oauth';
+export type HubSettingsSection = 'account' | 'handoff' | 'execution';
 
 /**
  * Page Object for the top-level Lilka AppShell chrome:
@@ -15,7 +30,7 @@ export class AppShellPage {
   readonly titlebar: Locator;
   readonly homeNavButton: Locator;
   readonly projectsNavButton: Locator;
-  readonly notificationsNavButton: Locator;
+  readonly notificationsTriggerButton: Locator;
   readonly marketplaceNavButton: Locator;
   readonly usageNavButton: Locator;
   readonly consoleNavButton: Locator;
@@ -37,7 +52,7 @@ export class AppShellPage {
     this.titlebar = page.locator('.lk-electron-titlebar');
     this.homeNavButton = this.hubSidebar.getByRole('button', { name: /^(Lil K-agent|Home)$/i });
     this.projectsNavButton = this.hubSidebar.getByRole('button', { name: /^(Projects|Projetos)$/i });
-    this.notificationsNavButton = this.hubSidebar.getByRole('button', { name: /^(Notifications|Notificações)$/i });
+    this.notificationsTriggerButton = page.getByTestId('titlebar-notifications-trigger');
     this.marketplaceNavButton = this.hubSidebar.getByRole('button', { name: /^Marketplace$/i });
     this.usageNavButton = this.hubSidebar.getByRole('button', { name: /^(Usage and costs|Utilização e custos|Usage|Uso)$/i });
     this.consoleNavButton = this.hubSidebar.getByRole('button', { name: /^Console$/i });
@@ -46,7 +61,10 @@ export class AppShellPage {
     this.titlebarHomeLink = this.titlebar.getByRole('link', { name: /^(Projects|Projetos)$/i });
     this.rightSidebarToggleButton = this.titlebar.locator('button.lk-titlebar-dock-toggle--right');
     this.projectSearchInput = page.getByPlaceholder(/Search projects|Buscar projetos/i);
-    this.newProjectButton = page.getByRole('button', { name: /New project|Novo projeto/i });
+    this.newProjectButton = page
+      .getByTestId('projects-add-button')
+      .or(page.getByRole('button', { name: /New project|Novo projeto|\+ Folder/i }))
+      .first();
     this.projectList = page.getByRole('list', { name: /Project list|Lista de projetos/i });
     this.commandPaletteDialog = page.getByRole('dialog', { name: /Command palette|Paleta de comandos/i });
     this.commandPaletteInput = page.getByRole('combobox', { name: /Search commands|Buscar comandos/i });
@@ -103,11 +121,10 @@ export class AppShellPage {
     await expect(this.page.locator('[data-harness-shell]')).toBeVisible();
   }
 
-  async navigateHubViaSidebar(view: 'home' | 'projects' | 'notifications' | 'marketplace' | 'usage' | 'console' | 'settings'): Promise<void> {
+  async navigateHubViaSidebar(view: 'home' | 'projects' | 'marketplace' | 'usage' | 'console' | 'settings'): Promise<void> {
     const buttonByView: Record<typeof view, Locator> = {
       home: this.homeNavButton,
       projects: this.projectsNavButton,
-      notifications: this.notificationsNavButton,
       marketplace: this.marketplaceNavButton,
       usage: this.usageNavButton,
       console: this.consoleNavButton,
@@ -120,13 +137,13 @@ export class AppShellPage {
   }
 
   projectCard(name: string | RegExp): Locator {
-    return this.projectList.getByRole('button', { name });
+    return this.projectList.locator('[data-testid^="project-card-"]', { hasText: name }).first();
   }
 
   async openProjectByName(name: string): Promise<void> {
     const card = this.projectCard(name);
     await expect(card).toBeVisible();
-    await card.click();
+    await card.locator('[data-testid^="project-action-open-"]').or(card).first().click();
     await expect(this.page).toHaveURL(/\/projects\/[^/]+\/work/);
     await expect(this.surfaceSwitchButton).toBeVisible();
   }

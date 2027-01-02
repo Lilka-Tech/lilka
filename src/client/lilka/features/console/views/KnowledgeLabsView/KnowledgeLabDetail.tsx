@@ -110,14 +110,6 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
     onSuccess: () => void labQuery.refetch(),
   });
   const updateArtifactMutation = trpc.knowledgeLabsRouter.updateArtifact.useMutation({ onSuccess: () => void labQuery.refetch() });
-  const pendingIngestionQuery = trpc.knowledgeLabsRouter.queryPendingIngestion.useQuery(
-    { projectId: projectId as never },
-    { enabled: Boolean(labQuery.data?.isDefault) },
-  );
-  const ingestHistoryMutation = trpc.knowledgeLabsRouter.ingestProjectHistory.useMutation({
-    onSuccess: () => Promise.all([labQuery.refetch(), jobsQuery.refetch(), pendingIngestionQuery.refetch()]),
-  });
-  const autoIngestMutation = trpc.knowledgeLabsRouter.updateLab.useMutation({ onSuccess: () => void labQuery.refetch() });
   const uploadFile = async (attempt: { file: File; id: string }) => {
     const { file } = attempt;
     uploadRequest.current?.abort();
@@ -336,60 +328,6 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
           <span style={consoleMetricPillStyle}>{lab.status}</span>
         </div>
       </div>
-
-      {lab.isDefault ? (
-        <div className={styles.ingestSection}>
-          <Inline wrap align="center" justify="between" gap={12}>
-            <div className={styles.ingestIntro}>
-              <Text as="div" size={13} weight={700} tone="default">
-                {uiText('console.project.memory.ingestion.aa11bb')}
-              </Text>
-              <Text as="div" tone="muted" className={styles.ingestPending}>
-                {uiText('console.pending.conversations.chronicles.memories.cc22dd', {
-                  value0: pendingIngestionQuery.data?.conversation ?? 0,
-                  value1: pendingIngestionQuery.data?.chronicle ?? 0,
-                  value2: pendingIngestionQuery.data?.memory ?? 0,
-                })}
-              </Text>
-            </div>
-            <Inline align="center" gap={12}>
-              <Text as="label" size={12} tone="secondary" className={styles.autoIngestLabel}>
-                <input
-                  type="checkbox"
-                  checked={lab.autoIngestConversations}
-                  disabled={autoIngestMutation.isPending}
-                  onChange={(event) =>
-                    autoIngestMutation.mutate({ id: labId as never, projectId: projectId as never, autoIngestConversations: event.target.checked })
-                  }
-                />
-                {uiText('console.auto.ingest.conversations.after.chat.dd33ee')}
-              </Text>
-              <button
-                type="button"
-                className={`${styles.deleteButton} ${styles.accentButton}`}
-                disabled={ingestHistoryMutation.isPending}
-                onClick={() => ingestHistoryMutation.mutate({ projectId: projectId as never })}
-              >
-                {ingestHistoryMutation.isPending ? uiText('components.processing.53acce') : uiText('console.ingest.pending.now.ee44ff')}
-              </button>
-            </Inline>
-          </Inline>
-          {ingestHistoryMutation.data ? (
-            <Text as="div" size={11} tone="muted" className={styles.ingestResult}>
-              {uiText('console.ingestion.result.created.updated.skipped.ff5500', {
-                value0: ingestHistoryMutation.data.created,
-                value1: ingestHistoryMutation.data.updated,
-                value2: ingestHistoryMutation.data.skipped,
-              })}
-            </Text>
-          ) : null}
-          {ingestHistoryMutation.error ? (
-            <Text role="alert" as="div" size={11} className={styles.errorTextSpaced}>
-              {ingestHistoryMutation.error.message}
-            </Text>
-          ) : null}
-        </div>
-      ) : null}
 
       {/* Tab bar */}
       <div className={styles.tabBar}>

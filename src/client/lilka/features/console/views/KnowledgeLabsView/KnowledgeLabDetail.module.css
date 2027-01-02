@@ -122,11 +122,6 @@
   color: var(--lk-fg-danger);
 }
 
-.errorTextSpaced {
-  color: var(--lk-fg-danger);
-  margin-top: 6px;
-}
-
 .description {
   margin-top: 2px;
 }
@@ -146,31 +141,6 @@
 .metrics {
   padding: 10px 20px;
   border-bottom: 1px solid var(--lk-border);
-}
-
-.ingestSection {
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--lk-border);
-  background: var(--lk-bg-2);
-}
-
-.ingestIntro {
-  min-width: 0;
-}
-
-.ingestPending {
-  font-size: 11px;
-  margin-top: 2px;
-}
-
-.autoIngestLabel {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ingestResult {
-  margin-top: 6px;
 }
 
 .uploadLabel {

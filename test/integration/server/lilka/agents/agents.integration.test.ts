@@ -103,14 +103,24 @@ describe('AgentService integration', () => {
   });
 
   it('does not persist Lilka model configuration for ACP agents but keeps the system prompt', async () => {
+    await expect(
+      createAgent.execute({
+        name: 'ACP Agent',
+        description: 'External ACP process',
+        type: AgentType.ACP,
+        acpCommand: 'codex-acp',
+        systemPrompt: 'This prompt is injected as a preamble to the ACP agent',
+        modelId: _modelId,
+        fallbackModelIds: [_fallbackModelId],
+      } as any),
+    ).rejects.toThrow(/Conexões ACP não suportam fallback/);
+
     const agent = await createAgent.execute({
       name: 'ACP Agent',
       description: 'External ACP process',
       type: AgentType.ACP,
       acpCommand: 'codex-acp',
       systemPrompt: 'This prompt is injected as a preamble to the ACP agent',
-      modelId: _modelId,
-      fallbackModelIds: [_fallbackModelId],
     } as any);
 
     expect(agent.type).toBe(AgentType.ACP);
@@ -122,7 +132,7 @@ describe('AgentService integration', () => {
     expect(agent.toolCallPermissions ?? []).toEqual([]);
   });
 
-  it('keeps Lilka model configuration when an agent becomes ACP and preserves the system prompt', async () => {
+  it('rejects mixing ACP with models on update and preserves system prompt on clean ACP transition', async () => {
     const agent = await createAgent.execute({
       name: 'Internal Before ACP',
       description: 'Will become external ACP',
@@ -132,19 +142,28 @@ describe('AgentService integration', () => {
 
     expect(agent.model?.id).toBe(_modelId);
 
+    await expect(
+      updateAgent.execute(agent.id, {
+        type: AgentType.ACP,
+        acpCommand: 'external-agent',
+        systemPrompt: 'ACP preamble prompt',
+        modelId: _modelId,
+        fallbackModelIds: [_fallbackModelId],
+      } as any),
+    ).rejects.toThrow(/Conexões ACP não suportam fallback/);
+
     const updated = await updateAgent.execute(agent.id, {
       type: AgentType.ACP,
       acpCommand: 'external-agent',
       systemPrompt: 'ACP preamble prompt',
-      modelId: _modelId,
-      fallbackModelIds: [_fallbackModelId],
+      modelId: null,
+      fallbackModelIds: [],
     } as any);
 
     expect(updated.type).toBe(AgentType.ACP);
     expect(updated.acpCommand).toBe('external-agent');
     expect(updated.systemPrompt).toBe('ACP preamble prompt');
-    // ACP agents now keep their model - it serves as a fallback selector
-    expect(updated.model?.id).toBe(_modelId);
+    expect(updated.model).toBeNull();
   });
 
   it('keeps all TOOL permissions for ACP agents (ACP is an execution backend, not a restricted agent kind)', async () => {

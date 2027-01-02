@@ -1,6 +1,8 @@
 import type { HookEventName } from '@/server/shared/hooks';
+import type { StationHarness } from '@/server/shared/types/agency.type';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { DotAgentsActor } from '@/shared/dotagents-sdk';
+import type { AgentCapabilityModelsConfig } from '@/shared/models/capability-defaults.schema';
 
 export type StableBoundary = 'run' | 'turn' | 'context' | 'tool';
 export type StablePhase = 'before' | 'after' | 'error' | 'cancel';
@@ -26,6 +28,8 @@ export function resolveEventName(boundary: StableBoundary, phase: StablePhase, c
       return null;
     case 'context':
       if (ctx.operationKind === 'limit_reached') return phase === 'before' ? 'context_limit_reached' : null;
+      if (ctx.operationKind === 'prune') return phase === 'before' ? 'context_history_prune' : null;
+      if (ctx.operationKind === 'reset') return phase === 'before' ? 'session_reset' : null;
       if (ctx.operationKind === 'assembly') {
         if (phase === 'before') return 'user_message_before';
         if (phase === 'after') return 'user_message_after';
@@ -60,6 +64,7 @@ export interface StableLifecycleEvent {
   agentName?: string;
   activeModel?: AiModelConfig | null;
   supportModel?: AiModelConfig | null;
+  agentModels?: AgentCapabilityModelsConfig | null;
   actor?: DotAgentsActor | null;
   actionPath?: string[];
   toolName?: string;
@@ -67,6 +72,7 @@ export interface StableLifecycleEvent {
   parentRunId?: string;
   conversationId?: string;
   taskId?: string;
+  stationHarness?: Pick<StationHarness, 'userMemory' | 'projectMemory' | 'knowledge'>;
   trigger?: 'conversation' | 'child' | 'manual' | 'schedule' | 'event' | 'goal';
   triggerId?: string;
   fallback?: boolean;

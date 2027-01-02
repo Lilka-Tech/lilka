@@ -1,15 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { ProjectSystemSeedContract } from '@/server/lilka/projects/domain/contracts/project-system-seed.contract';
-import { ProjectLilkagentSeedService } from '../../application/services/project-lilkagent.seed.service';
 
-/** Binds project creation to the per-project lilkagent bootstrap agent. */
+/**
+ * Global-first lilkagent policy: project creation does not auto-seed a
+ * per-project lilkagent clone. Projects use the global lilkagent by default
+ * unless one is explicitly imported or linked into the project.
+ */
 @Injectable()
 export class ProjectLilkagentSeedAdapter extends ProjectSystemSeedContract {
-  constructor(private readonly lilkagentSeed: ProjectLilkagentSeedService) {
-    super();
-  }
-
-  async seedForProject(projectId: string): Promise<void> {
-    await this.lilkagentSeed.ensureForProject(projectId);
+  seedForProject(_projectId: string): Promise<void> {
+    return Promise.resolve();
   }
 }

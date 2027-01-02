@@ -67,32 +67,32 @@ export function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
   const fb =
     mode === 'light'
       ? {
-          bg: '#fbfaff',
-          bg2: '#f7f4fb',
-          bg3: '#f0edf5',
+          bg: '#f2f2f2',
+          bg2: '#e8e8e8',
+          bg3: '#dcdcdc',
           panel: '#ffffff',
-          border: '#e7e1ed',
-          borderStrong: '#d8d0df',
-          fg: '#2e2935',
-          fg2: '#5a5363',
-          fg3: '#7c7485',
-          fg4: '#a79faf',
-          accent: '#8f46c7',
-          err: '#c43838',
+          border: '#d4d4d4',
+          borderStrong: '#a8a8a8',
+          fg: '#000000',
+          fg2: '#262626',
+          fg3: '#525252',
+          fg4: '#666666',
+          accent: '#386641',
+          err: '#b83232',
         }
       : {
-          bg: '#282a36',
-          bg2: '#2c2e3b',
-          bg3: '#303241',
-          panel: '#303241',
-          border: '#44475a',
-          borderStrong: '#646775',
-          fg: '#f8f8f2',
-          fg2: '#cacbc9',
-          fg3: '#a1a1a3',
-          fg4: '#7f8185',
-          accent: '#bd93f9',
-          err: '#ff5555',
+          bg: '#000000',
+          bg2: '#0a0a0a',
+          bg3: '#181818',
+          panel: '#111111',
+          border: '#1f1f1f',
+          borderStrong: '#2e2e2e',
+          fg: '#f2f2f2',
+          fg2: '#c8c8c8',
+          fg3: '#8a8a8a',
+          fg4: '#666666',
+          accent: '#cbd500',
+          err: '#e05252',
         };
   const bg = monacoEditorColor(colors.bg, fb.bg);
   const bg2 = monacoEditorColor(colors.bg2, fb.bg2);
@@ -104,20 +104,20 @@ export function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
   const fg2 = monacoEditorColor(colors.fg2, fb.fg2);
   const fg3 = monacoEditorColor(colors.fg3, fb.fg3);
   const fg4 = monacoEditorColor(colors.fg4, fb.fg4);
-  const accent = monacoEditorColor(colors.accent, fb.accent);
+  const accent = mode === 'light' ? monacoEditorColor(colors.ok, fb.accent) : monacoEditorColor(colors.accent, fb.accent);
   const err = monacoEditorColor(colors.err, fb.err);
-  const accentSelection = monacoColorWithAlpha(accent, 0.28, mode === 'light' ? '#8f46c738' : '#bd93f942');
-  const accentHighlight = monacoColorWithAlpha(accent, 0.16, mode === 'light' ? '#8f46c724' : '#bd93f929');
-  const fg3Ghost = monacoColorWithAlpha(fg3, 0.42, mode === 'light' ? '#7c74856b' : '#a1a1a36b');
+  const accentSelection = monacoColorWithAlpha(accent, 0.28, mode === 'light' ? '#38664147' : '#cbd50047');
+  const accentHighlight = monacoColorWithAlpha(accent, 0.16, mode === 'light' ? '#38664129' : '#cbd50029');
+  const fg3Ghost = monacoColorWithAlpha(fg3, 0.42, mode === 'light' ? '#5252526b' : '#8a8a8a6b');
 
   monaco.editor.defineTheme(LILKA_MONACO_THEME_ID, {
     base: mode === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'comment', foreground: monacoTokenColor(fg4, mode === 'light' ? 'a79faf' : '7f8185') },
-      { token: 'keyword', foreground: monacoTokenColor(accent, mode === 'light' ? '8f46c7' : 'bd93f9') },
-      { token: 'string', foreground: monacoTokenColor(colors.ok, mode === 'light' ? '2f8a50' : '50fa7b') },
-      { token: 'number', foreground: monacoTokenColor(colors.run, mode === 'light' ? '9a6a12' : 'f1fa8c') },
+      { token: 'comment', foreground: monacoTokenColor(fg4, '666666') },
+      { token: 'keyword', foreground: monacoTokenColor(accent, mode === 'light' ? '386641' : 'cbd500') },
+      { token: 'string', foreground: monacoTokenColor(colors.ok, mode === 'light' ? '386641' : '5fb372') },
+      { token: 'number', foreground: monacoTokenColor(colors.run, mode === 'light' ? '5c6100' : 'cbd500') },
     ],
     colors: {
       'editor.background': bg,
@@ -196,7 +196,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       theme: LILKA_MONACO_THEME_ID,
       automaticLayout: false,
       fontSize: 13,
-      fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+      fontFamily: '"DM Mono", ui-monospace, monospace',
       minimap: { enabled: false },
       fixedOverflowWidgets: true,
       scrollBeyondLastLine: false,

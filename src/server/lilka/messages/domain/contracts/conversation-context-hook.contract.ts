@@ -1,3 +1,4 @@
+import type { StationHarness } from '@/server/shared/types/agency.type';
 import type { ContextSnapshot } from '../services/context-hooks';
 
 export interface CapturedConversationContextPlan {
@@ -14,6 +15,8 @@ export abstract class ConversationContextHookContract {
     agentId: string;
     conversationId?: string;
     taskId?: string;
+    /** Effective agent and station limits for this Line execution only. */
+    stationHarness?: StationHarness;
     generationRunId?: string;
     cwd?: string;
     prompt: string;

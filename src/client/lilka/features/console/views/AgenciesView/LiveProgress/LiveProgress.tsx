@@ -14,7 +14,7 @@ import styles from './LiveProgress.module.css';
 interface LiveProgressProps {
   lines: LiveProgressLine[];
   records: LiveProgressRecord[];
-  status?: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+  status?: 'pending' | 'running' | 'waiting_human' | 'completed' | 'failed' | 'cancelled';
 }
 
 export function LiveProgress({ lines, records, status = 'running' }: LiveProgressProps) {
@@ -75,9 +75,11 @@ function ConsoleStatus({ status }: { status: NonNullable<LiveProgressProps['stat
         ? uiText('console.completed.with.an.error.7357d2')
         : status === 'cancelled'
           ? uiText('console.run.canceled.04fdcc')
-          : status === 'pending'
-            ? uiText('console.waiting.to.run.5348f4')
-            : uiText('components.running.live.82a0e5');
+          : status === 'waiting_human'
+            ? uiText('lines.status.waitingHuman')
+            : status === 'pending'
+              ? uiText('console.waiting.to.run.5348f4')
+              : uiText('components.running.live.82a0e5');
   return (
     <div className={styles.consoleStatus}>
       <span className={styles.consoleDot} style={{ background: status === 'failed' ? 'var(--lk-err)' : terminal ? 'var(--lk-ok)' : 'var(--lk-run)' }} />

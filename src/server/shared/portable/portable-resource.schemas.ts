@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import {
@@ -8,9 +9,12 @@ import {
   PortableModelRequirementSchema,
   ProviderSnapshotSchema,
 } from '@/server/shared/schemas/project-snapshot.schema';
+import { StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
+import { NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
 
 export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:_[0-9]+)?$/, 'Expected a lowercase kebab-case slug');
@@ -84,7 +88,12 @@ export const PortableAgentConfigSchema = z
     knowledgeLabRefs: z.array(z.uuid()).max(10_000).optional(),
     contextStrategy: z.enum(AgentContextStrategy).optional(),
     agentType: z.enum(AgentType).optional(),
+    cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
+    explorationConfig: NullableAgentExplorationConfigSchema,
     executionSequence: z.array(JsonValueSchema).default([]),
+    hookPack: z.string().trim().min(1).nullable().optional(),
+    supportModel: z.string().trim().min(1).nullable().optional(),
+    capabilityModels: NullableAgentCapabilityModelsSchema,
     decisionGraph: DecisionGraphV1Schema.nullable().optional(),
     actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
     generation: z
@@ -125,6 +134,7 @@ export const PortableAgencyStepSchema = z
     parentId: PortableIdSchema.nullable().default(null),
     allowedNextStepIds: z.array(PortableIdSchema).default([]),
     maxRetries: z.number().int().min(0).default(3),
+    stationConfig: StepStationConfigSchema.nullable().optional(),
     qualityGate: JsonValueSchema.optional(),
     curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
   })
@@ -142,6 +152,7 @@ export const PortableAgencyConfigSchema = z
       )
       .optional(),
     entryStepId: PortableIdSchema.nullable().default(null),
+    continuousLoop: z.boolean().optional(),
     conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
     output: z
       .object({ path: z.string().nullable().default(null), format: z.string().min(1).default('md') })

@@ -1,65 +1,34 @@
-import officialWordmark from '@brand/logo.png';
-import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
+import { WebsiteBackground } from './components/WebsiteBackground';
+import { getSiteCopy } from './copy';
+import type { WebsiteLocale } from './i18n/routing';
 import { type LegalKind, legalDocuments, legalRelatedLinks, legalVersion } from './legal-content';
+import './lilka-landing.css';
 
-export function LegalHeader() {
-  return (
-    <header className="legal-header">
-      <a className="brand" href="/">
-        <img className="brand-wordmark legal-brand-wordmark" src={officialWordmark} alt="Lilka Tech" />
-      </a>
-      <a className="text-link" href="/">
-        Back to site <ArrowRight size={16} />
-      </a>
-    </header>
-  );
-}
-
-export function LegalFooter() {
-  return (
-    <footer className="footer legal-footer">
-      <div className="page-width footer-inner legal-footer-inner">
-        <div className="footer-group">
-          <strong>Products</strong>
-          <a href="/lilka">Lilka</a>
-        </div>
-        <div className="footer-group">
-          <strong>Legal</strong>
-          <a href="/privacy">Privacy</a>
-          <a href="/retention">Retention</a>
-          <a href="/terms">Terms</a>
-          <a href="/contribute">Contributor agreement</a>
-          <a href="/contributors">Contributors</a>
-        </div>
-        <div className="footer-group footer-contact">
-          <strong>Contact</strong>
-          <a href="mailto:contact@lilka.tech">contact@lilka.tech</a>
-          <a href="mailto:support@lilka.tech">support@lilka.tech</a>
-        </div>
-        <span className="footer-copyright">© 2026 Lilka Tech · Version {legalVersion}</span>
-      </div>
-    </footer>
-  );
-}
-
-export function LegalPage({ kind }: { kind: LegalKind }) {
+export function LegalPage({ kind, fromLocale }: { kind: LegalKind; fromLocale?: WebsiteLocale }) {
   const document = legalDocuments[kind];
   const related = legalRelatedLinks(kind);
   const reduced = useReducedMotion();
+  const ptNotice = fromLocale === 'pt-BR' ? getSiteCopy('pt-BR').legalNotice.englishOnlyNotice : null;
 
   return (
-    <div className={`legal-shell${reduced ? ' is-reduced' : ''}`}>
-      <LegalHeader />
+    <div className={`site-shell landing lilka-landing legal-shell${reduced ? ' is-reduced' : ''}`}>
+      <WebsiteBackground reduced={reduced} />
+      <SiteHeader locale="en" />
+
       <main className="legal-main">
         <div className="legal-hero">
           <p className="eyebrow">{document.eyebrow}</p>
           <h1>{document.title}</h1>
           <p className="legal-intro">{document.intro}</p>
-          <p className="legal-date">Version {legalVersion}</p>
+          <p className="legal-date">Version {legalVersion} · Developer Preview (v0.2.0)</p>
         </div>
 
         <aside className="legal-notice">
+          {ptNotice ? <p className="legal-pt-note">{ptNotice}</p> : null}
           Public Lilka developer-preview document. It will be reviewed before commercial launch and regional expansion. If translations conflict, the English
           version published on this site prevails.
         </aside>
@@ -97,15 +66,16 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
           <h2>Related documents</h2>
           <div className="legal-related-grid">
             {related.map((link) => (
-              <a key={link.kind} href={`/${link.kind}`} className="legal-related-card">
+              <Link key={link.kind} to={`/${link.kind}`} className="legal-related-card">
                 <strong>{link.label}</strong>
                 <span>{link.description}</span>
-              </a>
+              </Link>
             ))}
           </div>
         </nav>
       </main>
-      <LegalFooter />
+
+      <SiteFooter locale="en" />
     </div>
   );
 }

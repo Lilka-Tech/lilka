@@ -25,6 +25,8 @@ export type SubagentExecutionContext = {
   agentPath?: string[];
   policySource?: 'own' | 'inherit_snapshot';
   ancestorDeniedEngines?: EngineRef[];
+  /** Blocks nested self-delegation inside a worker spawned by self-delegation. */
+  disableSelfDelegation?: boolean;
 };
 
 export abstract class SubagentExecutorContract {

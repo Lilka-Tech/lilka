@@ -30,13 +30,6 @@ import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter
     OAuthProviderAdapter,
     GitHubCopilotRuntimeService,
   ],
-  exports: [
-    OAuthProviderAdapter,
-    OAuthConnectionsRepository,
-    OAuthTokenRefreshService,
-    OAuthModelDiscoveryService,
-    GitHubCopilotRuntimeService,
-    ConnectOAuthUseCase,
-  ],
+  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthTokenRefreshService, OAuthModelDiscoveryService, GitHubCopilotRuntimeService],
 })
 export class OAuthConnectionsModule {}

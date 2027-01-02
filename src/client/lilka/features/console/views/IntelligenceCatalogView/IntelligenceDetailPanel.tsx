@@ -5,6 +5,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ProjectPickerDialog } from '@/client/lilka/components/molecules/ProjectPickerDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import type { ConsoleScopeTier, ConsoleToolOrigin } from '@/client/lilka/features/console/hooks/useConsoleIntelligenceInventory';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW, describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
@@ -17,30 +18,40 @@ export interface CatalogItem {
   name: string;
   description: string | null;
   type: CatalogEntityType;
+  agentType?: string;
   projectId: string | null;
   projectName: string | null;
   projectEmoji: string | null;
   editable?: boolean;
   sourceType?: string;
   fileCount?: number;
+  toolOrigin?: ConsoleToolOrigin;
+  toolScope?: ConsoleScopeTier;
+  relativePath?: string | null;
+  skillId?: string | null;
+  skillName?: string | null;
+  packSlug?: string | null;
+  openRef?: string | null;
 }
 
-function typeLabel(type: CatalogEntityType): string {
+function typeLabel(type: CatalogEntityType, toolOrigin?: ConsoleToolOrigin): string {
   switch (type) {
     case 'agent':
       return uiText('components.agent.354b2d');
     case 'agency':
-      return uiText('components.agency.0a20ba');
+      return uiText('console.nav.lines');
     case 'command':
       return uiText('components.command.b03980');
     case 'custom-tool':
+      if (toolOrigin === 'skill-yaml') return uiText('console.tools.origin.skillYaml');
+      if (toolOrigin === 'dotagents') return uiText('console.tools.origin.dotagents');
       return uiText('components.custom.tool.5f4a1e');
     case 'skill':
       return 'Skill';
   }
 }
 
-function typeIcon(type: CatalogEntityType) {
+function typeIcon(type: CatalogEntityType, toolOrigin?: ConsoleToolOrigin) {
   switch (type) {
     case 'agent':
       return 'Agents' as const;
@@ -49,6 +60,8 @@ function typeIcon(type: CatalogEntityType) {
     case 'command':
       return 'Terminal' as const;
     case 'custom-tool':
+      if (toolOrigin === 'skill-yaml') return 'Sparkles' as const;
+      if (toolOrigin === 'dotagents') return 'Tool' as const;
       return 'Bolt' as const;
     case 'skill':
       return 'Sparkles' as const;
@@ -89,8 +102,16 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       navigate(`/projects/${item.projectId}/harness/resources/skills?skill=${encodeURIComponent(item.id)}`);
       return;
     }
+    if (item.type === 'custom-tool' && item.toolOrigin === 'skill-yaml') {
+      const query = item.skillId ? `?skill=${encodeURIComponent(item.skillId)}` : '';
+      navigate(`/projects/${item.projectId}/harness/resources/skills${query}`);
+      return;
+    }
+    const resourceId = item.openRef ?? item.id;
     const typeSegment = item.type === 'agent' ? 'agents' : item.type === 'agency' ? 'agencies' : item.type === 'custom-tool' ? 'tools' : 'commands';
-    navigate(`/projects/${item.projectId}/harness/resources/${typeSegment}/${encodeURIComponent(item.id)}/${item.type === 'agent' ? 'identity' : 'overview'}`);
+    navigate(
+      `/projects/${item.projectId}/harness/resources/${typeSegment}/${encodeURIComponent(resourceId)}/${item.type === 'agent' ? 'identity' : 'overview'}`,
+    );
   }, [item, navigate]);
 
   const handleInstallToProject = useCallback(() => {
@@ -195,9 +216,9 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
 
       <div className={styles.card}>
         <div className={styles.header}>
-          <Icon name={typeIcon(item.type)} size="md" className={styles.typeIcon} />
+          <Icon name={typeIcon(item.type, item.toolOrigin)} size="md" className={styles.typeIcon} />
           <div className={styles.name}>{item.name}</div>
-          <Chip className={styles.typeChip}>{typeLabel(item.type)}</Chip>
+          <Chip className={styles.typeChip}>{typeLabel(item.type, item.toolOrigin)}</Chip>
         </div>
 
         {item.description && <div className={styles.description}>{item.description}</div>}
@@ -207,6 +228,12 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
             <Icon name="FolderOpen" size="sm" className={styles.metaIcon} />
             <span>{item.projectName || uiText('console.global.no.project.dad8bf')}</span>
           </div>
+          {item.relativePath && (
+            <div className={styles.metaRow}>
+              <Icon name="File" size="sm" className={styles.metaIcon} />
+              <span className="lk-mono">{item.relativePath}</span>
+            </div>
+          )}
           {item.type === 'skill' && (
             <div className={styles.metaRow}>
               <Icon name="File" size="sm" className={styles.metaIcon} />
@@ -226,7 +253,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
               {uiText('console.open.in.project.c56e97')}
             </Button>
           )}
-          {item.type !== 'custom-tool' && (
+          {item.type !== 'custom-tool' && !(item.type === 'agent' && (item.agentType === 'acp_direct' || item.agentType === 'system')) && (
             <Button size="sm" variant="primary" onClick={handleInstallToProject}>
               <Icon name="Download" size="sm" />
 

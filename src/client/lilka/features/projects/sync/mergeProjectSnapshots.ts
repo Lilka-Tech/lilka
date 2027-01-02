@@ -239,7 +239,7 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     },
     recordings: mergeByRef(local.recordings, remote.recordings),
     triggers: mergeByRef(local.triggers, remote.triggers),
-    improvements: mergeByRef(local.improvements, remote.improvements),
+    evalProposals: mergeByRef(local.evalProposals, remote.evalProposals),
     workspaces: {
       bundles: mergeByRef(local.workspaces.bundles, remote.workspaces.bundles),
       lineages: mergeByRef(local.workspaces.lineages, remote.workspaces.lineages),

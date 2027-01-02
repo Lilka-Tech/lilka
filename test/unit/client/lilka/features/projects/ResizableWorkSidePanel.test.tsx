@@ -57,5 +57,11 @@ describe('side panel resize scheduling', () => {
     await act(async () => document.dispatchEvent(new browser.PointerEvent('pointerup', { bubbles: true, clientX: 900 }) as unknown as Event));
     expect(separator.getAttribute('aria-valuenow')).toBe('440');
     expect(localStorage.getItem('test-review-width')).toBe('440');
+
+    // Double-clicking the separator resets back to default width (340px).
+    await act(async () => separator.dispatchEvent(new browser.MouseEvent('dblclick', { bubbles: true }) as unknown as Event));
+    expect(separator.getAttribute('aria-valuenow')).toBe('340');
+    expect(panel.style.width).toBe('340px');
+    expect(localStorage.getItem('test-review-width')).toBe('340');
   });
 });

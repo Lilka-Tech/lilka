@@ -12,6 +12,7 @@ import { Text } from '@/client/lilka/components/ui/text';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
@@ -103,9 +104,10 @@ function AgentModelParametersSection({
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
+  const systemOne = isSystemOneAgent(agent);
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
-    { enabled: Boolean(agent.scopeProjectId) },
+    { enabled: Boolean(agent.scopeProjectId) && !systemOne },
   );
   const compressionEnabled = true;
 
@@ -120,6 +122,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? true);
   const [injectKnowledgeContext, setInjectKnowledgeContext] = useState<boolean>(agent.injectKnowledgeContext ?? true);
+  const [generativeUiEnabled, setGenerativeUiEnabled] = useState<boolean>(agent.generativeUiEnabled ?? true);
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
   // new array/object references from tRPC cache invalidations.
@@ -133,6 +136,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? true);
     setInjectKnowledgeContext(agent.injectKnowledgeContext ?? true);
+    setGenerativeUiEnabled(agent.generativeUiEnabled ?? true);
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -178,137 +182,192 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </Row>
       </CollapsibleCard>
 
-      <CollapsibleCard
-        defaultExpanded
-        title={uiText('components.context.007861')}
-        subtitle={uiText('console.strategy.used.when.the.conversation.approaches.its.context.limit.cab371')}
-      >
-        {!compressionEnabled ? (
-          <InlineStatus tone="warning">{uiText('console.compaction.unavailable.disabled.in.harness.this.agent.uses.a.fef75f')}</InlineStatus>
-        ) : null}
-        <Grid gap={8}>
-          {contextStrategyOptions.map((option) => {
-            const selected = contextStrategy === option.value;
-            const disabled = option.value === AgentContextStrategy.COMPACTION && !compressionEnabled;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={selected}
-                disabled={disabled}
-                onClick={() => {
-                  setContextStrategy(option.value);
-                  updateField('contextStrategy', option.value);
-                }}
-                className={styles.strategyOption}
-                style={{
-                  border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                  background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
-                  cursor: disabled ? 'not-allowed' : 'pointer',
-                  opacity: disabled ? 0.55 : 1,
-                }}
-              >
-                <Text as="span" size={13} weight={700}>
-                  {option.label}
-                </Text>
-                <Text as="span" tone="secondary" leading={1.4} className={styles.optionDescription}>
-                  {option.description}
-                </Text>
-              </button>
-            );
-          })}
-        </Grid>
-      </CollapsibleCard>
-
-      <CollapsibleCard
-        defaultExpanded
-        title={uiText('console.context.injection.a1b2c3')}
-        subtitle={uiText('console.control.what.this.agent.injects.into.its.context.d4e5f6')}
-      >
-        <Grid gap={12}>
-          <Toggle
-            on={injectSkillMarkdown}
-            label={uiText('console.inject.skill.markdown.111aaa')}
-            helpText={uiText('console.inject.skill.markdown.help.222bbb')}
-            onChange={(next) => {
-              setInjectSkillMarkdown(next);
-              updateField('injectSkillMarkdown', next as never);
-            }}
+      {systemOne ? (
+        <>
+          <InlineStatus>{uiText('agents.system1.configNotice')}</InlineStatus>
+          <ExplorationControlsSection
+            agentId={agent.id}
+            config={agent.explorationConfig}
+            onChange={(next) => updateField('explorationConfig', next as never)}
           />
-          <Toggle
-            on={injectKnowledgeContext}
-            label={uiText('console.inject.knowledge.context.999ccc')}
-            helpText={uiText('console.inject.knowledge.context.help.000ddd')}
-            onChange={(next) => {
-              setInjectKnowledgeContext(next);
-              updateField('injectKnowledgeContext', next as never);
+          {actions && (
+            <CollapsibleCard
+              defaultExpanded
+              title={uiText('console.actions.66c341')}
+              subtitle={uiText('console.administrative.operations.for.this.agent.131f69')}
+            >
+              <Inline wrap gap={8} align="stretch">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Icon name="Check" size="sm" />}
+                  disabled={actions.isSaving}
+                  title={actions.saveError ?? uiText('console.saves.this.tab.s.pending.changes.17bc1c')}
+                  onClick={actions.onSave}
+                >
+                  {actions.saveLabel}
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<Icon name="Trash" size="sm" />}
+                  disabled={actions.isDeleting}
+                  title={uiText('agents.delete.agent.f0f37d')}
+                  onClick={actions.onDelete}
+                >
+                  {actions.isDeleting ? uiText('console.deleting.agent.a735d2') : uiText('agents.delete.agent.f0f37d')}
+                </Button>
+              </Inline>
+            </CollapsibleCard>
+          )}
+        </>
+      ) : (
+        <>
+          <CollapsibleCard
+            defaultExpanded
+            title={uiText('components.context.007861')}
+            subtitle={uiText('console.strategy.used.when.the.conversation.approaches.its.context.limit.cab371')}
+          >
+            {!compressionEnabled ? (
+              <InlineStatus tone="warning">{uiText('console.compaction.unavailable.disabled.in.harness.this.agent.uses.a.fef75f')}</InlineStatus>
+            ) : null}
+            <Grid gap={8}>
+              {contextStrategyOptions.map((option) => {
+                const selected = contextStrategy === option.value;
+                const disabled = option.value === AgentContextStrategy.COMPACTION && !compressionEnabled;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={disabled}
+                    onClick={() => {
+                      setContextStrategy(option.value);
+                      updateField('contextStrategy', option.value);
+                    }}
+                    className={styles.strategyOption}
+                    style={{
+                      border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                      background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
+                      cursor: disabled ? 'not-allowed' : 'pointer',
+                      opacity: disabled ? 0.55 : 1,
+                    }}
+                  >
+                    <Text as="span" size={13} weight={700}>
+                      {option.label}
+                    </Text>
+                    <Text as="span" tone="secondary" leading={1.4} className={styles.optionDescription}>
+                      {option.description}
+                    </Text>
+                  </button>
+                );
+              })}
+            </Grid>
+          </CollapsibleCard>
+
+          <CollapsibleCard
+            defaultExpanded
+            title={uiText('console.context.injection.a1b2c3')}
+            subtitle={uiText('console.control.what.this.agent.injects.into.its.context.d4e5f6')}
+          >
+            <Grid gap={12}>
+              <Toggle
+                on={injectSkillMarkdown}
+                label={uiText('console.inject.skill.markdown.111aaa')}
+                helpText={uiText('console.inject.skill.markdown.help.222bbb')}
+                onChange={(next) => {
+                  setInjectSkillMarkdown(next);
+                  updateField('injectSkillMarkdown', next as never);
+                }}
+              />
+              <Toggle
+                on={injectKnowledgeContext}
+                label={uiText('console.inject.knowledge.context.999ccc')}
+                helpText={uiText('console.inject.knowledge.context.help.000ddd')}
+                onChange={(next) => {
+                  setInjectKnowledgeContext(next);
+                  updateField('injectKnowledgeContext', next as never);
+                }}
+              />
+              <Toggle
+                on={generativeUiEnabled}
+                label={uiText('console.generativeUi.enabled')}
+                helpText={uiText('console.generativeUi.enabledHelp')}
+                onChange={(next) => {
+                  setGenerativeUiEnabled(next);
+                  updateField('generativeUiEnabled', next);
+                }}
+              />
+            </Grid>
+          </CollapsibleCard>
+
+          <AgentIoProfileSection agent={agent} readOnly={nativeIdentity} onChange={(ioProfile) => updateField('ioProfile', ioProfile as never)} />
+
+          <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.knowledge.labs.tool.access.help.a1c040')}>
+            <KnowledgeLabBindings
+              projectId={agent.scopeProjectId}
+              labs={knowledgeLabsQuery.data ?? []}
+              selectedIds={knowledgeLabIds}
+              loading={knowledgeLabsQuery.isLoading}
+              failed={knowledgeLabsQuery.isError}
+              retry={() => void knowledgeLabsQuery.refetch()}
+              onChange={(next) => {
+                setKnowledgeLabIds(next);
+                updateField('knowledgeLabIds', next as never);
+              }}
+            />
+          </CollapsibleCard>
+
+          {actions && (
+            <CollapsibleCard
+              defaultExpanded
+              title={uiText('console.actions.66c341')}
+              subtitle={uiText('console.administrative.operations.for.this.agent.131f69')}
+            >
+              <Inline wrap gap={8} align="stretch">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Icon name="Check" size="sm" />}
+                  disabled={actions.isSaving}
+                  title={actions.saveError ?? uiText('console.saves.this.tab.s.pending.changes.17bc1c')}
+                  onClick={actions.onSave}
+                >
+                  {actions.saveLabel}
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<Icon name="Trash" size="sm" />}
+                  disabled={actions.isDeleting}
+                  title={uiText('agents.delete.agent.f0f37d')}
+                  onClick={actions.onDelete}
+                >
+                  {actions.isDeleting ? uiText('console.deleting.agent.a735d2') : uiText('agents.delete.agent.f0f37d')}
+                </Button>
+              </Inline>
+            </CollapsibleCard>
+          )}
+
+          <AgentModelParametersSection
+            agent={agent}
+            temperature={temperature}
+            topP={topP}
+            frequencyPenalty={frequencyPenalty}
+            onTemperatureChange={(v) => {
+              setTemperature(v);
+              updateField('temperature', v);
             }}
+            onTopPChange={(v) => {
+              setTopP(v);
+              updateField('topP', v);
+            }}
+            onFrequencyPenaltyChange={(v) => {
+              setFrequencyPenalty(v);
+              updateField('frequencyPenalty', v);
+            }}
+            onExplorationChange={(next) => updateField('explorationConfig', next as never)}
           />
-        </Grid>
-      </CollapsibleCard>
-
-      <AgentIoProfileSection agent={agent} readOnly={nativeIdentity} onChange={(ioProfile) => updateField('ioProfile', ioProfile as never)} />
-
-      <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.knowledge.labs.tool.access.help.a1c040')}>
-        <KnowledgeLabBindings
-          projectId={agent.scopeProjectId}
-          labs={knowledgeLabsQuery.data ?? []}
-          selectedIds={knowledgeLabIds}
-          loading={knowledgeLabsQuery.isLoading}
-          failed={knowledgeLabsQuery.isError}
-          retry={() => void knowledgeLabsQuery.refetch()}
-          onChange={(next) => {
-            setKnowledgeLabIds(next);
-            updateField('knowledgeLabIds', next as never);
-          }}
-        />
-      </CollapsibleCard>
-
-      {actions && (
-        <CollapsibleCard defaultExpanded title={uiText('console.actions.66c341')} subtitle={uiText('console.administrative.operations.for.this.agent.131f69')}>
-          <Inline wrap gap={8} align="stretch">
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Icon name="Check" size="sm" />}
-              disabled={actions.isSaving}
-              title={actions.saveError ?? uiText('console.saves.this.tab.s.pending.changes.17bc1c')}
-              onClick={actions.onSave}
-            >
-              {actions.saveLabel}
-            </Button>
-            <Button
-              size="sm"
-              leftIcon={<Icon name="Trash" size="sm" />}
-              disabled={actions.isDeleting}
-              title={uiText('agents.delete.agent.f0f37d')}
-              onClick={actions.onDelete}
-            >
-              {actions.isDeleting ? uiText('console.deleting.agent.a735d2') : uiText('agents.delete.agent.f0f37d')}
-            </Button>
-          </Inline>
-        </CollapsibleCard>
+        </>
       )}
-
-      <AgentModelParametersSection
-        agent={agent}
-        temperature={temperature}
-        topP={topP}
-        frequencyPenalty={frequencyPenalty}
-        onTemperatureChange={(v) => {
-          setTemperature(v);
-          updateField('temperature', v);
-        }}
-        onTopPChange={(v) => {
-          setTopP(v);
-          updateField('topP', v);
-        }}
-        onFrequencyPenaltyChange={(v) => {
-          setFrequencyPenalty(v);
-          updateField('frequencyPenalty', v);
-        }}
-        onExplorationChange={(next) => updateField('explorationConfig', next as never)}
-      />
     </div>
   );
 }

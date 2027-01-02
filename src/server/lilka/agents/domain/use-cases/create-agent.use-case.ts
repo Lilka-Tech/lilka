@@ -3,16 +3,19 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
+import { ACP_FALLBACK_UNSUPPORTED_ERROR, type ExecutionBackendEntry, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
+import { normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
@@ -24,7 +27,6 @@ import { AgentLilkaFreeDefaultService } from '../services/agent-lilka-free-defau
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
   acpProviderId?: string | null;
-  fallbackAcpProviderIds?: UUID[];
   executionSequence?: ExecutionBackendEntry[];
 };
 
@@ -48,6 +50,7 @@ export class CreateAgentUseCase {
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
     @Optional() private readonly lilkaFreeDefaults?: AgentLilkaFreeDefaultService,
     @Optional() @InjectDataSource() private readonly database?: DataSource,
+    @Optional() private readonly modelsRepository?: ModelsRepository,
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
@@ -96,9 +99,12 @@ export class CreateAgentUseCase {
       this.normalizeExecutionData({
         ...mutationData,
         ...(ioProfile !== undefined ? { ioProfile } : {}),
+        ...(mutationData.capabilityModels !== undefined ? { capabilityModels: normalizeAgentCapabilityModels(mutationData.capabilityModels) } : {}),
         description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
       }),
     );
+    const effectiveCognitiveKind = await this.resolveCreateCognitiveKind(input.cognitiveKind, normalizedData);
+    normalizedData = this.applyCreateCognitiveKindRules(effectiveCognitiveKind, normalizedData);
     const lilkaFreeSequence = await this.lilkaFreeDefaults?.defaultExecutionSequenceIfEligible(normalizedData);
     if (lilkaFreeSequence?.length) {
       normalizedData = this.normalizeExecutionData({
@@ -106,12 +112,11 @@ export class CreateAgentUseCase {
         executionSequence: lilkaFreeSequence,
       });
     }
-    const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
+    const { modelId, acpProviderId, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
       ...(modelId ? { model: { id: modelId } } : agentData.type === AgentType.ACP ? { model: null } : {}),
       ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
-      ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
     if (data.knowledgeLabIds !== undefined) {
@@ -176,52 +181,115 @@ export class CreateAgentUseCase {
    */
   private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
     if (data.executionSequence !== undefined) {
-      // Derive AgentType from the sequence contents
-      const hasAcp = data.executionSequence.some((e) => e.type === 'acp');
-      const derivedType = hasAcp ? AgentType.ACP : AgentType.INTERNAL;
-
-      // Populate legacy fields from the sequence for backward compat
-      const acpEntries = data.executionSequence.filter((e) => e.type === 'acp');
-      const modelEntries = data.executionSequence.filter((e) => e.type === 'model');
-
-      return {
-        ...data,
-        type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
-        modelId: (modelEntries[0]?.id as UUID | undefined) ?? null,
-        fallbackModelIds: modelEntries.slice(1).map((entry) => entry.id as UUID),
-        acpProviderId: (acpEntries[0]?.id as UUID | undefined) ?? null,
-        fallbackAcpProviderIds: acpEntries.slice(1).map((entry) => entry.id as UUID),
-      };
+      return this.normalizeExplicitExecutionSequence(data, data.executionSequence);
     }
+    return this.normalizeLegacyExecutionData(data);
+  }
 
-    // Legacy path: build executionSequence from old fields
-    const sequence: ExecutionBackendEntry[] = [];
-    const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId) || Boolean(data.acpCommand);
-
-    if (isAcpIntent) {
-      if (data.acpProviderId) sequence.push({ type: 'acp', id: data.acpProviderId as UUID });
-      for (const id of data.fallbackAcpProviderIds ?? []) {
-        if (id) sequence.push({ type: 'acp', id });
-      }
+  private normalizeExplicitExecutionSequence(data: AgentMutationData, executionSequence: ExecutionBackendEntry[]): AgentMutationData {
+    if (!isValidAgentExecutionSequence(executionSequence)) {
+      throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
     }
-
-    if (data.modelId) {
-      sequence.push({ type: 'model', id: data.modelId as UUID });
-      for (const id of (data.fallbackModelIds ?? []).filter(Boolean) as UUID[]) {
-        if (id) sequence.push({ type: 'model', id });
-      }
-    }
+    const acpEntry = executionSequence.find((entry) => entry.type === 'acp');
+    const modelEntries = executionSequence.filter((entry) => entry.type === 'model');
+    const derivedType = acpEntry ? AgentType.ACP : AgentType.INTERNAL;
+    const primaryModel = modelEntries[0];
 
     return {
       ...data,
-      ...(isAcpIntent
-        ? {
-            type: AgentType.ACP,
-            modelId: null,
-            fallbackModelIds: [],
+      type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
+      modelId: primaryModel ? (primaryModel.id as UUID) : null,
+      fallbackModelIds: modelEntries.slice(1).map((entry) => entry.id as UUID),
+      acpProviderId: acpEntry ? (acpEntry.id as UUID) : null,
+    };
+  }
+
+  private normalizeLegacyExecutionData(data: AgentMutationData): AgentMutationData {
+    const fallbackIds = (data.fallbackModelIds ?? []).filter(Boolean) as UUID[];
+    const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId) || Boolean(data.acpCommand);
+    const hasModelIntent = Boolean(data.modelId) || fallbackIds.length > 0;
+    if (isAcpIntent && hasModelIntent) {
+      throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+    }
+    if (isAcpIntent) {
+      return {
+        ...data,
+        type: AgentType.ACP,
+        modelId: null,
+        fallbackModelIds: [],
+        executionSequence: data.acpProviderId ? [{ type: 'acp', id: data.acpProviderId as UUID }] : [],
+      };
+    }
+    return {
+      ...data,
+      executionSequence: this.buildLegacyModelSequence(data.modelId, fallbackIds),
+    };
+  }
+
+  private buildLegacyModelSequence(modelId: string | null | undefined, fallbackIds: readonly UUID[]): ExecutionBackendEntry[] {
+    if (!modelId) return [];
+    return [{ type: 'model', id: modelId as UUID }, ...fallbackIds.map((id) => ({ type: 'model' as const, id }))];
+  }
+
+  private async resolveCreateCognitiveKind(requested: AgentCognitiveKind | undefined, data: AgentMutationData): Promise<AgentCognitiveKind> {
+    const sequence = data.executionSequence ?? [];
+    const primaryModelId = sequence[0]?.type === 'model' ? sequence[0].id : data.modelId;
+    if (requested === AgentCognitiveKind.SYSTEM_1) {
+      if (
+        data.type === AgentType.ACP ||
+        data.type === AgentType.ACP_DIRECT ||
+        data.type === AgentType.SYSTEM ||
+        Boolean(data.acpProviderId) ||
+        Boolean(data.acpCommand?.trim()) ||
+        sequence.some((entry) => entry.type === 'acp')
+      ) {
+        throw new BadRequestException('System 1 agents cannot use ACP or system execution backends.');
+      }
+      if (this.modelsRepository) {
+        for (const entry of sequence) {
+          if (entry.type !== 'model') continue;
+          const model = await this.modelsRepository.findById(entry.id);
+          if (model && model.interactionKind !== 'choice') {
+            throw new BadRequestException('System 1 agents only support choice decision models.');
           }
-        : {}),
-      executionSequence: sequence,
+        }
+      }
+      return AgentCognitiveKind.SYSTEM_1;
+    }
+
+    if (this.modelsRepository && primaryModelId) {
+      const model = await this.modelsRepository.findById(primaryModelId);
+      if (model?.interactionKind === 'choice') {
+        if (requested === AgentCognitiveKind.SYSTEM_2) {
+          throw new BadRequestException('System 2 agents cannot use a choice model as their primary executor.');
+        }
+        return AgentCognitiveKind.SYSTEM_1;
+      }
+    }
+    return AgentCognitiveKind.SYSTEM_2;
+  }
+
+  private applyCreateCognitiveKindRules(cognitiveKind: AgentCognitiveKind, data: AgentMutationData): AgentMutationData {
+    if (cognitiveKind !== AgentCognitiveKind.SYSTEM_1) {
+      return { ...data, cognitiveKind: AgentCognitiveKind.SYSTEM_2 };
+    }
+    return {
+      ...data,
+      cognitiveKind: AgentCognitiveKind.SYSTEM_1,
+      type: AgentType.INTERNAL,
+      injectSkillMarkdown: false,
+      injectKnowledgeContext: false,
+      generativeUiEnabled: false,
+      injectProjectMemory: false,
+      injectUserMemory: false,
+      temperature: null,
+      topP: null,
+      frequencyPenalty: null,
+      presencePenalty: null,
+      reasoningEffort: null,
+      ioProfile: null,
+      capabilityModels: null,
+      knowledgeLabIds: [],
     };
   }
 }

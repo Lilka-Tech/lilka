@@ -677,7 +677,7 @@ export function CodeEditorArea({
       onKeyDown={(event) => rovingFocusOnKeyDown(event, { horizontal: true })}
     >
       {auxiliaryTabs}
-      {permanentExplorerTab && !hideExplorerTab ? (
+      {permanentExplorerTab && !hideExplorerTab && !tabsDocked ? (
         <div
           role="tab"
           aria-selected={showExplorer}

@@ -51,6 +51,7 @@ export abstract class AiContract {
     onProviderRequest?: () => void | Promise<void>;
   }): Promise<{ fields: Record<string, unknown>; usage?: DomainLanguageModelUsage }>;
   abstract generateStream(data: {
+    stationHarness?: import('@/server/shared/types/agency.type').StationHarness;
     transcriptRetention?: JournalTranscriptRetention;
     resolveJournalTranscript?: () => Promise<import('@/server/shared/types/message-generation.type').StoredStreamPart[]>;
     agent: AgentEntity;
@@ -75,8 +76,10 @@ export abstract class AiContract {
       agencyId: string | null;
       terminalStep?: boolean;
       canExitSubagency?: boolean;
+      continuousLoop?: boolean;
       completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
       stepVisitId?: string | null;
+      onSendTaskCaptured?: (handoff: import('@/server/lilka/tasks/domain/types/task.types').SendTaskHandoff) => void;
       finalStepId?: string | null;
       failStepId?: string | null;
       allowedNextStepIds?: string[];
@@ -90,6 +93,9 @@ export abstract class AiContract {
           attempt?: number;
           input: string;
           output?: string | null;
+          observations?: string | null;
+          artifacts?: string[] | null;
+          verification?: string | null;
           startedAt?: string;
           completedAt?: string;
           validation?: { status: string; feedback?: string } | null;
@@ -121,9 +127,12 @@ export abstract class AiContract {
     streamControls?: {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      hasCapturedSendTask?: () => boolean;
     };
     /** Stable execution trace propagated across runtime boundaries. */
     traceId?: string;
+    /** Uses non-streaming `generateText` (e.g. after an SSE stall/reset) while preserving the stream contract. */
+    preferNonStreaming?: boolean;
     childExecution?: ChildExecutionOptions;
     subagentExecutionContext?: SubagentExecutionContext;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;

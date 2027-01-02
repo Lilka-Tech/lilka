@@ -58,6 +58,12 @@ import { GenerateConversationStreamUseCase } from '../../domain/use-cases/genera
 const NO_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
 const PROJECT_CHRONICLE_LIMIT = 5;
 
+type DelegatedMemoryScope = 'none' | 'user' | 'project' | 'both' | undefined;
+
+function wantsDelegatedMemory(requested: DelegatedMemoryScope, scope: 'user' | 'project', enabled?: boolean): boolean {
+  return enabled !== false && (requested === scope || requested === 'both');
+}
+
 @Injectable()
 export class HookLifecycleActionExecutor {
   constructor(
@@ -105,12 +111,9 @@ export class HookLifecycleActionExecutor {
     const context = state.context as { query?: string; cwd?: string } | undefined;
     if (config.source.id === 'agents-md')
       return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string; taskId?: string } | undefined);
-    // Opt-out gate: the default injection hooks (project-memory / user-memory / knowledge) only
-    // run when the agent's corresponding toggle is on. The hook stays configured; it just yields
-    // no effect for agents that turned the injection off. `agents-md` is not gated by a toggle.
-    if (await this.isRetrievalSuppressed(config.source.id, scope.agent)) return {};
+    if (await this.isRetrievalSuppressed(config.source.id, scope.agent, event.stationHarness)) return {};
     const query = config.queryTemplate.replaceAll('{{prompt}}', context?.query ?? '');
-    const { value, section, warnings } = await this.resolveRetrievalSource(config.source.id, query, scope);
+    const { value, section, warnings } = await this.resolveRetrievalSource(config.source.id, query, scope, Boolean(event.stationHarness));
     return {
       ...(warnings?.length ? { metadata: { memoryWarnings: warnings } } : {}),
       ...(value
@@ -127,23 +130,26 @@ export class HookLifecycleActionExecutor {
     };
   }
 
-  /** Whether the agent's injection toggle disables this retrieval source. Unknown sources are never suppressed. */
-  private async isRetrievalSuppressed(sourceId: string, agentId: string): Promise<boolean> {
-    const toggleColumn = sourceId === 'knowledge' || sourceId === 'vector' ? 'injectKnowledgeContext' : null;
-    if (!toggleColumn || !agentId) return false;
+  /** Explicit memory hooks remain independent from principal injection outside a Line. */
+  private async isRetrievalSuppressed(sourceId: string, agentId: string, station: EmittableLifecycleEvent['stationHarness']): Promise<boolean> {
+    const { userMemory, projectMemory, knowledge } = station ?? {};
+    if (sourceId === 'user-memory') return userMemory === false;
+    if (['project-memory', 'project-chronicles'].includes(sourceId)) return projectMemory === false;
+    if (!['knowledge', 'vector'].includes(sourceId)) return false;
+    if (knowledge === false) return true;
+    if (!agentId) return false;
     const agent = await this.dataSource.getRepository(AgentEntity).findOne({
       where: { id: agentId as UUID },
-      select: { id: true, injectProjectMemory: true, injectUserMemory: true, injectKnowledgeContext: true },
+      select: { id: true, injectKnowledgeContext: true },
     });
-    // No agent row (e.g. user/project-scoped run): keep the historical always-on behavior.
-    if (!agent) return false;
-    return agent[toggleColumn] === false;
+    return agent?.injectKnowledgeContext === false;
   }
 
   private async resolveRetrievalSource(
     sourceId: string,
     query: string,
     scope: { user: string; project: string; agent: string },
+    respectScopeInjection: boolean,
   ): Promise<{ value: string; section: 'memory' | 'knowledge' | 'files'; warnings?: MemoryDegradation[] }> {
     if (sourceId === 'user-memory' || sourceId === 'project-memory') {
       const userMemory = sourceId === 'user-memory';
@@ -152,6 +158,7 @@ export class HookLifecycleActionExecutor {
         projectId: userMemory ? null : (scope.project as UUID),
         query,
         retrieval: true,
+        ...(respectScopeInjection ? { respectScopeInjection } : {}),
       });
       const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
       return {
@@ -170,7 +177,8 @@ export class HookLifecycleActionExecutor {
       });
       return { value, section: 'knowledge' };
     }
-    if (sourceId === 'project-chronicles') return { value: await this.loadProjectChronicles(scope.project, scope.user), section: 'memory' };
+    if (sourceId === 'project-chronicles')
+      return { value: await this.loadProjectChronicles(scope.project, scope.user, respectScopeInjection), section: 'memory' };
     if (sourceId === 'file')
       return {
         value: await this.files.readText(query, scope.project),
@@ -179,22 +187,27 @@ export class HookLifecycleActionExecutor {
     throw new Error('HOOK_RETRIEVAL_SOURCE_UNAVAILABLE');
   }
 
-  /**
-   * Renders the most recent project Chronicle days (latest revision per day) as a markdown timeline.
-   * Yields an empty string (no effect) when there is no project or Chronicles are disabled for it.
-   */
-  private async loadProjectChronicles(projectId: string, principalId: string): Promise<string> {
-    if (!projectId || projectId === NO_PROJECT_ID) return '';
-    const settings = this.moduleRef.get(UserSettingsContract, { strict: false });
-    const isCurrentPrincipal = async () => resolvePrivateMemoryPrincipal(await settings.getOrCreateDefault()) === principalId;
-    if (!(await isCurrentPrincipal())) return '';
+  private async canReadProjectChronicles(projectId: string, principalId: string, respectScopeInjection: boolean): Promise<boolean> {
     const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as UUID });
-    if (!project || (project.ownerId && project.ownerId !== principalId)) return '';
+    if (!project || (project.ownerId && project.ownerId !== principalId)) return false;
+    if (respectScopeInjection && project.injectMemoryContext === false) return false;
     const setting = await this.dataSource.getRepository(HistorySettingEntity).findOne({
       where: { principalId, scopeType: 'project', scopeId: projectId },
       select: { id: true, chroniclesEnabled: true },
     });
-    if (!setting?.chroniclesEnabled) return '';
+    return Boolean(setting?.chroniclesEnabled);
+  }
+
+  /**
+   * Renders the most recent project Chronicle days (latest revision per day) as a markdown timeline.
+   * Yields an empty string (no effect) when there is no project or Chronicles are disabled for it.
+   */
+  private async loadProjectChronicles(projectId: string, principalId: string, respectScopeInjection: boolean): Promise<string> {
+    if (!projectId || projectId === NO_PROJECT_ID) return '';
+    const settings = this.moduleRef.get(UserSettingsContract, { strict: false });
+    const isCurrentPrincipal = async () => resolvePrivateMemoryPrincipal(await settings.getOrCreateDefault()) === principalId;
+    if (!(await isCurrentPrincipal())) return '';
+    if (!(await this.canReadProjectChronicles(projectId, principalId, respectScopeInjection))) return '';
     // Several revisions can exist per day; over-fetch, then keep the newest revision of each day.
     const rows = await this.dataSource.getRepository(ChronicleEntity).find({
       where: { scopeType: MemoryStoreScopeType.PROJECT, scopeId: projectId },
@@ -246,7 +259,7 @@ export class HookLifecycleActionExecutor {
     if (!tool || !permitted || (tool.projectId && tool.projectId !== scope.project)) throw new Error('HOOK_TOOL_NOT_AUTHORIZED');
     const definition = tool.kind === 'custom' ? await this.customTools.definition(tool, scope.project, new Set([tool.ref ?? ''])) : this.tools.get(tool.name);
     if (!definition?.execute) throw new Error('HOOK_TOOL_UNAVAILABLE');
-    const payload = JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>;
+    const payload = this.parseHookJsonTemplate(config.inputTemplate, event, state);
     const result =
       tool.kind === 'custom'
         ? await definition.execute(payload, event.signal, {
@@ -260,16 +273,11 @@ export class HookLifecycleActionExecutor {
           });
     assertHookToolResult(result);
     if (event.boundary === 'tool' && event.phase === 'after') {
-      const filtered =
-        typeof result === 'string'
-          ? result
-          : result && typeof result === 'object' && 'output' in result
-            ? String((result as { output?: unknown }).output ?? '')
-            : '';
+      const filtered = extractFilteredHookToolOutput(result);
       if (filtered.trim()) {
         return {
           identity: { toolId: tool.id },
-          effects: [{ type: 'tool.output.patch', patch: [{ op: 'replace', path: '/output', value: filtered }] }],
+          effects: [{ type: 'tool.output.patch', patch: buildToolOutputPatch(state.toolOutput, filtered) }],
         };
       }
     }
@@ -291,12 +299,7 @@ export class HookLifecycleActionExecutor {
       },
     });
     if (!mcp || !permitted || (mcp.originProjectId && mcp.originProjectId !== scope.project)) throw new Error('HOOK_MCP_NOT_AUTHORIZED');
-    const result = await this.discovery.executeMcp(
-      config.toolName,
-      JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>,
-      [mcp.name],
-      event.signal,
-    );
+    const result = await this.discovery.executeMcp(config.toolName, this.parseHookJsonTemplate(config.inputTemplate, event, state), [mcp.name], event.signal);
     assertHookToolResult(result);
     return {};
   }
@@ -306,7 +309,7 @@ export class HookLifecycleActionExecutor {
     config: Extract<HookActionConfig, { kind: 'transform' }>,
     event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
-    state: Record<string, unknown>,
+    _state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
     if (config.transform.id === 'memory-extraction') {
       return this.dispatchMemoryExtraction(action, config, event, scope);
@@ -383,7 +386,7 @@ export class HookLifecycleActionExecutor {
     const explicitModel = config.model ? await this.dataSource.getRepository(ModelEntity).findOneBy({ id: config.model.id as UUID }) : null;
     if (config.model && !explicitModel) throw new Error('HOOK_MODEL_NOT_FOUND');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
-    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
+    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope, event.stationHarness);
     // Activity can cancel an idle review while target/engine/memory lookups await.
     // Abort events are not replayed to listeners added after the cancellation.
     if (event.signal?.aborted) throw new Error('HOOK_AGENT_ACTION_CANCELLED');
@@ -466,7 +469,7 @@ export class HookLifecycleActionExecutor {
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
-    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
+    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope, event.stationHarness);
     const createTask = this.moduleRef.get(CreateTaskUseCase, { strict: false });
     const created = await createTask.execute({
       type: TaskType.AGENCY,
@@ -501,12 +504,13 @@ export class HookLifecycleActionExecutor {
    */
   private async withDelegatedMemory(
     prompt: string,
-    memoryScope: 'none' | 'user' | 'project' | 'both' | undefined,
+    memoryScope: DelegatedMemoryScope,
     scope: { user: string; project: string },
+    station: EmittableLifecycleEvent['stationHarness'],
   ): Promise<string> {
-    if (!memoryScope || memoryScope === 'none') return prompt;
-    const wantsUser = memoryScope === 'user' || memoryScope === 'both';
-    const wantsProject = memoryScope === 'project' || memoryScope === 'both';
+    const wantsUser = wantsDelegatedMemory(memoryScope, 'user', station?.userMemory);
+    const wantsProject = wantsDelegatedMemory(memoryScope, 'project', station?.projectMemory);
+    if (!wantsUser && !wantsProject) return prompt;
     const bundle = await this.memories.buildContext({
       userProfileId: wantsUser ? scope.user : null,
       projectId: wantsProject ? (scope.project as UUID) : null,
@@ -519,33 +523,37 @@ export class HookLifecycleActionExecutor {
     return memory ? `## Delegated memory context\n${memory}\n\n${prompt}` : prompt;
   }
 
-  private resolveHookTemplate(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {
+  private parseHookJsonTemplate(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): Record<string, unknown> {
+    const escaped = this.resolveHookTemplate(template, event, state, { escapeJsonStrings: true });
+    try {
+      return JSON.parse(escaped) as Record<string, unknown>;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return JSON.parse(this.resolveHookTemplate(template, event, state)) as Record<string, unknown>;
+    }
+  }
+
+  private resolveHookTemplate(
+    template: string,
+    event: EmittableLifecycleEvent,
+    state: Record<string, unknown>,
+    options?: { escapeJsonStrings?: boolean },
+  ): string {
     const context = state.context as { query?: string } | undefined;
-    // `{{event.json}}` is a value placeholder for harness hooks that expect the
-    // event payload on stdin. It is serialized first so JSON escaping is safe.
-    const eventJson = JSON.stringify({
-      hook_event_name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? null,
-      boundary: event.boundary,
-      phase: event.phase,
-      trigger: event.trigger ?? null,
-      operation_kind: event.operationKind ?? null,
-      tool_name: event.toolName ?? null,
-      tool_status: event.toolStatus ?? null,
-      conversation_id: event.conversationId ?? null,
-      project_id: event.projectId ?? null,
-      agent_id: event.agentId ?? null,
-      task_id: event.taskId ?? null,
-      run_id: event.runId ?? event.operationId ?? null,
-      prompt: context?.query ?? null,
-    });
+    const eventJson = buildHookEventJson(event, context);
+    const shouldEscape = options?.escapeJsonStrings === true;
+    const formatValue = (value: string | undefined): string | undefined =>
+      value === undefined ? undefined : shouldEscape ? escapeJsonStringContent(value) : value;
+    const eventName = event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '';
+    const rawToolOutput = formatToolOutputForTemplate(state.toolOutput);
     // Resolve through a brace-free placeholder: the JSON payload itself ends
     // with `}}`, which the prompt-template validator would reject.
     const placeholder = '__LILKA_EVENT_JSON__';
     const resolved = resolveAgentPromptTemplate(String(template).replaceAll('{{event.json}}', placeholder), {
-      name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '',
-      prompt: context?.query,
-      toolOutput: state.toolOutput,
-      conversationId: event.conversationId,
+      name: formatValue(eventName) ?? '',
+      prompt: formatValue(context?.query),
+      toolOutput: formatValue(rawToolOutput),
+      conversationId: formatValue(event.conversationId),
     });
     return resolved.replaceAll(placeholder, eventJson);
   }
@@ -734,4 +742,81 @@ function assertHookToolResult(result: unknown): void {
   if (result && typeof result === 'object' && (('success' in result && result.success === false) || ('error' in result && typeof result.error === 'string'))) {
     throw new Error('HOOK_TOOL_EXECUTION_FAILED');
   }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function escapeJsonStringContent(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
+}
+
+function unwrapToolOutputEnvelope(toolOutput: unknown): unknown {
+  if (isPlainRecord(toolOutput) && 'output' in toolOutput && Object.keys(toolOutput).length === 1) {
+    return toolOutput.output;
+  }
+  return toolOutput;
+}
+
+function formatToolOutputForTemplate(toolOutput: unknown): string {
+  const value = unwrapToolOutputEnvelope(toolOutput);
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (isPlainRecord(value) && typeof value.output === 'string') return value.output;
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return '';
+    }
+  }
+  return String(value);
+}
+
+function extractFilteredHookToolOutput(result: unknown): string {
+  if (typeof result === 'string') return result;
+  if (!isPlainRecord(result) || !('output' in result) || result.output === null || result.output === undefined) return '';
+  if (typeof result.output === 'string') return result.output;
+  if (typeof result.output === 'object') {
+    try {
+      return JSON.stringify(result.output);
+    } catch {
+      return '';
+    }
+  }
+  return String(result.output);
+}
+
+function buildToolOutputPatch(toolOutput: unknown, filtered: string): Array<{ op: 'replace'; path: string; value: string }> {
+  if (isPlainRecord(toolOutput) && isPlainRecord(toolOutput.output)) {
+    return [{ op: 'replace', path: '/output/output', value: filtered }];
+  }
+  return [{ op: 'replace', path: '/output', value: filtered }];
+}
+
+function orNull<T>(value: T | null | undefined): T | null {
+  return value ?? null;
+}
+
+function buildHookEventJson(event: EmittableLifecycleEvent, context: { query?: string } | undefined): string {
+  const hookEventName = event.eventName ?? resolveEventName(event.boundary, event.phase, event);
+  const runId = event.runId ?? event.operationId;
+  // biome-ignore-start lint/style/useNamingConvention: external hook stdin JSON contract uses snake_case keys
+  return JSON.stringify({
+    hook_event_name: orNull(hookEventName),
+    boundary: event.boundary,
+    phase: event.phase,
+    trigger: orNull(event.trigger),
+    operation_kind: orNull(event.operationKind),
+    tool_name: orNull(event.toolName),
+    tool_status: orNull(event.toolStatus),
+    conversation_id: orNull(event.conversationId),
+    project_id: orNull(event.projectId),
+    agent_id: orNull(event.agentId),
+    task_id: orNull(event.taskId),
+    run_id: orNull(runId),
+    prompt: orNull(context?.query),
+  });
+  // biome-ignore-end lint/style/useNamingConvention: external hook stdin JSON contract uses snake_case keys
 }

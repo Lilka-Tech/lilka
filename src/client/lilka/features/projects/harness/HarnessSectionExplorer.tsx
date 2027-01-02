@@ -9,7 +9,7 @@ import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, subscribeWorkBrowserFavorites } from '../views/browser/workBrowserFavoritesStorage';
 import styles from './HarnessEditorial.module.css';
-import { getSectionsForCategory, HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
+import { getSectionsForCategory, HARNESS_CATEGORIES, HARNESS_SIDEBAR_GROUPS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
 const explorerStyle: CSSProperties = {
   width: 280,
@@ -113,12 +113,16 @@ interface HarnessSectionExplorerProps {
   onSelectSection: (section: HarnessSectionDef) => void;
 }
 
+const NOOP_GLOBAL_AGENTS_QUERY = () => ({ data: undefined as undefined | Array<{ id: string; type?: string }> });
+
 export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSelectSection }: HarnessSectionExplorerProps) {
   const { scope } = useActiveProject();
   const projectId = scope?.projectId ?? '';
   const { conversations } = useProjectConversations(projectId);
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
+  const useGlobalAgentsQuery = trpc.agentRouter.queryAgents?.useQuery ?? NOOP_GLOBAL_AGENTS_QUERY;
+  const globalAgentsQuery = useGlobalAgentsQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.lineRouter.queryLinesByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const memoriesQuery = trpc.memoryRouter.listMemoryDirectoryTree.useQuery({ scope: 'project', projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
@@ -137,7 +141,8 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const knowledgeQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId: projectId as never }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const secretsQuery = trpc.localSecretRouter.listUserProjectSecrets.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
   const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
-  const improvementsQuery = trpc.improvementRouter.queryProposals.useQuery({ limit: 200, projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const evalsQuery = trpc.evalRouter.queryProposals.useQuery({ limit: 200, projectId }, { enabled: Boolean(projectId), staleTime: 15_000 });
+  const evalSuitesQuery = trpc.evalRouter.listSuites.useQuery({ projectId, scope: 'all' }, { enabled: Boolean(projectId), staleTime: 15_000 });
 
   const [browserBookmarkCount, setBrowserBookmarkCount] = useState(() =>
     projectId ? collectWorkBrowserBookmarkEntries(readWorkBrowserFavorites(projectId).roots).length : 0,
@@ -156,18 +161,27 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory) ?? HARNESS_CATEGORIES[0];
   const allSections = getSectionsForCategory(activeCategory);
 
-  const { mainSections, bottomSections } = useMemo(() => {
+  const { groupedSections, ungroupedSections, bottomSections } = useMemo(() => {
     const main: HarnessSectionDef[] = [];
     const bottom: HarnessSectionDef[] = [];
     for (const section of allSections) {
       if (section.placement === 'bottom') bottom.push(section);
       else main.push(section);
     }
-    return { mainSections: main, bottomSections: bottom };
+    const groups = HARNESS_SIDEBAR_GROUPS.map((group) => ({
+      ...group,
+      sections: main.filter((section) => section.group === group.id),
+    })).filter((group) => group.sections.length > 0);
+    const assignedIds = new Set(groups.flatMap((group) => group.sections.map((section) => section.id)));
+    const ungrouped = main.filter((section) => !assignedIds.has(section.id));
+    return { groupedSections: groups, ungroupedSections: ungrouped, bottomSections: bottom };
   }, [allSections]);
 
   const counts = useMemo(() => {
-    const projectAgents = (agentsQuery.data ?? []).filter((a) => a.type !== 'system').length;
+    const projectAgentList = (agentsQuery.data ?? []).filter((a) => a.type !== 'system');
+    const seenIds = new Set(projectAgentList.map((a) => a.id));
+    const directAcpCount = (globalAgentsQuery.data ?? []).filter((a) => a.type === 'acp_direct' && !seenIds.has(a.id)).length;
+    const projectAgents = projectAgentList.length + directAcpCount;
     const projectAgencies = (agenciesQuery.data ?? []).length;
     const memoryEntries = (memoriesQuery.data as { entries?: MemoryTreeEntryLike[] } | undefined)?.entries;
     return {
@@ -184,13 +198,14 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
       secrets: secretsQuery.data?.length ?? 0,
       recordings: recordingsQuery.data?.length ?? 0,
       triggers: triggersQuery.data?.length ?? 0,
-      improvements: improvementsQuery.data?.length ?? 0,
+      evals: (evalSuitesQuery.data?.length ?? 0) + (evalsQuery.data?.length ?? 0),
       browser: browserBookmarkCount,
     } as Record<string, number>;
   }, [
     scope?.linkedAgents?.length,
     scope?.linkedAgencies?.length,
     agentsQuery.data,
+    globalAgentsQuery.data,
     agenciesQuery.data,
     tasksQuery.data?.length,
     conversations.length,
@@ -203,7 +218,8 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     secretsQuery.data?.length,
     recordingsQuery.data?.length,
     triggersQuery.data?.length,
-    improvementsQuery.data?.length,
+    evalSuitesQuery.data?.length,
+    evalsQuery.data?.length,
     browserBookmarkCount,
   ]);
 
@@ -229,7 +245,21 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
           value0: categoryConfig.label,
         })}
       >
-        {mainSections.map((section) => (
+        {groupedSections.map((group) => (
+          <section key={group.id} className={styles.sidebarGroup} data-harness-sidebar-group={group.id} aria-label={group.label}>
+            <div className={styles.sidebarGroupLabel}>{group.label}</div>
+            {group.sections.map((section) => (
+              <SectionListItem
+                key={section.id}
+                section={section}
+                isActive={section.id === activeSectionId}
+                count={counts[section.id]}
+                onSelect={() => onSelectSection(section)}
+              />
+            ))}
+          </section>
+        ))}
+        {ungroupedSections.map((section) => (
           <SectionListItem
             key={section.id}
             section={section}
@@ -238,7 +268,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
             onSelect={() => onSelectSection(section)}
           />
         ))}
-        {mainSections.length === 0 && bottomSections.length === 0 && (
+        {groupedSections.length === 0 && ungroupedSections.length === 0 && bottomSections.length === 0 && (
           <Text as="div" size={12} tone="muted" style={{ padding: 12, textAlign: 'center' }}>
             {uiText('projects.no.sections.found.410ac6')}
           </Text>

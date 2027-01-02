@@ -48,10 +48,12 @@ export class PortableDatabaseHistoryProjector {
     const usedConversationSlugsByBucket = new Map<string, Set<string>>();
     const activeConversationPaths = new Set<string>();
 
-    for await (const conversation of this.pages(
-      'SELECT id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, createdAt, updatedAt FROM conversation_entity WHERE projectId = ? ORDER BY createdAt, id',
-      [projectId],
-    )) {
+    const hasSettledColumn = await this.hasColumn('conversation_entity', 'settled');
+    const conversationSelect = hasSettledColumn
+      ? 'SELECT id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, settled, createdAt, updatedAt FROM conversation_entity WHERE projectId = ? ORDER BY createdAt, id'
+      : 'SELECT id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, createdAt, updatedAt FROM conversation_entity WHERE projectId = ? ORDER BY createdAt, id';
+
+    for await (const conversation of this.pages(conversationSelect, [projectId])) {
       const id = this.string(conversation.id);
       const title = this.optionalString(conversation.title) ?? 'Conversation';
       const kind = this.optionalString(conversation.kind) ?? 'agent';
@@ -109,6 +111,7 @@ export class PortableDatabaseHistoryProjector {
           title,
           surface: this.optionalString(conversation.surface) ?? 'chat',
           archived: Boolean(conversation.archived),
+          settled: Boolean(conversation.settled),
           parentConversationId: this.optionalString(conversation.parentConversationId) ?? null,
           parentHistoryAccess: conversation.parentHistoryAccess == null ? true : Boolean(conversation.parentHistoryAccess),
           isSubagent: Boolean(conversation.isSubagent),

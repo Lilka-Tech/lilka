@@ -9,6 +9,47 @@ type ToolMeta = {
   input?: unknown;
 };
 
+const DELIVERY_WORKSPACE_TOOLS = new Set(['send_message_to_conversation', 'message_subagent', 'spawn_subagent', 'spawn_subagent_team']);
+const PROXY_ARG_KEYS = ['args', 'arguments', 'parameters'] as const;
+
+function hasConversationMessage(value: unknown): boolean {
+  return Boolean(value && typeof value === 'object' && (value as Record<string, unknown>).conversationMessage);
+}
+
+function hasConversationDelivery(output: unknown): boolean {
+  if (!output || typeof output !== 'object') return false;
+  const record = output as Record<string, unknown>;
+  if (record.conversationMessage) return true;
+  return Array.isArray(record.results) && record.results.some(hasConversationMessage);
+}
+
+function isProxyWorkspaceCall(toolName: string, args: Record<string, unknown>): boolean {
+  if (typeof args.name !== 'string') return false;
+  if (toolName === 'execute_tool') return true;
+  return toolName === 'execute_tools' && args.code_mode !== true;
+}
+
+function readProxyArguments(input: Record<string, unknown> | undefined, fallback: unknown): unknown {
+  if (!input) return fallback;
+  const key = PROXY_ARG_KEYS.find((candidate) => input[candidate] !== undefined && input[candidate] !== null);
+  return key !== undefined ? input[key] : fallback;
+}
+
+function resolveWorkspaceCallTarget(toolName: string, args: Record<string, unknown>): { effectiveName: string; publicArgs: unknown } | null {
+  const isProxy = isProxyWorkspaceCall(toolName, args);
+  const effectiveName = isProxy ? (args.name as string) : toolName;
+  if (!DELIVERY_WORKSPACE_TOOLS.has(effectiveName)) return null;
+  const publicArgs = isProxy ? readProxyArguments(args, {}) : args;
+  return { effectiveName, publicArgs };
+}
+
+function matchesObservedWorkspaceArgs(meta: ToolMeta, rawArgsJson: string, publicArgsJson: string): boolean {
+  const input = meta.input as Record<string, unknown> | undefined;
+  const observed = readProxyArguments(input, input);
+  const observedJson = JSON.stringify(observed);
+  return observedJson === rawArgsJson || observedJson === publicArgsJson;
+}
+
 function hasMeaningfulInput(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value === 'string') return value.trim().length > 0 && value.trim() !== '{}' && value.trim() !== 'null';
@@ -94,31 +135,32 @@ export class AcpToolInputTracker {
   }
 
   observeWorkspaceResult(toolName: string, args: Record<string, unknown>, output: unknown): MessageStreamChunk[] {
-    if (!output || typeof output !== 'object') return [];
-    const record = output as Record<string, unknown>;
-    const hasDelivery =
-      Boolean(record.conversationMessage) ||
-      (Array.isArray(record.results) &&
-        record.results.some((member) => member && typeof member === 'object' && (member as Record<string, unknown>).conversationMessage));
-    if (!hasDelivery) return [];
-    const effectiveName = toolName === 'execute_tool' && typeof args.name === 'string' ? args.name : toolName;
-    if (!['send_message_to_conversation', 'message_subagent', 'spawn_subagent', 'spawn_subagent_team'].includes(effectiveName)) return [];
-    const publicArgs = toolName === 'execute_tool' ? (args.args ?? {}) : args;
-    const matches = [...this.metaByCallId].filter(
+    if (!hasConversationDelivery(output)) return [];
+    const target = resolveWorkspaceCallTarget(toolName, args);
+    if (!target) return [];
+    const toolCallId = this.resolveWorkspaceResultCallId(toolName, target.effectiveName, args, target.publicArgs);
+    this.retain(`result:${toolCallId}`, { toolCallId, toolName: target.effectiveName, output });
+    this.authoritative.set(toolCallId, { toolName: target.effectiveName, output });
+    return [
+      { type: 'tool-call', toolCallId, toolName: target.effectiveName, input: target.publicArgs },
+      { type: 'tool-result', toolCallId, toolName: target.effectiveName, output },
+    ];
+  }
+
+  private resolveWorkspaceResultCallId(toolName: string, effectiveName: string, args: Record<string, unknown>, publicArgs: unknown): string {
+    const matches = this.findUnclaimedWorkspaceCalls(toolName, effectiveName);
+    const rawArgsJson = JSON.stringify(args);
+    const publicArgsJson = JSON.stringify(publicArgs);
+    const exact = matches.find(([, meta]) => matchesObservedWorkspaceArgs(meta, rawArgsJson, publicArgsJson));
+    if (exact) return exact[0];
+    const latest = matches.at(-1);
+    return latest ? latest[0] : `workspace-result-${randomUUID()}`;
+  }
+
+  private findUnclaimedWorkspaceCalls(toolName: string, effectiveName: string): Array<[string, ToolMeta]> {
+    return [...this.metaByCallId].filter(
       ([id, meta]) => !this.authoritative.has(id) && (meta.toolName.includes(toolName) || meta.toolName.includes(effectiveName)),
     );
-    const exact = matches.find(([, meta]) => {
-      const input = meta.input as Record<string, unknown> | undefined;
-      const observed = input?.args ?? input;
-      return JSON.stringify(observed) === JSON.stringify(args) || JSON.stringify(observed) === JSON.stringify(publicArgs);
-    });
-    const toolCallId = exact?.[0] ?? matches.at(-1)?.[0] ?? `workspace-result-${randomUUID()}`;
-    this.retain(`result:${toolCallId}`, { toolCallId, toolName: effectiveName, output });
-    this.authoritative.set(toolCallId, { toolName: effectiveName, output });
-    return [
-      { type: 'tool-call', toolCallId, toolName: effectiveName, input: publicArgs },
-      { type: 'tool-result', toolCallId, toolName: effectiveName, output },
-    ];
   }
 
   reconcileAuthoritativeResult(chunk: MessageStreamChunk): MessageStreamChunk {

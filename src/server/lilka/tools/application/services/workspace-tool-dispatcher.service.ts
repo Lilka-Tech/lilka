@@ -1,10 +1,51 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryFailedError } from 'typeorm';
 import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { HARNESS_CONTROL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
+
+function formatReferenceList(references: unknown[]): string {
+  return references
+    .slice(0, 10)
+    .map((item) => {
+      if (!item || typeof item !== 'object') return String(item);
+      const record = item as { type?: unknown; id?: unknown; name?: unknown };
+      const kind = typeof record.type === 'string' ? record.type : 'resource';
+      const label = typeof record.name === 'string' && record.name.trim() ? ` "${record.name.trim()}"` : '';
+      const id = typeof record.id === 'string' ? ` (${record.id})` : '';
+      return `${kind}${label}${id}`;
+    })
+    .join('; ');
+}
+
+function extractMessageField(message: unknown): string | null {
+  if (typeof message === 'string') return message.trim() || null;
+  if (Array.isArray(message)) return message.map(String).filter(Boolean).join('; ') || null;
+  return null;
+}
+
+function formatCodeFallback(response: Record<string, unknown>): string | null {
+  if (typeof response.code !== 'string' || !response.code.trim()) return null;
+  const resourceType = typeof response.resourceType === 'string' ? response.resourceType : 'resource';
+  const resourceId = typeof response.resourceId === 'string' ? ` (${response.resourceId})` : '';
+  const refs = Array.isArray(response.references) && response.references.length > 0 ? `: ${formatReferenceList(response.references)}` : '';
+  return `${response.code} for ${resourceType}${resourceId}${refs}`;
+}
+
+function formatStructuredHttpMessage(response: Record<string, unknown>): string | null {
+  return extractMessageField(response.message) ?? formatCodeFallback(response);
+}
+
+function extractHttpErrorMessage(error: HttpException): string | null {
+  const response = error.getResponse();
+  if (typeof response === 'string') return response.trim() || null;
+  if (response && typeof response === 'object' && !Array.isArray(response)) {
+    return formatStructuredHttpMessage(response as Record<string, unknown>);
+  }
+  return null;
+}
 
 @Injectable()
 export class WorkspaceToolDispatcher {
@@ -90,7 +131,18 @@ export class WorkspaceToolDispatcher {
         details: { tool: name },
       });
     }
+    const httpResponse = this.extractHttpResponse(error);
+    const httpDetails = this.extractHttpDetails(httpResponse);
     const message = this.getErrorMessage(error);
+    if (httpResponse?.code === 'RESOURCE_IN_USE') {
+      return this.buildFailure({
+        error: message,
+        code: 'RESOURCE_IN_USE',
+        cause: 'The resource is still referenced by active resources and cannot be deleted yet.',
+        nextStep: 'Remove or detach the blocking references listed in details.references (or pass force=true when supported), then retry.',
+        details: { tool: name, ...httpDetails },
+      });
+    }
     const sqliteCode = this.getSqliteCode(error);
     if (sqliteCode === 'SQLITE_CONSTRAINT') {
       return this.buildFailure({
@@ -99,7 +151,7 @@ export class WorkspaceToolDispatcher {
         cause:
           'A database constraint rejected the tool input. Usually this means a referenced ID does not exist, a required relation is invalid, or the requested state conflicts with existing data.',
         nextStep: `Call the relevant list/query tool to get current IDs and state, then retry ${name} with valid references.`,
-        details: { tool: name, sqliteCode },
+        details: { tool: name, sqliteCode, ...httpDetails },
       });
     }
 
@@ -110,7 +162,7 @@ export class WorkspaceToolDispatcher {
         code: 'WORKSPACE_TOOL_NOT_FOUND',
         cause: 'The tool input references a resource that is not present in the current workspace database.',
         nextStep: `Refresh the resource list, pick an existing ID, then retry ${name}.`,
-        details: { tool: name },
+        details: { tool: name, ...httpDetails },
       });
     }
 
@@ -120,7 +172,7 @@ export class WorkspaceToolDispatcher {
         code: 'WORKSPACE_TOOL_PERMISSION_DENIED',
         cause: 'The agent does not have permission or configuration required for this tool action.',
         nextStep: 'Review the agent tool permissions and related provider/MCP configuration, then retry.',
-        details: { tool: name },
+        details: { tool: name, ...httpDetails },
       });
     }
 
@@ -129,7 +181,7 @@ export class WorkspaceToolDispatcher {
       code: 'WORKSPACE_TOOL_EXECUTION_ERROR',
       cause: 'The workspace tool failed while processing the request.',
       nextStep: `Review the input and logs for ${name}, then retry with corrected arguments.`,
-      details: { tool: name },
+      details: { tool: name, ...httpDetails },
     });
   }
 
@@ -144,7 +196,25 @@ export class WorkspaceToolDispatcher {
     };
   }
 
+  private extractHttpResponse(error: unknown): Record<string, unknown> | null {
+    if (!(error instanceof HttpException)) return null;
+    const response = error.getResponse();
+    return response && typeof response === 'object' && !Array.isArray(response) ? (response as Record<string, unknown>) : null;
+  }
+
+  private extractHttpDetails(response: Record<string, unknown> | null): Record<string, unknown> {
+    if (!response) return {};
+    return {
+      ...(typeof response.code === 'string' ? { httpCode: response.code } : {}),
+      ...(typeof response.resourceType === 'string' ? { resourceType: response.resourceType } : {}),
+      ...(typeof response.resourceId === 'string' ? { resourceId: response.resourceId } : {}),
+      ...(Array.isArray(response.references) ? { references: response.references } : {}),
+    };
+  }
+
   private getErrorMessage(error: unknown): string {
+    const httpMessage = error instanceof HttpException ? extractHttpErrorMessage(error) : null;
+    if (httpMessage) return httpMessage;
     if (error instanceof Error && error.message.trim()) return error.message;
     return String(error);
   }

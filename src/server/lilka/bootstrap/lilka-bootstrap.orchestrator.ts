@@ -14,6 +14,7 @@ import { UserConfigSeed } from '../providers/outbound/seed/user-config.seed';
 import { SkillsRegistry } from '../skills/outbound/adapters/skill.registry';
 import { CoreSkillsSeed } from '../skills/outbound/seed/core-skills.seed';
 import { ToolBootstrapService } from '../tools/outbound/bootstrap/tool-bootstrap.service';
+import { DotAgentsTriggerPackLoaderService } from '../triggers/application/services/dotagents-trigger-pack-loader.service';
 import { TriggerRuntimeRegistrationAdapter } from '../triggers/outbound/adapters/trigger-runtime-registration.adapter';
 import { PostListenBootstrapRunner } from './post-listen-bootstrap.runner';
 
@@ -31,6 +32,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap, OnMod
     @Optional() private readonly bootstrapState?: LocalBootstrapState,
     @Optional() private readonly adapterHost?: HttpAdapterHost,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
+    @Optional() private readonly triggerPackLoader?: DotAgentsTriggerPackLoaderService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -61,6 +63,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap, OnMod
       try {
         await this.postListenBootstrap.runAll();
         await this.historyTriggers?.sync();
+        await this.triggerPackLoader?.syncAllProjectPackTriggers().catch(() => undefined);
         await this.runtimeRegistration.syncRuntime();
         await this.moduleRef.get(UserConfigSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(DotAgentsHooksSeed, { strict: false }).runBootstrap();

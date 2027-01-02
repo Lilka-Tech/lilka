@@ -68,7 +68,7 @@
 .drawerBackdrop {
   position: absolute;
   inset: 0;
-  background: oklch(0.2 0.01 300 / 0.35);
+  background: rgba(0, 0, 0, 0.72);
   display: flex;
   justify-content: flex-end;
   z-index: var(--lk-z-modal);

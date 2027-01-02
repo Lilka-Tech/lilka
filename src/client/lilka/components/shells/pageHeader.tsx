@@ -55,6 +55,8 @@ export const pageTitleRowStyle: CSSProperties = {
 
 export const pageTitleStyle: CSSProperties = {
   margin: 0,
+  fontFamily: 'var(--lk-ff-display)',
+  letterSpacing: '0.015em',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -111,7 +113,7 @@ export function PageHeader({ icon, title, description, actions, beforeTitle, chi
         {beforeTitle}
         <div style={pageTitleRowStyle}>
           {icon ? <Icon name={icon} size="md" className={styles.headerIcon} aria-hidden="true" /> : null}
-          <Text as="h1" size={14} weight={600} tone="default" leading={1.3} style={pageTitleStyle}>
+          <Text as="h1" size={16} weight={600} tone="default" leading={1.3} style={pageTitleStyle}>
             {title}
           </Text>
         </div>

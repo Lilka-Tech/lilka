@@ -128,19 +128,15 @@ it('persists legacy model patches into canonical resolution, preserves concurren
   let read = (await service.execute('get_agent', { id: agent.id }, ['get_agent'], undefined, [], scope)) as any;
   expect(read.modelId).toBe(models[1].id);
   expect(read.executionSequence).toEqual([
-    { type: 'acp', id: acp.id },
     { type: 'model', id: models[1].id },
     { type: 'model', id: models[2].id },
   ]);
   const hydrated = await repository.findAgentById(agent.id);
-  expect(hydrated.resolvedExecutionSequence?.map((entry) => entry.entity.id)).toEqual([acp.id, models[1].id, models[2].id]);
+  expect(hydrated.resolvedExecutionSequence?.map((entry) => entry.entity.id)).toEqual([models[1].id, models[2].id]);
   await Promise.all([update.execute(agent.id, { description: 'concurrent change' }), update.execute(agent.id, { fallbackModelIds: [] })]);
   read = (await service.execute('get_agent', { id: agent.id }, ['get_agent'], undefined, [], scope)) as any;
   expect(read.description).toBe('concurrent change');
-  expect(read.executionSequence).toEqual([
-    { type: 'acp', id: acp.id },
-    { type: 'model', id: models[1].id },
-  ]);
+  expect(read.executionSequence).toEqual([{ type: 'model', id: models[1].id }]);
   expect(JSON.stringify(read)).not.toContain('never-return-test-secret');
   const summary = new WorkspaceToolsMappers().mapModelSummary(models[0]);
   expect(summary).toMatchObject({ interactionKind: 'generative', pricePerMTokensIn: 0.5, pricePerMTokensOut: 1, pricePerMTokensCachedIn: 0 });
@@ -174,9 +170,18 @@ it('persists legacy model patches into canonical resolution, preserves concurren
   await update.execute(mixed.id, { modelId: models[1].id });
   expect((await repository.findAgentById(mixed.id)).executionSequence).toEqual([
     { type: 'model', id: models[1].id },
-    { type: 'acp', id: acp.id, registryId: 'fake-registry' },
     { type: 'model', id: models[2].id },
   ]);
+  await update.execute(mixed.id, { executionSequence: [{ type: 'acp', id: acp.id, registryId: 'fake-registry' }] });
+  expect((await repository.findAgentById(mixed.id)).executionSequence).toEqual([{ type: 'acp', id: acp.id, registryId: 'fake-registry' }]);
+  await expect(
+    update.execute(mixed.id, {
+      executionSequence: [
+        { type: 'acp', id: acp.id, registryId: 'fake-registry' },
+        { type: 'model', id: models[1].id },
+      ],
+    }),
+  ).rejects.toThrow(/não suportam fallback/i);
   const legacy = await db.getRepository(AgentEntity).save({ name: 'Legacy', description: 'fixture', model: models[0], executionSequence: [] });
   await update.execute(legacy.id, { modelId: models[1].id });
   expect((await repository.findAgentById(legacy.id)).resolvedExecutionSequence?.[0]?.id).toBe(models[1].id);
@@ -318,11 +323,20 @@ it('persists normal chat context through builder, discovery, dispatcher and auto
     [{ kind: 'tool', tool: { name: 'create_task', kind: 'builtin' } }] as any,
     { projectId: project.id, agentId: agent.id, conversationId } as any,
   );
-  const created = await (tools.execute_tool as any).execute({
+  const created = await (tools.execute_tools as any).execute({
     name: 'create_task',
-    args: { type: 'raw', input: 'Auto-start this task', __activeProjectId: 'forged', __activeAgentId: 'forged', __activeConversationId: 'forged' },
+    args: {
+      type: 'agent',
+      title: '  Auto-started agent task  ',
+      input: 'Auto-start this task',
+      wait: false,
+      __activeProjectId: 'forged',
+      __activeAgentId: 'forged',
+      __activeConversationId: 'forged',
+    },
   });
   const stored = await db.getRepository(TaskEntity).findOneByOrFail({ id: created.id });
+  expect(stored.title).toBe('Auto-started agent task');
   expect(stored.projectId).toBe(project.id);
   expect(stored.agentId).toBe(agent.id);
   expect(stored.context?.currentPath).toBe(project.localFolderPath);
@@ -334,9 +348,9 @@ it('persists normal chat context through builder, discovery, dispatcher and auto
     [{ kind: 'tool', tool: { name: 'create_task', kind: 'builtin' } }] as any,
     { projectId: project.id, agentId: agent.id, conversationId, taskContext: { taskId: stored.id } } as any,
   );
-  const child = await (childTools.execute_tool as any).execute({
+  const child = await (childTools.execute_tools as any).execute({
     name: 'create_task',
-    args: { type: 'raw', spawnedByTaskId: 'forged-parent', input: 'Auto-start this child task' },
+    args: { type: 'agent', spawnedByTaskId: 'forged-parent', input: 'Auto-start this child task', wait: false },
   });
   const storedChild = await db.getRepository(TaskEntity).findOneByOrFail({ id: child.id });
   expect(storedChild.spawnedByTaskId).toBe(stored.id);

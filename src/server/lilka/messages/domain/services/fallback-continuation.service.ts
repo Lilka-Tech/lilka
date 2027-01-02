@@ -6,7 +6,24 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { MessageEntity } from '../entities/message.entity';
 import { mergeReasoningStreamParts, narrativePartText } from './stream-part-coalescence';
 
-const MAX_EXECUTION_PARTS_CHARS = 12_000;
+const MAX_HANDOFF_REASONING_CHARS = 4_000;
+const MAX_HANDOFF_TEXT_CHARS = 6_000;
+const MAX_EXECUTION_PARTS_CHARS = 6_000;
+const MAX_TOTAL_HANDOFF_CHARS = 14_000;
+
+function boundTailText(text: string, maxChars: number, label: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  return `… [${label} truncated: showing last ${maxChars} of ${trimmed.length} chars]\n${trimmed.slice(-maxChars)}`;
+}
+
+function boundHeadTailText(text: string, maxChars: number, label: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  const headChars = Math.floor(maxChars * 0.45);
+  const tailChars = maxChars - headChars;
+  return `${trimmed.slice(0, headChars)}\n… [${label} truncated: ${trimmed.length} chars total] …\n${trimmed.slice(-tailChars)}`;
+}
 
 export type FallbackContinuationState = {
   partialText: string;
@@ -77,13 +94,14 @@ export class FallbackContinuationService {
       .filter((part) => part.type === 'reasoning-delta' || part.type === 'reasoning')
       .map((part) => narrativePartText(part))
       .join('');
-    if (reasoning.trim()) sections.push(`Reasoning so far:\n${reasoning.trim()}`);
-    if (handoff.partialText.trim()) sections.push(`Assistant response so far:\n${handoff.partialText.trim()}`);
+    if (reasoning.trim()) sections.push(`Reasoning so far:\n${boundTailText(reasoning, MAX_HANDOFF_REASONING_CHARS, 'reasoning')}`);
+    if (handoff.partialText.trim()) sections.push(`Assistant response so far:\n${boundHeadTailText(handoff.partialText, MAX_HANDOFF_TEXT_CHARS, 'response')}`);
     const executionParts = handoff.partialStreamParts.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
     if (executionParts.length > 0) {
       sections.push(`Execution parts:\n${this.formatExecutionParts(executionParts)}`);
     }
-    return sections.join('\n\n');
+    const combined = sections.join('\n\n');
+    return boundHeadTailText(combined, MAX_TOTAL_HANDOFF_CHARS, 'handoff context');
   }
 
   private formatExecutionParts(executionParts: StoredStreamPart[]): string {

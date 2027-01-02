@@ -55,7 +55,7 @@
 
 .borderedList {
   border: 1px solid var(--lk-border-soft);
-  border-radius: var(--lk-r-md);
+  border-radius: var(--lk-r-sm);
 }
 
 .discoveredHeading {

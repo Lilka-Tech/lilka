@@ -11,22 +11,22 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
-import { IMPROVEMENT_PROPOSAL_CREATOR } from '@/server/lilka/improvements/domain/contracts/improvement-proposal-creator.port';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
-import { LearningSignalInputSchema } from '@/server/lilka/improvements/domain/learning-signal.types';
-import { ImprovementProposalRepository } from '@/server/lilka/improvements/domain/repositories/improvement-proposal.repository';
-import { ImprovementApprovalPolicyService } from '@/server/lilka/improvements/domain/services/improvement-approval-policy.service';
-import { ImprovementProjectScopeService } from '@/server/lilka/improvements/domain/services/improvement-project-scope.service';
-import { ImprovementProposalApplierService } from '@/server/lilka/improvements/domain/services/improvement-proposal-applier.service';
-import { improvementTargetVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
-import { LearningSignalService } from '@/server/lilka/improvements/domain/services/learning-signal.service';
-import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
-import { MemoryEngineIsolatedEvaluatorService } from '@/server/lilka/improvements/domain/services/memory-engine-isolated-evaluator.service';
-import { MemoryEngineProposalAuthorityService } from '@/server/lilka/improvements/domain/services/memory-engine-proposal-authority.service';
-import { SkillProposalValidationService } from '@/server/lilka/improvements/domain/services/skill-proposal-validation.service';
-import { ApplyImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/apply-improvement-proposal.use-case';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
-import { QueryImprovementProposalByIdUseCase } from '@/server/lilka/improvements/domain/use-cases/query-improvement-proposal-by-id.use-case';
+import { EVAL_PROPOSAL_CREATOR } from '@/server/lilka/evals/domain/contracts/eval-proposal-creator.port';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
+import { EvalSignalInputSchema } from '@/server/lilka/evals/domain/eval-signal.types';
+import { EvalProposalRepository } from '@/server/lilka/evals/domain/repositories/eval-proposal.repository';
+import { EvalApprovalPolicyService } from '@/server/lilka/evals/domain/services/eval-approval-policy.service';
+import { EvalProjectScopeService } from '@/server/lilka/evals/domain/services/eval-project-scope.service';
+import { EvalProposalApplierService } from '@/server/lilka/evals/domain/services/eval-proposal-applier.service';
+import { EvalSignalService } from '@/server/lilka/evals/domain/services/eval-signal.service';
+import { evalTargetVersion } from '@/server/lilka/evals/domain/services/eval-target-version';
+import { MemoryEngineEvolutionService } from '@/server/lilka/evals/domain/services/memory-engine-evolution.service';
+import { MemoryEngineIsolatedEvaluatorService } from '@/server/lilka/evals/domain/services/memory-engine-isolated-evaluator.service';
+import { MemoryEngineProposalAuthorityService } from '@/server/lilka/evals/domain/services/memory-engine-proposal-authority.service';
+import { SkillProposalValidationService } from '@/server/lilka/evals/domain/services/skill-proposal-validation.service';
+import { ApplyEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/apply-eval-proposal.use-case';
+import { CreateEvalProposalUseCase } from '@/server/lilka/evals/domain/use-cases/create-eval-proposal.use-case';
+import { QueryEvalProposalByIdUseCase } from '@/server/lilka/evals/domain/use-cases/query-eval-proposal-by-id.use-case';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
 import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
@@ -55,7 +55,7 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createLilkaSqliteDataSource, LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
@@ -164,7 +164,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
       new SkillRepositoryAdapter(logger as never, db.getRepository(SkillEntity), db.getRepository(SkillFileEntity)),
       db,
     );
-    const projectScope = new ImprovementProjectScopeService(
+    const projectScope = new EvalProjectScopeService(
       {
         execute: (id: string) => db.getRepository(AgentEntity).find({ where: { scopeProjectId: id as never } }),
       } as never,
@@ -173,7 +173,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
     );
     const makeRuntime = () => {
       let validator: SkillProposalValidationService;
-      let create: CreateImprovementProposalUseCase;
+      let create: CreateEvalProposalUseCase;
       const modules = {
         get: (token: unknown) =>
           token === QuerySkillByIdUseCase
@@ -182,13 +182,13 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
               ? mutations
               : token === SkillProposalValidationService
                 ? validator
-                : token === CreateImprovementProposalUseCase || token === IMPROVEMENT_PROPOSAL_CREATOR
+                : token === CreateEvalProposalUseCase || token === EVAL_PROPOSAL_CREATOR
                   ? create
                   : undefined,
       };
       const authorityService = new MemoryEngineProposalAuthorityService(access(), db);
-      const repository = new ImprovementProposalRepository(db.getRepository(ImprovementProposalEntity));
-      const applier = new ImprovementProposalApplierService(
+      const repository = new EvalProposalRepository(db.getRepository(EvalProposalEntity));
+      const applier = new EvalProposalApplierService(
         {
           execute: (id: string) => db.getRepository(AgentEntity).findOneByOrFail({ id: id as never }),
         } as never,
@@ -210,21 +210,21 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
         modules as never,
         authorityService,
       );
-      const apply = new ApplyImprovementProposalUseCase(
-        new QueryImprovementProposalByIdUseCase(repository, authorityService),
+      const apply = new ApplyEvalProposalUseCase(
+        new QueryEvalProposalByIdUseCase(repository, authorityService),
         repository,
         applier,
         { get: () => undefined } as never,
         db,
       );
-      create = new CreateImprovementProposalUseCase(
+      create = new CreateEvalProposalUseCase(
         repository,
         undefined,
         {
-          execute: async () => ({ autoApplyImprovementProposals: automatic }),
+          execute: async () => ({ autoApplyEvalPolicy: automatic ? 'always' : 'off' }),
         } as never,
         apply,
-        new ImprovementApprovalPolicyService({ findById: (id: string) => db.getRepository(ProjectEntity).findOneBy({ id }) } as never, undefined, access()),
+        new EvalApprovalPolicyService({ findById: (id: string) => db.getRepository(ProjectEntity).findOneBy({ id }) } as never, undefined, access()),
         undefined,
         projectScope,
         authorityService,
@@ -233,12 +233,12 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
       );
       validator = new SkillProposalValidationService(
         db,
-        new QueryImprovementProposalByIdUseCase(repository, authorityService),
+        new QueryEvalProposalByIdUseCase(repository, authorityService),
         projectScope,
         access(),
         modules as never,
       );
-      const learning = new LearningSignalService(
+      const learning = new EvalSignalService(
         db,
         {
           authorize: async () => ({
@@ -278,12 +278,12 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
       sourceIds: [source.id],
       routes: [
         {
-          targetType: ImprovementTargetType.AGENT_PROMPT,
+          targetType: EvalTargetType.AGENT_PROMPT,
           targetId: agent.id,
           title: 'Verify the result',
           reason: 'Verified omission',
           proposedChange: {
-            expectedVersion: improvementTargetVersion(agent.systemPrompt),
+            expectedVersion: evalTargetVersion(agent.systemPrompt),
             systemPromptDelta: 'Verify the observed result before completing.',
           },
           validationPlan: 'Read persisted prompt and execute controlled verification.',
@@ -359,7 +359,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
         ],
       });
       const route = {
-        targetType: ImprovementTargetType.SKILL,
+        targetType: EvalTargetType.SKILL,
         targetId: skill.id,
         title: 'Read publication back before completing',
         reason: 'Trace confirms missing readback',
@@ -426,7 +426,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
         const request = {
           learningSignal: true,
           systemPrompt:
-            'Assess this captured episode and decide whether durable improvement is warranted. Publish exactly one LearningSignalInput JSON object through publish_learning_signal. Use only that publication tool; do not use other tools, files or network. Chat text is not publication. Schema: {version:1,category:preference|fact|procedure|behavior|flow|engine|clarification|no-op,problem:string,cause:{status:confirmed|hypothesis|unknown,explanation:string},sourceIds:UUID[],routes:[{targetType:memory|memory_engine|agent_prompt|skill|agency,targetId:UUID|null,title:string,reason:string,proposedChange:object,validationPlan:string,dependsOn:number[]}]}. Use only supplied source IDs and owned resource IDs. No-op/clarification require empty routes. Do not invent facts or causes. For a skill patch, proposedChange must be {learningPackage:true,baseSkillVersion:the supplied hash,filePatches:[{path:string,before:exact current content or null,after:replacement content or null}]}. Preserve frontmatter, original procedure and existing resources. A domain-specific procedure belongs to its project; personal preferences belong to its user. Existing scripts are available to be referenced; never create dependencies or network scripts. Choose the appropriate target and diagnosis from the evidence.',
+            'Assess this captured episode and decide whether durable improvement is warranted. Publish exactly one EvalSignalInput JSON object through publish_learning_signal. Use only that publication tool; do not use other tools, files or network. Chat text is not publication. Schema: {version:1,category:preference|fact|procedure|behavior|flow|engine|clarification|no-op,problem:string,cause:{status:confirmed|hypothesis|unknown,explanation:string},sourceIds:UUID[],routes:[{targetType:memory|memory_engine|agent_prompt|skill|agency,targetId:UUID|null,title:string,reason:string,proposedChange:object,validationPlan:string,dependsOn:number[]}]}. Use only supplied source IDs and owned resource IDs. No-op/clarification require empty routes. Do not invent facts or causes. For a skill patch, proposedChange must be {learningPackage:true,baseSkillVersion:the supplied hash,filePatches:[{path:string,before:exact current content or null,after:replacement content or null}]}. Preserve frontmatter, original procedure and existing resources. A domain-specific procedure belongs to its project; personal preferences belong to its user. Existing scripts are available to be referenced; never create dependencies or network scripts. Choose the appropriate target and diagnosis from the evidence.',
           input: JSON.stringify({
             episode,
             ownedResources: [
@@ -454,12 +454,12 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
         if (exit !== 0)
           throw new Error(`REAL_ACP_EPISODE_FAILED exit=${exit}; report=${report}; stderr=${stderr.slice(0, 300)}; stdout=${stdout.slice(0, 300)}`);
         const result = JSON.parse(await readFile(report, 'utf8'));
-        signal = LearningSignalInputSchema.parse(result.diagnosis) as typeof signal;
+        signal = EvalSignalInputSchema.parse(result.diagnosis) as typeof signal;
         expect(signal.sourceIds).toEqual([f.source.id]);
         expect(signal.category).toBe('procedure');
         expect(signal.cause.status).toBe('confirmed');
         expect(signal.routes).toHaveLength(1);
-        expect(signal.routes[0].targetType).toBe(ImprovementTargetType.SKILL);
+        expect(signal.routes[0].targetType).toBe(EvalTargetType.SKILL);
         expect(signal.routes[0].targetId).toBe(skill.id);
       }
       await f.learning.publish(randomUUID(), [signal]);
@@ -500,7 +500,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
       trace.push('readback-failed');
       expect(trace).toEqual(['skill-read', 'job-start', 'readback-success', 'readback-failed']);
       expect(await f.learning.drain(f.batchId)).toEqual({ proposed: 0 });
-      expect(await f.db().getRepository(ImprovementProposalEntity).count()).toBe(1);
+      expect(await f.db().getRepository(EvalProposalEntity).count()).toBe(1);
       await f.db().getRepository(HistorySourceEntity).update(f.source.id, { state: 'deleted' });
       const [revoked, revokedError] = await f.skillQuery.execute(skill.id);
       expect(revoked).toBeNull();
@@ -545,7 +545,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
       ...f.signal,
       routes: [
         {
-          targetType: ImprovementTargetType.SKILL,
+          targetType: EvalTargetType.SKILL,
           targetId: null,
           title: 'Create verified domain skill',
           reason: 'Controlled trace warrants readback',
@@ -603,13 +603,13 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
         if (mode === 'fake') {
           await f
             .db()
-            .getRepository(ImprovementProposalEntity)
+            .getRepository(EvalProposalEntity)
             .update(id, { metadata: { ...proposal.metadata, scriptsValidated: true, validationPassed: true } });
           await f.create.applyAutomaticPolicy(id);
         } else if (mode === 'failed') {
           await f
             .db()
-            .getRepository(ImprovementProposalEntity)
+            .getRepository(EvalProposalEntity)
             .update(id, {
               proposedChange: {
                 ...proposal.proposedChange,
@@ -620,7 +620,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
         } else {
           await f
             .db()
-            .getRepository(ImprovementProposalEntity)
+            .getRepository(EvalProposalEntity)
             .update(id, {
               metadata: { ...proposal.metadata, requiresReview: true, ...(mode === 'hold' ? { reviewReason: 'Independent user review required' } : {}) },
             });
@@ -646,7 +646,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
           const proposal = (await f.repository.findById(id))!;
           await f
             .db()
-            .getRepository(ImprovementProposalEntity)
+            .getRepository(EvalProposalEntity)
             .update(id, { proposedChange: { ...proposal.proposedChange, description: 'Changed while evaluating' } });
         }
         await expect(validating).rejects.toThrow();
@@ -664,7 +664,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
       const proposal = (await f.repository.findById(id))!;
       await f
         .db()
-        .getRepository(ImprovementProposalEntity)
+        .getRepository(EvalProposalEntity)
         .update(id, {
           targetId: skill.id,
           proposedChange: { ...proposal.proposedChange, action: 'update', baseSkillVersion: skillPackageVersion(skill, skill.files!), files },
@@ -789,21 +789,21 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
               } as never,
             );
             const authority = new MemoryEngineProposalAuthorityService(access);
-            const repository = new ImprovementProposalRepository(db.getRepository(ImprovementProposalEntity));
-            const query = new QueryImprovementProposalByIdUseCase(repository, authority);
+            const repository = new EvalProposalRepository(db.getRepository(EvalProposalEntity));
+            const query = new QueryEvalProposalByIdUseCase(repository, authority);
             let evolution: MemoryEngineEvolutionService;
-            const apply = new ApplyImprovementProposalUseCase(
+            const apply = new ApplyEvalProposalUseCase(
               query,
               repository,
-              { apply: (proposal: ImprovementProposalEntity) => evolution.apply(proposal) } as never,
+              { apply: (proposal: EvalProposalEntity) => evolution.apply(proposal) } as never,
               { get: () => undefined } as never,
               db,
             );
-            const projectScope = new ImprovementProjectScopeService({ execute: async () => [agent] } as never, { execute: async () => [agency] } as never);
-            const create = new CreateImprovementProposalUseCase(
+            const projectScope = new EvalProjectScopeService({ execute: async () => [agent] } as never, { execute: async () => [agency] } as never);
+            const create = new CreateEvalProposalUseCase(
               repository,
               undefined,
-              { execute: async () => ({ autoApplyImprovementProposals: false }) } as never,
+              { execute: async () => ({ autoApplyEvalPolicy: 'off' }) } as never,
               apply,
               { canAutoApply: async () => true } as never,
               undefined,
@@ -836,7 +836,7 @@ describe('Memory learning feedback, script validation, and engine evolution', ()
             const reopened = await new DataSource(dbOptions).initialize();
             try {
               expect((await new MemoryEngineStoreService(reopened).read(input)).revision.id).toBe(activated.revision.id);
-              expect((await reopened.getRepository(ImprovementProposalEntity).findOneByOrFail({ id: proposal.id })).status).toBe('applied');
+              expect((await reopened.getRepository(EvalProposalEntity).findOneByOrFail({ id: proposal.id })).status).toBe('applied');
             } finally {
               await reopened.destroy();
             }

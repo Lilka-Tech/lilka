@@ -31,6 +31,7 @@ it('keeps the composer mounted and the first message visible throughout conversa
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { createRoot } = await import('react-dom/client');
+  const { WorkspaceChromeProvider } = await import('@/client/lilka/contexts/WorkspaceChromeContext');
   const { EmptyState } = await import('@/client/lilka/features/chat/ChatPage');
   const container = document.createElement('div');
   document.body.append(container);
@@ -38,17 +39,19 @@ it('keeps the composer mounted and the first message visible throughout conversa
   const render = (pending: boolean) =>
     act(async () =>
       root.render(
-        <EmptyState
-          agents={[]}
-          selectedAgentId={null}
-          onSelectedAgentChange={() => {}}
-          onSend={() => {}}
-          draftValue=""
-          onDraftValueChange={() => {}}
-          draftAttachments={[]}
-          onDraftAttachmentsChange={() => {}}
-          pendingSend={pending ? { text: 'Liste as tools e MCPs disponíveis', attachments: [] } : null}
-        />,
+        <WorkspaceChromeProvider>
+          <EmptyState
+            agents={[]}
+            selectedAgentId={null}
+            onSelectedAgentChange={() => {}}
+            onSend={() => {}}
+            draftValue=""
+            onDraftValueChange={() => {}}
+            draftAttachments={[]}
+            onDraftAttachmentsChange={() => {}}
+            pendingSend={pending ? { text: 'Liste as tools e MCPs disponíveis', attachments: [] } : null}
+          />
+        </WorkspaceChromeProvider>,
       ),
     );
   try {
@@ -140,6 +143,7 @@ it('shows the initial prompt on the first active-pane render and keeps it visibl
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { createRoot } = await import('react-dom/client');
+  const { WorkspaceChromeProvider } = await import('@/client/lilka/contexts/WorkspaceChromeContext');
   const { ActiveChatPane } = await import('@/client/lilka/features/chat/ChatPage');
   const container = document.createElement('div');
   document.body.append(container);
@@ -149,38 +153,40 @@ it('shows the initial prompt on the first active-pane render and keeps it visibl
     act(async () =>
       root.render(
         <StrictMode>
-          <ActiveChatPane
-            conversation={
-              {
-                id: 'chat-new',
-                kind: 'agent',
-                surface: 'chat',
-                targetId: 'agent-1',
-                targetName: 'ACP',
-                title: prompt,
-                createdAt: '2026-10-03T00:00:00Z',
-                updatedAt: '2026-10-03T00:00:00Z',
-                pinned: false,
-              } as any
-            }
-            agents={[{ id: 'agent-1', name: 'ACP' }]}
-            selectedAgentId="agent-1"
-            onSelectedAgentChange={() => {}}
-            onToastInfo={() => {}}
-            onToastError={() => {}}
-            onToastSuccess={() => {}}
-            onManageAgent={() => {}}
-            updateConversation={{ isPending: false }}
-            pendingInitialSend={consumed ? null : { conversationId: 'chat-new', text: prompt }}
-            onInitialSendConsumed={() => {
-              promptSeenAtConsumption = container.querySelector('[aria-label="User message"]')?.textContent?.includes(prompt) ?? false;
-            }}
-            draftValue=""
-            onDraftValueChange={() => {}}
-            draftAttachments={[]}
-            onDraftAttachmentsChange={() => {}}
-            onClearDraft={() => {}}
-          />
+          <WorkspaceChromeProvider>
+            <ActiveChatPane
+              conversation={
+                {
+                  id: 'chat-new',
+                  kind: 'agent',
+                  surface: 'chat',
+                  targetId: 'agent-1',
+                  targetName: 'ACP',
+                  title: prompt,
+                  createdAt: '2026-10-03T00:00:00Z',
+                  updatedAt: '2026-10-03T00:00:00Z',
+                  pinned: false,
+                } as any
+              }
+              agents={[{ id: 'agent-1', name: 'ACP' }]}
+              selectedAgentId="agent-1"
+              onSelectedAgentChange={() => {}}
+              onToastInfo={() => {}}
+              onToastError={() => {}}
+              onToastSuccess={() => {}}
+              onManageAgent={() => {}}
+              updateConversation={{ isPending: false }}
+              pendingInitialSend={consumed ? null : { conversationId: 'chat-new', text: prompt }}
+              onInitialSendConsumed={() => {
+                promptSeenAtConsumption = container.querySelector('[aria-label="User message"]')?.textContent?.includes(prompt) ?? false;
+              }}
+              draftValue=""
+              onDraftValueChange={() => {}}
+              draftAttachments={[]}
+              onDraftAttachmentsChange={() => {}}
+              onClearDraft={() => {}}
+            />
+          </WorkspaceChromeProvider>
         </StrictMode>,
       ),
     );
@@ -221,6 +227,7 @@ it('EmptyState exposes draft contextWindow before first message, enables Home AC
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { createRoot } = await import('react-dom/client');
+  const { WorkspaceChromeProvider } = await import('@/client/lilka/contexts/WorkspaceChromeContext');
   const { EmptyState } = await import('@/client/lilka/features/chat/ChatPage');
   const container = document.createElement('div');
   document.body.append(container);
@@ -231,24 +238,26 @@ it('EmptyState exposes draft contextWindow before first message, enables Home AC
   try {
     await act(async () =>
       root.render(
-        <EmptyState
-          agents={[
-            {
-              id: 'home-lilkagent',
-              name: 'Lil K-agent',
-              acpProvider: { id: 'acp-1', name: 'Claude ACP', command: 'claude-acp' },
-              model: { contextWindow: 128_000 },
-            },
-          ]}
-          selectedAgentId="home-lilkagent"
-          onSelectedAgentChange={() => {}}
-          onSend={onSend}
-          draftValue=""
-          onDraftValueChange={() => {}}
-          draftAttachments={[]}
-          onDraftAttachmentsChange={() => {}}
-          projectScope={null}
-        />,
+        <WorkspaceChromeProvider>
+          <EmptyState
+            agents={[
+              {
+                id: 'home-lilkagent',
+                name: 'Lil K-agent',
+                acpProvider: { id: 'acp-1', name: 'Claude ACP', command: 'claude-acp' },
+                model: { contextWindow: 128_000 },
+              },
+            ]}
+            selectedAgentId="home-lilkagent"
+            onSelectedAgentChange={() => {}}
+            onSend={onSend}
+            draftValue=""
+            onDraftValueChange={() => {}}
+            draftAttachments={[]}
+            onDraftAttachmentsChange={() => {}}
+            projectScope={null}
+          />
+        </WorkspaceChromeProvider>,
       ),
     );
     expect(capturedWarmCalls.at(-1)).toMatchObject({

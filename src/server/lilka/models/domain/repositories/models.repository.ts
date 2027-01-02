@@ -18,6 +18,7 @@ export type ModelCreatePayload = {
   inputModalities?: string[];
   outputModalities?: string[];
   capabilitiesManualOverride?: boolean;
+  pipelineTag?: string | null;
   openRouterId?: string;
 };
 
@@ -35,13 +36,15 @@ export type ModelUpdatePayload = {
   inputModalities?: string[];
   outputModalities?: string[];
   capabilitiesManualOverride?: boolean;
+  pipelineTag?: string | null;
   openRouterId?: string;
 };
 
 export type ModelCapabilityData = {
-  openRouterId: string;
+  openRouterId?: string;
   inputModalities?: string[];
   outputModalities?: string[];
+  pipelineTag?: string | null;
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
   pricePerMTokensCachedIn?: number;

@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type z } from 'zod';
-import { progressiveCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { progressiveCapabilityModes, resolveAgentToolUseMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { parseFrontmatterMarkdown } from '@/server/shared/dotagents';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, ProjectSnapshotSchema, SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
@@ -10,8 +11,8 @@ import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import {
   PortableCommandCodec,
   type PortableCommandDocument,
-  PortableImprovementCodec,
-  type PortableImprovementDocument,
+  PortableEvalProposalCodec,
+  type PortableEvalProposalDocument,
   PortableTriggerCodec,
   type PortableTriggerDocument,
 } from './portable-harness-extras.codecs';
@@ -70,12 +71,12 @@ export type PortableConfigurationImport =
       trustReviewRequired: true;
     }
   | {
-      kind: 'improvement';
+      kind: 'eval-proposal';
       id: string;
       slug: string;
       path: string;
       digest: string;
-      document: PortableImprovementDocument;
+      document: PortableEvalProposalDocument;
       trustReviewRequired: true;
     };
 
@@ -85,7 +86,7 @@ export class PortableConfigurationImportService {
 
   async inspect(root: string, installedReferences: ReadonlySet<string> = new Set()): Promise<PortableConfigurationImport[]> {
     const trees = await Promise.all(
-      ['skills', 'agents', 'lines', 'commands', 'triggers', 'improvements'].map((directory) =>
+      ['skills', 'agents', 'lines', 'commands', 'triggers', 'evals/proposals'].map((directory) =>
         this.filesystem.list(root, directory).catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return [];
           throw error;
@@ -216,12 +217,12 @@ export class PortableConfigurationImportService {
       });
     }
 
-    for (const path of files.filter((value) => /^improvements\/[^/]+\.md$/.test(value))) {
-      const slug = path.slice('improvements/'.length, -'.md'.length);
+    for (const path of files.filter((value) => /^evals\/proposals\/[^/]+\.md$/.test(value))) {
+      const slug = path.slice('evals/proposals/'.length, -'.md'.length);
       const source = await this.filesystem.readText(root, path);
-      const document = PortableImprovementCodec.parse(source, slug);
+      const document = PortableEvalProposalCodec.parse(source, slug);
       add({
-        kind: 'improvement',
+        kind: 'eval-proposal',
         id: document.id,
         slug,
         path,
@@ -305,7 +306,7 @@ export class PortableConfigurationImportService {
           const replacement = trigger.agentRef ? remappedNativeAgentRefs.get(trigger.agentRef) : undefined;
           return replacement ? { ...trigger, agentRef: replacement } : trigger;
         });
-      next.improvements = next.improvements
+      next.evalProposals = next.evalProposals
         .filter((improvement) => !improvement.targetRef || !skippedNativeAgentRefs.has(improvement.targetRef))
         .map((improvement) => {
           const replacement = improvement.targetRef ? remappedNativeAgentRefs.get(improvement.targetRef) : undefined;
@@ -334,11 +335,11 @@ export class PortableConfigurationImportService {
         next.triggers = next.triggers.filter((item) => stableId(item.ref) !== id);
       }
     }
-    for (const improvement of baseSnapshot.improvements) {
+    for (const improvement of baseSnapshot.evalProposals) {
       const id = stableId(improvement.ref);
-      if (!diskKeys.has(`improvement:${id}`)) {
-        removedResources.push({ kind: 'improvement', ref: scopedRef('improvement', id) });
-        next.improvements = next.improvements.filter((item) => stableId(item.ref) !== id);
+      if (!diskKeys.has(`eval-proposal:${id}`)) {
+        removedResources.push({ kind: 'eval-proposal', ref: scopedRef('eval-proposal', id) });
+        next.evalProposals = next.evalProposals.filter((item) => stableId(item.ref) !== id);
       }
     }
 
@@ -409,8 +410,11 @@ export class PortableConfigurationImportService {
         name: value.document.metadata.name,
         description: value.document.metadata.description,
         type: config.agentType ?? current?.type ?? 'internal',
+        cognitiveKind: config.cognitiveKind ?? current?.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+        explorationConfig: config.explorationConfig ?? null,
         systemPrompt: value.document.systemPrompt,
         ...progressiveCapabilityModes(),
+        toolUseMode: resolveAgentToolUseMode(config.toolUseMode),
         toolExecutionMode: config.toolExecutionMode,
         injectSkillMarkdown: config.injectSkillMarkdown,
         generativeUiEnabled: config.generativeUiEnabled,
@@ -446,6 +450,7 @@ export class PortableConfigurationImportService {
         description: value.document.metadata.description,
         outputFormat: config.output.format,
         entryStepRef: config.entryStepId,
+        ...(config.continuousLoop !== undefined ? { continuousLoop: config.continuousLoop } : {}),
         conversationProcessing: config.conversationProcessing ?? null,
         steps: config.steps.map((step) => ({
           ref: step.id,
@@ -456,6 +461,7 @@ export class PortableConfigurationImportService {
           subAgencyRef: step.subAgencyRef,
           allowedNextStepRefs: step.allowedNextStepIds,
           maxRetries: step.maxRetries,
+          stationConfig: step.stationConfig,
           curationStage: step.curationStage,
           parentRef: step.parentId,
         })),
@@ -473,11 +479,11 @@ export class PortableConfigurationImportService {
       const current = next.triggers.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
       if (current) Object.assign(current, snapshotTrigger);
       else next.triggers.push(snapshotTrigger);
-    } else if (value.kind === 'improvement') {
+    } else if (value.kind === 'eval-proposal') {
       const { id: _id, ...snapshotImprovement } = value.document;
-      const current = next.improvements.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
+      const current = next.evalProposals.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
       if (current) Object.assign(current, snapshotImprovement);
-      else next.improvements.push(snapshotImprovement);
+      else next.evalProposals.push(snapshotImprovement);
     }
   }
 

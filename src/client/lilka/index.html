@@ -3,15 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      try {
+        const m = localStorage.getItem('lilka:theme') === 'light' ? 'light' : 'dark';
+        document.documentElement.classList.toggle('dark', m === 'dark');
+        document.documentElement.style.colorScheme = m;
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', m);
+      } catch (_e) {
+        document.documentElement.classList.add('dark');
+      }
+    </script>
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: file:; media-src 'self' data: blob: file:; font-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https: wss:; frame-src 'self' https: http:; worker-src 'self' blob:;"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: file: http://localhost:* http://127.0.0.1:*; media-src 'self' data: blob: file: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https: wss:; frame-src 'self' https: http:; worker-src 'self' blob:;"
     />
-    <link rel="icon" type="image/png" href="../../../src/assets/brand/icon.png" />
+    <link rel="icon" type="image/svg+xml" href="../../../src/assets/brand/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../../../src/assets/brand/favicon-32x32.png" />
     <title>lilka</title>
 
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
+      html { background: #f2f2f2; }
+      html.dark { background: #000000; }
       html, body, #root { width: 100%; height: 100%; overflow: hidden; }
     </style>
   </head>

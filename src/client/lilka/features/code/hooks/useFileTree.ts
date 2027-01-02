@@ -26,12 +26,17 @@ type DirectoryEntry = {
 
 export const DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS = [
   '.*',
+  '!.agents',
   '!.specs',
   // Tool/worktree roots must remain discoverable in the tree even when the
   // optional hidden-files filter is enabled. Their contents are fetched only
   // when the user expands the directory, like every other folder.
   '!.worktrees',
   '!.codex-tmp',
+  'node_modules',
+  'dist*',
+  'output',
+  'temp',
   '.git',
   '.DS_Store',
   'Thumbs.db',
@@ -102,7 +107,7 @@ export function filterCodeExplorerProtectedNodes(
 ): FileNode[] {
   if (!options.hideConfiguredFiles) return filterCodeExplorerVisibleNodes(nodes, options);
   return filterCodeExplorerVisibleNodes(nodes, options)
-    .filter((node) => !isGitIgnoredPath(node.path))
+    .filter((node) => (node.isDirectory && node.name === '.agents') || !isGitIgnoredPath(node.path))
     .map((node) => (node.children ? { ...node, children: filterCodeExplorerProtectedNodes(node.children, options, isGitIgnoredPath) } : node));
 }
 
@@ -110,6 +115,10 @@ export function sortCodeExplorerNodes(nodes: FileNode[]): FileNode[] {
   return [...nodes]
     .sort((left, right) => {
       if (left.isDirectory !== right.isDirectory) return left.isDirectory ? -1 : 1;
+      if (left.isDirectory && right.isDirectory) {
+        if (left.name === '.agents' && right.name !== '.agents') return -1;
+        if (right.name === '.agents' && left.name !== '.agents') return 1;
+      }
       return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
     })
     .map((node) => (node.children ? { ...node, children: sortCodeExplorerNodes(node.children) } : node));

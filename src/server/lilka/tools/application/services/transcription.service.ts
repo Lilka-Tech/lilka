@@ -12,8 +12,10 @@ import {
   formatTranscriptionPrerequisiteHint,
   type TranscriptionDependency,
 } from '@/server/lilka/tools/domain/services/transcription-prerequisites';
+import { alignWordsToSpeechSpans, detectWavSpeechSpans } from '@/server/lilka/tools/domain/services/wav-speech-alignment';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { LocalOnnxInferenceContract } from '@/server/shared/contracts/local-onnx-inference.contract';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -24,10 +26,19 @@ import { WhisperModelStore } from './whisper-model-store';
 const execFileAsync = promisify(execFile);
 
 export const WHISPER_MODELS = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
+export const LOCAL_COHERE_MODELS = ['cohere_transcribe_2'] as const;
 const OUTPUT_FORMATS = ['txt', 'srt', 'vtt', 'tsv', 'json'] as const;
 
 export type WhisperModel = (typeof WHISPER_MODELS)[number];
+export type LocalCohereModel = (typeof LOCAL_COHERE_MODELS)[number];
+export type LocalTranscriptionModel = WhisperModel | LocalCohereModel;
 export type TranscriptionOutputFormat = (typeof OUTPUT_FORMATS)[number];
+
+const HEX_CLI_CANDIDATES = ['/Applications/Hex.app/Contents/MacOS/hex', 'hex'] as const;
+
+function isLocalCohereModel(model: string): model is LocalCohereModel {
+  return LOCAL_COHERE_MODELS.includes(model as LocalCohereModel);
+}
 
 export type MediaMetadata = {
   durationSeconds: number | null;
@@ -54,12 +65,19 @@ export type TranscriptionFrame = {
   fileName: string;
 };
 
+export type TranscriptionWord = {
+  start: number;
+  end: number;
+  text: string;
+};
+
 export type AudioTranscriptionResult = {
   sourcePath: string;
   model: string;
   language: string | null;
   transcript: string;
   segments: TranscriptionSegment[];
+  words?: TranscriptionWord[];
   durationSeconds: number | null;
 };
 
@@ -93,14 +111,16 @@ export class TranscriptionService {
     private readonly userSettings?: GetOrCreateDefaultUserSettingsUseCase,
     private readonly remoteTranscription?: RemoteTranscriptionService,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
+    @Optional() private readonly localOnnx?: LocalOnnxInferenceContract,
   ) {}
 
   async transcribeAudio(options: {
     path: string;
-    model?: WhisperModel;
+    model?: LocalTranscriptionModel;
     language?: string;
     outputFormat?: TranscriptionOutputFormat;
     projectRoot?: string;
+    wordTimestamps?: boolean;
   }): Promise<AudioTranscriptionResult> {
     const sourcePath = await this.fileValidator.validatePath(options.path, options.projectRoot);
     await this.assertMediaFile(sourcePath);
@@ -113,32 +133,39 @@ export class TranscriptionService {
         model: remote.model,
         ...(await remoteTranscription.transcribe({
           path: sourcePath,
+          wordTimestamps: options.wordTimestamps,
           ...remote,
         })),
       };
 
-    const defaults = await this.resolveDefaults(options.model, options.language);
-    const model = defaults.model;
-    this.assertWhisperModel(model);
+    const selectedLocal = await this.resolveSelectedLocalBackend(options.model, options.language);
+    if (selectedLocal.kind === 'whisper-local') {
+      this.assertLocalTranscriptionModel(selectedLocal.model);
+    }
 
     const workDir = await mkdtemp(join(tmpdir(), 'lilka-transcribe-audio-'));
     try {
       const preparedAudioPath = await this.prepareAudioForWhisper(sourcePath, workDir);
-      const whisperOutput = await this.runWhisper({
-        audioPath: preparedAudioPath,
-        workDir,
-        model,
-        language: defaults.language,
-        outputFormat: options.outputFormat ?? 'json',
-      });
+      const output =
+        selectedLocal.kind === 'local-onnx'
+          ? await this.runLocalOnnxTranscribe({ audioPath: preparedAudioPath, model: selectedLocal.model, language: selectedLocal.language })
+          : await this.transcribePreparedLocalAudio({
+              audioPath: preparedAudioPath,
+              workDir,
+              model: selectedLocal.model,
+              language: selectedLocal.language,
+              outputFormat: options.outputFormat ?? 'json',
+              wordTimestamps: options.wordTimestamps,
+            });
 
       return {
         sourcePath,
-        model,
-        language: whisperOutput.language,
-        transcript: whisperOutput.transcript,
-        segments: whisperOutput.segments,
-        durationSeconds: whisperOutput.durationSeconds,
+        model: selectedLocal.model,
+        language: output.language,
+        transcript: output.transcript,
+        segments: output.segments,
+        ...(output.words && output.words.length > 0 ? { words: output.words } : {}),
+        durationSeconds: output.durationSeconds,
       };
     } finally {
       await rm(workDir, { recursive: true, force: true }).catch(() => {});
@@ -147,7 +174,7 @@ export class TranscriptionService {
 
   async transcribeVideo(options: {
     path: string;
-    model?: WhisperModel;
+    model?: LocalTranscriptionModel;
     language?: string;
     mode?: 'audio_only' | 'audio_and_frames';
     maxFrames?: number;
@@ -158,9 +185,12 @@ export class TranscriptionService {
     await this.assertMediaFile(sourcePath);
 
     const remote = await this.resolveRemote(options.model, options.language);
-    const defaults = remote ? { model: 'base' as WhisperModel, language: remote.language } : await this.resolveDefaults(options.model, options.language);
-    const model = defaults.model;
-    this.assertWhisperModel(model);
+    const selectedLocal = remote
+      ? ({ kind: 'whisper-local', model: 'base' as LocalTranscriptionModel, language: remote.language } as const)
+      : await this.resolveSelectedLocalBackend(options.model, options.language);
+    if (selectedLocal.kind === 'whisper-local') {
+      this.assertLocalTranscriptionModel(selectedLocal.model);
+    }
     const mode = options.mode ?? 'audio_and_frames';
     const maxFrames = Math.min(Math.max(options.maxFrames ?? 8, 1), 24);
 
@@ -177,18 +207,18 @@ export class TranscriptionService {
 
       if (metadata.hasAudio) {
         const preparedAudioPath = await this.extractAudioFromVideo(sourcePath, workDir);
-        const whisperOutput = remote
-          ? await this.remoteTranscription!.transcribe({
-              path: preparedAudioPath,
-              ...remote,
-            })
-          : await this.runWhisper({
-              audioPath: preparedAudioPath,
-              workDir,
-              model,
-              language: defaults.language,
-              outputFormat: 'json',
-            });
+        const whisperOutput =
+          remote && this.remoteTranscription
+            ? await this.remoteTranscription.transcribe({ path: preparedAudioPath, ...remote })
+            : selectedLocal.kind === 'local-onnx'
+              ? await this.runLocalOnnxTranscribe({ audioPath: preparedAudioPath, model: selectedLocal.model, language: selectedLocal.language })
+              : await this.transcribePreparedLocalAudio({
+                  audioPath: preparedAudioPath,
+                  workDir,
+                  model: selectedLocal.model,
+                  language: selectedLocal.language,
+                  outputFormat: 'json',
+                });
         transcript = whisperOutput.transcript;
         segments = whisperOutput.segments;
         language = whisperOutput.language;
@@ -208,7 +238,7 @@ export class TranscriptionService {
       return {
         sourcePath,
         metadata,
-        model: remote?.model ?? model,
+        model: remote?.model ?? selectedLocal.model,
         language,
         transcript,
         segments,
@@ -218,6 +248,32 @@ export class TranscriptionService {
     } finally {
       await rm(workDir, { recursive: true, force: true }).catch(() => {});
     }
+  }
+
+  private transcribePreparedLocalAudio(options: {
+    audioPath: string;
+    workDir: string;
+    model: LocalTranscriptionModel;
+    language?: string;
+    outputFormat: TranscriptionOutputFormat;
+    wordTimestamps?: boolean;
+  }) {
+    if (isLocalCohereModel(options.model)) {
+      return this.runLocalCohereTranscribe({
+        audioPath: options.audioPath,
+        workDir: options.workDir,
+        model: options.model,
+        language: options.language,
+      });
+    }
+    return this.runWhisper({
+      audioPath: options.audioPath,
+      workDir: options.workDir,
+      model: options.model,
+      language: options.language,
+      outputFormat: options.outputFormat,
+      wordTimestamps: options.wordTimestamps,
+    });
   }
 
   private async lookupSelectedCatalogModel(modelId?: string | null): Promise<ModelEntity | null> {
@@ -233,7 +289,7 @@ export class TranscriptionService {
     return model;
   }
 
-  private async resolveRemote(model?: WhisperModel, language?: string) {
+  private async resolveRemote(model?: LocalTranscriptionModel, language?: string) {
     if (model) return null;
     let settings: UserSettingsEntity | null | undefined;
     try {
@@ -242,7 +298,7 @@ export class TranscriptionService {
       throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
     }
     const selected = await this.lookupSelectedCatalogModel(settings?.transcriptionModelId);
-    if (!selected || selected.provider.name === ProviderName.WHISPER_LOCAL) return null;
+    if (!selected || selected.provider.name === ProviderName.WHISPER_LOCAL || selected.provider.name === ProviderName.LOCAL_ONNX) return null;
     if (!this.remoteTranscription) throw new BadRequestException('Remote transcription is unavailable.');
     const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim();
     return {
@@ -261,9 +317,11 @@ export class TranscriptionService {
     }
   }
 
-  private assertWhisperModel(model: string): asserts model is WhisperModel {
-    if (!WHISPER_MODELS.includes(model as WhisperModel)) {
-      throw new BadRequestException(`Unsupported Whisper model "${model}". Supported models: ${WHISPER_MODELS.join(', ')}`);
+  private assertLocalTranscriptionModel(model: string): asserts model is LocalTranscriptionModel {
+    if (!WHISPER_MODELS.includes(model as WhisperModel) && !isLocalCohereModel(model)) {
+      throw new BadRequestException(
+        `Unsupported local transcription model "${model}". Supported models: ${[...WHISPER_MODELS, ...LOCAL_COHERE_MODELS].join(', ')}`,
+      );
     }
   }
 
@@ -283,7 +341,46 @@ export class TranscriptionService {
     return { ffmpeg, whisper };
   }
 
-  private async resolveDefaults(model?: WhisperModel, language?: string): Promise<{ model: WhisperModel; language?: string }> {
+  private async resolveSelectedLocalBackend(
+    model?: LocalTranscriptionModel,
+    language?: string,
+  ): Promise<{ kind: 'local-onnx'; model: string; language?: string } | { kind: 'whisper-local'; model: LocalTranscriptionModel; language?: string }> {
+    if (model) {
+      return { kind: 'whisper-local', ...(await this.resolveDefaults(model, language)) };
+    }
+    const settings = await this.loadTranscriptionSettings();
+    const selected = await this.lookupSelectedCatalogModel(settings?.transcriptionModelId);
+    const resolvedLanguage = normalizeIsoLanguage(language, settings?.transcriptionLanguage);
+    const languagePatch = resolvedLanguage ? { language: resolvedLanguage } : {};
+
+    if (selected?.provider.name === ProviderName.LOCAL_ONNX) {
+      return { kind: 'local-onnx', model: selected.name, ...languagePatch };
+    }
+    const configured = (selected?.provider.name === ProviderName.WHISPER_LOCAL ? selected.name : null) ?? 'base';
+    this.assertLocalTranscriptionModel(configured);
+    return { kind: 'whisper-local', model: configured, ...languagePatch };
+  }
+
+  private async loadTranscriptionSettings(): Promise<UserSettingsEntity | null | undefined> {
+    try {
+      return await this.userSettings?.execute();
+    } catch {
+      throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
+    }
+  }
+
+  private runLocalOnnxTranscribe(options: {
+    audioPath: string;
+    model: string;
+    language?: string;
+  }): Promise<{ transcript: string; segments: TranscriptionSegment[]; words?: TranscriptionWord[]; language: string | null; durationSeconds: number | null }> {
+    if (!this.localOnnx) {
+      return Promise.reject(new BadRequestException('Local ONNX transcription runtime is unavailable.'));
+    }
+    return this.localOnnx.transcribeWav(options.model, options.audioPath, options.language);
+  }
+
+  private async resolveDefaults(model?: LocalTranscriptionModel, language?: string): Promise<{ model: LocalTranscriptionModel; language?: string }> {
     let settings: UserSettingsEntity | null | undefined;
     try {
       settings = !model || !language?.trim() ? await this.userSettings?.execute() : null;
@@ -292,9 +389,9 @@ export class TranscriptionService {
     }
     const selected = !model ? await this.lookupSelectedCatalogModel(settings?.transcriptionModelId) : null;
     const configured = model ?? (selected?.provider.name === ProviderName.WHISPER_LOCAL ? selected.name : null) ?? 'base';
-    this.assertWhisperModel(configured);
+    this.assertLocalTranscriptionModel(configured);
     const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim() || undefined;
-    // Whisper accepts language codes/names, not BCP-47 regions such as pt-BR.
+    // Local engines accept ISO-639 language codes, not BCP-47 regions such as pt-BR.
     const resolvedLanguage =
       requestedLanguage && /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})+$/i.test(requestedLanguage) ? requestedLanguage.split(/[-_]/)[0].toLowerCase() : requestedLanguage;
     return {
@@ -312,7 +409,9 @@ export class TranscriptionService {
     credentialId?: string | null;
   }> {
     const remote = await this.resolveRemote();
-    return remote ? { ...remote, backend: 'openai-compatible' } : { ...(await this.resolveDefaults()), backend: 'whisper-local' };
+    if (remote) return { ...remote, backend: 'openai-compatible' };
+    const local = await this.resolveSelectedLocalBackend();
+    return { model: local.model, ...(local.language ? { language: local.language } : {}), backend: local.kind };
   }
 
   private async resolveWhisperPath(): Promise<string> {
@@ -405,8 +504,26 @@ export class TranscriptionService {
     });
   }
 
+  private async isReady16kMonoPcmWav(filePath: string): Promise<boolean> {
+    try {
+      const slice = Buffer.from(await Bun.file(filePath).slice(0, 44).arrayBuffer());
+      if (slice.length < 44) return false;
+      if (slice.toString('ascii', 0, 4) !== 'RIFF' || slice.toString('ascii', 8, 12) !== 'WAVE') return false;
+      const audioFormat = slice.readUInt16LE(20);
+      const channels = slice.readUInt16LE(22);
+      const sampleRate = slice.readUInt32LE(24);
+      const bitsPerSample = slice.readUInt16LE(34);
+      return audioFormat === 1 && channels === 1 && sampleRate === 16_000 && bitsPerSample === 16;
+    } catch {
+      return false;
+    }
+  }
+
   private async prepareAudioForWhisper(sourcePath: string, workDir: string): Promise<string> {
     const extension = extname(sourcePath).toLowerCase();
+    if (extension === '.wav' && (await this.isReady16kMonoPcmWav(sourcePath))) {
+      return sourcePath;
+    }
     const directAudioExtensions = new Set(['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.aac', '.opus']);
 
     if (directAudioExtensions.has(extension)) {
@@ -435,21 +552,135 @@ export class TranscriptionService {
     return wavPath;
   }
 
+  private async resolveHexCliPath(): Promise<string> {
+    for (const candidate of HEX_CLI_CANDIDATES) {
+      const exists = await access(candidate).then(
+        () => true,
+        () => false,
+      );
+      if (exists) return candidate;
+    }
+    throw new BadRequestException('Local Cohere Transcribe 2 runtime not found. Install Hex or select another transcription model in Settings.');
+  }
+
+  private async runHexCliOnFile(cliPath: string, filePath: string, model: LocalCohereModel, language?: string): Promise<string> {
+    const args = ['transcribe', '--model', model, '--json'];
+    if (language?.trim()) args.push('--language', language.trim());
+    args.push(filePath);
+    try {
+      const { stdout } = await execFileAsync(cliPath, args, { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
+      const jsonStart = stdout.indexOf('{');
+      if (jsonStart < 0) return stdout.trim();
+      const parsed = JSON.parse(stdout.slice(jsonStart)) as { text?: string; code?: string };
+      if (parsed.code === 'no-speech') return '';
+      return parsed.text?.trim() ?? '';
+    } catch (error) {
+      const execErr = error as { code?: number | string; stdout?: string; stderr?: string };
+      const combined = `${execErr.stdout ?? ''}\n${execErr.stderr ?? ''}`;
+      if (execErr.code === 4 || combined.includes('"code": "no-speech"') || combined.includes('"code":"no-speech"')) {
+        return '';
+      }
+      throw error;
+    }
+  }
+
+  private async probeWavDurationSec(wavPath: string): Promise<number> {
+    const info = await stat(wavPath).catch(() => null);
+    if (!info || info.size <= 44) return 0;
+    // Prepared WAV is always 16 kHz mono PCM16 (32,000 bytes/sec).
+    return (info.size - 44) / 32_000;
+  }
+
+  private async runLocalCohereTranscribe(options: {
+    audioPath: string;
+    workDir: string;
+    model: LocalCohereModel;
+    language?: string;
+  }): Promise<{ transcript: string; segments: TranscriptionSegment[]; words: TranscriptionWord[]; language: string | null; durationSeconds: number | null }> {
+    const cliPath = await this.resolveHexCliPath();
+    const rawWav = await readFile(options.audioPath).catch(() => null);
+    const detectedBursts = rawWav ? detectWavSpeechSpans(rawWav, { bridgeSilenceMs: 900, padMs: 120 }) : { durationSec: 0, spans: [] };
+    const detectedSubSpans = rawWav ? detectWavSpeechSpans(rawWav, { bridgeSilenceMs: 350, padMs: 80 }) : { durationSec: 0, spans: [] };
+    const duration = detectedBursts.durationSec || (await this.probeWavDurationSec(options.audioPath));
+    const windowSec = 12;
+
+    if (duration <= 18 && detectedBursts.spans.length <= 1) {
+      const text = await this.runHexCliOnFile(cliPath, options.audioPath, options.model, options.language);
+      const activeSpans = detectedSubSpans.spans.length > 0 ? detectedSubSpans.spans : detectedBursts.spans;
+      const segStart = activeSpans[0]?.start ?? 0;
+      const segEnd = activeSpans[activeSpans.length - 1]?.end ?? Math.max(0.5, Number(duration.toFixed(2)));
+      const words = text ? alignWordsToSpeechSpans(text, activeSpans, Math.max(0.5, duration)) : [];
+      return {
+        transcript: text,
+        language: options.language ?? null,
+        durationSeconds: duration > 0 ? Number(duration.toFixed(2)) : null,
+        segments: text ? [{ start: Number(segStart.toFixed(2)), end: Number(segEnd.toFixed(2)), text }] : [],
+        words,
+      };
+    }
+
+    const burstWindows =
+      detectedBursts.spans.length >= 2 && detectedBursts.spans.length <= 8
+        ? detectedBursts.spans.flatMap((span) => splitSpanIntoWindows(span.start, span.end, windowSec))
+        : splitSpanIntoWindows(0, duration, windowSec);
+
+    const segments: TranscriptionSegment[] = [];
+    const words: TranscriptionWord[] = [];
+    for (let idx = 0; idx < burstWindows.length; idx += 1) {
+      const win = burstWindows[idx];
+      if (!win) continue;
+      const spanLen = Math.max(0.25, win.end - win.start);
+      const slicePath = join(options.workDir, `cohere-${idx}-${Math.round(win.start * 1000)}.wav`);
+      await this.runCommand(
+        'ffmpeg',
+        'ffmpeg',
+        ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(win.start), '-t', String(spanLen), '-i', options.audioPath, slicePath],
+        { timeout: 30_000 },
+      );
+      const text = await this.runHexCliOnFile(cliPath, slicePath, options.model, options.language);
+      if (!text) continue;
+      const localSpans = detectedSubSpans.spans
+        .filter((s) => s.end > win.start && s.start < win.end)
+        .map((s) => ({ start: Math.max(win.start, s.start), end: Math.min(win.end, s.end) }));
+      const effectiveSpans = localSpans.length > 0 ? localSpans : [{ start: win.start, end: win.end }];
+      const segStart = effectiveSpans[0]?.start ?? win.start;
+      const segEnd = effectiveSpans[effectiveSpans.length - 1]?.end ?? win.end;
+      segments.push({ start: Number(segStart.toFixed(2)), end: Number(segEnd.toFixed(2)), text });
+      words.push(...alignWordsToSpeechSpans(text, effectiveSpans, spanLen));
+    }
+    return {
+      transcript: segments
+        .map((s) => s.text)
+        .join(' ')
+        .trim(),
+      language: options.language ?? null,
+      durationSeconds: Number(duration.toFixed(2)),
+      segments,
+      words,
+    };
+  }
+
   private async runWhisper(options: {
     audioPath: string;
     workDir: string;
     model: WhisperModel;
     language?: string;
     outputFormat: TranscriptionOutputFormat;
+    wordTimestamps?: boolean;
   }): Promise<{
     transcript: string;
     segments: TranscriptionSegment[];
+    words?: TranscriptionWord[];
     language: string | null;
     durationSeconds: number | null;
   }> {
     const whisperPath = await this.resolveWhisperPath();
     const modelPath = await this.models.requirePath(options.model);
     const args = [options.audioPath, '--model', modelPath, '--output_dir', options.workDir, '--output_format', options.outputFormat, '--verbose', 'False'];
+
+    if (options.wordTimestamps) {
+      args.push('--word_timestamps', 'True');
+    }
 
     if (options.language?.trim()) {
       args.push('--language', options.language.trim());
@@ -471,8 +702,24 @@ export class TranscriptionService {
       const parsed = JSON.parse(jsonRaw) as {
         text?: string;
         language?: string;
-        segments?: Array<{ start?: number; end?: number; text?: string }>;
+        segments?: Array<{
+          start?: number;
+          end?: number;
+          text?: string;
+          words?: Array<{ start?: number; end?: number; word?: string; text?: string }>;
+        }>;
       };
+
+      const words: TranscriptionWord[] = [];
+      for (const segment of parsed.segments ?? []) {
+        for (const w of segment.words ?? []) {
+          const text = (w.word ?? w.text ?? '').trim();
+          if (!text) continue;
+          const start = typeof w.start === 'number' && Number.isFinite(w.start) ? w.start : (segment.start ?? 0);
+          const end = typeof w.end === 'number' && Number.isFinite(w.end) ? w.end : Math.max(start + 0.05, segment.end ?? start + 0.05);
+          words.push({ start, end, text });
+        }
+      }
 
       return {
         transcript: parsed.text?.trim() ?? '',
@@ -485,6 +732,7 @@ export class TranscriptionService {
             text: segment.text?.trim() ?? '',
           }))
           .filter((segment) => segment.text.length > 0),
+        ...(words.length > 0 ? { words } : {}),
       };
     } catch {
       const txtPath = join(options.workDir, `${basename(options.audioPath, extname(options.audioPath))}.txt`);
@@ -567,4 +815,19 @@ export class TranscriptionService {
     if (durationSeconds <= 120) return 0.5;
     return 0.25;
   }
+}
+
+function normalizeIsoLanguage(override?: string | null, persisted?: string | null): string | undefined {
+  const requested = override?.trim() || persisted?.trim() || undefined;
+  if (!requested) return undefined;
+  return /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})+$/i.test(requested) ? requested.split(/[-_]/)[0].toLowerCase() : requested;
+}
+
+function splitSpanIntoWindows(startSec: number, endSec: number, windowSec: number): Array<{ start: number; end: number }> {
+  const out: Array<{ start: number; end: number }> = [];
+  const safeEnd = Math.max(startSec + 0.2, endSec);
+  for (let cursor = startSec; cursor < safeEnd; cursor += windowSec) {
+    out.push({ start: Number(cursor.toFixed(3)), end: Number(Math.min(safeEnd, cursor + windowSec).toFixed(3)) });
+  }
+  return out;
 }

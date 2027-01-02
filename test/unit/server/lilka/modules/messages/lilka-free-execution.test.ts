@@ -20,35 +20,31 @@ const agent = () =>
       { type: 'model', id: 'paid', entity: model('paid', 'paid', 'openai', 'key') },
     ],
   }) as any;
-function build(models: any[] = [], acps: any[] = []) {
+function build(models: any[] = []) {
   const readModels = mock(async () => models);
-  const readAcps = mock(async () => acps);
-  return { service: new LilkaFreeExecutionService({ findAll: readModels } as any, { find: readAcps } as any), readModels, readAcps };
+  return { service: new LilkaFreeExecutionService({ findAll: readModels } as any), readModels };
 }
 
 describe('Lilka Free execution', () => {
-  it('resolves only usable free resources and drops virtual/paid fallbacks and saved ACP options', async () => {
+  it('resolves only curated remote HTTP free models and excludes local, paid, choice and non-curated models', async () => {
     const groq = model('a-groq', 'llama', 'groq', 'key');
     const openrouter = model('b-openrouter', 'test/model:free', 'openrouter', 'key');
-    const { service } = build(
-      [
-        facade,
-        groq,
-        openrouter,
-        model('paid-or', 'test/paid', 'openrouter', 'key'),
-        model('no-key', 'free', 'nvidia-nim'),
-        model('paid-api', 'paid', 'openai', 'key'),
-        { ...model('choice', 'decision', 'groq', 'key'), interactionKind: 'choice' },
-      ],
-      [
-        { id: 'kilo', registryId: 'kilo', lastTestStatus: 'ok' },
-        { id: 'failed', registryId: 'gemini', lastTestStatus: 'error' },
-        { id: 'not-free', registryId: 'paid-custom', lastTestStatus: 'ok' },
-      ],
-    );
+    const kilo = { ...model('c-kilo', 'kilo-auto/free', ProviderName.KILO_GATEWAY), pricePerMTokensIn: 0, pricePerMTokensOut: 0 };
+    const { service } = build([
+      facade,
+      groq,
+      openrouter,
+      kilo,
+      model('paid-or', 'test/paid', 'openrouter', 'key'),
+      model('no-key', 'free', 'nvidia-nim'),
+      model('paid-api', 'paid', 'openai', 'key'),
+      { ...model('local-ollama', 'llama3.3', ProviderName.OLLAMA), pricePerMTokensIn: 0, pricePerMTokensOut: 0 },
+      { ...model('choice', 'decision', 'groq', 'key'), interactionKind: 'choice' },
+    ]);
     const source = agent();
     const result = await service.resolve(source);
-    expect(result.resolvedExecutionSequence.map((entry: any) => entry.id)).toEqual(['a-groq', 'b-openrouter', 'kilo']);
+    expect(result.resolvedExecutionSequence.map((entry: any) => entry.id)).toEqual(['a-groq', 'b-openrouter', 'c-kilo']);
+    expect(result.resolvedExecutionSequence.every((entry: any) => entry.type === 'model')).toBe(true);
     expect(result.acpOptions).toBeNull();
     expect(result.lilkaFreeRouting).toBe(true);
     expect(result.model).toBe(facade);
@@ -56,16 +52,15 @@ describe('Lilka Free execution', () => {
     expect(source.resolvedExecutionSequence[0].entity).toBe(facade);
   });
   it('leaves ordinary providers unchanged and does not read the free catalog', async () => {
-    const { service, readModels, readAcps } = build();
+    const { service, readModels } = build();
     const source = { resolvedExecutionSequence: [{ type: 'model', entity: model('paid', 'paid', 'openai', 'key') }] } as any;
     expect(await service.resolve(source)).toBe(source);
     expect(readModels).not.toHaveBeenCalled();
-    expect(readAcps).not.toHaveBeenCalled();
   });
   it('returns actionable setup guidance when the pool is empty', async () => {
     await expect(build([facade]).service.resolve(agent())).rejects.toThrow('Configurar Lilka Free');
   });
-  it('defaults unconfigured agents to Lilka Free when the pool is available', async () => {
+  it('defaults unconfigured agents to Lilka Free when the remote HTTP pool is available', async () => {
     const groq = model('groq', 'llama', 'groq', 'key');
     const { service } = build([facade, groq]);
     const source = { id: 'blank', type: 'internal', resolvedExecutionSequence: [] } as any;
@@ -83,7 +78,7 @@ describe('Lilka Free execution', () => {
     const { service } = build(available);
     expect((await service.resolve(agent())).resolvedExecutionSequence).toHaveLength(1);
     available.splice(0);
-    await expect(service.resolve(agent())).rejects.toThrow('Nenhum recurso');
+    await expect(service.resolve(agent())).rejects.toThrow('Nenhum recurso gratuito HTTP');
   });
   it('expands the virtual provider through the production Agent adapter while keeping stored configuration unchanged', async () => {
     const source = agent();
@@ -98,10 +93,10 @@ describe('Lilka Free execution', () => {
 
 it('skips rejected resources and starts the next turn with the successful fallback', async () => {
   const { FreeResourceReadinessService } = await import('@/server/lilka/messages/domain/services/free-resource-readiness.service');
-  const readiness = new FreeResourceReadinessService({} as never, {} as never);
+  const readiness = new FreeResourceReadinessService({} as never);
   const first = model('a-first', 'first', 'groq', 'key');
   const selected = model('z-selected', 'selected', 'groq', 'key');
-  const service = new LilkaFreeExecutionService({ findAll: async () => [first, selected] } as never, { find: async () => [] } as never, readiness);
+  const service = new LilkaFreeExecutionService({ findAll: async () => [first, selected] } as never, readiness);
   readiness.recordFailure('model', first.id, [first.name, first.provider], new Error('connection closed'));
   readiness.recordSuccess('model', selected.id, [selected.name, selected.provider]);
   expect((await service.resolve(agent())).resolvedExecutionSequence?.map((entry: any) => entry.id)).toEqual(['z-selected']);

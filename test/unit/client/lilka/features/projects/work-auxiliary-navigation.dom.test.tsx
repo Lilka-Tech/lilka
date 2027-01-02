@@ -8,6 +8,7 @@ let happyWindow: Window | null = null;
 
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({
   useActiveProject: () => ({ projectId: 'proj-nav-1', scope: null }),
+  useOptionalActiveProject: () => ({ projectId: 'proj-nav-1', scope: null }),
 }));
 
 mock.module('@/client/lilka/contexts/WorkspaceChromeContext', () => ({

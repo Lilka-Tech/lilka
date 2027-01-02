@@ -3,6 +3,7 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { CAPABILITY_MODEL_SLOTS } from '@/shared/models/capability-defaults.schema';
 import { MODEL_INTERACTION_KINDS } from '@/shared/models/model-capabilities';
 
 export const ModelSchemas = createEntitySchemas(ModelEntity, {
@@ -13,6 +14,7 @@ export const ModelSchemas = createEntitySchemas(ModelEntity, {
 export const ModelInteractionKindSchema = z.enum(MODEL_INTERACTION_KINDS);
 
 const ModalityListSchema = z.array(z.string().trim().min(1).max(64)).max(32);
+const PipelineTagSchema = z.string().trim().min(1).max(64).nullable().optional();
 
 export const CreateModelSchema = z.object({
   providerId: UuidSchema,
@@ -20,6 +22,7 @@ export const CreateModelSchema = z.object({
   interactionKind: ModelInteractionKindSchema.optional(),
   inputModalities: ModalityListSchema.optional(),
   outputModalities: ModalityListSchema.optional(),
+  pipelineTag: PipelineTagSchema,
   capabilitiesManualOverride: z.boolean().optional(),
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
@@ -35,6 +38,7 @@ export const UpdateModelSchema = z.object({
   interactionKind: ModelInteractionKindSchema.optional(),
   inputModalities: ModalityListSchema.optional(),
   outputModalities: ModalityListSchema.optional(),
+  pipelineTag: PipelineTagSchema,
   capabilitiesManualOverride: z.boolean().optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
@@ -155,6 +159,52 @@ export const ModelResponseSchema = ModelSchemas.full.extend({
 export const ModelListResponseSchema = z.array(ModelResponseSchema);
 
 export const SyncAccountModelsResultSchema = z.object({ success: z.boolean() });
+
+export const ListLocalModelsInputSchema = z
+  .object({
+    slot: z.enum(CAPABILITY_MODEL_SLOTS).optional(),
+  })
+  .optional();
+
+export const LocalModelStatusItemSchema = z.object({
+  id: z.string(),
+  engine: z.enum(['local-onnx', 'ollama']),
+  modelName: z.string(),
+  displayName: z.string(),
+  slot: z.enum(CAPABILITY_MODEL_SLOTS),
+  descriptionKey: z.string(),
+  sizeLabel: z.string(),
+  approximateBytes: z.number().nonnegative(),
+  recommended: z.boolean(),
+  dimension: z.number().int().positive().nullable(),
+  languages: z.string().nullable(),
+  installed: z.boolean(),
+  catalogModelId: z.string().nullable(),
+  isActiveDefault: z.boolean(),
+  downloading: z.boolean(),
+  stage: z.enum(['idle', 'installing-runtime', 'downloading', 'warming-up', 'error']),
+  progress: z.number().min(0).max(100),
+  receivedBytes: z.number().nonnegative(),
+  totalBytes: z.number().nonnegative().nullable(),
+  error: z.string().nullable(),
+});
+
+export const LocalModelsCatalogResponseSchema = z.object({
+  ollamaAvailable: z.boolean(),
+  models: z.array(LocalModelStatusItemSchema),
+});
+
+export const DownloadLocalModelInputSchema = z.object({
+  presetId: z.string().trim().min(1),
+  activateAsDefault: z.boolean().optional(),
+});
+
+export const LocalModelPresetIdInputSchema = z.object({
+  presetId: z.string().trim().min(1),
+});
+
+export const CancelLocalModelResultSchema = z.object({ cancelled: z.boolean() });
+export const DeleteLocalModelResultSchema = z.object({ deleted: z.boolean() });
 
 export type CreateModelInput = z.infer<typeof CreateModelSchema>;
 export type UpdateModelInput = z.infer<typeof UpdateModelSchema>;

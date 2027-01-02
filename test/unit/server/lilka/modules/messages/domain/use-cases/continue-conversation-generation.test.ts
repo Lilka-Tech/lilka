@@ -111,7 +111,7 @@ function createUseCaseHarness(activeHistory: any[], options?: { backend?: 'model
     { buildContext: async () => ({ userMemory: '', projectMemory: '', blocks: [] }) } as any,
     { get: () => null } as any,
     { resolve: async () => ({ skills: [] }) } as any,
-    { acquireProvider: async () => null, releaseAcquire: () => {}, invalidate: () => {} } as any,
+    { acquire: async () => undefined, releaseAcquire: () => {}, invalidate: () => {} } as any,
     { hasPending: () => false, cancelPending: () => undefined } as any,
     new StreamIdlePauseTracker(),
     new FallbackContinuationService(),

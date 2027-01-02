@@ -3,6 +3,33 @@ import { normalizeWorkBrowserUrl } from './normalizeWorkBrowserUrl';
 const STORAGE_PREFIX = 'lilka:work-browser:project:';
 
 const favoritesListeners = new Map<string, Set<(snapshot: WorkBrowserFavoritesSnapshot) => void>>();
+const pendingBookmarksSyncInFlight = new Set<string>();
+
+export async function hydratePendingWorkBrowserBookmarks(projectId: string): Promise<number> {
+  if (!projectId || typeof window === 'undefined') return 0;
+  const consume = window.electronAPI?.workBrowserProfile?.consumePendingBookmarks;
+  if (typeof consume !== 'function') return 0;
+  if (pendingBookmarksSyncInFlight.has(projectId)) return 0;
+  pendingBookmarksSyncInFlight.add(projectId);
+  try {
+    const batches = await consume(projectId);
+    if (!Array.isArray(batches) || batches.length === 0) return 0;
+    let totalAdded = 0;
+    for (const batch of batches) {
+      if (!batch || !Array.isArray(batch.nodes) || batch.nodes.length === 0) continue;
+      if (batch.replace) {
+        totalAdded += replaceWorkBrowserBookmarkTree(projectId, batch.nodes);
+      } else {
+        totalAdded += importWorkBrowserBookmarkTree(projectId, batch.nodes, batch.folderTitle);
+      }
+    }
+    return totalAdded;
+  } catch {
+    return 0;
+  } finally {
+    pendingBookmarksSyncInFlight.delete(projectId);
+  }
+}
 
 export function subscribeWorkBrowserFavorites(projectId: string, listener: (snapshot: WorkBrowserFavoritesSnapshot) => void): () => void {
   let set = favoritesListeners.get(projectId);
@@ -11,6 +38,7 @@ export function subscribeWorkBrowserFavorites(projectId: string, listener: (snap
     favoritesListeners.set(projectId, set);
   }
   set.add(listener);
+  void hydratePendingWorkBrowserBookmarks(projectId);
 
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
     return () => {
@@ -52,8 +80,6 @@ export type WorkBrowserTreeNode = WorkBrowserBookmarkNode | WorkBrowserFolderNod
 export type WorkBrowserFavoritesSnapshot = {
   roots: WorkBrowserTreeNode[];
   lastUrl: string | null;
-  /** Default URL for new browser tabs in this project. */
-  homeUrl: string | null;
 };
 
 export function getWorkBrowserFavoritesStorageKey(projectId: string): string {
@@ -76,7 +102,7 @@ function newWorkBrowserNodeId(): string {
 }
 
 function emptySnapshot(): WorkBrowserFavoritesSnapshot {
-  return { roots: [], lastUrl: null, homeUrl: null };
+  return { roots: [], lastUrl: null };
 }
 
 function sanitizeTitle(title: string): string {
@@ -124,8 +150,7 @@ export function parseWorkBrowserFavorites(raw: string | null): WorkBrowserFavori
       ? parsed.roots.map((node) => sanitizeTreeNode(node)).filter((node): node is WorkBrowserTreeNode => node !== null)
       : [];
     const lastUrl = typeof parsed.lastUrl === 'string' ? normalizeWorkBrowserUrl(parsed.lastUrl) : parsed.lastUrl === null ? null : null;
-    const homeUrl = typeof parsed.homeUrl === 'string' ? normalizeWorkBrowserUrl(parsed.homeUrl) : parsed.homeUrl === null ? null : null;
-    return { roots, lastUrl, homeUrl };
+    return { roots, lastUrl };
   } catch {
     return emptySnapshot();
   }
@@ -180,19 +205,6 @@ export function writeWorkBrowserLastUrl(projectId: string, url: string | null): 
   mutateWorkBrowserFavorites(projectId, (snapshot) => ({
     ...snapshot,
     lastUrl: normalized,
-  }));
-}
-
-export function readWorkBrowserHomeUrl(projectId: string): string | null {
-  return readWorkBrowserFavorites(projectId).homeUrl;
-}
-
-export function writeWorkBrowserHomeUrl(projectId: string, url: string | null): void {
-  const normalized = url === null ? null : normalizeWorkBrowserUrl(url);
-  if (url !== null && normalized === null) return;
-  mutateWorkBrowserFavorites(projectId, (snapshot) => ({
-    ...snapshot,
-    homeUrl: normalized,
   }));
 }
 
@@ -373,6 +385,41 @@ export function moveWorkBrowserNode(projectId: string, nodeId: string, newParent
 
 export function listWorkBrowserFolderChildren(projectId: string, parentId?: string | null): WorkBrowserTreeNode[] {
   return [...folderChildren(readWorkBrowserFavorites(projectId), parentId)];
+}
+
+export function replaceWorkBrowserBookmarkTree(projectId: string, importedNodes: WorkBrowserTreeNode[]): number {
+  const sanitized = importedNodes.map((node) => sanitizeTreeNode(node)).filter((node): node is WorkBrowserTreeNode => node !== null);
+  let addedCount = 0;
+  mutateWorkBrowserFavorites(projectId, (snapshot) => {
+    const existingUrls = new Set<string>();
+    const dedupe = (nodes: WorkBrowserTreeNode[]): WorkBrowserTreeNode[] => {
+      const out: WorkBrowserTreeNode[] = [];
+      for (const node of nodes) {
+        if (isWorkBrowserBookmarkNode(node)) {
+          if (existingUrls.has(node.url)) continue;
+          existingUrls.add(node.url);
+          addedCount += 1;
+          out.push({ ...node, id: newWorkBrowserNodeId() });
+        } else {
+          const children = dedupe(node.children);
+          if (children.length > 0) {
+            out.push({
+              kind: 'folder',
+              id: newWorkBrowserNodeId(),
+              title: node.title,
+              children,
+            });
+          }
+        }
+      }
+      return out;
+    };
+    return {
+      ...snapshot,
+      roots: dedupe(sanitized),
+    };
+  });
+  return addedCount;
 }
 
 export function importWorkBrowserBookmarkTree(projectId: string, importedNodes: WorkBrowserTreeNode[], folderTitle?: string): number {

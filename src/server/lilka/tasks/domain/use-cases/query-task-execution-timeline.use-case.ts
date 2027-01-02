@@ -32,7 +32,7 @@ export class QueryTaskExecutionTimelineUseCase {
       task,
       messages,
       events,
-      isLive: task.status === TaskStatus.RUNNING || task.status === TaskStatus.PENDING,
+      isLive: task.status === TaskStatus.RUNNING || task.status === TaskStatus.PENDING || task.status === TaskStatus.WAITING_HUMAN,
     };
     this.logger.debug(`completed=${JSON.stringify({ found: true, messages: messages.length, events: events.length })}`);
     return result;
@@ -44,6 +44,7 @@ export class QueryTaskExecutionTimelineUseCase {
     for (const record of records) {
       events.push(this.stepStartedEvent(task.id, record));
 
+      if (record.status === 'waiting_human') events.push(this.stepWaitingHumanEvent(task.id, record));
       if (record.status === 'completed') events.push(this.stepCompletedEvent(task.id, record));
       if (record.status === 'failed') events.push(this.stepFailedEvent(task.id, record));
     }
@@ -94,6 +95,21 @@ export class QueryTaskExecutionTimelineUseCase {
       type: 'step-start',
       attempt: record.attempt,
       createdAt: record.startedAt ?? record.completedAt ?? new Date().toISOString(),
+    };
+  }
+
+  private stepWaitingHumanEvent(taskId: string, record: StepExecutionRecord): Omit<TaskExecutionEvent, 'sequence'> {
+    return {
+      id: `step-${taskId}-${record.stepId}-${record.attempt ?? 1}-waiting-human`,
+      taskId,
+      stepId: record.stepId,
+      stepName: record.stepName,
+      agentName: record.agentName ?? 'Human Reviewer',
+      source: 'step',
+      kind: 'step.waiting_human',
+      type: 'step-waiting-human',
+      attempt: record.attempt,
+      createdAt: record.startedAt ?? new Date().toISOString(),
     };
   }
 

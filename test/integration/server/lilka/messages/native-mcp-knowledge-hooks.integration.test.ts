@@ -45,7 +45,7 @@ it('runs native SDK callbacks through real MCP to scoped Knowledge and a failing
               controller.enqueue({
                 type: 'tool-call',
                 toolCallId: currentCall,
-                toolName: 'execute_tool',
+                toolName: 'execute_tools',
                 input: JSON.stringify({ name: runtimeName, args: { query: 'orquidea', fail: mcpShouldFail } }),
               });
             else {

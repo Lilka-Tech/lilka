@@ -88,6 +88,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       inputModalities: data.inputModalities,
       outputModalities: data.outputModalities,
       capabilitiesManualOverride: data.capabilitiesManualOverride ?? false,
+      pipelineTag: data.pipelineTag ?? null,
       openRouterId: data.openRouterId,
     });
 
@@ -141,17 +142,29 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
   async updateCapabilities(id: string, data: ModelCapabilityData): Promise<void> {
     this.logger.info(`Updating capabilities for model ${id}`);
 
-    await this.repo.update(id as UUID, {
-      openRouterId: data.openRouterId,
-      ...(data.inputModalities !== undefined ? { inputModalities: data.inputModalities } : {}),
-      ...(data.outputModalities !== undefined ? { outputModalities: data.outputModalities } : {}),
-      ...(data.interactionKind !== undefined ? { interactionKind: data.interactionKind } : {}),
-      ...(data.supportsTools !== undefined ? { supportsTools: data.supportsTools } : {}),
-      ...(data.supportsStreaming !== undefined ? { supportsStreaming: data.supportsStreaming } : {}),
-      ...(data.pricePerMTokensIn != null ? { pricePerMTokensIn: data.pricePerMTokensIn } : {}),
-      ...(data.pricePerMTokensOut != null ? { pricePerMTokensOut: data.pricePerMTokensOut } : {}),
-      ...(data.pricePerMTokensCachedIn != null ? { pricePerMTokensCachedIn: data.pricePerMTokensCachedIn } : {}),
-    });
+    const patch: Partial<ModelEntity> = {};
+    const copyIfDefined = <K extends keyof ModelCapabilityData & keyof ModelEntity>(key: K) => {
+      const value = data[key];
+      if (value !== undefined && (key.startsWith('price') ? value !== null : true)) {
+        (patch as Record<string, unknown>)[key] = value;
+      }
+    };
+    for (const key of [
+      'openRouterId',
+      'inputModalities',
+      'outputModalities',
+      'pipelineTag',
+      'interactionKind',
+      'supportsTools',
+      'supportsStreaming',
+      'pricePerMTokensIn',
+      'pricePerMTokensOut',
+      'pricePerMTokensCachedIn',
+    ] as const) {
+      copyIfDefined(key);
+    }
+
+    await this.repo.update(id as UUID, patch);
 
     this.logger.info(`Capabilities for model ${id} updated`);
   }
@@ -174,6 +187,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
               inputModalities: data.inputModalities,
               outputModalities: data.outputModalities,
               capabilitiesManualOverride: data.capabilitiesManualOverride ?? false,
+              pipelineTag: data.pipelineTag ?? null,
               supportsTools: data.supportsTools ?? true,
               supportsStreaming: data.supportsStreaming ?? true,
               contextWindow: data.contextWindow,

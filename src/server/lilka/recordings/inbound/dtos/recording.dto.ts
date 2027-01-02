@@ -26,6 +26,10 @@ export const RecordingResponseSchema = z.object({
   filePath: z.string(),
   folderPath: z.string().nullable().optional(),
   hasTranscript: z.boolean().default(false),
+  kind: z.string().default('screen'),
+  bundleDir: z.string().nullable().optional(),
+  audioScope: z.string().nullable().optional(),
+  summary: z.string().nullable().optional(),
   durationMs: z.number(),
   fileSize: z.number(),
   sources: z
@@ -42,15 +46,20 @@ export type CreateRecordingInputType = z.infer<typeof CreateRecordingInput>;
 export type DeleteRecordingInputType = z.infer<typeof DeleteRecordingInput>;
 export type RecordingResponseType = z.infer<typeof RecordingResponseSchema>;
 
-export function toRecordingResponse(entity: RecordingEntity): RecordingResponseType {
+export function toRecordingResponse(entity: RecordingEntity, options?: { hasTranscript?: boolean }): RecordingResponseType {
+  const filePath = recordingFilePath(entity.projectId, entity.filename);
   return {
     id: entity.id,
     projectId: entity.projectId,
     name: entity.name,
     filename: entity.filename,
-    filePath: recordingFilePath(entity.projectId, entity.filename),
-    folderPath: null,
-    hasTranscript: false,
+    filePath,
+    folderPath: entity.bundleDir ?? null,
+    hasTranscript: options?.hasTranscript ?? false,
+    kind: entity.kind || 'screen',
+    bundleDir: entity.bundleDir ?? null,
+    audioScope: entity.audioScope ?? null,
+    summary: entity.summary ?? null,
     durationMs: entity.durationMs,
     fileSize: entity.fileSize,
     sources: entity.sources ?? null,

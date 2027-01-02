@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { DotAgentsHookLoaderService } from '@/server/lilka/hooks/application/services/dotagents-hook-loader.service';
 import { DotAgentsTsHookExecutorService } from '@/server/lilka/hooks/application/services/dotagents-ts-hook-executor.service';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 import { AcpWorkspaceBridge } from '@/server/lilka/messages/outbound/adapters/acp-workspace-bridge';
@@ -281,5 +285,220 @@ describe('Harness hooks enforcement (Onda 1)', () => {
     expect(build).toHaveBeenCalledWith(expect.objectContaining({ allowUnavailableModel: true }));
     expect(putContent).not.toHaveBeenCalled();
     expect((outcome.state.context as { sections: { knowledge: string[] } }).sections.knowledge).toContain('Project architecture brief');
+  });
+
+  it('reloads newly written and edited .agents/hooks/<event>/<slug>.ts and hook packs mid-session without stale caching', async () => {
+    const sandbox = await mkdtemp(join(tmpdir(), 'lilka-hook-hotreload-'));
+    const previousAgentsHome = process.env.LILKA_AGENTS_HOME;
+    process.env.LILKA_AGENTS_HOME = join(sandbox, 'user-agents');
+
+    try {
+      const projectId = '00000000-0000-4000-8000-000000000088';
+      const projectRoot = join(sandbox, 'project');
+      await mkdir(process.env.LILKA_AGENTS_HOME, { recursive: true });
+      await mkdir(join(projectRoot, '.agents', 'agents', 'lilkagent'), { recursive: true });
+      await writeFile(
+        join(projectRoot, '.agents', 'agents', 'lilkagent', 'AGENT.md'),
+        `---
+schema: 1
+name: lilkagent
+hooks:
+  tool_calling_before: dynamic_guard
+---
+You are Lilka.
+`,
+        'utf8',
+      );
+
+      const unadoptedDataSource = {
+        getRepository: () => ({
+          findOneBy: async () => ({
+            id: projectId,
+            localFolderPath: projectRoot,
+            harnessSharingEnabled: false,
+            harnessAdoptionStatus: 'not_checked',
+          }),
+        }),
+      };
+
+      const loader = new DotAgentsHookLoaderService(unadoptedDataSource as never);
+      const executor = new DotAgentsTsHookExecutorService(
+        { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} } as never,
+        loader,
+        {
+          build: async () => ({
+            actor: { kind: 'agent' as const, id: 'a1', name: 'lilkagent', depth: 0 },
+            workspace: { projectId, projectRoot, agentsRoot: join(projectRoot, '.agents'), cwd: projectRoot },
+            session: { runId: 'r1', conversationId: 'c1', taskId: null },
+            model: { id: 'unavailable', provider: 'none' } as never,
+            log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+            host: {},
+          }),
+        } as never,
+        unadoptedDataSource as never,
+      );
+
+      // 1) Before the hook exists on disk, resolution reports HOOK_NOT_FOUND
+      const beforeCreate = await loader.resolveHooksForAgentEvent({
+        projectId,
+        agentName: 'lilkagent',
+        event: 'tool_calling_before',
+      });
+      expect(beforeCreate.hooks).toHaveLength(0);
+      expect(beforeCreate.diagnostics[0]?.code).toBe('HOOK_NOT_FOUND');
+
+      // 2) Write a new .agents/hooks/tool_calling_before/dynamic_guard.ts mid-session
+      const hookPath = join(projectRoot, '.agents', 'hooks', 'tool_calling_before', 'dynamic_guard.ts');
+      await mkdir(join(projectRoot, '.agents', 'hooks', 'tool_calling_before'), { recursive: true });
+      await writeFile(
+        hookPath,
+        `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'dynamic_guard',
+  event: 'tool_calling_before',
+  async run() {
+    return { block: { reason: 'v1: blocked mid-session' } };
+  },
+});
+`,
+        'utf8',
+      );
+
+      const firstExec = await executor.executeForEvent({
+        eventName: 'tool_calling_before',
+        event: {
+          boundary: 'tool',
+          phase: 'before',
+          operationId: 'op-hot-1',
+          planRevision: 1,
+          projectId,
+          agentName: 'lilkagent',
+          toolName: 'run_shell',
+        },
+        state: { toolInput: { command: 'echo test' } },
+      });
+      expect(firstExec.blocked).toEqual({
+        reason: 'v1: blocked mid-session',
+        hookRef: 'tool_calling_before/dynamic_guard',
+      });
+
+      // 3) Edit the hook file mid-session and confirm cache-busting reloads the new version
+      await writeFile(
+        hookPath,
+        `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'dynamic_guard',
+  event: 'tool_calling_before',
+  async run() {
+    return { block: { reason: 'v2: updated mid-session rule reloaded cleanly' } };
+  },
+});
+`,
+        'utf8',
+      );
+
+      const secondExec = await executor.executeForEvent({
+        eventName: 'tool_calling_before',
+        event: {
+          boundary: 'tool',
+          phase: 'before',
+          operationId: 'op-hot-2',
+          planRevision: 1,
+          projectId,
+          agentName: 'lilkagent',
+          toolName: 'run_shell',
+        },
+        state: { toolInput: { command: 'echo test' } },
+      });
+      expect(secondExec.blocked).toEqual({
+        reason: 'v2: updated mid-session rule reloaded cleanly',
+        hookRef: 'tool_calling_before/dynamic_guard',
+      });
+
+      // 4) Create and then edit a hook pack sibling file directly on disk mid-session
+      const packDir = join(projectRoot, '.agents', 'hooks', 'live-pack');
+      await mkdir(packDir, { recursive: true });
+      await writeFile(
+        join(packDir, 'guard.ts'),
+        `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'guard',
+  event: 'tool_calling_before',
+  async run() {
+    return { block: { reason: 'pack-v1: blocked' } };
+  },
+});
+`,
+        'utf8',
+      );
+      await writeFile(
+        join(packDir, 'index.ts'),
+        `import { defineHookPack } from '@dotagents/sdk';
+import guard from './guard';
+export default defineHookPack({
+  name: 'live-pack',
+  version: '1.0.0',
+  enabled: true,
+  hooks: [guard],
+});
+`,
+        'utf8',
+      );
+      await loader.writeAgentBindings({ projectId, agentName: 'lilkagent', hookPack: 'live-pack' });
+
+      const packExecV1 = await executor.executeForEvent({
+        eventName: 'tool_calling_before',
+        event: {
+          boundary: 'tool',
+          phase: 'before',
+          operationId: 'op-pack-hot-1',
+          planRevision: 1,
+          projectId,
+          agentName: 'lilkagent',
+          toolName: 'run_shell',
+        },
+        state: { toolInput: { command: 'echo pack' } },
+      });
+      expect(packExecV1.blocked).toEqual({
+        reason: 'pack-v1: blocked',
+        hookRef: 'live-pack/guard',
+      });
+
+      await writeFile(
+        join(packDir, 'guard.ts'),
+        `import { defineHook } from '@dotagents/sdk';
+export default defineHook({
+  name: 'guard',
+  event: 'tool_calling_before',
+  async run() {
+    return { block: { reason: 'pack-v2: sibling edit hot-reloaded without restarting' } };
+  },
+});
+`,
+        'utf8',
+      );
+
+      const packExecV2 = await executor.executeForEvent({
+        eventName: 'tool_calling_before',
+        event: {
+          boundary: 'tool',
+          phase: 'before',
+          operationId: 'op-pack-hot-2',
+          planRevision: 1,
+          projectId,
+          agentName: 'lilkagent',
+          toolName: 'run_shell',
+        },
+        state: { toolInput: { command: 'echo pack' } },
+      });
+      expect(packExecV2.blocked).toEqual({
+        reason: 'pack-v2: sibling edit hot-reloaded without restarting',
+        hookRef: 'live-pack/guard',
+      });
+    } finally {
+      if (previousAgentsHome === undefined) delete process.env.LILKA_AGENTS_HOME;
+      else process.env.LILKA_AGENTS_HOME = previousAgentsHome;
+      await rm(sandbox, { recursive: true, force: true });
+    }
   });
 });

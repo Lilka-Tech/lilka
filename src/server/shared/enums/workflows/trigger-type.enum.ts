@@ -8,4 +8,5 @@ export enum TriggerType {
   TASK_COMPLETE = 'task-complete',
   ERROR_DETECTED = 'error-detected',
   RECORDING_COMPLETE = 'recording-complete',
+  EVAL_RUN_FAILED = 'eval-run-failed',
 }

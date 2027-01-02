@@ -76,10 +76,10 @@ export class DotAgentsMemoryFilesService {
     await migrateDotAgentsPluralDirs(scopeRoot);
     const root = memoryRoot(scopeRoot);
     await Promise.all([
-      mkdir(join(root, DOTAGENTS_LAYOUT.factsDir), { recursive: true }),
+      mkdir(join(scopeRoot, DOTAGENTS_LAYOUT.factsDir), { recursive: true }),
       mkdir(join(root, DOTAGENTS_LAYOUT.domainsDir), { recursive: true }),
-      mkdir(join(root, DOTAGENTS_LAYOUT.chroniclesConsolidatedDir), { recursive: true }),
       mkdir(join(root, DOTAGENTS_LAYOUT.workDir), { recursive: true }),
+      mkdir(join(scopeRoot, DOTAGENTS_LAYOUT.skillsDir), { recursive: true }),
       mkdir(join(scopeRoot, 'hooks'), { recursive: true }),
     ]);
     await writeFile(join(scopeRoot, DOTAGENTS_LAYOUT.memoryConfigFile), serializeMemoryPolicyConfig(DEFAULT_MEMORY_POLICY_CONFIG), {
@@ -94,7 +94,7 @@ export class DotAgentsMemoryFilesService {
   async appendFact(input: { scopeRoot: string; text: string; userName?: string | null; now?: Date }): Promise<{ path: string; line: string }> {
     await migrateDotAgentsPluralDirs(input.scopeRoot);
     const now = input.now ?? new Date();
-    const path = join(memoryRoot(input.scopeRoot), DOTAGENTS_LAYOUT.factsDir, factFileName(now, input.userName));
+    const path = join(input.scopeRoot, DOTAGENTS_LAYOUT.factsDir, factFileName(now, input.userName));
     const line = formatFactLine(timeStamp(now), input.text);
     return this.mutex.runExclusive(path, async () => {
       await mkdir(join(path, '..'), { recursive: true });
@@ -105,7 +105,7 @@ export class DotAgentsMemoryFilesService {
 
   async readFacts(scopeRoot: string, fileName: string): Promise<string> {
     await migrateDotAgentsPluralDirs(scopeRoot);
-    return readFile(join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.factsDir, fileName), 'utf8').catch((error: NodeJS.ErrnoException) => {
+    return readFile(join(scopeRoot, DOTAGENTS_LAYOUT.factsDir, fileName), 'utf8').catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return '';
       throw error;
     });
@@ -113,7 +113,7 @@ export class DotAgentsMemoryFilesService {
 
   async listFactFiles(scopeRoot: string): Promise<string[]> {
     await migrateDotAgentsPluralDirs(scopeRoot);
-    const entries = await readdir(join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.factsDir)).catch(() => []);
+    const entries = await readdir(join(scopeRoot, DOTAGENTS_LAYOUT.factsDir)).catch(() => []);
     return entries.filter((entry) => entry.endsWith('.md')).sort();
   }
 
@@ -123,7 +123,7 @@ export class DotAgentsMemoryFilesService {
 
   async writeConsolidatedUntil(scopeRoot: string, fileName: string, time: string): Promise<void> {
     await migrateDotAgentsPluralDirs(scopeRoot);
-    const path = join(memoryRoot(scopeRoot), DOTAGENTS_LAYOUT.factsDir, fileName);
+    const path = join(scopeRoot, DOTAGENTS_LAYOUT.factsDir, fileName);
     await this.mutex.runExclusive(path, async () => {
       const source = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return '';
@@ -150,7 +150,7 @@ export class DotAgentsMemoryFilesService {
 
   async updateWorkHistory(scopeRoot: string, maxBytes: number, entry: string): Promise<{ path: string; bytes: number }> {
     await migrateDotAgentsPluralDirs(scopeRoot);
-    const path = join(scopeRoot, DOTAGENTS_LAYOUT.memoryWorkHistoryFile);
+    const path = join(scopeRoot, DOTAGENTS_LAYOUT.memoryWorkOverviewFile);
     return this.mutex.runExclusive(path, async () => {
       const source = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return '';

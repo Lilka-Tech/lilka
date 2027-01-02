@@ -1,15 +1,13 @@
 .card {
   background: var(--lk-panel);
   border: 1px solid var(--lk-border);
-  border-radius: 10px;
+  border-radius: var(--lk-r-sm);
   padding: 12px;
-  box-shadow: var(--lk-sh-1);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 9px;
-  transition:
-    box-shadow 0.15s,
-    transform 0.12s;
+  transition: border-color 0.12s;
   text-align: left;
   width: 100%;
   min-width: 0;
@@ -83,7 +81,7 @@
 }
 
 .accentIcon {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .statsRow {

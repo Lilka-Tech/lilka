@@ -13,17 +13,24 @@ import {
   buildProtocolNudgeUserMessage,
 } from '@/server/lilka/messages/domain/services/agency-orchestration-operational';
 import { buildDelegatedTaskContext } from '@/server/lilka/messages/domain/services/delegated-task-context';
+import { CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 import { LILKA_HARNESS_ENGINEER_SKILL } from '@/server/lilka/skills/outbound/seed/harness-engineer.skill';
+import { STATION_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/station-skills.seed';
 import { DotAgentsCapabilityService } from '@/server/lilka/tools/application/services/dotagents-capability.service';
 import { AGENCY_RUNTIME_CAPABILITY_REGISTRY, agencyRuntimeCatalogCopy } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
 import { DOTAGENTS_SCRIPT_TOOLS, DotAgentsScriptToolsSeed } from '@/server/lilka/tools/outbound/seed/dotagents-script-tools.seed';
 import { AGENCY_FAIL_STEP_DESCRIPTION, AGENCY_FINAL_STEP_DESCRIPTION } from '@/server/shared/constants/agency-final-step.constants';
 import {
-  LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT,
+  LILKAGENT_CONVERSATION_EVAL_HOOK_PROMPT,
   LILKAGENT_TOOL_FAILURE_HOOK_PROMPT,
-  LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
-} from '@/server/shared/constants/improvement-manager.constants';
-import { GLOBAL_LILKAGENT_DESCRIPTION, GLOBAL_LILKAGENT_PROMPT, LILKAGENT_DESCRIPTION } from '@/server/shared/constants/lilkagent.constants';
+  LILKAGENT_USER_EVAL_HOOK_PROMPT,
+} from '@/server/shared/constants/eval-manager.constants';
+import {
+  GLOBAL_LILKAGENT_DESCRIPTION,
+  GLOBAL_LILKAGENT_PROMPT,
+  GLOBAL_LILKAGENT_PROMPT_VERSION,
+  LILKAGENT_DESCRIPTION,
+} from '@/server/shared/constants/lilkagent.constants';
 import {
   MEMORY_EXTRACT_STEP_DESCRIPTION,
   MEMORY_NOTIFICATION_STEP_DESCRIPTION,
@@ -34,6 +41,7 @@ import {
   SELF_IMPROVEMENT_SKILL_STEP_DESCRIPTION,
   SELF_IMPROVEMENT_WORKSPACE_STEP_DESCRIPTION,
 } from '@/server/shared/constants/system-agency.constants';
+import { DOTAGENTS_LAYOUT } from '@/server/shared/dotagents';
 
 const REPO_ROOT = resolve(__dirname, '../../../..');
 
@@ -95,7 +103,10 @@ describe('Wave 6 — LLM Line/Station terminology guardrail', () => {
       { name: 'GLOBAL_LILKAGENT_DESCRIPTION', content: GLOBAL_LILKAGENT_DESCRIPTION },
       { name: 'DEFAULT_SYSTEM_PROMPT', content: DEFAULT_SYSTEM_PROMPT },
       { name: 'LILKAGENT_DESCRIPTION', content: LILKAGENT_DESCRIPTION },
-      { name: 'LILKA_HARNESS_ENGINEER_SKILL', content: LILKA_HARNESS_ENGINEER_SKILL },
+      ...CORE_SKILL_DEFINITIONS.flatMap((skill) => [
+        { name: `skill:${skill.name}:meta`, content: `${skill.name}\n${skill.description}` },
+        { name: `skill:${skill.name}:content`, content: skill.content },
+      ]),
       { name: 'AGENCY_FINAL_STEP_DESCRIPTION', content: AGENCY_FINAL_STEP_DESCRIPTION },
       { name: 'AGENCY_FAIL_STEP_DESCRIPTION', content: AGENCY_FAIL_STEP_DESCRIPTION },
       {
@@ -147,8 +158,8 @@ describe('Wave 6 — LLM Line/Station terminology guardrail', () => {
       },
       { name: 'OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT', content: OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT },
       { name: 'REASSESSMENT_TASK_PROMPT', content: REASSESSMENT_TASK_PROMPT },
-      { name: 'LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT', content: LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT },
-      { name: 'LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT', content: LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT },
+      { name: 'LILKAGENT_CONVERSATION_EVAL_HOOK_PROMPT', content: LILKAGENT_CONVERSATION_EVAL_HOOK_PROMPT },
+      { name: 'LILKAGENT_USER_EVAL_HOOK_PROMPT', content: LILKAGENT_USER_EVAL_HOOK_PROMPT },
       { name: 'LILKAGENT_TOOL_FAILURE_HOOK_PROMPT', content: LILKAGENT_TOOL_FAILURE_HOOK_PROMPT },
       { name: 'MEMORY_REVIEW_STEP_DESCRIPTION', content: MEMORY_REVIEW_STEP_DESCRIPTION },
       { name: 'MEMORY_EXTRACT_STEP_DESCRIPTION', content: MEMORY_EXTRACT_STEP_DESCRIPTION },
@@ -162,6 +173,8 @@ describe('Wave 6 — LLM Line/Station terminology guardrail', () => {
       { name: '.agents/lines/feature-delivery-line/line.md', content: featureLine },
       { name: '.agents/lines/security-qa-sub-line/line.md', content: securityLine },
     ];
+
+    expect(STATION_SKILL_DEFINITIONS).toHaveLength(5);
 
     const violations: string[] = [];
     for (const surface of surfaces) {
@@ -221,23 +234,35 @@ describe('Wave 6 — LLM Line/Station terminology guardrail', () => {
     expect(violations).toEqual([]);
   });
 
-  it('keeps Lilka Harness Engineer skill aligned with plural memories paths and new station tool slugs', () => {
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('~/.agents/memories/');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('./.agents/memories/');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).not.toContain('~/.agents/memory/');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).not.toContain('./.agents/memory/');
+  it('keeps seeded skills aligned with memory scopes and the current station tool catalog', () => {
+    const skills = CORE_SKILL_DEFINITIONS.map(({ content }) => content).join('\n');
+    expect(DOTAGENTS_LAYOUT.memoryDir).toBe('memories');
+    expect(skills).not.toContain('.agents/memory/');
+    const memory = CORE_SKILL_DEFINITIONS.find(({ name }) => name === 'Lilka Memory Expert')?.content;
+    expect(memory).toContain('scopeType: "user"');
+    expect(memory).toContain('"project"');
+    expect(memory).toContain('memory_read');
     expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('list_stations');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('create_station');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('update_station');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).toContain('set_station_sub_line');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).not.toContain('list_steps');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).not.toContain('create_step');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).not.toContain('update_step');
-    expect(LILKA_HARNESS_ENGINEER_SKILL).not.toContain('set_step_sub_agency');
+    const architect = CORE_SKILL_DEFINITIONS.find(({ name }) => name === 'Lilka Line Architect')?.content;
+    expect(architect).toContain('create_station');
+    expect(architect).toContain('update_station');
+    expect(DOTAGENTS_SCRIPT_TOOLS.map(({ slug }) => slug)).toContain('set_station_sub_line');
+    expect(skills).not.toMatch(/\b(?:list_steps|create_step|update_step|set_step_sub_agency)\b/);
   });
 });
 
 describe('Wave 6 — Prompt/Seed upgrade & station alias compatibility', () => {
+  it('keeps workflow selection, authorization and lossless handoff distinct in both managed versions', () => {
+    expect(DEFAULT_SYSTEM_PROMPT_VERSION).toBe('2026-12-29.project-assistant.v17');
+    expect(GLOBAL_LILKAGENT_PROMPT_VERSION).toBe('2026-12-29.global-companion.v11');
+    for (const prompt of [DEFAULT_SYSTEM_PROMPT, GLOBAL_LILKAGENT_PROMPT]) {
+      expect(prompt).toContain('Never create, change or run a Line unless asked');
+      expect(prompt).toMatch(/process and responsibilities[\s\S]+without a chosen workflow, strongly prefer[\s\S]+Only for authorized runs: .*create_task/);
+      expect(prompt).toContain('complete request verbatim');
+      expect(prompt).toContain('`walkthrough`, `artifacts` and `verifications`');
+    }
+  });
+
   it('GlobalDefaultAgentSeed upgrades legacy v6 prompt, cleans retired global agent dirs, and cleans stale AGENT.md skill allowlists', async () => {
     const tempHome = await mkdtemp(join(tmpdir(), 'lilka-wave6-global-seed-'));
     const previousHome = process.env.LILKA_AGENTS_HOME;
@@ -311,7 +336,7 @@ describe('Wave 6 — Prompt/Seed upgrade & station alias compatibility', () => {
         expect.objectContaining({
           description: GLOBAL_LILKAGENT_DESCRIPTION,
           systemPrompt: GLOBAL_LILKAGENT_PROMPT,
-          injectSkillMarkdown: false,
+          injectSkillMarkdown: true,
         }),
         { nativeIdentityMigration: true },
       );
@@ -339,7 +364,7 @@ describe('Wave 6 — Prompt/Seed upgrade & station alias compatibility', () => {
     }
   });
 
-  it('ProjectLilkagentSeedService upgrades legacy v6 managed prompt to v7 while preserving custom prompts', async () => {
+  it('ProjectLilkagentSeedService upgrades the legacy v6 managed prompt while preserving custom prompts', async () => {
     const database = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     try {
       const legacyV6 = `You are lilkagent, the primary assistant for this Lilka project.\n\n2026-10-17.project-assistant.v6`;
@@ -366,8 +391,6 @@ describe('Wave 6 — Prompt/Seed upgrade & station alias compatibility', () => {
         await service.ensureForProject('project-1');
         return { agent, update };
       };
-
-      expect(DEFAULT_SYSTEM_PROMPT_VERSION).toBe('2026-12-16.project-assistant.v7');
 
       const upgraded = await runWithPrompt(legacyV6);
       expect(upgraded.update).toHaveBeenCalledTimes(1);
@@ -445,22 +468,17 @@ describe('Wave 6 — Prompt/Seed upgrade & station alias compatibility', () => {
       }
 
       const listAgentsSource = saved.get('harness-control/list_agents') ?? '';
-      expect(listAgentsSource).toContain('// @lilka-seed-version: 3');
+      expect(listAgentsSource).toContain('// @lilka-seed-version: 6');
       expect(listAgentsSource).toContain('line stations');
       expect(listAgentsSource).not.toContain('agency steps');
 
-      for (const stationSlug of [
-        'list_stations',
-        'create_station',
-        'create_parallel_station',
-        'add_parallel_station',
-        'set_station_sub_line',
-        'update_station',
-        'delete_station',
-      ]) {
+      for (const stationSlug of ['list_stations', 'set_station_sub_line', 'delete_station']) {
+        expect(saved.get(`harness-control/${stationSlug}`)).toContain('// @lilka-seed-version: 3');
+      }
+      for (const stationSlug of ['create_station', 'create_parallel_station', 'add_parallel_station', 'update_station']) {
         const source = saved.get(`harness-control/${stationSlug}`);
-        expect(source).toBeDefined();
-        expect(source).toContain('// @lilka-seed-version: 3');
+        expect(source).toContain('// @lilka-seed-version: 4');
+        expect(source).toContain('skillNames');
       }
     } finally {
       if (previousHome === undefined) delete process.env.LILKA_AGENTS_HOME;

@@ -1,7 +1,7 @@
 ---
 context:
   inject_skill_markdown: false
-description: "Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session improvement review."
+description: "Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session eval review."
 id: 76eed65b-fdf5-4460-b492-93a06213fbac
 name: lilkagent
 parameters:
@@ -20,6 +20,7 @@ tools:
     - tool:builtin/run_validation
     - tool:builtin/unlink_line_from_project
     - tool:builtin/file_diff
+    - tool:builtin/toggle_pack_trigger
     - tool:builtin/spreadsheet_set_cells
     - tool:builtin/message_subagent
     - tool:builtin/file_delete
@@ -52,7 +53,6 @@ tools:
     - tool:builtin/get_agent
     - tool:builtin/web_fetch
     - tool:builtin/set_harness_repository
-    - tool:builtin/execute
     - tool:builtin/git_branch_list
     - tool:builtin/inspect_hook_executions
     - tool:builtin/delete_trigger
@@ -77,7 +77,6 @@ tools:
     - tool:builtin/file_find
     - tool:builtin/project_structure
     - tool:builtin/read_conversation_messages
-    - tool:builtin/propose_improvement
     - tool:builtin/cloud_admin
     - tool:builtin/query_notifications
     - tool:builtin/file_edit_range
@@ -98,7 +97,10 @@ tools:
     - tool:builtin/dir_list
     - tool:builtin/file_write
     - tool:builtin/ast_grep
+    - tool:builtin/list_eval_signals
     - tool:builtin/create_project
+    - tool:builtin/save_eval_suite
+    - tool:builtin/list_trigger_packs
     - tool:builtin/memory_engine_update_draft
     - tool:builtin/send_message_to_conversation
     - tool:builtin/create_hook
@@ -108,9 +110,13 @@ tools:
     - tool:builtin/memory_read
     - tool:builtin/delete_station
     - tool:builtin/link_line_to_project
+    - tool:builtin/delete_trigger_pack
     - tool:builtin/list_projects
     - tool:builtin/ast_edit
+    - tool:builtin/run_eval_suite
     - tool:builtin/list_commands
+    - tool:builtin/list_eval_proposals
+    - tool:builtin/save_pack_trigger
     - tool:builtin/git_diff
     - tool:builtin/git_add
     - tool:builtin/manage_user_hooks
@@ -139,16 +145,19 @@ tools:
     - tool:builtin/git_stash
     - tool:builtin/read_operational_memory
     - tool:builtin/list_lines
+    - tool:builtin/propose_eval
     - tool:builtin/list_pending_sleeps
     - tool:builtin/request_user_config
     - tool:builtin/transcribe_video
     - tool:builtin/update_hook
+    - tool:builtin/create_trigger_pack
     - tool:builtin/update_station
     - tool:builtin/list_task_comments
     - tool:builtin/cancel_scheduled_sleep
     - tool:builtin/search_conversations
     - tool:builtin/git_branch_checkout
     - tool:builtin/memory_engine_read
+    - tool:builtin/promote_trace_to_eval_case
     - tool:builtin/get_command
     - tool:builtin/get_goal
     - tool:builtin/set_station_sub_line
@@ -156,6 +165,7 @@ tools:
     - tool:builtin/search_project_knowledge
     - tool:builtin/update_line
     - tool:builtin/file_stat
+    - tool:builtin/list_eval_suites
     - tool:builtin/get_harness_status
     - tool:builtin/file_replace_text
     - tool:builtin/connect_mcp
@@ -198,6 +208,7 @@ tools:
     - tool:builtin/update_acp_provider
     - tool:builtin/create_mcp
     - tool:builtin/memory_move
+    - tool:builtin/read_eval_suite
     - tool:builtin/file_copy
     - tool:builtin/git_branch_delete
     - tool:builtin/git_log
@@ -205,6 +216,7 @@ tools:
     - tool:builtin/create_station
     - tool:builtin/reconcile_harness
     - tool:builtin/add_parallel_station
+    - tool:builtin/install_official_trigger_pack
     - tool:builtin/create_parallel_station
     - tool:builtin/git_status
   builtin_dependencies:
@@ -232,6 +244,8 @@ tools:
       ref: tool:builtin/unlink_line_from_project
     - name: file_diff
       ref: tool:builtin/file_diff
+    - name: toggle_pack_trigger
+      ref: tool:builtin/toggle_pack_trigger
     - name: spreadsheet_set_cells
       ref: tool:builtin/spreadsheet_set_cells
     - name: message_subagent
@@ -296,8 +310,6 @@ tools:
       ref: tool:builtin/web_fetch
     - name: set_harness_repository
       ref: tool:builtin/set_harness_repository
-    - name: execute
-      ref: tool:builtin/execute
     - name: git_branch_list
       ref: tool:builtin/git_branch_list
     - name: inspect_hook_executions
@@ -346,8 +358,6 @@ tools:
       ref: tool:builtin/project_structure
     - name: read_conversation_messages
       ref: tool:builtin/read_conversation_messages
-    - name: propose_improvement
-      ref: tool:builtin/propose_improvement
     - name: cloud_admin
       ref: tool:builtin/cloud_admin
     - name: query_notifications
@@ -388,8 +398,14 @@ tools:
       ref: tool:builtin/file_write
     - name: ast_grep
       ref: tool:builtin/ast_grep
+    - name: list_eval_signals
+      ref: tool:builtin/list_eval_signals
     - name: create_project
       ref: tool:builtin/create_project
+    - name: save_eval_suite
+      ref: tool:builtin/save_eval_suite
+    - name: list_trigger_packs
+      ref: tool:builtin/list_trigger_packs
     - name: memory_engine_update_draft
       ref: tool:builtin/memory_engine_update_draft
     - name: send_message_to_conversation
@@ -408,12 +424,20 @@ tools:
       ref: tool:builtin/delete_station
     - name: link_line_to_project
       ref: tool:builtin/link_line_to_project
+    - name: delete_trigger_pack
+      ref: tool:builtin/delete_trigger_pack
     - name: list_projects
       ref: tool:builtin/list_projects
     - name: ast_edit
       ref: tool:builtin/ast_edit
+    - name: run_eval_suite
+      ref: tool:builtin/run_eval_suite
     - name: list_commands
       ref: tool:builtin/list_commands
+    - name: list_eval_proposals
+      ref: tool:builtin/list_eval_proposals
+    - name: save_pack_trigger
+      ref: tool:builtin/save_pack_trigger
     - name: git_diff
       ref: tool:builtin/git_diff
     - name: git_add
@@ -470,6 +494,8 @@ tools:
       ref: tool:builtin/read_operational_memory
     - name: list_lines
       ref: tool:builtin/list_lines
+    - name: propose_eval
+      ref: tool:builtin/propose_eval
     - name: list_pending_sleeps
       ref: tool:builtin/list_pending_sleeps
     - name: request_user_config
@@ -478,6 +504,8 @@ tools:
       ref: tool:builtin/transcribe_video
     - name: update_hook
       ref: tool:builtin/update_hook
+    - name: create_trigger_pack
+      ref: tool:builtin/create_trigger_pack
     - name: update_station
       ref: tool:builtin/update_station
     - name: list_task_comments
@@ -490,6 +518,8 @@ tools:
       ref: tool:builtin/git_branch_checkout
     - name: memory_engine_read
       ref: tool:builtin/memory_engine_read
+    - name: promote_trace_to_eval_case
+      ref: tool:builtin/promote_trace_to_eval_case
     - name: get_command
       ref: tool:builtin/get_command
     - name: get_goal
@@ -504,6 +534,8 @@ tools:
       ref: tool:builtin/update_line
     - name: file_stat
       ref: tool:builtin/file_stat
+    - name: list_eval_suites
+      ref: tool:builtin/list_eval_suites
     - name: get_harness_status
       ref: tool:builtin/get_harness_status
     - name: file_replace_text
@@ -588,6 +620,8 @@ tools:
       ref: tool:builtin/create_mcp
     - name: memory_move
       ref: tool:builtin/memory_move
+    - name: read_eval_suite
+      ref: tool:builtin/read_eval_suite
     - name: file_copy
       ref: tool:builtin/file_copy
     - name: git_branch_delete
@@ -602,6 +636,8 @@ tools:
       ref: tool:builtin/reconcile_harness
     - name: add_parallel_station
       ref: tool:builtin/add_parallel_station
+    - name: install_official_trigger_pack
+      ref: tool:builtin/install_official_trigger_pack
     - name: create_parallel_station
       ref: tool:builtin/create_parallel_station
     - name: git_status

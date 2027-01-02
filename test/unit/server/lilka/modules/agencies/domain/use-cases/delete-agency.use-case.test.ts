@@ -29,34 +29,107 @@ describe('DeleteAgencyUseCase', () => {
     expect(deletedId).toBe(agencyId);
   });
 
-  it('does not unlink or delete when a task still references the agency', async () => {
+  it('does not unlink or delete when an active task still references the agency and includes a descriptive message', async () => {
     let deletes = 0;
     let unlinks = 0;
     const useCase = new DeleteAgencyUseCase(
       createPinoLoggerMock() as any,
       agencyRepo({ delete: async () => deletes++ }),
       { find: async () => [] } as any,
-      { find: async () => [{ id: 'task-1', projectId: 'project-1' }] } as any,
+      { find: async () => [{ id: 'task-1', projectId: 'project-1', status: 'running' }] } as any,
       { find: async () => [] } as any,
       { unlinkAgencyFromAllProjects: async () => unlinks++ } as any,
     );
 
-    await expect(useCase.execute(agencyId)).rejects.toMatchObject({ response: { code: 'RESOURCE_IN_USE' } });
+    let caught: any;
+    try {
+      await useCase.execute(agencyId);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught.getResponse()).toMatchObject({ code: 'RESOURCE_IN_USE', resourceType: 'agency', resourceId: agencyId });
+    expect(caught.getResponse().message).toContain('task-1');
+    expect(caught.getResponse().message).toContain('running');
     expect(deletes).toBe(0);
     expect(unlinks).toBe(0);
   });
 
-  it('blocks deletion when a trigger targets or sources the agency', async () => {
+  it('allows deleting an agency when only terminal historical tasks exist and detaches their agencyId and stepId', async () => {
+    let deletedId: UUID | undefined;
+    const taskUpdates: unknown[] = [];
+    const useCase = new DeleteAgencyUseCase(
+      createPinoLoggerMock() as any,
+      agencyRepo({
+        delete: async (id: UUID) => {
+          deletedId = id;
+          return { id };
+        },
+      }),
+      { find: async () => [] } as any,
+      {
+        find: async () => [
+          { id: 'task-done', projectId: 'project-1', status: 'completed' },
+          { id: 'task-fail', projectId: 'project-1', status: 'failed' },
+          { id: 'task-cancel', projectId: 'project-1', status: 'cancelled' },
+        ],
+        update: async (criteria: unknown, patch: unknown) => taskUpdates.push({ criteria, patch }),
+      } as any,
+      { find: async () => [] } as any,
+    );
+
+    await useCase.execute(agencyId);
+
+    expect(deletedId).toBe(agencyId);
+    expect(taskUpdates).toHaveLength(1);
+    expect((taskUpdates[0] as any).patch).toEqual({ agencyId: null, stepId: null });
+  });
+
+  it('allows deleting an agency when only inactive triggers reference it and detaches them', async () => {
+    let deletedId: UUID | undefined;
+    const triggerUpdates: unknown[] = [];
+    const useCase = new DeleteAgencyUseCase(
+      createPinoLoggerMock() as any,
+      agencyRepo({
+        delete: async (id: UUID) => {
+          deletedId = id;
+          return { id };
+        },
+      }),
+      { find: async () => [] } as any,
+      { find: async () => [] } as any,
+      {
+        find: async () => [{ id: 'trigger-off', name: 'paused', projectId: 'project-1', agencyId, sourceAgencyId: null, isActive: false }],
+        update: async (id: string, patch: unknown) => triggerUpdates.push({ id, patch }),
+      } as any,
+    );
+
+    await useCase.execute(agencyId);
+
+    expect(deletedId).toBe(agencyId);
+    expect(triggerUpdates).toEqual([{ id: 'trigger-off', patch: { agencyId: null } }]);
+  });
+
+  it('blocks deletion when an active trigger targets or sources the agency', async () => {
     let deletes = 0;
     const useCase = new DeleteAgencyUseCase(
       createPinoLoggerMock() as any,
       agencyRepo({ delete: async () => deletes++ }),
       { find: async () => [] } as any,
       { find: async () => [] } as any,
-      { find: async () => [{ id: 'trigger-1', name: 'after task', projectId: 'project-1', agencyId: null, sourceAgencyId: agencyId }] } as any,
+      { find: async () => [{ id: 'trigger-1', name: 'after task', projectId: 'project-1', agencyId: null, sourceAgencyId: agencyId, isActive: true }] } as any,
     );
 
-    await expect(useCase.execute(agencyId)).rejects.toMatchObject({ response: { code: 'RESOURCE_IN_USE' } });
+    let caught: any;
+    try {
+      await useCase.execute(agencyId);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught.getResponse()).toMatchObject({ code: 'RESOURCE_IN_USE' });
+    expect(caught.getResponse().message).toContain('after task');
+    expect(caught.getResponse().message).toContain('trigger-1');
     expect(deletes).toBe(0);
   });
 });

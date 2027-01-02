@@ -1,8 +1,6 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { applyThemeSurfaceTokens } from '@/client/lilka/lib/glassSurface';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ResolvedColorTheme } from '@/server/shared/schemas/appearance-schemas';
 import { BUILTIN_COLOR_THEME_ID, ResolvedColorThemeSchema } from '@/server/shared/schemas/appearance-schemas';
-import { trpc } from '../service';
 
 export type Theme = 'light' | 'dark';
 
@@ -16,42 +14,45 @@ interface ThemeContextValue {
 }
 
 const THEME_STORAGE_KEY = 'lilka:theme';
+const EMPTY_TOKENS: Record<string, string> = {};
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function readStoredTheme(): Theme {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
-  const effectiveColorTheme = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { staleTime: 30_000 });
-  const appliedTokenNames = useRef<string[]>([]);
-  const colorTheme: ResolvedColorTheme | null = effectiveColorTheme.data ? toResolvedColorTheme(effectiveColorTheme.data) : null;
-  const activeTheme = colorTheme?.id === BUILTIN_COLOR_THEME_ID ? null : colorTheme;
-  const effectiveTheme = activeTheme ? resolveThemeMode(activeTheme) : theme;
-  const themeTokens = useMemo(() => activeTheme?.tokens ?? {}, [activeTheme?.tokens]);
+  const colorTheme: ResolvedColorTheme | null = null;
+  const effectiveTheme: Theme = theme;
+  const themeTokens = EMPTY_TOKENS;
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', effectiveTheme === 'dark');
-    root.style.colorScheme = effectiveTheme;
-
-    for (const token of appliedTokenNames.current) root.style.removeProperty(token);
-    appliedTokenNames.current = [];
-    if (activeTheme) {
-      appliedTokenNames.current.push(...applyThemeSurfaceTokens(root, activeTheme.tokens));
-    }
+    root.classList.toggle('dark', theme === 'dark');
+    root.style.colorScheme = theme;
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.setAttribute('content', theme);
 
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       /* localStorage may be unavailable; ignore */
     }
-  }, [theme, activeTheme, effectiveTheme]);
+  }, [theme]);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY) return;
+      setThemeState(event.newValue === 'light' ? 'light' : 'dark');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
@@ -63,7 +64,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(
     () => ({ theme, effectiveTheme, colorTheme, themeTokens, setTheme, toggleTheme }),
-    [theme, effectiveTheme, colorTheme, themeTokens, setTheme, toggleTheme],
+    [theme, effectiveTheme, setTheme, toggleTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

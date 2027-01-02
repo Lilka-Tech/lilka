@@ -94,7 +94,8 @@ describe('A02/A04 bounded channel and journal', () => {
       for (let index = 0; index < 40000; index++) retention.append(parts, { type: 'text-delta', text: 'ab' });
       expect(parts.length).toBeLessThan(10);
       expect(parts.map((part) => part.text).join('')).toBe('ab'.repeat(40000));
-      expect(retention.snapshot().retainedBytes).toBeLessThan(8 * 1024 * 1024);
+      // 40k deltas of 2 bytes = 80 KB raw text; 4x allowance without phantom +64/delta stays well under 512 KiB.
+      expect(retention.snapshot().retainedBytes).toBeLessThan(512 * 1024);
       expect(() => retention.retain({ output: 'x'.repeat(3 * 1024 * 1024) })).toThrow('confirmed prefix');
     } finally {
       retention.clear();

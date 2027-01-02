@@ -12,6 +12,6 @@
     "domain": "architecture",
     "version": "v1"
   },
-  "indexed": false,
+  "indexed": true,
   "disabled": false
 }

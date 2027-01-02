@@ -23,7 +23,7 @@ const DOTAGENTS_PROJECT_MARKERS = new Set([
   'commands',
   'templates',
   'triggers',
-  'improvements',
+  'evals',
   'agents.md',
   'tsconfig.json',
 ]);

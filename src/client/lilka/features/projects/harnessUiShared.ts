@@ -286,8 +286,8 @@ export const harnessMetricIconColors = {
   conversations: 'var(--lk-accent)',
   agents: 'var(--lk-ok)',
   agencies: 'var(--lk-info)',
-  tasks: '#f59e0b',
-  commands: '#14b8a6',
+  tasks: 'var(--lk-accent)',
+  commands: 'var(--lk-fg-2)',
 } as const;
 
 export const harnessMetricValueStyle: CSSProperties = {

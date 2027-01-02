@@ -14,7 +14,22 @@ const openSite = mock(() => {});
 mock.module('@/client/lilka/lib/electron', () => ({
   openExternalUrl: openSite,
 }));
+
 const apiKeys = [
+  {
+    provider: 'kilo-gateway',
+    displayName: 'Kilo Gateway',
+    keyCreationUrl: 'https://kilo.ai',
+    configured: true,
+    keyless: true,
+  },
+  {
+    provider: 'ovhcloud',
+    displayName: 'OVHcloud AI',
+    keyCreationUrl: 'https://endpoints.ai.cloud.ovh.net',
+    configured: true,
+    keyless: true,
+  },
   {
     provider: 'openrouter',
     displayName: 'OpenRouter',
@@ -28,25 +43,21 @@ const apiKeys = [
     configured: true,
   },
   {
-    provider: 'nvidia-nim',
-    displayName: 'NVIDIA NIM',
-    keyCreationUrl: 'https://build.nvidia.com',
+    provider: 'runcrate',
+    displayName: 'Runcrate',
+    keyCreationUrl: 'https://www.runcrate.ai/inference/free',
     configured: false,
   },
+  {
+    provider: 'cloudflare',
+    displayName: 'Cloudflare Workers AI',
+    keyCreationUrl: 'https://dash.cloudflare.com/profile/api-tokens',
+    configured: false,
+    requiresAccountId: true,
+  },
 ];
-const report = () => ({
-  acps: [{ registryId: 'kilo', installed: true, healthy: true, loginStarted: false }],
-  apiKeySites: apiKeys.filter((step) => !step.configured),
-  oauth: { provider: 'github-copilot', connected: true },
-});
-const loginAll = mock(async (): Promise<any> => report());
+
 const applyKey = mock(async (_input: any): Promise<any> => ({ configured: true }));
-const initOAuth = mock(async () => ({
-  authUrl: 'https://github.com/login',
-  externalBrowserOpened: false,
-}));
-const completeOAuth = mock(async () => ({}));
-const install = mock(async () => ({ id: 'kilo', healthy: true, error: null }));
 const invalidate = mock(async () => {});
 const operation = (call: (...args: any[]) => Promise<any>) => ({
   useMutation: () => {
@@ -67,7 +78,7 @@ const operation = (call: (...args: any[]) => Promise<any>) => ({
 const utils = {
   freeSetupRouter: { describeFreeSetup: { invalidate } },
   modelRouter: { queryModels: { invalidate } },
-  acpRouter: { queryAcpProviders: { invalidate } },
+  providerRouter: { queryProviders: { invalidate } },
 };
 mock.module('@/client/lilka/service', () => ({
   trpc: {
@@ -75,31 +86,23 @@ mock.module('@/client/lilka/service', () => ({
     freeSetupRouter: {
       describeFreeSetup: {
         useQuery: () => ({
-          data: {
-            apiKeys,
-            acps: [
-              { registryId: 'kilo', name: 'Kilo', installed: true, healthy: false, distributionType: 'npx' },
-              { registryId: 'goose', name: 'Goose', installed: false, healthy: false, distributionType: 'binary' },
-            ],
-            oauth: [],
-          },
+          data: { apiKeys },
           isLoading: false,
           isError: false,
         }),
       },
-      loginAllFree: operation(loginAll),
       applyFreeApiKey: operation(applyKey),
-      initFreeOAuth: operation(initOAuth),
-      completeFreeOAuth: operation(completeOAuth),
-      installFreeAcp: operation(install),
     },
   },
 }));
+
 const { createRoot } = await import('react-dom/client');
 const { LilkaFreeSetupDialog, LilkaFreeWizard } = await import('@/client/lilka/features/console/views/AiView/LilkaFreeWizard');
 const { setUiLanguage } = await import('@/client/lilka/i18n');
+
 let root: ReturnType<typeof createRoot>;
 const close = mock(() => {});
+
 function button(text: string) {
   const element = [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === text);
   if (!element) throw new Error(`Missing button: ${text}`);
@@ -108,14 +111,17 @@ function button(text: string) {
 async function click(text: string) {
   await act(async () => button(text).click());
 }
-function input() {
+function passwordInput() {
   return document.querySelector('input[type="password"]') as HTMLInputElement;
 }
-async function typeKey(value: string) {
+function textInput() {
+  return document.querySelector('input[type="text"]') as HTMLInputElement;
+}
+async function typeInto(element: HTMLInputElement, value: string) {
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')?.set;
-    setter?.call(input(), value);
-    input().dispatchEvent(new browser.Event('input', { bubbles: true }));
+    setter?.call(element, value);
+    element.dispatchEvent(new browser.Event('input', { bubbles: true }));
   });
 }
 async function submit() {
@@ -130,178 +136,147 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
+
 beforeEach(async () => {
   setUiLanguage('en');
-  loginAll.mockReset();
-  loginAll.mockImplementation(async () => report());
   applyKey.mockReset();
   applyKey.mockImplementation(async () => ({ configured: true }));
   openSite.mockClear();
   close.mockClear();
   invalidate.mockClear();
-  initOAuth.mockClear();
-  completeOAuth.mockClear();
   const container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => root.render(<LilkaFreeSetupDialog open onClose={close} />));
 });
+
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.innerHTML = '';
 });
 
-it('attempts native ACP connections before opening the first API key site and opens sites one at a time', async () => {
-  const pending = deferred<any>();
-  loginAll.mockImplementationOnce(() => pending.promise);
-  await click('Connect agents and sign in');
-  expect(openSite).not.toHaveBeenCalled();
-  expect(input()).toBeNull();
-  await act(async () => pending.resolve(report()));
-  expect(document.body.textContent).toContain('Kilo');
-  expect(openSite).not.toHaveBeenCalled();
-  await click('Continue to API keys');
+it('displays keyless and permanent API-key HTTP providers with practical hints and zero ACP/OAuth UI', () => {
+  const content = document.body.textContent ?? '';
+  expect(content).toContain('3 of 6 HTTP providers ready');
+  expect(content).toContain('Ready without a key (2)');
+  expect(content).toContain('Kilo Gateway');
+  expect(content).toContain('OVHcloud AI');
+  expect(content).toContain('Permanent free API key HTTP providers (4)');
+  expect(content).toContain('OpenRouter');
+  expect(content).toContain('Runcrate');
+  expect(content).toContain('GitHub (account >= 30 days old');
+  expect(content).toContain('Cloudflare Workers AI');
+  expect(content).toContain('Account ID');
+  expect(content).not.toContain('ACP agents');
+  expect(content).not.toContain('Connect account');
+});
+
+it('walks through pending HTTP API keys one at a time, supports Cloudflare Account ID, and finishes', async () => {
+  await click('Set up pending keys step by step (3)');
   expect(openSite.mock.calls).toEqual([['https://openrouter.ai/keys']]);
-  expect(document.activeElement).toBe(input());
-  expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
-  await typeKey('  synthetic-key  ');
+  expect(document.activeElement).toBe(passwordInput());
+
+  await typeInto(passwordInput(), '  synthetic-or-key  ');
   await submit();
   expect(applyKey).toHaveBeenCalledWith({
     provider: 'openrouter',
-    apiKey: 'synthetic-key',
+    apiKey: 'synthetic-or-key',
   });
-  expect(openSite.mock.calls).toEqual([['https://openrouter.ai/keys'], ['https://build.nvidia.com']]);
-  expect(input().value).toBe('');
+
+  // Next pending key: Runcrate
+  expect(openSite.mock.calls).toEqual([['https://openrouter.ai/keys'], ['https://www.runcrate.ai/inference/free']]);
+  expect(passwordInput().value).toBe('');
   await click('Skip');
-  expect(input()).toBeNull();
+
+  // Next pending key: Cloudflare (requires Account ID)
+  expect(openSite.mock.calls).toEqual([
+    ['https://openrouter.ai/keys'],
+    ['https://www.runcrate.ai/inference/free'],
+    ['https://dash.cloudflare.com/profile/api-tokens'],
+  ]);
+  await typeInto(passwordInput(), 'cf-token');
+  expect(button('Save and continue').disabled).toBe(true);
+  await typeInto(textInput(), 'acct_987654321');
+  expect(button('Save and continue').disabled).toBe(false);
+  await submit();
+
+  expect(applyKey).toHaveBeenLastCalledWith({
+    provider: 'cloudflare',
+    apiKey: 'cf-token',
+    accountId: 'acct_987654321',
+  });
+  expect(passwordInput()).toBeNull();
   expect(document.body.textContent).toContain('Setup steps finished.');
 });
 
-it('offers install consent for agents that are not installed yet', async () => {
-  expect(document.body.textContent).toContain('ACP agents');
-  expect(document.body.textContent).toContain('Goose');
-  expect(document.body.textContent).toContain('Not installed');
-  const installButtons = [...document.querySelectorAll('button')].filter((item) => item.textContent?.trim() === 'Install ACP agent');
-  expect(installButtons.length).toBeGreaterThan(0);
-  await act(async () => (installButtons[0] as HTMLButtonElement).click());
-  expect(document.body.textContent).toContain('downloads and runs the agent locally');
-  await click('Continue');
-  expect(install).toHaveBeenCalledWith({ registryId: 'goose' });
-});
-it('keeps the key and current provider after a failed save; disables navigation while saving', async () => {
-  await click('Connect agents and sign in');
-  await click('Continue to API keys');
+it('keeps the key and current provider after a failed save and blocks navigation and Escape while saving', async () => {
+  await click('Set up pending keys step by step (3)');
   const pending = deferred<any>();
   applyKey.mockImplementationOnce(() => pending.promise);
-  await typeKey('synthetic-key');
+  await typeInto(passwordInput(), 'synthetic-key');
   await submit();
   expect(button('Skip').disabled).toBe(true);
   expect(button('Saving…').disabled).toBe(true);
-  expect(input().disabled).toBe(true);
+  expect(passwordInput().disabled).toBe(true);
+
+  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
+  expect(close).not.toHaveBeenCalled();
+
   await act(async () => pending.reject(new Error('Key rejected')));
   expect(document.body.textContent).toContain('Key rejected');
-  expect(input().value).toBe('synthetic-key');
+  expect(passwordInput().value).toBe('synthetic-key');
   expect(openSite).toHaveBeenCalledTimes(1);
+
   await submit();
   expect(openSite).toHaveBeenCalledTimes(2);
-  expect(input().value).toBe('');
+  expect(passwordInput().value).toBe('');
+
+  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
+  expect(close).toHaveBeenCalledTimes(1);
 });
-it('lets users replace an existing key individually without installing agents or opening other sites', async () => {
-  const buttons = [...document.querySelectorAll('button')].filter((item) => item.textContent?.trim() === 'Enter key');
-  await act(async () => (buttons[1] as HTMLButtonElement).click());
-  expect(loginAll).not.toHaveBeenCalled();
+
+it('lets users replace an existing key individually without opening other provider sites', async () => {
+  await click('Replace key');
   expect(openSite.mock.calls).toEqual([['https://console.groq.com/keys']]);
-  await typeKey('replacement');
+  await typeInto(passwordInput(), 'replacement');
   await submit();
   expect(applyKey).toHaveBeenCalledWith({
     provider: 'groq',
     apiKey: 'replacement',
   });
-  expect(input()).toBeNull();
-  expect(button('Connect agents and sign in')).toBeDefined();
-});
-it('does not require a failed optional OAuth connection to finish adding API keys', async () => {
-  loginAll.mockImplementationOnce(async () => ({
-    ...report(),
-    oauth: { provider: 'github-copilot', connected: false },
-  }));
-  completeOAuth.mockImplementationOnce(async () => {
-    throw new Error('OAuth expired');
-  });
-  await click('Connect agents and sign in');
-  await click('Connect account');
-  expect(document.body.textContent).toContain('OAuth expired');
-  await click('Continue to API keys');
-  expect(input()).not.toBeNull();
-  expect(openSite.mock.calls[0]).toEqual(['https://github.com/login']);
-  expect(openSite.mock.calls[1]).toEqual(['https://openrouter.ai/keys']);
-});
-it('does not close the modal with Escape during a key save', async () => {
-  await click('Connect agents and sign in');
-  await click('Continue to API keys');
-  const pending = deferred<any>();
-  applyKey.mockImplementationOnce(() => pending.promise);
-  await typeKey('synthetic-key');
-  await submit();
-  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
-  expect(close).not.toHaveBeenCalled();
-  await act(async () => pending.resolve({ configured: true }));
-  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(passwordInput()).toBeNull();
+  expect(button('Set up pending keys step by step (3)')).toBeDefined();
 });
 
-it('reports an incomplete setup when all connections fail and all keys are skipped', async () => {
-  apiKeys[1].configured = false;
-  loginAll.mockImplementationOnce(async () => ({
-    ...report(),
-    acps: [
-      {
-        registryId: 'kilo',
-        installed: false,
-        healthy: false,
-        installError: 'Install failed',
-        loginStarted: false,
-      },
-    ],
-    oauth: { provider: 'github-copilot', connected: false },
-  }));
-  try {
-    await click('Connect agents and sign in');
-    await click('Continue to API keys');
-    await click('Skip');
-    await click('Skip');
-    await click('Skip');
-    expect(document.body.textContent).toContain('No free resource is connected yet');
-    expect(document.body.textContent).not.toContain('Setup steps finished.');
-  } finally {
-    apiKeys[1].configured = true;
-  }
-});
-
-it('lets the user close the modal while native browser logins remain in progress', async () => {
-  const pending = deferred<any>();
-  loginAll.mockImplementationOnce(() => pending.promise);
-  await click('Connect agents and sign in');
-  await act(async () => document.querySelector('dialog')!.dispatchEvent(new browser.Event('cancel', { cancelable: true })));
-  expect(close).toHaveBeenCalledTimes(1);
-  await act(async () => pending.resolve(report()));
-});
-
-it('hides the setup card after a free resource has been configured', async () => {
-  await act(async () => root.render(<LilkaFreeWizard />));
-  expect(document.body.textContent).not.toContain('Lilka Free');
-  expect(document.querySelector('button')).toBeNull();
-});
-
-it('shows setup before configuration and removes it when a key becomes configured', async () => {
+it('reports an incomplete setup when no HTTP provider is ready and all pending keys are skipped', async () => {
   const previous = apiKeys.map((entry) => entry.configured);
   try {
     for (const entry of apiKeys) entry.configured = false;
+    await act(async () => root.render(<LilkaFreeSetupDialog open onClose={close} />));
+    await click('Set up pending keys step by step (4)');
+    await click('Skip');
+    await click('Skip');
+    await click('Skip');
+    await click('Skip');
+    expect(document.body.textContent).toContain('No free HTTP provider is ready yet');
+    expect(document.body.textContent).not.toContain('Setup steps finished.');
+  } finally {
+    apiKeys.forEach((entry, index) => {
+      entry.configured = previous[index]!;
+    });
+  }
+});
+
+it('hides the setup summary card once any HTTP provider is ready and shows it when none is ready', async () => {
+  const previous = apiKeys.map((entry) => entry.configured);
+  try {
+    await act(async () => root.render(<LilkaFreeWizard />));
+    expect(document.body.textContent).not.toContain('Lilka Free');
+    expect(document.querySelector('button')).toBeNull();
+
+    for (const entry of apiKeys) entry.configured = false;
     await act(async () => root.render(<LilkaFreeWizard />));
     expect(document.body.textContent).toContain('Set up Lilka Free');
-    apiKeys[0]!.configured = true;
-    await act(async () => root.render(<LilkaFreeWizard />));
-    expect(document.querySelector('button')).toBeNull();
   } finally {
     apiKeys.forEach((entry, index) => {
       entry.configured = previous[index]!;

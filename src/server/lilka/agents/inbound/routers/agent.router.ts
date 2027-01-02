@@ -173,9 +173,11 @@ export class AgentRouter {
   async copyAgentToProject(@Input() data: CopyAgentToProjectInput): Promise<AgentResponse> {
     this.logger.info(`Copying agent ${data.agentId} to project ${data.targetProjectId}`);
 
-    const agent = await this.copyAgentToProjectUseCase.execute(data.agentId, data.targetProjectId, {
-      selectedProjectSkillIds: data.selectedProjectSkillIds,
-    });
+    const agent = await this.copyAgentToProjectUseCase
+      .execute(data.agentId, data.targetProjectId, {
+        selectedProjectSkillIds: data.selectedProjectSkillIds,
+      })
+      .catch(throwAgentMutationError);
 
     return toAgentResponse(agent);
   }

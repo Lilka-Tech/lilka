@@ -13,26 +13,26 @@ import { Grid, Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Panel } from '@/client/lilka/components/ui/panel';
 import { Text } from '@/client/lilka/components/ui/text';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { type Theme, useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
+import { AmbientCaptureSettingsSection } from '@/client/lilka/features/ambient-capture/AmbientCaptureSettingsSection';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
-import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
-import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
 import { ExecutionRecoveryTab } from '@/client/lilka/features/console/views/SettingsView/tabs/ExecutionRecoveryTab';
 import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { LilkagentSettings } from './LilkagentSettings';
 import styles from './SettingsPage.module.css';
 import {
+  DEFAULT_HANDOFF_SETTINGS_TAB,
   DEFAULT_PERSONAL_SETTINGS_SECTION,
+  type HandoffSettingsTab,
   isPersonalSettingsSection,
-  legacyVoiceSettingsPath,
   PERSONAL_SETTINGS_SECTIONS,
   type PersonalSettingsSection,
   personalSettingsPath,
+  resolveLegacySettingsRedirect,
 } from './settings-navigation';
-import { TranscriptionSettingsBody } from './TranscriptionSettings';
 
 function SettingsPanel({
   eyebrow,
@@ -78,11 +78,13 @@ function SettingsPanel({
   );
 }
 
-/** Legacy `/settings/:section` URLs redirect into the projects hub. */
+/** Legacy `/settings/:section` URLs redirect into the projects hub or their canonical module. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
+  const legacyTarget = resolveLegacySettingsRedirect(section);
+  if (legacyTarget) return <Navigate to={legacyTarget} replace />;
   const resolved = isPersonalSettingsSection(section) ? section : DEFAULT_PERSONAL_SETTINGS_SECTION;
-  return <Navigate to={legacyVoiceSettingsPath(section) ?? personalSettingsPath(resolved)} replace />;
+  return <Navigate to={personalSettingsPath(resolved)} replace />;
 }
 
 /**
@@ -93,11 +95,15 @@ export function SettingsContent({
   section: controlledSection,
   onSectionChange,
   initialSection = DEFAULT_PERSONAL_SETTINGS_SECTION,
+  handoffTab,
+  onHandoffTabChange,
   embedded = true,
 }: {
   section?: PersonalSettingsSection;
   onSectionChange?: (section: PersonalSettingsSection) => void;
   initialSection?: PersonalSettingsSection;
+  handoffTab?: HandoffSettingsTab;
+  onHandoffTabChange?: (tab: HandoffSettingsTab) => void;
   /** When true, skips the nested WorkspaceShell so the projects hub sidebar stays interactive. */
   embedded?: boolean;
 }) {
@@ -118,7 +124,7 @@ export function SettingsContent({
         ariaLabel={uiText('chat.settings.cfe85a')}
         variant="explorer"
       />
-      <PersonalSection section={section} />
+      <PersonalSection section={section} handoffTab={handoffTab} onHandoffTabChange={onHandoffTabChange} />
     </>
   );
 
@@ -129,18 +135,22 @@ export function SettingsContent({
   );
 }
 
-function PersonalSection({ section }: { section: PersonalSettingsSection }): ReactNode {
+function PersonalSection({
+  section,
+  handoffTab,
+  onHandoffTabChange,
+}: {
+  section: PersonalSettingsSection;
+  handoffTab?: HandoffSettingsTab;
+  onHandoffTabChange?: (tab: HandoffSettingsTab) => void;
+}): ReactNode {
   switch (section) {
     case 'account':
       return <AccountSettings />;
-    case 'lilkagent':
-      return <LilkagentSettings />;
-    case 'appearance':
-      return <AppearanceSettings />;
-    case 'transcription':
+    case 'handoff':
       return (
-        <PersonalContent title={uiText('console.transcription.cd57aa')} description={uiText('settings.transcription.description')} icon="Mic">
-          <TranscriptionSettingsBody />
+        <PersonalContent title={uiText('ambient.settings.title')} description={uiText('ambient.settings.description')} icon="Zap">
+          <AmbientCaptureSettingsSection activeTab={handoffTab} onTabChange={onHandoffTabChange} initialTab={handoffTab ?? DEFAULT_HANDOFF_SETTINGS_TAB} />
         </PersonalContent>
       );
     case 'execution':
@@ -150,11 +160,17 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
           description={uiText('console.resume.behavior.and.limits.applied.by.this.installation.d9371e')}
           icon="Activity"
         >
-          <ExecutionRecoveryTab includeUserContextLimit />
+          <Stack className={styles.stackGap18}>
+            <ExecutionRecoveryTab includeUserContextLimit />
+            <SettingsPanel title={uiText('settings.execution.workspaceTitle')} description={uiText('settings.execution.workspaceDescription')}>
+              <Stack className={styles.stackGap18}>
+                <WorkPanelGitTabSettings />
+                <FileExplorerLayoutManager />
+              </Stack>
+            </SettingsPanel>
+          </Stack>
         </PersonalContent>
       );
-    case 'notifications':
-      return <NotificationSettings />;
   }
 }
 
@@ -286,11 +302,30 @@ function InterfaceLanguageField() {
   );
 }
 
+function InterfaceThemeField() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <FormSelect
+      label={uiText('settings.theme.label')}
+      helperText={uiText('settings.theme.help')}
+      aria-label={uiText('settings.theme.label')}
+      value={theme}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (next === 'dark' || next === 'light') setTheme(next as Theme);
+      }}
+    >
+      <option value="dark">{uiText('settings.theme.dark')}</option>
+      <option value="light">{uiText('settings.theme.light')}</option>
+    </FormSelect>
+  );
+}
+
 function profileInitials(displayName: string | null): string {
   const trimmed = displayName?.trim();
   if (!trimmed) return '?';
   const parts = trimmed.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
+  if (parts.length >= 2) return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
   return trimmed.slice(0, 2).toUpperCase();
 }
 
@@ -429,6 +464,8 @@ function AccountSettings() {
             <LocalUsernameField signedIn={cloudAccount} accountName={name} />
             <hr className={styles.divider} />
             <InterfaceLanguageField />
+            <hr className={styles.divider} />
+            <InterfaceThemeField />
           </Grid>
         </SettingsPanel>
       </Stack>
@@ -451,67 +488,5 @@ function WorkPanelGitTabSettings() {
       </div>
       <Toggle on={preferences.workShowGitTab} ariaLabel={label} onChange={(checked) => updatePreferences({ workShowGitTab: checked })} />
     </div>
-  );
-}
-
-function AppearanceSettings() {
-  return (
-    <PersonalContent
-      title={uiText('settings.appearance.8ecb9f')}
-      description={uiText('settings.the.selection.belongs.to.your.profile.custom.resources.remain.56297b')}
-      icon="Settings"
-    >
-      <Stack className={styles.stackGap18}>
-        <WorkPanelGitTabSettings />
-        <ThemeManager />
-        <IconThemeManager />
-        <FileExplorerLayoutManager />
-        <BackgroundManager />
-      </Stack>
-    </PersonalContent>
-  );
-}
-
-const NOTIFICATION_OPTIONS = [
-  ['taskCompleted', uiText('inbox.task.completed.99cb53')],
-  ['taskFailed', uiText('settings.task.failure.30f09d')],
-  ['triggerFailed', uiText('settings.trigger.failure.75975f')],
-  ['agentMessage', uiText('settings.agent.message.ec5e4e')],
-  ['improvementProposal', uiText('components.improvement.proposal.27fd6a')],
-  ['agencyCompleted', uiText('inbox.agency.completed.1a7d81')],
-] as const;
-
-function NotificationSettings() {
-  const utils = trpc.useUtils();
-  const query = trpc.notificationRouter.getPreferences.useQuery();
-  const update = trpc.notificationRouter.updatePreferences.useMutation({
-    onSuccess: () => utils.notificationRouter.getPreferences.invalidate(),
-  });
-  return (
-    <PersonalContent
-      title={uiText('inbox.notifications.e9c967')}
-      description={uiText('settings.choose.which.events.appear.in.this.local.profile.s.36782a')}
-      icon="Bell"
-    >
-      <Stack className={styles.stackMax680}>
-        {!query.data ? (
-          <InlineStatus>{query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
-        ) : (
-          <SettingsPanel eyebrow="Inbox Local" title={uiText('settings.notifications.title')} flush>
-            <div className={styles.rowList}>
-              {NOTIFICATION_OPTIONS.map(([key, label]) => (
-                <div key={key} className={styles.rowItem}>
-                  <Text as="span" size={13} weight={600} className={styles.rowItemTitle}>
-                    {label}
-                  </Text>
-                  <Toggle on={query.data[key]} disabled={update.isPending} ariaLabel={label} onChange={(checked) => update.mutate({ [key]: checked })} />
-                </div>
-              ))}
-            </div>
-          </SettingsPanel>
-        )}
-        {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
-      </Stack>
-    </PersonalContent>
   );
 }

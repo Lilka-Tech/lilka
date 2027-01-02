@@ -39,7 +39,7 @@ export class AiPort {
     }
     this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
-      const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
+      const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name, model.provider.credentialId);
       if (instance) return this.protectModel(instance);
       throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
     }
@@ -90,8 +90,9 @@ export class AiPort {
         return createFireworks({ apiKey, fetch: providerFetch }).image(model.name);
       }
       case ProviderName.HUGGINGFACE: {
-        const { createHuggingFace } = await import('@ai-sdk/huggingface');
-        return createHuggingFace({ apiKey, fetch: providerFetch }).imageModel(model.name);
+        // `@ai-sdk/huggingface` Responses API throws `NoSuchModelError` on `.imageModel()`;
+        // DotAgentsImageClient routes Hugging Face image generation through the HF Inference Router HTTP endpoint.
+        return null;
       }
       case ProviderName.OPENROUTER: {
         // OpenRouter routes image-capable chat models through chat completions with `modalities: ['image', 'text']`.
@@ -198,6 +199,8 @@ export class AiPort {
 
     const providerName = this.normalizeProviderName(model.provider.name);
     const { apiKey, baseUrl } = model.provider;
+    const normalizedBaseUrl = baseUrl?.trim();
+    const baseUrlOption = normalizedBaseUrl ? { baseURL: normalizedBaseUrl } : {};
     if (providerName === ProviderName.LILKA_FREE) {
       // The facade expands into concrete engines at the Agent execution boundary.
       // It has no direct transport and must never reach an SDK provider factory.
@@ -234,40 +237,49 @@ export class AiPort {
       case ProviderName.ANTHROPIC:
         return (await import('@ai-sdk/anthropic')).createAnthropic({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.GOOGLE:
         return (await import('@ai-sdk/google')).createGoogleGenerativeAI({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.TOGETHER:
         return (await import('@ai-sdk/togetherai')).createTogetherAI({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.REPLICATE:
-        return (await import('@ai-sdk/replicate')).createReplicate({ apiToken: apiKey, fetch: providerFetch }).languageModel(model.name);
+        return (await import('@ai-sdk/replicate')).createReplicate({ apiToken: apiKey, ...baseUrlOption, fetch: providerFetch }).languageModel(model.name);
       case ProviderName.GROQ:
         return (await import('@ai-sdk/groq')).createGroq({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.MISTRAL:
         return (await import('@ai-sdk/mistral')).createMistral({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.COHERE:
         return (await import('@ai-sdk/cohere')).createCohere({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
-      case ProviderName.HUGGINGFACE:
+      case ProviderName.HUGGINGFACE: {
+        const hfBaseUrl = normalizedBaseUrl && !/^https:\/\/api-inference\.huggingface\.co\/?$/i.test(normalizedBaseUrl) ? { baseURL: normalizedBaseUrl } : {};
         return (await import('@ai-sdk/huggingface')).createHuggingFace({
           apiKey,
+          ...hfBaseUrl,
           fetch: providerFetch,
         })(model.name);
+      }
       case ProviderName.OLLAMA:
         return (await import('ollama-ai-provider-v2')).createOllama({
           baseURL: baseUrl,
@@ -275,26 +287,31 @@ export class AiPort {
       case ProviderName.GROK:
         return (await import('@ai-sdk/xai')).createXai({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.DEEPSEEK:
         return (await import('@ai-sdk/deepseek')).createDeepSeek({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.PERPLEXITY:
         return (await import('@ai-sdk/perplexity')).createPerplexity({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.FIREWORKS:
         return (await import('@ai-sdk/fireworks')).createFireworks({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.CEREBRAS:
         return (await import('@ai-sdk/cerebras')).createCerebras({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       case ProviderName.SAMBANOVA:
@@ -310,6 +327,7 @@ export class AiPort {
       case ProviderName.OPENROUTER:
         return (await import('@openrouter/ai-sdk-provider')).createOpenRouter({
           apiKey,
+          ...baseUrlOption,
           fetch: providerFetch,
         })(model.name);
       default:

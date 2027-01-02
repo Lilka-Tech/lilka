@@ -37,6 +37,8 @@ export class TaskTerminalService {
     taskId: string;
     status: TaskTerminalStatus;
     summary?: string | null;
+    output?: string | null;
+    walkthrough?: string | null;
     executionAttemptId?: string | null;
     validation?: string | null;
     revisionId?: string | null;
@@ -47,9 +49,11 @@ export class TaskTerminalService {
     actorId?: string | null;
     reason?: string | null;
   }): Promise<{ task: TaskEntity | null; applied: boolean; terminalOutcomeId: string; duplicate: boolean; outcome: TaskTerminalOutcome }> {
+    const cleanWalkthrough = typeof input.walkthrough === 'string' && input.walkthrough.trim() ? input.walkthrough.trim() : undefined;
     const terminalOutcome: TaskTerminalOutcome = {
       status: input.status,
       summary: input.summary ?? null,
+      ...(cleanWalkthrough ? { walkthrough: cleanWalkthrough } : {}),
       validation: input.validation ?? null,
       revisionId: input.revisionId ?? null,
       failureCode: input.failureCode ?? null,
@@ -58,10 +62,13 @@ export class TaskTerminalService {
       reason: input.reason ?? null,
       executionAttemptId: input.executionAttemptId ?? null,
     };
+    const persistedOutput = input.output !== undefined ? input.output : input.summary;
     const patch = {
       status: input.status,
-      ...(input.summary !== undefined ? { output: input.summary } : {}),
+      ...(persistedOutput !== undefined ? { output: persistedOutput } : {}),
       terminalOutcome,
+      pendingHumanGate: null,
+      pendingResumeRoute: null,
       executionRunnerId: null,
       executionHeartbeatAt: null,
     };
@@ -72,7 +79,13 @@ export class TaskTerminalService {
       // lease guard, never from the executor's initial checkpoint snapshot.
       const terminalPatch = {
         ...patch,
-        stepExecutions: current.stepExecutions && stripStaleRunningStepExecutions(current.stepExecutions),
+        stepExecutions: current.stepExecutions
+          ? stripStaleRunningStepExecutions(current.stepExecutions).map((record) =>
+              record.status === 'waiting_human'
+                ? { ...record, status: 'skipped' as const, completedAt: record.completedAt ?? new Date().toISOString() }
+                : record,
+            )
+          : undefined,
       };
       return input.executionAttemptId
         ? await repository.update(
@@ -83,7 +96,7 @@ export class TaskTerminalService {
             },
             terminalPatch,
           )
-        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) }, terminalPatch);
+        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING, TaskStatus.WAITING_HUMAN]) }, terminalPatch);
     };
     const result = this.tasks.manager
       ? await runSerializedManagerTransaction(this.tasks.manager, async (manager) => {

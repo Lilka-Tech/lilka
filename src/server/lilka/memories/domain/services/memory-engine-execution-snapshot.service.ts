@@ -74,8 +74,6 @@ export class MemoryEngineExecutionSnapshotService {
         acpOptions: binding.acpSnapshot.options,
         fallbackModelIds: [],
         fallbackModels: [],
-        fallbackAcpProviderIds: [],
-        fallbackAcpProviders: [],
         executionSequence: [{ type: 'acp' as const, id: provider.id }],
         resolvedExecutionSequence: [{ type: 'acp' as const, id: provider.id, entity: provider }],
       } as AgentEntity;

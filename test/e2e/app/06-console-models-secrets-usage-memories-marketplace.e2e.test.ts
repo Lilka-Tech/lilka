@@ -124,7 +124,8 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
     await consoleSettings.upsertProjectSecret(secretName, secretPlaintext);
 
     // Verify secret row shows masked value and NEVER plaintext in default UI view
-    const secretRow = page.locator('li').filter({ hasText: secretName }).first();
+    const activeSecretsList = page.getByTestId('active-project-secrets-panel').locator('li').filter({ hasText: secretName });
+    const secretRow = activeSecretsList.first();
     await expect(secretRow).toBeVisible();
     await expect(secretRow).toContainText('••••••••');
     await expect(secretRow).not.toContainText(secretPlaintext);
@@ -163,11 +164,11 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
     const revokeButton = secretRow.getByRole('button', { name: /^(Revoke|Revogar|Delete|Excluir)$/i });
     await expect(revokeButton).toBeVisible();
     await revokeButton.click();
-    await expect(page.locator('li').filter({ hasText: secretName })).toHaveCount(0, { timeout: 15_000 });
+    await expect(activeSecretsList).toHaveCount(0, { timeout: 15_000 });
 
     await page.reload();
     await expect(harness.shell).toBeVisible();
-    await expect(page.locator('li').filter({ hasText: secretName })).toHaveCount(0);
+    await expect(activeSecretsList).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
   });
@@ -187,6 +188,10 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
         description: 'Project for verifying Usage & Costs persistence',
         gitInit: true,
       },
+      agent: {
+        name: 'Usage Telemetry Runner',
+        projectId: 'seeded',
+      },
     });
 
     const projectId = seeded.project!.id;
@@ -205,23 +210,22 @@ test.describe('Console Providers & Models, Project Secrets, Usage & Costs, Memor
     await chat.sendMessage('Generate usage telemetry');
     await chat.waitForAssistantReply('Usage telemetry recorded cleanly for this project.');
 
-    // Navigate to Usage & Costs view and verify non-zero recorded usage appears
+    // Navigate to Usage view and verify non-zero recorded usage appears
     await consoleSettings.gotoUsage();
     await expect(consoleSettings.usageSummarySection).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('Usage Telemetry Project').first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('e2e-usage-model').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('e2e-usage-provider').first()).toBeVisible({ timeout: 15_000 });
     await expect(consoleSettings.usageSummarySection).toContainText('600');
 
-    // Switch across date ranges and confirm clean re-rendering with recorded usage preserved
-    await consoleSettings.selectUsageRange(/7 dias|7 days/i);
+    // Switch across compact date ranges and confirm clean re-rendering with recorded usage preserved
+    await consoleSettings.selectUsageRange(/^(7d|7 dias|7 days)$/i);
     await expect(consoleSettings.usageSummarySection).toContainText('600');
 
-    await consoleSettings.selectUsageRange(/90 dias|90 days/i);
+    await consoleSettings.selectUsageRange(/^(90d|90 dias|90 days)$/i);
     await expect(consoleSettings.usageSummarySection).toContainText('600');
 
-    await consoleSettings.selectUsageRange(/Todo o período|All time/i);
+    await consoleSettings.selectUsageRange(/^(All|Tudo|Todo|Todo o período|All time)$/i);
     await expect(consoleSettings.usageSummarySection).toContainText('600');
-    await expect(page.getByText('e2e-usage-model').first()).toBeVisible();
+    await expect(page.getByText('e2e-usage-provider').first()).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });

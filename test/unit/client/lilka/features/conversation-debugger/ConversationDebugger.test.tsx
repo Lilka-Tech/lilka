@@ -91,6 +91,11 @@ mock.module('@/client/lilka/service', () => ({
         }),
       },
     },
+    evalRouter: {
+      promoteTraceToEvalCase: {
+        useMutation: () => ({ mutate: () => undefined, isPending: false }),
+      },
+    },
   },
 }));
 

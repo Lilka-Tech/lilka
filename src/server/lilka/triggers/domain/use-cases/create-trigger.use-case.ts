@@ -47,6 +47,8 @@ export class CreateTriggerUseCase {
 
   private defaultName(type: TriggerCreateData['type']): string {
     if (type === 'cron') return 'Cron trigger';
+    if (type === 'eval-run-failed') return 'Eval failure trigger';
+    if (type === 'idle') return 'Idle trigger';
     return 'File trigger';
   }
 }

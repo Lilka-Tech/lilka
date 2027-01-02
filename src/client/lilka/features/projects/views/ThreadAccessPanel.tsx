@@ -1,7 +1,9 @@
 import { type CSSProperties, useState } from 'react';
+import { Dot, type DotStatus } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Inline } from '@/client/lilka/components/ui/layout';
 import { openSideChat, requestNewSideChat } from '@/client/lilka/features/chat/sideChatTargets';
+import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -45,11 +47,42 @@ const userControlledPillStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
   color: 'var(--lk-ok)',
 };
+
+const childStatusDotStyle: CSSProperties = {
+  width: 6,
+  height: 6,
+  flexShrink: 0,
+};
+
+const quickLinkBtnStyle: CSSProperties = {
+  display: 'inline-grid',
+  placeItems: 'center',
+  width: 22,
+  height: 22,
+  padding: 0,
+  border: 0,
+  borderRadius: 5,
+  background: 'transparent',
+  color: 'var(--lk-fg-4)',
+  cursor: 'pointer',
+  flexShrink: 0,
+};
+
+type ChildMicroStatus = 'running' | 'done' | 'error';
+
+function childStatusPresentation(status: ChildMicroStatus): { dot: DotStatus; label: string } {
+  if (status === 'running') return { dot: 'run', label: t('work.threads.status.running') };
+  if (status === 'error') return { dot: 'err', label: t('work.threads.status.error') };
+  return { dot: 'ok', label: t('work.threads.status.done') };
+}
+
 const MAX_THREAD_DEPTH = 8;
 type ThreadAccessProps = {
   conversationId: string;
+  generatingConversationIds?: ReadonlySet<string>;
   onSelectParent?: () => void;
   onSelectConversation?: (id: string) => void;
+  onOpenTask?: (agencyId: string, taskId: string) => void;
 };
 
 export function ThreadAccessPanel(props: ThreadAccessProps) {
@@ -58,11 +91,16 @@ export function ThreadAccessPanel(props: ThreadAccessProps) {
 
 function ThreadBranch({
   conversationId,
+  generatingConversationIds,
   onSelectParent,
   onSelectConversation,
+  onOpenTask,
   label,
   isSubagent = false,
   userControlled = false,
+  microStatus,
+  linkedTaskId,
+  targetId,
   onSelectSelf,
   depth,
   ancestors,
@@ -70,6 +108,9 @@ function ThreadBranch({
   label?: string;
   isSubagent?: boolean;
   userControlled?: boolean;
+  microStatus?: ChildMicroStatus;
+  linkedTaskId?: string | null;
+  targetId?: string | null;
   onSelectSelf?: () => void;
   depth: number;
   ancestors: string[];
@@ -77,6 +118,7 @@ function ThreadBranch({
   const [expanded, setExpanded] = useState(false);
   const utils = trpc.useUtils();
   const openWorkPanel = useOpenWorkPanel();
+  const liveSubagents = useConversationSubagents(conversationId);
   const canExpand = depth < MAX_THREAD_DEPTH;
   const children = trpc.conversationRouter.querySideChildren.useQuery(
     { parentConversationId: conversationId as UUID },
@@ -101,6 +143,7 @@ function ThreadBranch({
       <Icon name={expanded ? 'Chev' : 'ChevR'} size="sm" />
     </button>
   ) : null;
+  const statusMeta = microStatus ? childStatusPresentation(microStatus) : null;
   return (
     <>
       {label ? (
@@ -110,16 +153,36 @@ function ThreadBranch({
             style={{ ...buttonStyle, flex: 1, minWidth: 0 }}
             title={isSubagent ? `${label} — ${userControlled ? t('subagents.userControlledBadge') : t('subagents.delegatedBanner')}` : label}
             data-child-kind={isSubagent ? 'subagent' : 'sidechat'}
+            data-child-status={microStatus}
             onClick={onSelectSelf}
           >
             <Icon name={isSubagent ? 'Agents' : 'Chat'} size="sm" />
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+            {statusMeta ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', ...childStatusDotStyle }} title={statusMeta.label}>
+                <Dot status={statusMeta.dot} ariaLabel={statusMeta.label} />
+              </span>
+            ) : null}
             {isSubagent ? (
               <span style={userControlled ? userControlledPillStyle : subagentPillStyle} data-testid="thread-subagent-badge">
                 {t('subagents.badge')}
               </span>
             ) : null}
           </button>
+          {linkedTaskId && targetId && onOpenTask ? (
+            <button
+              type="button"
+              style={quickLinkBtnStyle}
+              aria-label={t('work.threads.openTask')}
+              title={t('work.threads.openTask')}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenTask(targetId, linkedTaskId);
+              }}
+            >
+              <Icon name="Agency" size="sm" />
+            </button>
+          ) : null}
           {toggle}
         </Inline>
       ) : (
@@ -144,25 +207,35 @@ function ThreadBranch({
             </button>
           ) : null}
           {children.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
-          {childRows.map((child) => (
-            <div key={child.id} data-thread-conversation={child.id}>
-              <ThreadBranch
-                conversationId={child.id}
-                label={child.title}
-                isSubagent={Boolean(child.isSubagent)}
-                userControlled={Boolean(child.userControlled)}
-                onSelectParent={onSelectParent}
-                onSelectConversation={onSelectConversation}
-                depth={depth + 1}
-                ancestors={path}
-                onSelectSelf={() => {
-                  selectOwner();
-                  openWorkPanel('subagents');
-                  void openSideChat(conversationId, child.id);
-                }}
-              />
-            </div>
-          ))}
+          {childRows.map((child) => {
+            const liveSubagent = liveSubagents.get(child.id);
+            const childStatus: ChildMicroStatus =
+              liveSubagent?.status === 'running' || generatingConversationIds?.has(child.id) ? 'running' : liveSubagent?.status === 'error' ? 'error' : 'done';
+            return (
+              <div key={child.id} data-thread-conversation={child.id}>
+                <ThreadBranch
+                  conversationId={child.id}
+                  generatingConversationIds={generatingConversationIds}
+                  label={child.title}
+                  isSubagent={Boolean(child.isSubagent || liveSubagent)}
+                  userControlled={Boolean(child.userControlled)}
+                  microStatus={childStatus}
+                  linkedTaskId={child.linkedTaskId ?? null}
+                  targetId={typeof child.targetId === 'string' ? child.targetId : null}
+                  onSelectParent={onSelectParent}
+                  onSelectConversation={onSelectConversation}
+                  onOpenTask={onOpenTask}
+                  depth={depth + 1}
+                  ancestors={path}
+                  onSelectSelf={() => {
+                    selectOwner();
+                    openWorkPanel('subagents');
+                    void openSideChat(conversationId, child.id);
+                  }}
+                />
+              </div>
+            );
+          })}
           {children.error ? <p role="alert">{children.error.message}</p> : null}
         </div>
       ) : null}

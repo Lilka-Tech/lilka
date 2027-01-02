@@ -47,7 +47,7 @@ export function AgentRuntimeOperationPreview({ operation }: { operation: Runtime
             role="alert"
             style={{
               margin: 0,
-              color: 'var(--lk-danger-fg, #c53030)',
+              color: 'var(--lk-danger-fg, #e05252)',
               overflowWrap: 'anywhere',
             }}
           >

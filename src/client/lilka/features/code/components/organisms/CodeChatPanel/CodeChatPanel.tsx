@@ -1,4 +1,4 @@
-import lilkaLogo from '@brand/icon.png';
+import lilkaLogo from '@brand/icon.svg';
 import {
   type KeyboardEvent,
   type DragEvent as ReactDragEvent,

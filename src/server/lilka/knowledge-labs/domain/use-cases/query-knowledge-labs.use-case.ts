@@ -11,8 +11,10 @@ export class QueryKnowledgeLabsUseCase {
     private readonly labRepository: KnowledgeLabRepository,
   ) {}
 
-  async execute(projectId: UUID) {
+  async execute(projectId: UUID, options?: { includeDefault?: boolean }) {
     this.logger.info('Querying knowledge labs');
-    return this.labRepository.findByProjectId(projectId);
+    const labs = await this.labRepository.findByProjectId(projectId);
+    if (options?.includeDefault) return labs;
+    return labs.filter((lab) => !lab.isDefault);
   }
 }

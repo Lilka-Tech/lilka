@@ -26,7 +26,17 @@ describe('CapabilityPermissionPolicyService', () => {
     });
   }
 
-  for (const name of ['check_process', 'await_process', 'search_skills', 'read_skill', 'search_tools', 'execute_tool']) {
+  for (const name of [
+    'check_process',
+    'await_process',
+    'search_skills',
+    'read_skill',
+    'list_tools',
+    'search_tools',
+    'execute_tools',
+    'execute_tool',
+    'execute',
+  ]) {
     it(`rejects automatic capability ${name}`, async () => {
       await expect(policy(name).assertSelectable([{ kind: ToolCallPermissionKind.TOOL, toolId: ID }])).rejects.toBeInstanceOf(BadRequestException);
     });

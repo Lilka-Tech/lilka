@@ -45,7 +45,7 @@ export const MemoryCandidateInputSchema = z
       z.object({ type: z.literal('discard') }).strict(),
       z
         .object({
-          type: z.literal('propose-improvement'),
+          type: z.literal('propose-eval'),
           skillId: z.uuid(),
           content: z.string().min(1).max(100000),
           validationPlan: z.string().min(1).max(8000),

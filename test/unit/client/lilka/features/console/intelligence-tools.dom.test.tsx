@@ -27,12 +27,26 @@ mock.module('@/client/lilka/service', () => ({
           fetchNextPage: async () => {},
         }),
       },
+      listSkillTools: { useQuery: () => query([]) },
       cloneSkillToProject: mutation,
+    },
+    toolRouter: {
+      listGlobalToolCatalog: { useQuery: () => query({ tools: [], packs: [] }) },
+    },
+    hookConfigurationRouter: {
+      listDotAgentsHookPacks: { useQuery: () => query({ packs: [], events: [] }) },
+      listGlobalHookCatalog: { useQuery: () => query({ hooks: [], events: [] }) },
+      listScopedMemoryHooks: { useQuery: () => query({ hooks: [] }) },
     },
     commandRouter: { copyCommandToProject: mutation },
     useQueries: (fn: any) =>
       fn({
         commandRouter: { queryCommands: () => query([]) },
+        toolRouter: { listProjectTools: () => query({ tools: [], packs: [] }) },
+        hookConfigurationRouter: {
+          listDotAgentsHookPacks: () => query({ packs: [], events: [] }),
+          listDotAgentsTsHooks: () => query({ hooks: [], events: [] }),
+        },
         customToolRouter: {
           list: ({ projectId }: any) => query({ tools: [{ ref: 'tool/shared', name: `Tool ${projectId}`, description: 'Tool description' }] }),
         },

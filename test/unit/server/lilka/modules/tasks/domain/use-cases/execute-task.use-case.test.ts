@@ -379,8 +379,9 @@ describe('ExecuteTaskUseCase', () => {
     expect(streamCalls[0].taskId).toBe('t-1');
     expect(streamCalls[1].stepId).toBe('s-2');
     expect(streamCalls[1].taskId).toBe('t-1');
-    // Second step receives output of first step as input
-    expect(streamCalls[1].input).toBe('output-from-s-1');
+    // Second step receives a structured <previous_station_handoff> containing output of first step
+    expect(streamCalls[1].input).toContain('<previous_station_handoff>');
+    expect(streamCalls[1].input).toContain('output-from-s-1');
     expect(task.output).toBe('[concluído] output-from-s-2');
   });
 
@@ -1085,5 +1086,52 @@ describe('ExecuteTaskUseCase', () => {
 
     expect(task.status).toBe('pending');
     expect(leaseClaims).toBe(0);
+  });
+
+  it('omits the worktree preservation suffix when running directly on an active checkout and includes it for managed worktrees', async () => {
+    const { mkdtemp, rm, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { ExecHelper } = await import('@/server/shared/helpers/exec.helper');
+    const dir = await mkdtemp(join(tmpdir(), 'lilka-exec-worktree-'));
+    try {
+      await ExecHelper.execFile('git', ['init'], { cwd: dir });
+      await ExecHelper.execFile('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
+      await ExecHelper.execFile('git', ['config', 'user.name', 'Test User'], { cwd: dir });
+      await writeFile(join(dir, 'README.md'), 'hi\n', 'utf8');
+      await ExecHelper.execFile('git', ['add', '.'], { cwd: dir });
+      await ExecHelper.execFile('git', ['commit', '-m', 'init'], { cwd: dir });
+
+      const useCase = new ExecuteTaskUseCase(
+        createPinoLoggerMock() as any,
+        { update: async () => {} } as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        abortRegistry as any,
+        createLiveEvents([]),
+        mockQualityGateEvaluator as any,
+        mockStepPrep as any,
+        {} as any,
+        mockAgencyFinalStepService,
+        {} as any,
+      );
+
+      const direct = await (useCase as any).finalizeWorktreeExecution(
+        { id: 't-direct' },
+        { path: dir, branch: 'main', repoPath: dir, baseBranch: 'main', managed: false, members: [{ path: dir, managed: false }] },
+        { executionAttemptId: 'r1', executionOutput: 'done', terminalStatus: 'completed', usage: { tokensIn: 0, tokensOut: 0, costUsd: null } },
+      );
+      expect(direct.outputSuffix).toBe('');
+
+      const isolated = await (useCase as any).finalizeWorktreeExecution(
+        { id: 't-isolated' },
+        { path: dir, branch: 'lilka/t1', repoPath: dir, baseBranch: 'main', managed: true, members: [{ path: dir, managed: true }] },
+        { executionAttemptId: 'r2', executionOutput: 'done', terminalStatus: 'completed', usage: { tokensIn: 0, tokensOut: 0, costUsd: null } },
+      );
+      expect(isolated.outputSuffix).toContain(`[Lilka] Workspace mantido em ${dir}`);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

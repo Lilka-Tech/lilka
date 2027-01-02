@@ -86,15 +86,11 @@ const generateInputs = [
   resolve('src/infrastructure/repo/scripts/ci/prepare-trpc.mjs'),
   resolve('src/server/lilka/app.module.ts'),
   resolve('src/server/api/app.module.ts'),
-  resolve('src/server/apps/coding-agents/app.module.ts'),
 ];
-const generateOutputs = [
-  resolve('src/client/lilka/trpc/server.ts'),
-  resolve('src/client/lilka/trpc/api.ts'),
-  resolve('src/client/lilka/trpc/coding-agents.ts'),
-];
+const generateOutputs = [resolve('src/client/lilka/trpc/server.ts'), resolve('src/client/lilka/trpc/api.ts')];
 
 runBunScript('build:harness-fs', 'build:harness-fs');
+runBunScript('build:computer-use-helper', 'build:computer-use-helper');
 
 const generateStale = force || newestMtime(generateOutputs) < newestMtime(generateInputs);
 if (generateStale) {

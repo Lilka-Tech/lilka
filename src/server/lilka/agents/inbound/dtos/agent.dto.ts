@@ -2,6 +2,7 @@ import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -10,11 +11,12 @@ import { NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
-import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
+import { ACP_FALLBACK_UNSUPPORTED_ERROR, ExecutionBackendEntrySchema, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
+import { NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
 export const AgentSchemas = createEntitySchemas(AgentEntity, {
   omitFromCreate: ['id'],
@@ -36,18 +38,20 @@ const RemovedTopologyFieldSchema = z
   .refine(() => false, 'Agent cognitive topology fields were removed')
   .optional();
 
+const AgentExecutionSequenceInputSchema = z.array(ExecutionBackendEntrySchema).refine(isValidAgentExecutionSequence, ACP_FALLBACK_UNSUPPORTED_ERROR);
+
 export const CreateAgentSchema = AgentSchemas.create.extend({
   name: z.string().trim().min(1),
   type: z.enum(AgentType).default(AgentType.INTERNAL),
+  cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
   acpOptions: NullableJsonObjectSchema,
   acpProviderId: UuidSchema.nullable().optional(),
-  fallbackAcpProviderIds: z.array(UuidSchema).optional(),
   modelId: UuidSchema.optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
-  executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
+  executionSequence: AgentExecutionSequenceInputSchema.optional(),
   contextStrategy: z.enum(AgentContextStrategy).optional(),
   scopeType: z.enum(AgentScopeType).optional(),
   scopeProjectId: UuidSchema.nullable().optional(),
@@ -59,6 +63,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   injectProjectMemory: z.boolean().optional(),
   injectUserMemory: z.boolean().optional(),
   explorationConfig: NullableAgentExplorationConfigSchema,
+  capabilityModels: NullableAgentCapabilityModelsSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -80,15 +85,15 @@ export const UpdateAgentSchema = z
       .extend({
         name: z.string().trim().min(1).optional(),
         type: z.enum(AgentType).optional(),
+        cognitiveKind: z.enum(AgentCognitiveKind).optional(),
         acpCommand: z.string().nullable().optional(),
         acpArgs: z.string().nullable().optional(),
         acpEnv: z.string().nullable().optional(),
         acpOptions: NullableJsonObjectSchema,
         acpProviderId: UuidSchema.nullable().optional(),
-        fallbackAcpProviderIds: z.array(UuidSchema).optional(),
         modelId: UuidSchema.nullable().optional(),
         fallbackModelIds: FallbackModelIdsSchema.optional(),
-        executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
+        executionSequence: AgentExecutionSequenceInputSchema.optional(),
         contextStrategy: z.enum(AgentContextStrategy).optional(),
         scopeType: z.enum(AgentScopeType).optional(),
         scopeProjectId: UuidSchema.nullable().optional(),
@@ -100,6 +105,7 @@ export const UpdateAgentSchema = z
         injectProjectMemory: z.boolean().optional(),
         injectUserMemory: z.boolean().optional(),
         explorationConfig: NullableAgentExplorationConfigSchema,
+        capabilityModels: NullableAgentCapabilityModelsSchema,
         cognitivePolicy: RemovedTopologyFieldSchema,
         runtimeProfile: RemovedTopologyFieldSchema,
         runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -159,6 +165,7 @@ const AcpProviderRefSchema = z
 export const AgentResponseSchema = z.object({
   id: UuidSchema,
   type: z.enum(AgentType),
+  cognitiveKind: z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2),
   name: z.string().min(1),
   displayName: z.string().min(1).optional(),
   description: z.string().max(20_000),
@@ -169,8 +176,6 @@ export const AgentResponseSchema = z.object({
   acpEnv: z.string().nullable().optional(),
   acpOptions: NullableJsonObjectSchema,
   acpProvider: AcpProviderRefSchema,
-  fallbackAcpProviderIds: z.array(UuidSchema).optional(),
-  fallbackAcpProviders: z.array(z.object({ id: UuidSchema, name: z.string(), command: z.string() })).optional(),
   toolUseMode: AgentSchemas.full.shape.toolUseMode,
   skillUseMode: AgentSchemas.full.shape.skillUseMode,
   mcpUseMode: AgentSchemas.full.shape.mcpUseMode,
@@ -207,6 +212,7 @@ export const AgentResponseSchema = z.object({
   injectUserMemory: z.boolean(),
   ioProfile: NullableAgentIoProfileSchema,
   explorationConfig: NullableAgentExplorationConfigSchema,
+  capabilityModels: NullableAgentCapabilityModelsSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -280,6 +286,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
   return {
     id: entity.id,
     type: entity.type,
+    cognitiveKind: entity.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
     name: entity.name,
     description: entity.description,
     systemPrompt: entity.systemPrompt ?? null,
@@ -296,8 +303,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
           envKeys: Object.keys(entity.acpProvider.envData ?? {}).sort(),
         }
       : null,
-    fallbackAcpProviderIds: entity.fallbackAcpProviderIds ?? [],
-    fallbackAcpProviders: entity.fallbackAcpProviders?.map((p) => ({ id: p.id, name: p.name, command: p.command })) ?? [],
     toolUseMode: entity.toolUseMode,
     skillUseMode: entity.skillUseMode,
     mcpUseMode: entity.mcpUseMode,
@@ -321,6 +326,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     injectUserMemory: entity.injectUserMemory ?? true,
     ioProfile: entity.ioProfile ?? null,
     explorationConfig: entity.explorationConfig ?? null,
+    capabilityModels: entity.capabilityModels ?? null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings

@@ -46,8 +46,11 @@ describe('toolCatalogFilters', () => {
     const result = filterConsoleToolCatalog(
       [
         { id: 'native', name: 'file_read', groupId: 'filesystem', group: { id: 'filesystem', slug: 'filesystem' } },
+        { id: 'list', name: 'list_tools', groupId: null, group: null },
         { id: 'search', name: 'search_tools', groupId: null, group: null },
+        { id: 'execute-tools', name: 'execute_tools', groupId: null, group: null },
         { id: 'execute', name: 'execute_tool', groupId: null, group: null },
+        { id: 'legacy-execute', name: 'execute', groupId: null, group: null },
         { id: 'find', name: 'find_mcp', groupId: null, group: null },
         { id: 'exec-mcp', name: 'execute_mcp', groupId: null, group: null },
         { id: 'tool-help', name: 'progressive_tool_instructions', groupId: null, group: null },

@@ -1,20 +1,32 @@
 .root {
   display: grid;
   gap: 16px;
-  max-width: var(--lk-content-max);
 }
 
 .panel {
   border: 1px solid var(--lk-border);
-  border-radius: 8px;
-  padding: 14px;
+  border-radius: var(--lk-r-md);
+  background: var(--lk-panel-solid);
+  padding: 16px 20px;
   display: grid;
   gap: 12px;
 }
 
+.panelBody {
+  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+}
+
 .label {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--lk-fg-2);
+}
+
+.controlInput {
+  height: 36px;
+  min-height: 36px;
 }
 
 .pathField {
@@ -29,7 +41,34 @@
   min-width: 160px;
 }
 
-.muted {
+.inlineSelect,
+.formatField .inlineSelect {
+  width: auto;
+  min-width: 150px;
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+  background: var(--lk-panel-solid);
+}
+
+.inlineActionBtn {
+  height: 36px;
+  min-height: 36px;
+}
+
+.inspectionBox {
+  padding: 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+}
+
+.componentRow {
+  font-size: 12.5px;
   color: var(--lk-fg-2);
+}
+
+.muted {
+  color: var(--lk-fg-3);
   font-size: 12px;
 }

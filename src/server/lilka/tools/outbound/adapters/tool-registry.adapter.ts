@@ -1,7 +1,7 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition } from '../../domain/types/tool.types';
-import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
+import { MetaDiscoveryTools } from '../tools/runtime';
 import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '../tools/system/code/code.tools';
 import { HttpToolsProvider } from '../tools/system/general/http.tools';
@@ -23,7 +23,6 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...MathTools,
       ...this.codeToolsProvider.build(),
       ...this.astGrepToolsProvider.build(),
-      ...InstructionTools,
       ...MetaDiscoveryTools,
     };
   }

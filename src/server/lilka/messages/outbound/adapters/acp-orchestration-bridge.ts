@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { listenOwnedLoopback } from '@/shared/helpers/owned-loopback-endpoints';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
@@ -67,6 +68,24 @@ export class AcpOrchestrationBridge {
     await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
 
+  private get completionMode() {
+    return this.session.completionMode ?? (this.session.terminalStep ? 'task_terminal' : 'handoff');
+  }
+
+  private availableTools() {
+    const { allowedNextStepIds, finalStepId, failStepId, continuousLoop } = this.session;
+    const targets = allowedNextStepIds?.length ? allowedNextStepIds : this.completionMode === 'handoff' ? [] : [finalStepId, failStepId];
+    const routes = targets.filter((id) => id && !(continuousLoop && id === finalStepId));
+    return ['send_task', 'post_task_comment', 'list_task_comments']
+      .filter((name) => isAgencyRuntimeCapabilityExposed(name, this.completionMode))
+      .map((name) => {
+        const { description, parametersSchema } = getAgencyRuntimeCapability(name);
+        const properties = { ...(parametersSchema.properties as Record<string, unknown>) };
+        if (name === 'send_task' && routes.length) properties.targetStepId = { type: 'string', enum: routes };
+        return { name, description, inputSchema: { ...parametersSchema, properties, additionalProperties: false } };
+      });
+  }
+
   private async handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.headers.authorization !== `Bearer ${this.token}`) {
       this.respond(response, 401, { error: 'Unauthorized' });
@@ -74,46 +93,7 @@ export class AcpOrchestrationBridge {
     }
     try {
       if (request.method === 'GET' && request.url === '/tools') {
-        this.respond(response, 200, {
-          tools: [
-            {
-              name: 'send_task',
-              description: 'Hand off work to an authorized route.',
-              inputSchema: {
-                type: 'object',
-                properties: {
-                  instruction: { type: 'string' },
-                  targetStepId: {
-                    type: 'string',
-                    enum: [...(this.session.allowedNextStepIds ?? []), this.session.finalStepId, this.session.failStepId].filter(Boolean),
-                  },
-                  label: { type: 'string' },
-                },
-                required: ['instruction', 'targetStepId'],
-                additionalProperties: false,
-              },
-            },
-            {
-              name: 'post_task_comment',
-              description: 'Post a comment on the current task.',
-              inputSchema: {
-                type: 'object',
-                properties: { body: { type: 'string' }, evidence: { type: 'array', items: { type: 'object' } } },
-                required: ['body'],
-                additionalProperties: false,
-              },
-            },
-            {
-              name: 'list_task_comments',
-              description: 'Read comments on the current task.',
-              inputSchema: {
-                type: 'object',
-                properties: { stepId: { type: 'string' }, attempt: { type: 'number' }, cursor: { type: 'string' }, limit: { type: 'number' } },
-                additionalProperties: false,
-              },
-            },
-          ],
-        });
+        this.respond(response, 200, { tools: this.availableTools() });
         return;
       }
       if (request.method !== 'POST' || request.url !== '/intent') {
@@ -145,7 +125,9 @@ export class AcpOrchestrationBridge {
     const targetStepId = typeof intent.input.targetStepId === 'string' ? intent.input.targetStepId : null;
     const label = typeof intent.input.label === 'string' ? intent.input.label : null;
     if (intent.toolName === 'send_task' && typeof intent.input.instruction === 'string' && intent.input.instruction.trim()) {
-      const completionMode = this.session.completionMode ?? (this.session.terminalStep ? 'task_terminal' : 'handoff');
+      const completionMode = this.completionMode;
+      if (!isAgencyRuntimeCapabilityExposed('send_task', completionMode)) throw new Error('This station cannot route work');
+      const { observations, artifacts, verification, walkthrough } = intent.input;
       const catalog =
         this.session.stepCatalog ??
         buildSendTaskRouteCatalog({
@@ -154,11 +136,14 @@ export class AcpOrchestrationBridge {
         });
       const validation = validateSendTaskRoute({
         completionMode,
+        continuousLoop: this.session.continuousLoop,
         finalStepId: this.session.finalStepId,
         failStepId: this.session.failStepId,
         allowedNextStepIds: this.session.allowedNextStepIds,
         targetStepId: targetStepId ?? '',
         label,
+        walkthrough: typeof walkthrough === 'string' ? walkthrough : null,
+        requireTerminalWalkthrough: completionMode !== 'subagency_terminal',
         catalog,
       });
       if (!validation.success) {
@@ -175,7 +160,15 @@ export class AcpOrchestrationBridge {
       }
       return {
         toolName: 'send_task',
-        input: { instruction: intent.input.instruction, targetStepId: validation.resolvedStepId, label },
+        input: {
+          instruction: intent.input.instruction,
+          targetStepId: validation.resolvedStepId,
+          label,
+          ...(typeof observations === 'string' ? { observations } : {}),
+          ...(Array.isArray(artifacts) ? { artifacts: artifacts.filter((item): item is string => typeof item === 'string') } : {}),
+          ...(typeof verification === 'string' ? { verification } : {}),
+          ...(typeof walkthrough === 'string' ? { walkthrough } : {}),
+        },
         result: { success: true, targetStepId: validation.resolvedStepId, label: label ?? null },
       };
     }

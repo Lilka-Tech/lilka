@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="src/assets/brand/logo.png" alt="Lilka" width="240" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/assets/brand/logo.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="src/assets/brand/logo-black.svg" />
+    <img src="src/assets/brand/logo.png" alt="Lilka" width="240" />
+  </picture>
 
   <h3>A desktop workspace for building, running, and improving AI agents.</h3>
 

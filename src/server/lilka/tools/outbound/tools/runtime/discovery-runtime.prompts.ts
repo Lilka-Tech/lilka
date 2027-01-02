@@ -14,10 +14,10 @@ export const InstructionTools: Record<string, ToolDefinition> = {
   [PROGRESSIVE_TOOL_INSTRUCTIONS_NAME]: {
     name: PROGRESSIVE_TOOL_INSTRUCTIONS_NAME,
     description: [
-      'Ferramentas em modo progressive:',
-      '- Use search_tools para descobrir ferramentas operacionais e ferramentas de MCPs conectados, junto com seus schemas.',
-      '- Use execute_tool para executar qualquer ferramenta descoberta, seja nativa ou de MCP.',
-      '- Use execute quando precisar encadear várias ferramentas: escreva TypeScript chamando `await tools.<nome>(args)`, mantenha resultados intermediários no runtime local e retorne apenas o resultado final.',
+      'Tools in progressive discovery mode:',
+      '- Browse groups with `list_tools({})` or inspect signatures with `list_tools({ group, format: "typescript" })` and `search_tools({ query, format: "typescript" })` (`group:`, `name:`, `tag:`, `mcp:`, or `names: [...]`).',
+      '- Run one tool via `execute_tools({ name, args })` (required for `create_task`, `wait_for_task`, `spawn_subagent*`; prefer `execute_tools({ name: "file_write", args: { path, content } })` for full files with backticks). In Line stations, call `send_task` directly.',
+      '- Batch multiple calls via `execute_tools({ code_mode: true, code })` (`await tools.<name>(args)`, `Promise.all([...])`, tool calls only — no direct filesystem I/O).',
     ].join('\n'),
     group: 'ai',
     parametersSchema: EMPTY_SCHEMA,
@@ -25,24 +25,16 @@ export const InstructionTools: Record<string, ToolDefinition> = {
   },
   [PROGRESSIVE_MCP_INSTRUCTIONS_NAME]: {
     name: PROGRESSIVE_MCP_INSTRUCTIONS_NAME,
-    description: [
-      'MCP em modo progressive:',
-      '- Ferramentas de MCPs conectados são expostas como ferramentas comuns de descoberta.',
-      '- Use search_tools para encontrá-las e execute_tool para executá-las; não existe proxy separado de MCP.',
-    ].join('\n'),
+    description:
+      'MCP tools share the same discovery catalog under group `mcp`: discover with `list_tools({ group: "mcp" })` or `search_tools` (`mcp:<server>`) and run with `execute_tools`.',
     group: 'ai',
     parametersSchema: EMPTY_SCHEMA,
     dbSource: 'instruction',
   },
   [PROGRESSIVE_SKILL_INSTRUCTIONS_NAME]: {
     name: PROGRESSIVE_SKILL_INSTRUCTIONS_NAME,
-    description: [
-      'Skills em modo progressive:',
-      '- Use search_tools para descobrir search_skills, read_skill e execute_skill_script quando precisar de skills.',
-      '- Use execute_tool para chamar search_skills, read_skill e execute_skill_script.',
-      '- read_skill lê SKILL.md por padrão quando path não é informado.',
-      '- execute_skill_script só executa scripts declarados no manifest.json da skill.',
-    ].join('\n'),
+    description:
+      'Discover attached skill tools (`search_skills`, `read_skill`, `execute_skill_script`) via `list_tools({ group: "skills" })` and execute with `execute_tools`.',
     group: 'ai',
     parametersSchema: EMPTY_SCHEMA,
     dbSource: 'instruction',

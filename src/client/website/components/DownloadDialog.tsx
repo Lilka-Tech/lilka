@@ -1,10 +1,12 @@
 import { ArrowUpRight, Download, Laptop, Monitor, Terminal, X } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import type { WebsiteConfig } from '../config';
-import { landingCopy } from '../copy/landing.pt';
+import { getSiteCopy } from '../copy';
+import type { PlatformId } from '../copy/types';
+import type { WebsiteLocale } from '../i18n/routing';
 import { LilkaMark } from './LandingBrand';
 
-export type PlatformId = 'mac' | 'windows' | 'linux';
+export type { PlatformId };
 
 let cachedDisplayTransitionSupport: boolean | undefined;
 
@@ -33,24 +35,22 @@ function PlatformIcon({ id }: { id: PlatformId }) {
   return <Terminal aria-hidden="true" />;
 }
 
-/**
- * Modern native `<dialog>` platform chooser styled in dark architectural frosted glass.
- * Uses `@starting-style`, `transition-behavior: allow-discrete`, and `overlay` with the
- * `data-closing` exit fallback for browsers that lack discrete `display` transitions.
- */
 export function DownloadDialog({
   open,
   onClose,
   downloads,
   recommended,
+  locale,
 }: {
   open: boolean;
   onClose: () => void;
   downloads: WebsiteConfig;
   recommended: PlatformId;
+  locale: WebsiteLocale;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { modal, platforms } = landingCopy.download;
+  const copy = getSiteCopy(locale);
+  const { downloadModal, footer } = copy;
 
   const requestClose = useCallback(async () => {
     const dialog = dialogRef.current;
@@ -102,9 +102,9 @@ export function DownloadDialog({
   }, [requestClose]);
 
   const items: { id: PlatformId; url: string; name: string; arch: string; detail: string }[] = [
-    { id: 'mac', url: downloads.lilkaDownloadUrl, ...platforms.mac },
-    { id: 'windows', url: downloads.lilkaWindowsDownloadUrl, ...platforms.windows },
-    { id: 'linux', url: downloads.lilkaLinuxDownloadUrl, ...platforms.linux },
+    { id: 'mac', url: downloads.lilkaDownloadUrl, ...downloadModal.platforms.mac },
+    { id: 'windows', url: downloads.lilkaWindowsDownloadUrl, ...downloadModal.platforms.windows },
+    { id: 'linux', url: downloads.lilkaLinuxDownloadUrl, ...downloadModal.platforms.linux },
   ];
 
   return (
@@ -123,13 +123,13 @@ export function DownloadDialog({
         <header className="lk-modal-head">
           <div className="lk-modal-title-group">
             <div className="lk-modal-eyebrow">
-              <LilkaMark size="sm" tone="light" />
-              <span>{modal.tag}</span>
+              <LilkaMark size="sm" tone="chartreuse" />
+              <span>{downloadModal.tag}</span>
             </div>
-            <h3 id="lk-download-modal-title">{modal.title}</h3>
-            <p id="lk-download-modal-desc">{modal.subtitle}</p>
+            <h3 id="lk-download-modal-title">{downloadModal.title}</h3>
+            <p id="lk-download-modal-desc">{downloadModal.subtitle}</p>
           </div>
-          <button type="button" className="lk-modal-close" aria-label={modal.closeLabel} onClick={() => void requestClose()}>
+          <button type="button" className="lk-modal-close" aria-label={downloadModal.closeLabel} onClick={() => void requestClose()}>
             <X size={16} aria-hidden="true" />
           </button>
         </header>
@@ -146,7 +146,7 @@ export function DownloadDialog({
                   <span className="lk-modal-option-head">
                     <strong>{item.name}</strong>
                     <span className="lk-modal-option-arch">{item.arch}</span>
-                    {isRecommended && <span className="lk-modal-badge">{modal.recommendedBadge}</span>}
+                    {isRecommended && <span className="lk-modal-badge">{downloadModal.recommendedBadge}</span>}
                   </span>
                   <span className="lk-modal-option-detail">{item.detail}</span>
                 </span>
@@ -159,9 +159,9 @@ export function DownloadDialog({
         </div>
 
         <footer className="lk-modal-foot">
-          <span>{modal.footnote}</span>
-          <a href={landingCopy.footer.changelogUrl} rel="noreferrer" className="lk-modal-changelog">
-            <span>{landingCopy.footer.changelog}</span>
+          <span>{downloadModal.footnote}</span>
+          <a href={footer.changelogUrl} rel="noreferrer" className="lk-modal-changelog">
+            <span>{footer.changelog}</span>
             <ArrowUpRight size={13} aria-hidden="true" />
           </a>
         </footer>

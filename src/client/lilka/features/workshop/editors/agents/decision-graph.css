@@ -322,16 +322,16 @@
   border-color: color-mix(in oklab, var(--lk-accent) 40%, transparent);
 }
 .lk-decision-card__kind[data-kind="noul"] {
-  color: #0ea5a4;
-  border-color: color-mix(in oklab, #0ea5a4 40%, transparent);
+  color: var(--lk-ok);
+  border-color: color-mix(in oklab, var(--lk-ok) 40%, transparent);
 }
 .lk-decision-card__kind[data-kind="score"] {
-  color: #d97706;
-  border-color: color-mix(in oklab, #d97706 40%, transparent);
+  color: var(--lk-accent);
+  border-color: color-mix(in oklab, var(--lk-accent) 40%, transparent);
 }
 .lk-decision-card__kind[data-kind="tool"] {
-  color: #7c3aed;
-  border-color: color-mix(in oklab, #7c3aed 40%, transparent);
+  color: var(--lk-fg-2);
+  border-color: color-mix(in oklab, var(--lk-fg-2) 40%, transparent);
 }
 .lk-decision-card__id {
   font-size: 11px;
@@ -1119,6 +1119,23 @@
   white-space: nowrap;
   flex-shrink: 1;
   min-width: 0;
+}
+.lk-model-picker__open-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.lk-model-picker__option-tasks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.lk-model-picker__task-chip {
+  font-size: 10px;
 }
 .lk-model-picker__option-provider {
   font-size: 11px;

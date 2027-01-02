@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import type { AgentExplorationConfig } from '@/server/shared/types/decision-exploration';
+import { normalizeAgentCapabilityModels } from '@/shared/models/capability-defaults.schema';
 import { parsePortableMarkdown, serializePortableMarkdown } from './portable-markdown';
 import {
   type PortableAgencyConfig,
@@ -24,6 +27,31 @@ function pruneUndefined(record: Record<string, unknown>): Record<string, unknown
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+}
+
+function parsePortableExplorationConfig(raw: unknown): AgentExplorationConfig | undefined {
+  const record = asRecord(raw);
+  if (!record) return undefined;
+  const parsed = pruneUndefined({
+    enabledDomains: record.enabled_domains ?? record.enabledDomains,
+    beamWidth: record.beam_width ?? record.beamWidth,
+    maxSteps: record.max_steps ?? record.maxSteps,
+    stopConfidenceThreshold: record.stop_confidence_threshold ?? record.stopConfidenceThreshold,
+    selectionStrategy: record.selection_strategy ?? record.selectionStrategy,
+  });
+  return Object.keys(parsed).length > 0 ? (parsed as AgentExplorationConfig) : undefined;
+}
+
+function serializePortableExplorationConfig(config?: AgentExplorationConfig | null): Record<string, unknown> | undefined {
+  if (!config) return undefined;
+  const serialized = pruneUndefined({
+    enabled_domains: config.enabledDomains?.length ? config.enabledDomains : undefined,
+    beam_width: config.beamWidth,
+    max_steps: config.maxSteps,
+    stop_confidence_threshold: config.stopConfidenceThreshold,
+    selection_strategy: config.selectionStrategy,
+  });
+  return Object.keys(serialized).length > 0 ? serialized : undefined;
 }
 
 /**
@@ -106,7 +134,19 @@ export const PortableAgentCodec = {
         injectUserMemory: context?.inject_user_memory,
         contextStrategy: context?.strategy,
         agentType: attributes.type,
+        cognitiveKind: attributes.cognitive_kind ?? attributes.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+        explorationConfig: parsePortableExplorationConfig(attributes.exploration ?? attributes.exploration_config),
         executionSequence: attributes.execution_sequence ?? [],
+        hookPack: typeof attributes.hook_pack === 'string' && attributes.hook_pack.trim() ? attributes.hook_pack.trim() : undefined,
+        supportModel:
+          typeof attributes.support_model === 'string' && attributes.support_model.trim()
+            ? attributes.support_model.trim()
+            : normalizeAgentCapabilityModels(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null)?.support,
+        capabilityModels:
+          normalizeAgentCapabilityModels({
+            ...(asRecord(attributes.capability_models) as Record<string, string | null | undefined> | null),
+            ...(typeof attributes.support_model === 'string' && attributes.support_model.trim() ? { support: attributes.support_model.trim() } : {}),
+          }) ?? undefined,
         decisionGraph: attributes.decision_graph,
         actionSurface: attributes.action_surface,
         generation,
@@ -158,28 +198,41 @@ export const PortableAgentCodec = {
       allow: config.mcpRefs.length ? config.mcpRefs : undefined,
     });
 
+    const isSystemOne = config.cognitiveKind === AgentCognitiveKind.SYSTEM_1;
+    const exploration = serializePortableExplorationConfig(config.explorationConfig);
+
     const frontmatter = pruneUndefined({
       id: metadata.id,
       name: metadata.name,
       description: metadata.description.trim() ? metadata.description : undefined,
       enabled: metadata.enabled === false ? false : undefined,
       type: config.agentType && config.agentType !== AgentType.INTERNAL ? config.agentType : undefined,
+      cognitive_kind: isSystemOne ? AgentCognitiveKind.SYSTEM_1 : undefined,
+      exploration,
       model: config.modelRequirements.length === 1 ? config.modelRequirements[0] : undefined,
       models: config.modelRequirements.length > 1 ? config.modelRequirements : undefined,
-      generation_model: config.generationModelRef ?? undefined,
+      generation_model: isSystemOne ? undefined : (config.generationModelRef ?? undefined),
       backend_requirements: config.backendRequirements.length ? config.backendRequirements : undefined,
       execution_sequence: config.executionSequence.length ? config.executionSequence : undefined,
       model_dependencies: config.modelDependencies?.length ? config.modelDependencies : undefined,
       model_definitions: config.modelDefinitions?.length ? config.modelDefinitions : undefined,
       provider_dependencies: config.providerDependencies?.length ? config.providerDependencies : undefined,
-      acp_dependencies: config.acpDependencies?.length ? config.acpDependencies : undefined,
-      parameters: Object.keys(parameters).length ? parameters : undefined,
-      context: Object.keys(context).length ? context : undefined,
-      tools: Object.keys(tools).length ? tools : undefined,
-      skills: Object.keys(skills).length ? skills : undefined,
+      acp_dependencies: isSystemOne ? undefined : config.acpDependencies?.length ? config.acpDependencies : undefined,
+      parameters: !isSystemOne && Object.keys(parameters).length ? parameters : undefined,
+      context: !isSystemOne && Object.keys(context).length ? context : undefined,
+      tools: !isSystemOne && Object.keys(tools).length ? tools : undefined,
+      skills: !isSystemOne && Object.keys(skills).length ? skills : undefined,
       mcps: Object.keys(mcps).length ? mcps : undefined,
-      advisors: config.advisorBindings?.length ? config.advisorBindings : undefined,
-      knowledge: config.knowledgeLabRefs?.length ? config.knowledgeLabRefs : undefined,
+      advisors: !isSystemOne && config.advisorBindings?.length ? config.advisorBindings : undefined,
+      knowledge: !isSystemOne && config.knowledgeLabRefs?.length ? config.knowledgeLabRefs : undefined,
+      hook_pack: isSystemOne ? undefined : (config.hookPack ?? undefined),
+      support_model: isSystemOne ? undefined : (config.supportModel ?? config.capabilityModels?.support ?? undefined),
+      capability_models: isSystemOne
+        ? undefined
+        : (normalizeAgentCapabilityModels({
+            ...(config.capabilityModels ?? {}),
+            ...(config.supportModel && !config.capabilityModels?.support ? { support: config.supportModel } : {}),
+          }) ?? undefined),
       decision_graph: config.decisionGraph ?? undefined,
       action_surface: config.actionSurface ?? undefined,
     });
@@ -212,7 +265,8 @@ export const PortableAgencyCodec = {
     const config = PortableAgencyConfigSchema.parse(
       pruneUndefined({
         versions: attributes.versions,
-        entryStepId: attributes.entry ?? null,
+        entryStepId: attributes.entry ?? attributes.entry_station ?? null,
+        continuousLoop: typeof attributes.continuous_loop === 'boolean' ? attributes.continuous_loop : undefined,
         conversationProcessing: attributes.conversation_processing,
         output: {
           path: (rawOutput?.path as string | null | undefined) ?? null,
@@ -223,13 +277,14 @@ export const PortableAgencyCodec = {
           return pruneUndefined({
             id: station.id,
             name: station.name,
-            description: station.description ?? null,
+            description: station.description,
             kind: station.kind ?? 'normal',
-            agentRef: station.agent ?? null,
-            subAgencyRef: station.sub_line ?? null,
-            parentId: station.parent ?? null,
+            agentRef: station.agent,
+            subAgencyRef: station.sub_line,
+            parentId: station.parent,
             allowedNextStepIds: station.next ?? [],
             maxRetries: station.max_retries ?? 3,
+            stationConfig: station.station_config === undefined ? station.stationConfig : station.station_config,
             qualityGate: station.quality_gate,
             curationStage: station.curation_stage,
           });
@@ -263,6 +318,7 @@ export const PortableAgencyCodec = {
         parent: step.parentId ?? undefined,
         next: step.allowedNextStepIds.length ? step.allowedNextStepIds : undefined,
         max_retries: step.maxRetries !== 3 ? step.maxRetries : undefined,
+        station_config: step.stationConfig,
         quality_gate: step.qualityGate,
         curation_stage: step.curationStage ?? undefined,
       }),
@@ -273,6 +329,7 @@ export const PortableAgencyCodec = {
       name: metadata.name,
       version: metadata.version !== 1 ? metadata.version : undefined,
       entry: config.entryStepId ?? undefined,
+      continuous_loop: config.continuousLoop ? true : undefined,
       output,
       conversation_processing: config.conversationProcessing ?? undefined,
       versions: config.versions?.length ? config.versions : undefined,

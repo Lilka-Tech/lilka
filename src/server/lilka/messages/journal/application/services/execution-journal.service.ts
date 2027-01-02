@@ -12,9 +12,12 @@ import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/se
 import { traceSourceReference } from '@/server/lilka/messages/journal/domain/services/trace-source-reference';
 import { journalStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/shared/helpers/http/stream-resource-budget';
 import { jsonEncodingAllowance } from '@/server/shared/helpers/http/transport-owner';
+import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
+import type { DomainLanguageModelUsage } from '@/server/shared/types/message-generation.type';
 import { DiagnosticStorageQuotaError, diagnosticStorageUsage, isDiagnosticStorageQuotaError } from './diagnostic-storage-budget';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES } from './journal-part-buffer';
 
 export class JournalReplayCursorError extends Error {
   readonly code = 'INVALID_JOURNAL_REPLAY_CURSOR';
@@ -74,14 +77,14 @@ export class ExecutionJournalService {
       throw new JournalReplayCursorError('Invalid committed prefix watermark');
     if (options?.modelCallKeyPrefix !== undefined && (!options.modelCallKeyPrefix.length || options.modelCallKeyPrefix.length > 512))
       throw new JournalReplayCursorError('Invalid committed call family');
-    const release = reserveStreamBytes(replayStreamBudget, 4 * 65536 * 4 + 2048);
+    const release = reserveStreamBytes(replayStreamBudget, 4 * DEFAULT_JOURNAL_PART_MAX_BYTES * 4 + 2048);
     try {
       let rowid = 0,
         sequence = 0;
       for (;;) {
         const rows = await this.dataSource.query(
           `SELECT b.rowid AS cursor,${options?.throughSequence !== undefined ? 'pinned_event.sequence' : '0'} AS eventSequence,b.modelCallId,b.partIndexStart,b.partIndexEnd,b.partCount,${options?.canonical ? 'b.canonicalDigest' : 'b.digest'} digest,b.purged,
-        CASE WHEN ${options?.canonical ? 'b.canonicalByteLength' : 'b.byteLength'}<=65536 AND length(CAST(${options?.canonical ? 'b.canonicalBody' : 'b.body'} AS BLOB))<=65536 THEN ${options?.canonical ? 'b.canonicalBody' : 'b.body'} ELSE NULL END AS body,
+        CASE WHEN ${options?.canonical ? 'b.canonicalByteLength' : 'b.byteLength'}<=${DEFAULT_JOURNAL_PART_MAX_BYTES} AND length(CAST(${options?.canonical ? 'b.canonicalBody' : 'b.body'} AS BLOB))<=${DEFAULT_JOURNAL_PART_MAX_BYTES} THEN ${options?.canonical ? 'b.canonicalBody' : 'b.body'} ELSE NULL END AS body,
           (SELECT prior.partIndexEnd FROM response_part_batch_entity prior ${options?.throughSequence !== undefined ? 'CROSS JOIN trace_event_entity pe ON pe.id=prior.eventId AND pe.traceId=prior.executionId AND pe.modelCallId=prior.modelCallId' : ''} WHERE prior.executionId=b.executionId AND prior.modelCallId=b.modelCallId AND prior.partIndexStart<b.partIndexStart AND prior.rowid<b.rowid ${options?.throughSequence !== undefined ? 'AND pe.sequence<pinned_event.sequence' : ''} ORDER BY prior.partIndexStart DESC LIMIT 1) previousEnd,
           EXISTS(SELECT 1 FROM response_part_batch_entity prior ${options?.throughSequence !== undefined ? 'CROSS JOIN trace_event_entity pe ON pe.id=prior.eventId AND pe.traceId=prior.executionId AND pe.modelCallId=prior.modelCallId' : ''} WHERE prior.executionId=b.executionId AND prior.modelCallId=b.modelCallId AND prior.partIndexStart=b.partIndexStart AND prior.rowid<b.rowid ${options?.throughSequence !== undefined ? 'AND pe.sequence<pinned_event.sequence' : ''} LIMIT 1) duplicateStart
         ${options?.throughSequence !== undefined ? 'FROM trace_event_entity pinned_event CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=pinned_event.id AND b.executionId=pinned_event.traceId AND b.modelCallId=pinned_event.modelCallId' : 'FROM response_part_batch_entity b NOT INDEXED'} CROSS JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId
@@ -157,6 +160,7 @@ export class ExecutionJournalService {
     backendAttempt?: number;
     providerKind?: string | null;
     modelId?: string | null;
+    credentialId?: string | null;
     activeCheckpointId?: string | null;
   }): Promise<ExecutionModelCallEntity> {
     return this.withSerializedTransaction(async (manager) => {
@@ -290,13 +294,16 @@ export class ExecutionJournalService {
 
     const limit = Math.min(Math.max(input.limit ?? 4, 1), 4);
     const comparison = input.afterPartIndex === undefined ? '>' : '>=';
-    const maxPageBytes = 256 * 1024;
+    const maxPageBytes = DEFAULT_JOURNAL_PART_MAX_BYTES;
     const rows = await this.dataSource
       .getRepository(ResponsePartBatchEntity)
       .createQueryBuilder('batch')
       .innerJoin(TraceEventEntity, 'event', 'event.id = batch.eventId')
       .select(['batch.id', 'batch.executionId', 'batch.modelCallId', 'batch.byteLength', 'batch.partIndexStart', 'batch.partIndexEnd'])
-      .addSelect('CASE WHEN batch.byteLength <= 65536 AND length(CAST(batch.body AS BLOB)) <= 65536 THEN batch.body ELSE NULL END', 'bounded_body')
+      .addSelect(
+        `CASE WHEN batch.byteLength <= ${DEFAULT_JOURNAL_PART_MAX_BYTES} AND length(CAST(batch.body AS BLOB)) <= ${DEFAULT_JOURNAL_PART_MAX_BYTES} THEN batch.body ELSE NULL END`,
+        'bounded_body',
+      )
       .addSelect(['event.id', 'event.sequence', 'event.stepId', 'event.occurredAt'])
       .where('batch.executionId = :executionId', { executionId: trace.id })
       .andWhere('event.traceId = :executionId', { executionId: trace.id })
@@ -315,7 +322,7 @@ export class ExecutionJournalService {
       const raw = rows.raw[index] as Record<string, unknown>;
       const sequence = Number(raw.event_sequence);
       if (!Number.isSafeInteger(sequence)) throw new Error('Invalid journal sequence');
-      if (batch.byteLength > 65536) throw new Error(`Journal replay oversized durable batch ${batch.id}; detail required`);
+      if (batch.byteLength > DEFAULT_JOURNAL_PART_MAX_BYTES) throw new Error(`Journal replay oversized durable batch ${batch.id}; detail required`);
       if (sequence === input.afterSequence && input.afterPartIndex !== undefined && input.afterPartIndex > batch.partIndexEnd)
         throw new JournalReplayCursorError('Invalid journal replay part cursor');
       const body = raw.bounded_body;
@@ -389,12 +396,15 @@ export class ExecutionJournalService {
   }): Promise<ResponsePartBatchEntity | null> {
     if (input.parts.length === 0) return null;
     // Reserve before sorting, sanitizing or encoding either representation.
-    const releasePrepared = reserveStreamBytes(journalStreamBudget, jsonEncodingAllowance(input.parts, 2 * 1024 * 1024, 4));
+    // A 256 KiB batch expands up to ~9x under formatCopies=4 plus object/key overhead.
+    const releasePrepared = reserveStreamBytes(journalStreamBudget, jsonEncodingAllowance(input.parts, DEFAULT_JOURNAL_PART_MAX_BYTES * 12, 4));
     try {
       const ordered = [...input.parts].sort((a, b) => a.partIndex - b.partIndex);
       const canonicalBody = JSON.stringify(ordered);
       const canonicalByteLength = Buffer.byteLength(canonicalBody);
-      if (canonicalByteLength > 64 * 1024) throw new Error('Response canonical batch exceeds 65536-byte serialized limit');
+      if (canonicalByteLength > DEFAULT_JOURNAL_PART_MAX_BYTES) {
+        throw new Error(`Response canonical batch exceeds ${DEFAULT_JOURNAL_PART_MAX_BYTES}-byte serialized limit`);
+      }
       const canonicalDigest = createHash('sha256').update(canonicalBody).digest('hex');
       const sanitized = ordered.map((part) => ({
         ...part,
@@ -402,7 +412,9 @@ export class ExecutionJournalService {
         payload: this.redaction.sanitizeRecord(part.payload),
       }));
       const body = JSON.stringify(sanitized);
-      if (Buffer.byteLength(body) > 64 * 1024) throw new Error('Response batch exceeds 65536-byte serialized limit');
+      if (Buffer.byteLength(body) > DEFAULT_JOURNAL_PART_MAX_BYTES) {
+        throw new Error(`Response batch exceeds ${DEFAULT_JOURNAL_PART_MAX_BYTES}-byte serialized limit`);
+      }
       const digest = createHash('sha256').update(body).digest('hex');
       const start = ordered[0].partIndex;
       const end = ordered.at(-1)?.partIndex ?? start;
@@ -550,6 +562,28 @@ export class ExecutionJournalService {
     } finally {
       releasePrepared();
     }
+  }
+
+  async recordStepUsage(modelCallId: string, usage: Record<string, unknown>): Promise<void> {
+    if (!usage || Object.keys(usage).length === 0) return;
+    await this.withSerializedTransaction(async (manager) => {
+      const repository = manager.getRepository(ExecutionModelCallEntity);
+      const call = await repository.findOne({ where: { id: modelCallId } });
+      if (!call || TERMINAL_MODEL_CALL_STATUSES.has(call.status)) return;
+      try {
+        await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
+      } catch (error) {
+        if (error instanceof HistoryDiagnosticRevokedError) return;
+        throw error;
+      }
+      try {
+        await repository.update(modelCallId, {
+          usage,
+        } as QueryDeepPartialEntity<ExecutionModelCallEntity>);
+      } catch (error) {
+        if (!isDiagnosticStorageQuotaError(error)) throw error;
+      }
+    });
   }
 
   async closeModelCall(modelCallId: string, status: 'completed' | 'failed' | 'cancelled' | 'abandoned' | 'compacted', payload?: unknown): Promise<void> {
@@ -723,8 +757,132 @@ export class ExecutionJournalService {
   }
 }
 
+const TERMINAL_MODEL_CALL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'abandoned', 'compacted']);
+
+const STEP_USAGE_FIELDS: ReadonlyArray<readonly [keyof DomainLanguageModelUsage, readonly string[]]> = [
+  ['inputTokens', ['inputTokens', 'promptTokens', 'input_tokens', 'prompt_tokens']],
+  ['outputTokens', ['outputTokens', 'completionTokens', 'output_tokens', 'completion_tokens']],
+  ['totalTokens', ['totalTokens', 'total_tokens']],
+  ['cachedInputTokens', ['cachedInputTokens', 'cached_input_tokens']],
+  ['reasoningTokens', ['reasoningTokens', 'reasoning_tokens']],
+];
+
+function asPlainRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function readUsageNumber(record: Record<string, unknown>, keys: readonly string[]): number | undefined {
+  for (const key of keys) {
+    const candidate = record[key];
+    if (isNonNegativeNumber(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function normalizeStepUsage(raw: unknown): DomainLanguageModelUsage | null {
+  const record = asPlainRecord(raw);
+  if (!record) return null;
+  const normalized: Record<string, unknown> = { ...record };
+  let found = false;
+  for (const [targetKey, aliases] of STEP_USAGE_FIELDS) {
+    const value = readUsageNumber(record, aliases);
+    if (value === undefined) continue;
+    normalized[targetKey] = value;
+    found = true;
+  }
+  return found ? (normalized as DomainLanguageModelUsage) : null;
+}
+
+function hasPositiveTokenUsage(usage?: DomainLanguageModelUsage): boolean {
+  if (!usage) return false;
+  const total =
+    (usage.inputTokens ?? 0) +
+    (usage.outputTokens ?? 0) +
+    (usage.totalTokens ?? 0) +
+    (usage.promptTokens ?? 0) +
+    (usage.completionTokens ?? 0) +
+    (usage.cachedInputTokens ?? 0) +
+    (usage.reasoningTokens ?? 0);
+  return total > 0;
+}
+
+function withFirstStepInputTokens(usage: DomainLanguageModelUsage | undefined, firstStepInputTokens: number | undefined): Record<string, unknown> | undefined {
+  if (!usage) return undefined;
+  return firstStepInputTokens !== undefined ? { ...usage, firstStepInputTokens } : { ...usage };
+}
+
+/**
+ * Tracks per-step token consumption during multi-step LLM streaming so both
+ * completed and interrupted/timed-out model calls persist real usage and exact
+ * Step-1 input token overhead.
+ */
+export class StepUsageAccumulator {
+  private firstStepInputTokens?: number;
+  private stepTotals?: DomainLanguageModelUsage;
+
+  capture(chunk: { type: string; usage?: unknown }): void {
+    if (chunk.type !== 'finish-step') return;
+    const normalized = normalizeStepUsage(chunk.usage);
+    if (!normalized) return;
+    if (this.firstStepInputTokens === undefined && isNonNegativeNumber(normalized.inputTokens) && hasPositiveTokenUsage(normalized)) {
+      this.firstStepInputTokens = normalized.inputTokens;
+    }
+    this.stepTotals = LanguageModelUsageHelper.add(this.stepTotals, normalized);
+  }
+
+  getFirstStepInputTokens(): number | undefined {
+    return this.firstStepInputTokens;
+  }
+
+  getAccumulatedUsage(): DomainLanguageModelUsage | undefined {
+    return hasPositiveTokenUsage(this.stepTotals) ? this.stepTotals : undefined;
+  }
+
+  buildIncrementalUsageSnapshot(): Record<string, unknown> | undefined {
+    return withFirstStepInputTokens(this.getAccumulatedUsage(), this.firstStepInputTokens);
+  }
+
+  buildCompletedPayload(finishReason: string | undefined, finalUsage: DomainLanguageModelUsage | undefined): Record<string, unknown> {
+    const resolvedUsage = finalUsage ?? this.getAccumulatedUsage();
+    const enrichedUsage = withFirstStepInputTokens(resolvedUsage, this.firstStepInputTokens);
+    return {
+      finishReason,
+      ...(enrichedUsage ? { usage: enrichedUsage } : {}),
+      ...(this.firstStepInputTokens !== undefined ? { metadata: { firstStepInputTokens: this.firstStepInputTokens } } : {}),
+    };
+  }
+
+  buildInterruptedPayload(error: unknown, backendAttempt?: number): Record<string, unknown> {
+    const accumulated = this.getAccumulatedUsage();
+    const enrichedUsage = withFirstStepInputTokens(accumulated, this.firstStepInputTokens);
+    return {
+      error,
+      ...(backendAttempt !== undefined ? { backendAttempt } : {}),
+      ...(enrichedUsage ? { usage: enrichedUsage } : {}),
+      ...(this.firstStepInputTokens !== undefined ? { metadata: { firstStepInputTokens: this.firstStepInputTokens } } : {}),
+    };
+  }
+}
+
+function readFirstStepTokensFromPayload(record: Record<string, unknown>): number | undefined {
+  if (isNonNegativeNumber(record.firstStepInputTokens)) return record.firstStepInputTokens;
+  const meta = asPlainRecord(record.metadata);
+  const value = meta?.firstStepInputTokens;
+  return isNonNegativeNumber(value) ? value : undefined;
+}
+
+function mergeUsageWithFirstStep(usage: Record<string, unknown> | null, firstStepInputTokens: number | undefined): Record<string, unknown> | null {
+  if (!usage) return firstStepInputTokens !== undefined ? { firstStepInputTokens } : null;
+  if (firstStepInputTokens === undefined || isNonNegativeNumber(usage.firstStepInputTokens)) return usage;
+  return { ...usage, firstStepInputTokens };
+}
+
 function extractModelCallUsage(payload: unknown): Record<string, unknown> | null {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  const usage = (payload as Record<string, unknown>).usage;
-  return usage && typeof usage === 'object' && !Array.isArray(usage) ? (usage as Record<string, unknown>) : null;
+  const record = asPlainRecord(payload);
+  if (!record) return null;
+  return mergeUsageWithFirstStep(asPlainRecord(record.usage), readFirstStepTokensFromPayload(record));
 }

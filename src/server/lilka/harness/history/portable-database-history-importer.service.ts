@@ -60,6 +60,7 @@ export class PortableDatabaseHistoryImporter {
     let tasks = 0;
     let records = 0;
 
+    const hasSettledColumn = await this.hasColumn('conversation_entity', 'settled');
     const conversationEntries = await this.discoverConversations(portableRoot, agentIdBySlug, agencyIdBySlug);
     for (const entry of conversationEntries) {
       const source = await this.filesystem.readText(portableRoot, entry.path);
@@ -69,37 +70,73 @@ export class PortableDatabaseHistoryImporter {
 
       await runSerializedTransaction(this.dataSource, async (manager) => {
         await this.assertOwnedEntity(manager, 'conversation_entity', conversationId, 'projectId', projectId);
-        await manager.query(
-          `INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, projectId, createdAt, updatedAt)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET
-             title = excluded.title,
-             kind = excluded.kind,
-             surface = excluded.surface,
-             targetId = excluded.targetId,
-             parentConversationId = excluded.parentConversationId,
-             parentHistoryAccess = excluded.parentHistoryAccess,
-             isSubagent = excluded.isSubagent,
-             userControlled = excluded.userControlled,
-             archived = excluded.archived,
-             updatedAt = excluded.updatedAt
-           WHERE conversation_entity.projectId = excluded.projectId`,
-          [
-            conversationId,
-            parsed.metadata.title,
-            entry.kind,
-            parsed.metadata.surface,
-            targetId,
-            parsed.metadata.parentConversationId ?? null,
-            parsed.metadata.parentHistoryAccess === false ? 0 : 1,
-            parsed.metadata.isSubagent ? 1 : 0,
-            parsed.metadata.userControlled ? 1 : 0,
-            parsed.metadata.archived ? 1 : 0,
-            projectId,
-            this.databaseDate(parsed.metadata.createdAt),
-            this.databaseDate(parsed.metadata.updatedAt),
-          ],
-        );
+        if (hasSettledColumn) {
+          await manager.query(
+            `INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, settled, projectId, createdAt, updatedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               title = excluded.title,
+               kind = excluded.kind,
+               surface = excluded.surface,
+               targetId = excluded.targetId,
+               parentConversationId = excluded.parentConversationId,
+               parentHistoryAccess = excluded.parentHistoryAccess,
+               isSubagent = excluded.isSubagent,
+               userControlled = excluded.userControlled,
+               archived = excluded.archived,
+               settled = excluded.settled,
+               updatedAt = excluded.updatedAt
+             WHERE conversation_entity.projectId = excluded.projectId`,
+            [
+              conversationId,
+              parsed.metadata.title,
+              entry.kind,
+              parsed.metadata.surface,
+              targetId,
+              parsed.metadata.parentConversationId ?? null,
+              parsed.metadata.parentHistoryAccess === false ? 0 : 1,
+              parsed.metadata.isSubagent ? 1 : 0,
+              parsed.metadata.userControlled ? 1 : 0,
+              parsed.metadata.archived ? 1 : 0,
+              parsed.metadata.settled ? 1 : 0,
+              projectId,
+              this.databaseDate(parsed.metadata.createdAt),
+              this.databaseDate(parsed.metadata.updatedAt),
+            ],
+          );
+        } else {
+          await manager.query(
+            `INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, parentHistoryAccess, isSubagent, userControlled, archived, projectId, createdAt, updatedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               title = excluded.title,
+               kind = excluded.kind,
+               surface = excluded.surface,
+               targetId = excluded.targetId,
+               parentConversationId = excluded.parentConversationId,
+               parentHistoryAccess = excluded.parentHistoryAccess,
+               isSubagent = excluded.isSubagent,
+               userControlled = excluded.userControlled,
+               archived = excluded.archived,
+               updatedAt = excluded.updatedAt
+             WHERE conversation_entity.projectId = excluded.projectId`,
+            [
+              conversationId,
+              parsed.metadata.title,
+              entry.kind,
+              parsed.metadata.surface,
+              targetId,
+              parsed.metadata.parentConversationId ?? null,
+              parsed.metadata.parentHistoryAccess === false ? 0 : 1,
+              parsed.metadata.isSubagent ? 1 : 0,
+              parsed.metadata.userControlled ? 1 : 0,
+              parsed.metadata.archived ? 1 : 0,
+              projectId,
+              this.databaseDate(parsed.metadata.createdAt),
+              this.databaseDate(parsed.metadata.updatedAt),
+            ],
+          );
+        }
 
         const existingMessages = (await manager.query('SELECT id FROM message_entity WHERE conversationId = ? ORDER BY createdAt, id', [
           conversationId,
@@ -144,8 +181,16 @@ export class PortableDatabaseHistoryImporter {
       const taskId = parsed.metadata.id;
       const localAgencyId = localReference('agency', entry.agencyRef);
 
+      let skippedLiveTask = false;
       await runSerializedTransaction(this.dataSource, async (manager) => {
         await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
+        const [existingTask] = (await manager.query('SELECT status FROM task_entity WHERE id = ? LIMIT 1', [taskId])) as Array<{
+          status?: string | null;
+        }>;
+        if (existingTask && (existingTask.status === 'pending' || existingTask.status === 'running' || existingTask.status === 'waiting_human')) {
+          skippedLiveTask = true;
+          return;
+        }
         await manager.query(
           `INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, spawnedByTaskId, createdAt, updatedAt)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -155,7 +200,8 @@ export class PortableDatabaseHistoryImporter {
              output = excluded.output,
              agencyId = excluded.agencyId,
              updatedAt = excluded.updatedAt
-           WHERE task_entity.projectId = excluded.projectId`,
+           WHERE task_entity.projectId = excluded.projectId
+             AND task_entity.status NOT IN ('pending', 'running', 'waiting_human')`,
           [
             taskId,
             'agency',
@@ -518,7 +564,7 @@ export class PortableDatabaseHistoryImporter {
           }
         }
       });
-      tasks += 1;
+      if (!skippedLiveTask) tasks += 1;
     }
 
     return { conversations, tasks, records };
@@ -576,6 +622,11 @@ export class PortableDatabaseHistoryImporter {
   ): Promise<void> {
     const rows = (await queryable.query(`SELECT ${ownerColumn} AS ownerId FROM ${table} WHERE id = ? LIMIT 1`, [id])) as Array<{ ownerId?: unknown }>;
     if (rows.length && rows[0]?.ownerId !== ownerId) throw new Error(`Portable history id ${id} already belongs to another project aggregate`);
+  }
+
+  private async hasColumn(table: string, column: string): Promise<boolean> {
+    const columns = (await this.dataSource.query(`PRAGMA table_info(${table})`).catch(() => [])) as Array<{ name?: string }>;
+    return columns.some((item) => item.name === column);
   }
 
   private databaseDate(value: string): string {

@@ -103,4 +103,26 @@ describe('ExplorationStateBuilder & DossierBuilderService', () => {
     expect(dossier.markdown).toContain('[HIGH / concurrency]');
     expect(dossier.markdown).toContain('`src/checkout.ts:40-65`');
   });
+
+  test('injects agentFocus into both compact and full exploration states when focus is supplied', () => {
+    const stateBuilder = new ExplorationStateBuilder();
+    const baseInput = {
+      objective: 'Audit login flow',
+      focus: 'Prioritize race conditions and permission checks across modified files.',
+      step: 1,
+      budget: DEFAULT_EXPLORATION_BUDGET,
+      providerCallsUsed: 0,
+      toolExecutionsUsed: 0,
+      modelContextWindow: 8_192,
+      catalogs: new Map(),
+      entityPool: new EntityPool(),
+      evidence: [],
+      findings: [],
+      visitedProbes: [],
+    };
+    const compact = stateBuilder.build({ ...baseInput, compactForToolSelection: true });
+    const full = stateBuilder.build(baseInput);
+    expect(compact.agentFocus).toBe('Prioritize race conditions and permission checks across modified files.');
+    expect(full.agentFocus).toBe('Prioritize race conditions and permission checks across modified files.');
+  });
 });

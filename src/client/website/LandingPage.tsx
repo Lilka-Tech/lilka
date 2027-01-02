@@ -1,169 +1,71 @@
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  Database,
-  Download,
-  FileCode2,
-  GitPullRequest,
-  Layers,
-  Menu,
-  PlayCircle,
-  Rocket,
-  ShieldCheck,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Download, Layers, PlayCircle } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { BeyondCoreSection } from './components/BeyondCoreSection';
 import { DownloadDialog, type PlatformId } from './components/DownloadDialog';
-import { LilkaMark, LilkaWordmark } from './components/LandingBrand';
-import { DotagentsVisual, HeroVisual, LinesStationsVisual, ToolsVisual, TransparencyVisual } from './components/LandingVisuals';
+import { LilkaMark } from './components/LandingBrand';
+import { AppScreenshot, HeroVisual } from './components/LandingVisuals';
 import { LineUseCasesSection } from './components/LineUseCasesSection';
+import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
 import { WebsiteBackground } from './components/WebsiteBackground';
 import { getWebsiteConfig } from './config';
-import { landingCopy } from './copy/landing.pt';
+import { getSiteCopy } from './copy';
+import { localizePath, type WebsiteLocale } from './i18n/routing';
 import './lilka-landing.css';
 
-const copy = landingCopy;
-
-function preferredDownload(config: ReturnType<typeof getWebsiteConfig>): { id: PlatformId; url: string; label: string } {
-  if (typeof navigator === 'undefined') return { id: 'mac', url: config.lilkaDownloadUrl, label: 'macOS' };
+function preferredDownload(config: ReturnType<typeof getWebsiteConfig>): { id: PlatformId; url: string } {
+  if (typeof navigator === 'undefined') return { id: 'mac', url: config.lilkaDownloadUrl };
   const platform = navigator.platform ?? '';
   const userAgent = navigator.userAgent ?? '';
-  if (/Win/i.test(platform) || /Windows/i.test(userAgent)) return { id: 'windows', url: config.lilkaWindowsDownloadUrl, label: 'Windows' };
-  if (/Linux/i.test(platform) || /Linux/i.test(userAgent)) return { id: 'linux', url: config.lilkaLinuxDownloadUrl, label: 'Linux' };
-  return { id: 'mac', url: config.lilkaDownloadUrl, label: 'macOS' };
+  if (/Win/i.test(platform) || /Windows/i.test(userAgent)) return { id: 'windows', url: config.lilkaWindowsDownloadUrl };
+  if (/Linux/i.test(platform) || /Linux/i.test(userAgent)) return { id: 'linux', url: config.lilkaLinuxDownloadUrl };
+  return { id: 'mac', url: config.lilkaDownloadUrl };
 }
 
-/**
- * Heading with opt-in entrance animation. Full copy remains in a single semantic
- * heading element so screen readers read it naturally; under reduced motion the
- * animation hook is omitted and the heading renders immediately in its final state.
- */
-function AnimatedText({
-  as: Tag = 'span',
-  reduced,
-  className,
-  children,
-}: {
-  as?: 'h1' | 'h2' | 'span';
-  reduced: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  const classes = ['anim-text', reduced ? '' : 'is-animated', className].filter(Boolean).join(' ');
-  return <Tag className={classes}>{children}</Tag>;
+function AnimatedHeading({ as: Tag, reduced, children }: { as: 'h1' | 'h2'; reduced: boolean; children: ReactNode }) {
+  return <Tag className={['anim-text', reduced ? '' : 'is-animated'].filter(Boolean).join(' ')}>{children}</Tag>;
 }
 
-function ToolHighlightIcon({ id }: { id: (typeof copy.tools.highlights)[number]['id'] }) {
-  if (id === 'file-edit') return <FileCode2 aria-hidden="true" />;
-  if (id === 'station-perms') return <SlidersHorizontal aria-hidden="true" />;
-  return <AlertTriangle aria-hidden="true" />;
-}
-
-function UseCaseIcon({ id }: { id: (typeof copy.useCases.items)[number]['id'] }) {
-  if (id === 'pr-review') return <GitPullRequest aria-hidden="true" />;
-  if (id === 'feature-delivery') return <Rocket aria-hidden="true" />;
-  if (id === 'security-audit') return <ShieldCheck aria-hidden="true" />;
-  return <Database aria-hidden="true" />;
-}
-
-const navItems = [
-  { href: `#${copy.hero.id}`, label: copy.nav.product },
-  { href: `#${copy.lines.id}`, label: copy.nav.lines },
-  { href: `#${copy.tools.id}`, label: copy.nav.tools },
-  { href: `#${copy.useCases.id}`, label: copy.nav.useCases },
-  { href: `#${copy.dotagents.id}`, label: copy.nav.dotagents },
-] as const;
-
-export function LandingPage() {
+export function LandingPage({ locale = 'en' }: { locale?: WebsiteLocale }) {
+  const copy = getSiteCopy(locale);
+  const { landing, downloadModal } = copy;
   const downloads = getWebsiteConfig();
   const reduced = useReducedMotion();
   const download = preferredDownload(downloads);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
 
   return (
     <div className={`site-shell landing lilka-landing${reduced ? ' is-reduced' : ''}`}>
       <WebsiteBackground reduced={reduced} />
-
-      {/* Barra de Navegação (Top Bar) */}
-      <header className="landing-header">
-        <nav className="lk-shell lk-nav" aria-label="Main navigation">
-          <LilkaWordmark href="/" />
-
-          <div className="landing-nav-links">
-            {navItems.map((item) => (
-              <a key={item.href} href={item.href}>
-                {item.label}
-              </a>
-            ))}
-          </div>
-
-          <div className="lk-nav-actions">
-            <a className="lk-btn lk-btn--nav landing-cta-interactive" href={download.url}>
-              <span>{copy.nav.download}</span>
-            </a>
-            <button
-              type="button"
-              className="lk-menu-toggle"
-              aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-            </button>
-          </div>
-        </nav>
-
-        <div className={`lk-mobile-drawer${menuOpen ? ' is-open' : ''}`}>
-          <div className="lk-mobile-drawer-card">
-            {navItems.map((item) => (
-              <a key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>
-                <span>{item.label}</span>
-                <ArrowUpRight size={14} aria-hidden="true" />
-              </a>
-            ))}
-            <button
-              type="button"
-              className="lk-btn lk-btn--primary lk-mobile-drawer-cta"
-              onClick={() => {
-                setMenuOpen(false);
-                setDownloadModalOpen(true);
-              }}
-            >
-              <Download size={15} aria-hidden="true" />
-              <span>{copy.download.platformsButton}</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <SiteHeader locale={locale} activeNav="product" onOpenDownloads={() => setDownloadModalOpen(true)} />
 
       <main>
-        {/* Seção 1: Hero (Dobra Principal) */}
-        <section id={copy.hero.id} className="lk-hero">
+        {/* 01 Hero — Total transparency, zero magic */}
+        <section id={landing.hero.id} className="lk-hero">
           <div className="lk-shell lk-shell--hero lk-hero-grid">
             <div className="lk-hero-copy">
               <p className="lk-eyebrow">
                 <span className="lk-eyebrow-dot" aria-hidden="true" />
-                <span>{copy.hero.eyebrow}</span>
+                <span>{landing.hero.eyebrow}</span>
               </p>
-              <AnimatedText as="h1" reduced={reduced}>
-                {copy.hero.title}
-              </AnimatedText>
-              <p className="lk-hero-subtitle">{copy.hero.subtitle}</p>
+              <AnimatedHeading as="h1" reduced={reduced}>
+                {landing.hero.title}
+              </AnimatedHeading>
+              <p className="lk-hero-subtitle">{landing.hero.subtitle}</p>
               <div className="lk-hero-actions">
-                <a className="lk-btn lk-btn--primary landing-cta-interactive" href={`#${copy.transparency.id}`}>
+                <a className="lk-btn lk-btn--primary landing-cta-interactive" href={download.url}>
                   <LilkaMark size="sm" tone="dark" />
-                  <span>{copy.hero.primaryCta}</span>
+                  <span>{landing.hero.primaryCta}</span>
                 </a>
-                <a className="lk-btn lk-btn--secondary" href={`#${copy.lines.id}`}>
+                <a className="lk-btn lk-btn--secondary" href={`#${landing.lines.id}`}>
                   <PlayCircle className="lk-btn-icon" aria-hidden="true" />
-                  <span>{copy.hero.secondaryCta}</span>
+                  <span>{landing.hero.secondaryCta}</span>
                 </a>
               </div>
-              <ul className="lk-hero-pillars" aria-label="Pilares do Lilka">
-                {copy.hero.pillars.map((pillar) => (
+              <ul className="lk-hero-pillars" aria-label={landing.hero.pillarsAriaLabel}>
+                {landing.hero.pillars.map((pillar) => (
                   <li key={pillar.title} className="lk-pillar-card">
                     <span className="lk-pillar-title">{pillar.title}</span>
                     <span className="lk-pillar-detail">{pillar.detail}</span>
@@ -172,101 +74,58 @@ export function LandingPage() {
               </ul>
             </div>
 
-            <HeroVisual />
+            <HeroVisual alt={landing.hero.visualAlt} />
           </div>
         </section>
 
-        {/* Seção 2: Transparência Total */}
-        <section id={copy.transparency.id} className="lk-band">
-          <div className="lk-shell lk-split">
-            <div className="lk-split-cell lk-split-cell--left">
-              <TransparencyVisual />
-            </div>
-            <div className="lk-split-cell lk-split-cell--right">
-              <div className="lk-split-copy">
-                <p className="lk-tag">
-                  <span className="lk-tag-dot" aria-hidden="true" />
-                  <span>{copy.transparency.tag}</span>
-                </p>
-                <div className="chapter-body">
-                  <AnimatedText as="h2" reduced={reduced}>
-                    {copy.transparency.title}
-                  </AnimatedText>
-                  {copy.transparency.paragraphs.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
-                </div>
-                <div className="lk-detail-grid">
-                  {copy.transparency.details.map((detail) => (
-                    <article key={detail.title} className="lk-detail-card">
-                      <h3>{detail.title}</h3>
-                      <p>{detail.description}</p>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Seção 3: Controle e Edição de Tools */}
-        <section id={copy.tools.id} className="lk-band">
-          <div className="lk-shell lk-split lk-split--reverse">
-            <div className="lk-split-cell lk-split-cell--left">
-              <div className="lk-split-copy">
-                <p className="lk-tag">
-                  <span className="lk-tag-dot" aria-hidden="true" />
-                  <span>{copy.tools.tag}</span>
-                </p>
-                <div className="chapter-body">
-                  <AnimatedText as="h2" reduced={reduced}>
-                    {copy.tools.title}
-                  </AnimatedText>
-                  {copy.tools.paragraphs.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
-                </div>
-                <ul className="lk-highlights">
-                  {copy.tools.highlights.map((item) => (
-                    <li key={item.id} className="lk-highlight-card">
-                      <span className="lk-highlight-icon">
-                        <ToolHighlightIcon id={item.id} />
-                      </span>
-                      <div className="lk-highlight-text">
-                        <strong>{item.label}</strong>
-                        <span>{item.detail}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <div className="lk-split-cell lk-split-cell--right">
-              <ToolsVisual />
-            </div>
-          </div>
-        </section>
-
-        {/* Seção 4: Linhas de Produção (Lines & Stations) */}
-        <section id={copy.lines.id} className="lk-band lk-lines-section">
+        {/* 02 Process as rules vs loose agent chat */}
+        <section id={landing.process.id} className="lk-band">
           <div className="lk-shell">
-            <div className="lk-center-head">
+            <div className="lk-section-head">
               <p className="lk-tag">
                 <span className="lk-tag-dot" aria-hidden="true" />
-                <span>{copy.lines.tag}</span>
+                <span>{landing.process.tag}</span>
               </p>
               <div className="chapter-body">
-                <AnimatedText as="h2" reduced={reduced}>
-                  {copy.lines.title}
-                </AnimatedText>
-                <p>{copy.lines.subtitle}</p>
+                <AnimatedHeading as="h2" reduced={reduced}>
+                  {landing.process.title}
+                </AnimatedHeading>
+                {landing.process.paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
               </div>
             </div>
 
-            <LinesStationsVisual />
+            <section className="lk-compare-wrap" aria-labelledby="lk-process-table-caption">
+              <table className="lk-compare-table">
+                <caption id="lk-process-table-caption" className="visually-hidden">
+                  {landing.process.tableCaption}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{landing.process.axisHeader}</th>
+                    <th scope="col">{landing.process.looseHeader}</th>
+                    <th scope="col">{landing.process.lineHeader}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {landing.process.rows.map((row) => (
+                    <tr key={row.axis}>
+                      <th scope="row">{row.axis}</th>
+                      <td className="lk-compare-muted" data-label={landing.process.looseHeader}>
+                        {row.loose}
+                      </td>
+                      <td className="lk-compare-explicit" data-label={landing.process.lineHeader}>
+                        {row.line}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
 
             <div className="lk-concepts-grid">
-              {copy.lines.concepts.map((concept) => (
+              {landing.process.concepts.map((concept) => (
                 <article key={concept.title} className="lk-card">
                   <h3>{concept.mono ? <code>{concept.title}</code> : concept.title}</h3>
                   <p>{concept.description}</p>
@@ -276,159 +135,134 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Seção 5: Casos de Uso Reais */}
-        <section id={copy.useCases.id} className="lk-band lk-usecases-section">
-          <div className="lk-shell lk-usecases-grid">
-            <div className="lk-usecases-head">
+        {/* 03 Lines in practice (2 real engineering flows + Workflow screenshot) */}
+        <LineUseCasesSection linesCopy={landing.lines} reduced={reduced} />
+
+        {/* 04 Shared harness in Git, zero agent lock-in */}
+        <section id={landing.harness.id} className="lk-band">
+          <div className="lk-shell">
+            <div className="lk-section-head">
               <p className="lk-tag">
                 <span className="lk-tag-dot" aria-hidden="true" />
-                <span>{copy.useCases.tag}</span>
+                <span>{landing.harness.tag}</span>
               </p>
               <div className="chapter-body">
-                <AnimatedText as="h2" reduced={reduced}>
-                  {copy.useCases.title}
-                </AnimatedText>
-                <p className="lk-usecases-lead">{copy.useCases.lead}</p>
+                <AnimatedHeading as="h2" reduced={reduced}>
+                  {landing.harness.title}
+                </AnimatedHeading>
+                {landing.harness.paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
               </div>
             </div>
 
-            <div className="lk-bento">
-              {copy.useCases.items.map((item) => (
-                <article key={item.id} className="lk-usecase-card">
-                  <span className="lk-usecase-icon">
-                    <UseCaseIcon id={item.id} />
-                  </span>
-                  <div className="lk-usecase-body">
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
-                  </div>
+            <div className="lk-concepts-grid lk-harness-pillars">
+              {landing.harness.pillars.map((pillar) => (
+                <article key={pillar.title} className="lk-card">
+                  <code className="lk-feature-code">{pillar.code}</code>
+                  <h3>{pillar.title}</h3>
+                  <p>{pillar.detail}</p>
                 </article>
               ))}
             </div>
+
+            <div className="lk-dual-visual-grid">
+              <figure className="lk-visual">
+                <AppScreenshot assetKey="hooks" alt={landing.harness.hooksAlt} caption={landing.harness.hooksCaption} />
+              </figure>
+              <figure className="lk-visual">
+                <AppScreenshot assetKey="gitDiff" alt={landing.harness.gitAlt} caption={landing.harness.gitCaption} />
+              </figure>
+            </div>
           </div>
         </section>
 
-        {/* Seção 5B: Lines na Prática (Use Cases Detalhados) */}
-        <LineUseCasesSection reduced={reduced} />
+        {/* 05 Beyond the core (progressive 4-tab showcase) */}
+        <BeyondCoreSection beyondCopy={landing.beyond} reduced={reduced} />
 
-        {/* Seção 6: Compartilhável com dotagents */}
-        <section id={copy.dotagents.id} className="lk-band">
-          <div className="lk-shell lk-split">
-            <div className="lk-split-cell lk-split-cell--left">
-              <DotagentsVisual />
-            </div>
-            <div className="lk-split-cell lk-split-cell--right">
-              <div className="lk-split-copy">
+        {/* 06 Research & papers bridge */}
+        <section id={landing.research.id} className="lk-band lk-research-band">
+          <div className="lk-shell">
+            <div className="lk-research-head">
+              <div>
                 <p className="lk-tag">
                   <span className="lk-tag-dot" aria-hidden="true" />
-                  <span>{copy.dotagents.tag}</span>
+                  <span>{landing.research.tag}</span>
                 </p>
-                <div className="chapter-body">
-                  <AnimatedText as="h2" reduced={reduced}>
-                    {copy.dotagents.title}
-                  </AnimatedText>
-                  {copy.dotagents.paragraphs.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
-                </div>
-                <ul className="lk-pills" aria-label="Atributos do padrão dotagents">
-                  {copy.dotagents.pills.map((pill) => (
-                    <li key={pill}>{pill}</li>
-                  ))}
-                </ul>
+                <AnimatedHeading as="h2" reduced={reduced}>
+                  {landing.research.title}
+                </AnimatedHeading>
+                <p className="lk-research-summary">{landing.research.summary}</p>
               </div>
+              <Link className="lk-btn lk-btn--secondary" to={localizePath('/papers', locale)}>
+                <span>{landing.research.cta}</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
+
+            <div className="lk-research-grid">
+              {landing.research.cards.map((card) => (
+                <Link key={card.slug} to={localizePath(`/papers/${card.slug}`, locale)} className="lk-research-card">
+                  <div className="lk-research-meta">
+                    <span className="lk-flow-badge">{card.category}</span>
+                    <span className="lk-optional-badge">{card.status}</span>
+                  </div>
+                  <h3>{card.title}</h3>
+                  <p>{card.excerpt}</p>
+                </Link>
+              ))}
+            </div>
+            <p className="lk-research-note">{landing.research.note}</p>
           </div>
         </section>
 
-        {/* Seção 7: CTA Final */}
-        <section id={copy.download.id} className="lk-band lk-closing">
+        {/* 07 Download — honest Developer Preview */}
+        <section id={landing.download.id} className="lk-band lk-closing">
           <div className="lk-shell lk-closing-inner">
             <p className="lk-tag">
               <span className="lk-tag-dot" aria-hidden="true" />
-              <span>{copy.download.tag}</span>
+              <span>{landing.download.tag}</span>
             </p>
             <div className="chapter-body">
-              <AnimatedText as="h2" reduced={reduced}>
-                {copy.download.title}
-              </AnimatedText>
-              <p className="lk-closing-lead">{copy.download.body}</p>
+              <AnimatedHeading as="h2" reduced={reduced}>
+                {landing.download.title}
+              </AnimatedHeading>
+              <p className="lk-closing-lead">{landing.download.body}</p>
             </div>
             <div className="lk-closing-actions">
               <a className="lk-btn lk-btn--primary landing-cta-interactive" href={download.url}>
                 <Download size={15} aria-hidden="true" />
-                <span>{copy.download.button}</span>
+                <span>{landing.download.button}</span>
               </a>
-              <a className="lk-btn lk-btn--secondary" href={copy.download.docsUrl} rel="noreferrer">
-                <span>{copy.download.docsButton}</span>
+              <a className="lk-btn lk-btn--secondary" href={landing.download.docsUrl} rel="noreferrer">
+                <span>{landing.download.docsButton}</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </a>
               <button type="button" className="lk-btn lk-btn--ghost" onClick={() => setDownloadModalOpen(true)}>
                 <Layers size={14} aria-hidden="true" />
-                <span>{copy.download.platformsButton}</span>
+                <span>{landing.download.platformsButton}</span>
               </button>
             </div>
-            <nav className="lk-closing-platforms" aria-label="Downloads diretos por sistema operacional">
+            <nav className="lk-closing-platforms" aria-label={copy.nav.allPlatforms}>
               <a href={downloads.lilkaDownloadUrl}>
-                {copy.download.platforms.mac.name} ({copy.download.platforms.mac.arch})
+                {downloadModal.platforms.mac.name} ({downloadModal.platforms.mac.arch})
               </a>
               <span aria-hidden="true">·</span>
               <a href={downloads.lilkaWindowsDownloadUrl}>
-                {copy.download.platforms.windows.name} ({copy.download.platforms.windows.arch})
+                {downloadModal.platforms.windows.name} ({downloadModal.platforms.windows.arch})
               </a>
               <span aria-hidden="true">·</span>
               <a href={downloads.lilkaLinuxDownloadUrl}>
-                {copy.download.platforms.linux.name} ({copy.download.platforms.linux.arch})
+                {downloadModal.platforms.linux.name} ({downloadModal.platforms.linux.arch})
               </a>
             </nav>
+            <p className="lk-preview-note">{landing.download.previewNote}</p>
           </div>
         </section>
       </main>
 
-      {/* Rodapé Minimalista */}
-      <footer className="landing-footer">
-        <div className="lk-shell lk-footer-inner">
-          <div className="lk-footer-main">
-            <div className="lk-footer-left">
-              <LilkaWordmark href="/" compact />
-              <span className="lk-footer-copy">{copy.footer.copyright}</span>
-            </div>
-            <div className="lk-footer-right">
-              <a href={copy.footer.githubUrl} rel="noreferrer">
-                {copy.footer.github}
-              </a>
-              <span className="lk-footer-dot" aria-hidden="true">
-                ·
-              </span>
-              <a href={copy.footer.docsUrl} rel="noreferrer">
-                {copy.footer.docs}
-              </a>
-              <span className="lk-footer-dot" aria-hidden="true">
-                ·
-              </span>
-              <a href={copy.footer.changelogUrl} rel="noreferrer">
-                {copy.footer.changelog}
-              </a>
-              <span className="lk-footer-dot" aria-hidden="true">
-                ·
-              </span>
-              <span className="lk-footer-version">{copy.footer.version}</span>
-            </div>
-          </div>
-
-          <nav className="lk-footer-legal" aria-label="Links institucionais e legais">
-            <a href="/company">{copy.footer.legal.company}</a>
-            <a href="/security">{copy.footer.legal.security}</a>
-            <a href="/privacy">{copy.footer.legal.privacy}</a>
-            <a href="/retention">{copy.footer.legal.retention}</a>
-            <a href="/terms">{copy.footer.legal.terms}</a>
-            <a href="/contribute">{copy.footer.legal.contribute}</a>
-            <a href="/contributors">{copy.footer.legal.contributors}</a>
-          </nav>
-        </div>
-      </footer>
-
-      <DownloadDialog open={downloadModalOpen} onClose={() => setDownloadModalOpen(false)} downloads={downloads} recommended={download.id} />
+      <SiteFooter locale={locale} />
+      <DownloadDialog open={downloadModalOpen} onClose={() => setDownloadModalOpen(false)} downloads={downloads} recommended={download.id} locale={locale} />
     </div>
   );
 }

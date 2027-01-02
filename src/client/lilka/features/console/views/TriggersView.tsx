@@ -41,6 +41,7 @@ import { projectLineTaskPath, projectWorkConversationPath } from '@/client/lilka
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { TriggerPacksPanel } from './TriggerPacksPanel';
 import styles from './TriggersView.module.css';
 
 type WatchMode = 'file-edit' | 'folder-add-edit';
@@ -49,7 +50,9 @@ interface TriggerFormState {
   type: TriggerType | string;
   name: string;
   agencyId: string;
-  targetType: 'agency' | 'agent' | 'conversation';
+  targetType: 'agency' | 'agent' | 'conversation' | 'eval';
+  evalAction: 'run_suite' | 'run_regression_suites' | 'consolidate_signals';
+  evalSuiteSlug: string;
   agentId: string;
   conversationId: string;
   resumePrompt: string;
@@ -202,8 +205,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       setSelectedId(initialTriggerId);
       return;
     }
-    if (!selected && triggers[0]) setSelectedId(triggers[0].id);
-  }, [initialTriggerId, isCreating, selected, triggers]);
+    if (!embedded && !selected && triggers[0]) setSelectedId(triggers[0].id);
+  }, [embedded, initialTriggerId, isCreating, selected, triggers]);
 
   useEffect(() => {
     if (isCreating) return;
@@ -324,6 +327,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
     />
   ) : (
     <Stack gap={10}>
+      <TriggerPacksPanel projectId={projectId} />
       {statusMessage ? (
         <InlineStatus tone="success" compact>
           {statusMessage}
@@ -412,6 +416,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                   <option value={TriggerType.AGENCY_TASK_COMPLETE}>{uiText('console.agency.task.de5a61')}</option>
                   <option value={TriggerType.RECORDING_COMPLETE}>{uiText('console.recording.finished.2968d0')}</option>
                   <option value={TriggerType.AGENT_RESPONSE_COMPLETE}>{uiText('console.agent.response.13f446')}</option>
+                  <option value={TriggerType.EVAL_RUN_FAILED}>{uiText('evals.notification.runFailed')}</option>
                 </FormSelect>
               ) : (
                 <div className={styles.readonlyTypeBox}>
@@ -442,7 +447,30 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                     <option value="agency">{uiText('trigger.target.agency')}</option>
                     <option value="agent">{uiText('trigger.target.agent')}</option>
                     <option value="conversation">{uiText('trigger.target.conversation')}</option>
+                    <option value="eval">{uiText('triggers.target.eval')}</option>
                   </FormSelect>
+
+                  {form.targetType === 'eval' ? (
+                    <>
+                      <FormSelect
+                        label={uiText('triggers.target.evalAction')}
+                        aria-label={uiText('triggers.target.evalAction')}
+                        value={form.evalAction}
+                        onChange={(event) => setFormValue(setForm, 'evalAction', event.target.value as TriggerFormState['evalAction'])}
+                      >
+                        <option value="run_suite">run_suite</option>
+                        <option value="run_regression_suites">run_regression_suites</option>
+                        <option value="consolidate_signals">consolidate_signals</option>
+                      </FormSelect>
+                      <FormField
+                        label={uiText('triggers.target.evalSuiteSlug')}
+                        aria-label={uiText('triggers.target.evalSuiteSlug')}
+                        value={form.evalSuiteSlug}
+                        placeholder="suite-slug"
+                        onChange={(event) => setFormValue(setForm, 'evalSuiteSlug', event.target.value)}
+                      />
+                    </>
+                  ) : null}
 
                   {form.targetType === 'agent' ? (
                     <FormSelect
@@ -779,12 +807,11 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               <Button
                 size="sm"
                 variant="primary"
-                iconOnly
                 onClick={guardedStartCreate}
                 aria-label={uiText('console.new.trigger.caa770')}
                 title={uiText('console.new.trigger.caa770')}
               >
-                <Icon name="Plus" size="sm" />
+                <Icon name="Plus" size="sm" /> {uiText('ui.new.b73f28')}
               </Button>
             </>
           }
@@ -879,6 +906,8 @@ function emptyForm(agencyId = ''): TriggerFormState {
     name: '',
     agencyId,
     targetType: 'agency',
+    evalAction: 'run_regression_suites',
+    evalSuiteSlug: '',
     agentId: '',
     conversationId: '',
     resumePrompt: '',
@@ -898,7 +927,9 @@ function formFromTrigger(trigger: TriggerResponse): TriggerFormState {
     type: trigger.type,
     name: trigger.name ?? '',
     agencyId: trigger.agencyId ?? '',
-    targetType: trigger.conversationId ? 'conversation' : trigger.agentId ? 'agent' : 'agency',
+    targetType: trigger.targetKind === 'eval' ? 'eval' : trigger.conversationId ? 'conversation' : trigger.agentId ? 'agent' : 'agency',
+    evalAction: trigger.evalAction ?? 'run_regression_suites',
+    evalSuiteSlug: trigger.evalSuiteSlug ?? '',
     agentId: trigger.agentId ?? '',
     conversationId: trigger.conversationId ?? '',
     resumePrompt: trigger.resumePrompt ?? '',
@@ -943,6 +974,23 @@ function buildPayload(form: TriggerFormState, updating = false) {
   if (form.type === TriggerType.CRON) {
     const cronExpression = form.cronExpression.trim();
     if (!cronExpression) return null;
+    if (form.targetType === 'eval') {
+      return {
+        ...base,
+        agencyId: updating ? null : undefined,
+        agentId: updating ? null : undefined,
+        conversationId: updating ? null : undefined,
+        targetKind: 'eval' as const,
+        evalAction: form.evalAction,
+        evalSuiteSlug: form.evalSuiteSlug.trim() || (updating ? null : undefined),
+        folderPath: null,
+        watchForAdditions: false,
+        watchForModifications: false,
+        filePattern: null,
+        cronExpression,
+        timezone: form.timezone.trim() || (updating ? null : undefined),
+      };
+    }
     const targetId = (form.targetType === 'agency' ? agencyId : form.targetType === 'agent' ? form.agentId : form.conversationId).trim();
     if (!targetId) return null;
     return {
@@ -1003,22 +1051,36 @@ function setFormValue<TKey extends keyof TriggerFormState>(
   setForm((current) => ({ ...current, [key]: value }));
 }
 
-function requiredFieldMessage(form: TriggerFormState): string {
+function missingTargetMessage(form: TriggerFormState): string | null {
+  if (form.targetType === 'eval') return null;
+  if (form.type === TriggerType.CRON) {
+    const selectedTarget = form.targetType === 'agency' ? form.agencyId : form.targetType === 'agent' ? form.agentId : form.conversationId;
+    return selectedTarget.trim() ? null : uiText('trigger.target.select');
+  }
   if (form.type === TriggerType.FILE_WATCH || form.type === TriggerType.RECORDING_COMPLETE) {
-    if (!form.agencyId.trim()) return uiText('console.select.the.agency.this.trigger.will.run.95bf38');
-  } else if (form.type === TriggerType.CRON) {
-    if (!(form.targetType === 'agency' ? form.agencyId : form.targetType === 'agent' ? form.agentId : form.conversationId).trim())
-      return uiText('trigger.target.select');
-  } else if (form.type === TriggerType.IDLE) {
-    if (!form.idleDuration.trim()) return uiText('components.enter.the.idle.time.e.g.30m.2h.1d.c02177');
-    if (!form.agencyId.trim()) return uiText('console.select.the.agency.to.run.after.an.idle.period.a2b040');
-  } else if (form.type === TriggerType.AGENCY_TASK_COMPLETE) {
-    if (!form.sourceAgencyId.trim()) return uiText('console.select.the.monitored.agency.c8cfa8');
-    if (!form.agencyId.trim()) return uiText('console.select.the.agency.to.run.66fb5e');
-  } else if (isEventTriggerType(form.type) && !form.agencyId.trim()) {
+    return form.agencyId.trim() ? null : uiText('console.select.the.agency.this.trigger.will.run.95bf38');
+  }
+  if (form.type === TriggerType.IDLE) {
+    return form.agencyId.trim() ? null : uiText('console.select.the.agency.to.run.after.an.idle.period.a2b040');
+  }
+  if (form.type === TriggerType.AGENCY_TASK_COMPLETE) {
+    return form.agencyId.trim() ? null : uiText('console.select.the.agency.to.run.66fb5e');
+  }
+  if (isEventTriggerType(form.type) && !form.agencyId.trim()) {
     return uiText('console.link.an.agency.or.agent.so.the.trigger.can.e4d30e');
   }
+  return null;
+}
 
+function requiredFieldMessage(form: TriggerFormState): string {
+  if (form.type === TriggerType.IDLE && !form.idleDuration.trim()) {
+    return uiText('components.enter.the.idle.time.e.g.30m.2h.1d.c02177');
+  }
+  if (form.type === TriggerType.AGENCY_TASK_COMPLETE && !form.sourceAgencyId.trim()) {
+    return uiText('console.select.the.monitored.agency.c8cfa8');
+  }
+  const targetError = missingTargetMessage(form);
+  if (targetError) return targetError;
   if (form.type === TriggerType.FILE_WATCH && !form.folderPath.trim()) {
     return uiText('console.enter.the.path.this.trigger.will.monitor.f31762');
   }

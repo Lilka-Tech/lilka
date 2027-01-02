@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import { replayStreamBudget, reserveStreamBytes, StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -108,11 +109,11 @@ export class ConversationOrphanPrefixRecoveryService {
               }
             }
             if (!captured) {
-              releasePage = reserveStreamBytes(replayStreamBudget, 4 * 65536 * 2 + 2048);
+              releasePage = reserveStreamBytes(replayStreamBudget, 4 * DEFAULT_JOURNAL_PART_MAX_BYTES * 2 + 2048);
               while (true) {
                 const page = await manager.query(
                   `SELECT b.rowid AS cursor,b.modelCallId,b.partIndexStart,b.partIndexEnd,b.partCount,b.digest,b.purged,
-              CASE WHEN b.byteLength<=65536 AND length(CAST(b.body AS BLOB))<=65536 THEN b.body ELSE NULL END AS body
+              CASE WHEN b.byteLength<=${DEFAULT_JOURNAL_PART_MAX_BYTES} AND length(CAST(b.body AS BLOB))<=${DEFAULT_JOURNAL_PART_MAX_BYTES} THEN b.body ELSE NULL END AS body
               FROM response_part_batch_entity b JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId
               WHERE b.executionId=? AND c.phase<>'compaction' AND b.rowid>? ORDER BY b.rowid LIMIT 4`,
                   [trace.id, rowid],

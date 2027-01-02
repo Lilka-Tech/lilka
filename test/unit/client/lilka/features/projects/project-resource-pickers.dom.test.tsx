@@ -16,10 +16,10 @@ mock.module('@/client/lilka/service', () => ({
     agentRouter: { queryAgents: { useQuery: query('agent', true) }, queryAgentsByProject: { useQuery: query('agent') } },
     lineRouter: { queryLines: { useQuery: query('agency', true) }, queryLinesByProject: { useQuery: query('agency') } },
     skillRouter: { querySkills: { useQuery: () => ({ data: [] }) } },
-    improvementRouter: { createProposal: { useMutation: () => ({ reset, mutate: () => {}, isPending: false }) } },
+    evalRouter: { createProposal: { useMutation: () => ({ reset, mutate: () => {}, isPending: false }) } },
   },
 }));
-it('keeps chat attachments and improvement targets scoped when switching projects', async () => {
+it('keeps chat attachments and eval targets scoped when switching projects', async () => {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -32,7 +32,7 @@ it('keeps chat attachments and improvement targets scoped when switching project
   });
   const { createRoot } = require('react-dom/client');
   const { AttachmentPicker } = require('@/client/lilka/components/molecules/AttachmentPicker');
-  const { CreateProposalDialog } = require('@/client/lilka/features/improvements/components/CreateProposalDialog');
+  const { CreateEvalProposalDialog } = require('@/client/lilka/features/evals/components/CreateEvalProposalDialog');
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -43,7 +43,7 @@ it('keeps chat attachments and improvement targets scoped when switching project
       expect(container.textContent).toContain(`agent ${projectId}`);
       expect(container.textContent).toContain(`agency ${projectId}`);
       expect(container.textContent).not.toContain('Foreign resource');
-      await act(async () => root.render(<CreateProposalDialog isOpen projectId={projectId} onClose={() => {}} onSuccess={() => {}} />));
+      await act(async () => root.render(<CreateEvalProposalDialog isOpen projectId={projectId} onClose={() => {}} onSuccess={() => {}} />));
       expect(container.textContent).toContain(`agent ${projectId}`);
       expect(container.textContent).not.toContain('Foreign resource');
     }

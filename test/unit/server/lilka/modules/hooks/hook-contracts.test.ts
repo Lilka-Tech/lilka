@@ -27,6 +27,7 @@ const messages = (result: { success: boolean; error?: { issues: Array<{ message:
 const EVENT_NAMES = [
   'session_start',
   'session_end',
+  'session_reset',
   'run_cancel',
   'subagent_start',
   'subagent_stop',
@@ -36,6 +37,7 @@ const EVENT_NAMES = [
   'agent_message_after',
   'turn_interrupt',
   'context_limit_reached',
+  'context_history_prune',
   'context_compression_before',
   'context_compression_after',
   'tool_calling_before',
@@ -52,8 +54,9 @@ const runMetadataPatch = { type: 'run.metadata.patch', patch: [{ op: 'add', path
 const reactionDispatch = { type: 'reaction.dispatch', dispatchId: id(3) } as const;
 
 const ALLOWED_EFFECTS: Record<(typeof EVENT_NAMES)[number], ReadonlyArray<Record<string, unknown>>> = {
-  session_start: [runMetadataPatch],
+  session_start: [runMetadataPatch, contextAppend],
   session_end: [runMetadataPatch, reactionDispatch],
+  session_reset: [],
   run_cancel: [],
   subagent_start: [],
   subagent_stop: [],
@@ -63,9 +66,10 @@ const ALLOWED_EFFECTS: Record<(typeof EVENT_NAMES)[number], ReadonlyArray<Record
   agent_message_after: [reactionDispatch],
   turn_interrupt: [],
   context_limit_reached: [contextAppend, contextReplace],
+  context_history_prune: [contextReplace, runMetadataPatch],
   context_compression_before: [contextAppend, contextReplace],
   context_compression_after: [contextAppend, contextReplace],
-  tool_calling_before: [toolInputPatch],
+  tool_calling_before: [contextAppend, toolInputPatch],
   tool_calling_after: [toolOutputPatch],
   tool_calling_error: [toolOutputPatch],
 };
@@ -168,7 +172,7 @@ describe('Hook contracts', () => {
   });
   it('rejects an unsupported effect with a stable diagnostic', () => {
     const result = HookEffectForEventSchema.safeParse({
-      event: 'tool_calling_before',
+      event: 'session_reset',
       effect: { type: 'context.append', section: 'memory', contentRef: 'secure:1' },
     });
     expect(messages(result)).toContain('HOOK_EFFECT_NOT_ALLOWED');

@@ -21,6 +21,7 @@ import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/s
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/workspace-tool-names';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -91,7 +92,7 @@ type ProcessTurnResult = SubagentGenerationResult & {
 @Injectable()
 export class SubagentExecutorAdapter implements SubagentExecutorContract {
   static readonly MAX_DEPTH = 3;
-  static readonly MAX_TOOL_STEPS = 8;
+  static readonly MAX_TOOL_STEPS = 100;
   /**
    * Defensive upper bound on how long a subagent waits for its parent to answer
    * an `ask_parent` question. Cancellation of the run releases the wait sooner;
@@ -553,16 +554,17 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       const runtime = moduleRef.get(AiContract, { strict: false });
       if (!runtime) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const child = { ...parentAgent, systemPrompt } as AgentEntity;
-      const context = await prepareChildContext(moduleRef, child, prompt, executionContext, abortSignal);
       const turns = [{ role: 'user' as const, content: prompt }, ...(priorTurns ?? [])];
       const latest = turns[turns.length - 1];
-      const history = turns.slice(0, -1).map((turn) => ({
-        id: randomUUID(),
-        role: turn.role,
-        content: turn.content,
-        createdAt: new Date(),
-        contextExcluded: false,
-      }));
+      const isPureSystemOne = isSystemOneCognitiveKind(child);
+      const pinnedModel = isPureSystemOne
+        ? child.resolvedExecutionSequence?.[0]?.type === 'model' &&
+          (child.resolvedExecutionSequence[0].entity as ModelEntity | undefined)?.interactionKind === 'choice'
+          ? (child.resolvedExecutionSequence[0].entity as ModelEntity)
+          : child.model?.interactionKind === 'choice'
+            ? child.model
+            : null
+        : null;
       const childJournal =
         executionContext?.conversationId && executionContext.generationRunId && executionContext.childId === executionContext.conversationId
           ? await InlineChildJournalAttempt.prepare(
@@ -573,11 +575,40 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 principalId: executionContext.userProfileId ?? undefined,
                 conversationId: executionContext.conversationId,
                 generationRunId: executionContext.generationRunId,
-                modelId: model.id,
+                modelId: isPureSystemOne ? (pinnedModel?.id ?? 'system1:inherited') : model.id,
                 signal: abortSignal,
               },
             )
           : undefined;
+      if (isPureSystemOne) {
+        const explorationStream = this.decisionExplorationStream;
+        if (!explorationStream) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
+        const permittedMcpNames = resolvedCapabilities.toolPermissions.flatMap((p) =>
+          (p.kind === 'mcp' || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
+        );
+        const rawExploration = explorationStream.generateStream({
+          agent: child,
+          model: pinnedModel,
+          objective: latest.content,
+          workspaceRoot: executionContext?.workspaceRoot ?? null,
+          projectId: executionContext?.projectId ?? null,
+          permittedMcpNames,
+          abortSignal,
+          onProviderRequest: childJournal?.beforeDispatch,
+        });
+        return {
+          fullStream: childRuntimeTextStream(childJournal ? childJournal.track(rawExploration) : rawExploration),
+          completeAttempt: childJournal?.markNormalStop,
+        };
+      }
+      const context = await prepareChildContext(moduleRef, child, prompt, executionContext, abortSignal);
+      const history = turns.slice(0, -1).map((turn) => ({
+        id: randomUUID(),
+        role: turn.role,
+        content: turn.content,
+        createdAt: new Date(),
+        contextExcluded: false,
+      }));
       const resolvedModel = childRuntimeModel(child, model);
       if (resolvedModel.interactionKind === 'choice') {
         const explorationStream = this.decisionExplorationStream;
@@ -592,7 +623,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           workspaceRoot: executionContext?.workspaceRoot ?? null,
           projectId: executionContext?.projectId ?? null,
           permittedMcpNames,
-          abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+          abortSignal,
           onProviderRequest: childJournal?.beforeDispatch,
         });
         return {
@@ -619,7 +650,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         modelCallId: childJournal?.modelCallId,
         onProviderRequest: childJournal?.beforeDispatch,
         agentId: child.id,
-        abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+        abortSignal,
         subagentExecutionContext: executionContext,
         childExecution: {
           depth,
@@ -1293,16 +1324,17 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   }
 
   /**
-   * Reads the control envelope of a subagent verb delivered through execute_tool.
+   * Reads the control envelope of a subagent verb delivered through execute_tools / execute_tool.
    * Preliminary results are progress only and never drive turn control.
    */
   private discoveryControl(chunk: TextStreamPart<ToolSet>, calls: Map<string, { toolName: string; input: unknown }>): SubagentControl | undefined {
-    if (chunk.type === 'tool-call' && chunk.toolName === 'execute_tool') calls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
+    if (chunk.type === 'tool-call' && (chunk.toolName === 'execute_tools' || chunk.toolName === 'execute_tool'))
+      calls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
     if (chunk.type !== 'tool-result' || ('preliminary' in chunk && chunk.preliminary)) return undefined;
     return readSubagentControl(calls.get(chunk.toolCallId), chunk.output);
   }
 
-  /** Folds the terminal result of a spawn delivered through execute_tool. */
+  /** Folds the terminal result of a spawn delivered through execute_tools / execute_tool. */
   private spawnResultText(chunk: TextStreamPart<ToolSet>, calls: Map<string, { toolName: string; input: unknown }>): string | undefined {
     if (chunk.type !== 'tool-result' || ('preliminary' in chunk && chunk.preliminary)) return undefined;
     const call = calls.get(chunk.toolCallId);

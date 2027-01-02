@@ -18,7 +18,7 @@
   flex-shrink: 0;
   padding: 0;
   border: 1px solid var(--lk-border);
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   background: var(--lk-bg-2);
   color: var(--lk-fg-2);
   cursor: pointer;
@@ -51,10 +51,10 @@
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--lk-info) 38%, var(--lk-border));
-  background: var(--lk-info-soft);
-  color: var(--lk-info);
+  border-radius: var(--lk-r-sm);
+  border: 1px solid var(--lk-border-strong);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
   font-family: var(--lk-ff-mono);
   font-size: 10px;
   font-weight: 600;
@@ -63,9 +63,9 @@
 }
 
 .subagentBadgeControlled {
-  border-color: color-mix(in oklab, var(--lk-ok) 38%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-ok) 12%, transparent);
-  color: var(--lk-ok);
+  border-color: var(--lk-moss);
+  background: color-mix(in oklab, var(--lk-moss) 16%, transparent);
+  color: var(--lk-accent-ink);
 }
 
 .contextToggle {

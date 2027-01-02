@@ -109,9 +109,13 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
       ? { baseBranch: diffChoice.baseBranch, headBranch: diffChoice.headBranch }
       : undefined;
   const branchOptions = Array.from(new Set([...(activeRepository?.branches ?? []), diffChoice.baseBranch, diffChoice.headBranch].filter(Boolean)));
+  const activeReviewSelection = useMemo(
+    () => (activeMember ? { version: 1 as const, members: [toWorkspaceSelectionInput(activeMember)] } : undefined),
+    [activeMember],
+  );
   const changes = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
-    { projectId, selection: reviewSelection ?? { version: 1, members: [] }, repositoryPath: activeRepository?.repositoryPath, comparison },
-    { enabled: Boolean(reviewSelection?.members.length && activeRepository) },
+    { projectId, selection: activeReviewSelection, repositoryPath: activeRepository?.repositoryPath, comparison },
+    { enabled: Boolean(activeReviewSelection?.members.length && activeRepository) },
   );
   const visibleChanges = (changes.data?.changes ?? []).filter(
     (change) => change.repositoryId === activeRepository?.repositoryPath || change.repositoryRelativePath === activeRepository?.repositoryRelativePath,

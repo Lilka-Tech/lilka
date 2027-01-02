@@ -38,6 +38,7 @@ export class TaskExecutionRecoveryService implements OnModuleDestroy {
         this.logger.error(`periodic execution recovery failed: ${error instanceof Error ? error.stack || error.message : String(error)}`);
       });
     }, TaskExecutionRecoveryService.RECOVERY_INTERVAL_MS);
+    this.recoveryTimer.unref?.();
   }
 
   onModuleDestroy(): void {

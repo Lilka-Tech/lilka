@@ -8,6 +8,7 @@ import { jsonSchema } from 'ai';
 import { DataSource, EntitySchema } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { EVAL_SIGNAL_EXECUTOR } from '@/server/lilka/evals/domain/contracts/eval-signal-executor.port';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { HookReactionDispatcher } from '@/server/lilka/hooks/application/reactions';
@@ -21,7 +22,6 @@ import { HookReactionDispatchEntity } from '@/server/lilka/hooks/domain/entities
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { TypeOrmReactionRepository } from '@/server/lilka/hooks/outbound/repositories/typeorm-reaction.repository';
-import { LEARNING_SIGNAL_EXECUTOR } from '@/server/lilka/improvements/domain/contracts/learning-signal-executor.port';
 import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronicle.entity';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
@@ -351,7 +351,7 @@ describe('Hook turn memory real provider durability', () => {
       const modules = {
         get: (token: unknown) => {
           if (token === MemoryEngineStoreService) return engines;
-          if (token === LEARNING_SIGNAL_EXECUTOR) return { drain: async () => ({ processed: 0 }) };
+          if (token === EVAL_SIGNAL_EXECUTOR) return { drain: async () => ({ processed: 0 }) };
           if (token === MemoryEngineMigrationService) return { preview: async () => ({ pending: false }) };
           if (token === MemoryCandidateService) return candidates;
           if (token === MemoryEnginePipelineService) return pipeline;
@@ -1018,8 +1018,13 @@ describe('task context assembly and transport', () => {
         { getModelInstanceAsync: async () => localModel } as never,
         {
           buildToolSet: async () => ({
+            list_tools: {
+              description: 'List permitted tool groups',
+              inputSchema: jsonSchema({ type: 'object', properties: {} }),
+              execute: async () => ({ groups: [] }),
+            },
             search_tools: { description: 'Discover permitted tools', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: async () => [] },
-            execute_tool: { description: 'Execute discovered tool', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: async () => ({}) },
+            execute_tools: { description: 'Execute discovered tool', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: async () => ({}) },
           }),
         } as never,
         {} as never,
@@ -1080,7 +1085,7 @@ describe('task context assembly and transport', () => {
         },
         streamCollector: new AssistantStreamCollectorService(),
         messageStream: { publishTaskChunk() {} },
-        streamIdlePauseTracker: { clear() {}, enter() {}, exit() {}, isPaused: () => false },
+        streamIdlePauseTracker: { clear() {}, enter() {}, exit() {}, isPaused: () => false, observeStreamChunk() {} },
         messagesRepository: {
           createUserTaskMessage: async () => ({ id: randomUUID() }),
           createAssistantTaskMessage: async () => ({ id: randomUUID() }),
@@ -1121,7 +1126,7 @@ describe('task context assembly and transport', () => {
       }
       expect(nativePayload).toContain('USER memory retrieval (private');
       expect(nativePayload).toContain('PROJECT memory retrieval (active project only)');
-      expect(requests[0]!.tools.map((tool) => tool.function.name)).toEqual(['search_tools', 'execute_tool']);
+      expect(requests[0]!.tools.map((tool) => tool.function.name)).toEqual(['list_tools', 'search_tools', 'execute_tools']);
       expect(await db.getRepository(ConversationEntity).count()).toBe(0);
       const acpInputs: Array<Record<string, unknown>> = [];
       (agent as Record<string, unknown>).resolvedExecutionSequence = [{ type: 'acp', entity: { id: randomUUID(), name: 'Local deterministic ACP' } }];
@@ -1144,7 +1149,7 @@ describe('task context assembly and transport', () => {
       expect(acpResult.output).toBe('ACP_VERIFIED');
       expect(acpInputs).toHaveLength(1);
       const params = acpInputs[0]!;
-      expect(params.suppliedSkillIds).toEqual([skill.id]);
+      expect(params.suppliedSkillIds).toEqual([]);
       const acp = Object.create(AcpStreamAdapter.prototype) as {
         buildInstructionBlocks: (...args: unknown[]) => unknown;
         buildTransportPrompt: (...args: unknown[]) => string;
@@ -1162,7 +1167,7 @@ describe('task context assembly and transport', () => {
         undefined,
         false,
         'HANDOFF_INPUT',
-        [skill.id],
+        params.suppliedSkillIds,
       );
       const acpPayload = acp.buildTransportPrompt([], params.userPrompt, blocks);
       for (const marker of [
@@ -1181,6 +1186,7 @@ describe('task context assembly and transport', () => {
       const captured = await hooks.capture({ projectId: project, agentId, taskId, generationRunId: randomUUID(), prompt: 'Custom instruction fixture' });
       (useCase as unknown as Record<string, unknown>).contextHooks = { capture: async () => ({ ...captured, instructions: 'CUSTOM_INSTRUCTIONS_ONLY' }) };
       await useCase.execute({ taskId, projectId: project, agentId, input: 'Custom hook should not hide AGENTS' });
+      expect(acpInputs[1]!.suppliedSkillIds).toEqual([skill.id]);
       expect(acpInputs[1]!.sessionContext).toBe('CUSTOM_INSTRUCTIONS_ONLY');
       expect(acpInputs[1]!.guideContext).toBeUndefined();
 

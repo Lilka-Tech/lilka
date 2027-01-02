@@ -97,6 +97,10 @@ export const ProjectListItemResponseSchema = z.object({
   gitOrigins: z.array(ProjectGitOriginSchema).default([]),
   linkedAgentIds: z.string().array(),
   linkedAgencyIds: z.string().array(),
+  subprojectPaths: z.string().array().optional(),
+  linesCount: z.number().int().nonnegative().optional(),
+  tasksCount: z.number().int().nonnegative().optional(),
+  lastActivityAt: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

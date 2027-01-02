@@ -22,6 +22,7 @@ import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/s
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/workspace-tool-names';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -218,8 +219,13 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
         errorCode: 'ADVISOR_NOT_LLM',
       };
     }
-    const model = externalEntry ? null : childRuntimeModel(advisor, this.resolveAdvisorModel(advisor) ?? undefined);
-    if (!model && !externalEntry) {
+    const advisorIsSystemOne = isSystemOneCognitiveKind(advisor);
+    const model = externalEntry
+      ? null
+      : advisorIsSystemOne
+        ? (this.resolveAdvisorModel(advisor) ?? null)
+        : childRuntimeModel(advisor, this.resolveAdvisorModel(advisor) ?? undefined);
+    if (!model && !externalEntry && !advisorIsSystemOne) {
       const error = `Advisor "${advisor.name}" has no Lilka model configured (ACP-only or unconfigured agents cannot be consulted).`;
       yield { type: 'advisor-error', advisorSessionId, depth, error };
       return {
@@ -265,7 +271,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
           }
         : await this.startStream(
             advisor,
-            model as ModelEntity,
+            model,
             prompt,
             userSettings,
             params.abortSignal,
@@ -415,7 +421,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
 
   private async startStream(
     sourceAdvisor: AgentEntity,
-    model: ModelEntity,
+    model: ModelEntity | null,
     prompt: string,
     userSettings: ConsultAdvisorParams['userSettings'],
     abortSignal?: AbortSignal,
@@ -440,7 +446,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       if (!caller.toolPermissions.some((permission) => permission.kind === 'advisor' && permission.advisorAgentId === advisor.id))
         throw new Error('advisor_permission_revoked');
       return narrowAdvisorCapabilities(child, caller, boundary.policy, {
-        allowReadOnlyMcps: model.interactionKind === 'choice',
+        allowReadOnlyMcps: isSystemOneCognitiveKind(advisor) || model?.interactionKind === 'choice',
       });
     };
     const resolvedCapabilities = await resolveCapabilities();
@@ -453,7 +459,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     {
       const moduleRef = this.moduleRef;
       if (!moduleRef) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
-      if (model.interactionKind === 'choice') {
+      if (isSystemOneCognitiveKind(advisor) || model?.interactionKind === 'choice') {
         const explorationStream = this.decisionExplorationStream;
         if (!explorationStream) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
         const permittedMcpNames = resolvedCapabilities.toolPermissions.flatMap((p) =>
@@ -463,7 +469,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
           fullStream: childRuntimeTextStream(
             explorationStream.generateStream({
               agent: advisor,
-              model,
+              model: model?.interactionKind === 'choice' ? model : null,
               objective: prompt,
               workspaceRoot: executionContext?.workspaceRoot ?? null,
               projectId: projectId ?? null,
@@ -473,6 +479,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
           ),
         };
       }
+      if (!model) throw new EngineOperationUnsupportedError('loop', 'engine_unavailable');
       const runtime = moduleRef.get(AiContract, { strict: false });
       if (!runtime) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const context = await prepareChildContext(moduleRef, advisor, prompt, executionContext, abortSignal);
@@ -586,7 +593,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const granted = new Set([
       ...permissions.map((permission) => permission.tool?.name).filter((name): name is string => Boolean(name)),
       ...Object.keys(advisorBindings),
-      ...(permissions.some((permission) => permission.mcp) ? ['search_tools', 'execute_tool'] : []),
+      ...(permissions.some((permission) => permission.mcp) ? ['list_tools', 'search_tools', 'execute_tools'] : []),
       ...(resolvedCapabilities.skills.length ? ['search_skills', 'read_skill', 'execute_skill_script'] : []),
     ]);
     return Object.fromEntries(Object.entries(tools).filter(([name]) => granted.has(name)));

@@ -384,6 +384,15 @@ All stations passed.
         createdAt: new Date(msgs[0]!.createdAt),
       });
       expect(parsedDto.stepId).toBe('44444444-4444-4444-8444-444444444411');
+
+      // Re-importing while the task is actively running (e.g. "Run again" or recovery)
+      // must NOT overwrite its live status, lease, or messages.
+      await db.query("UPDATE task_entity SET status = 'running', executionRunnerId = 'runner-live-1' WHERE id = ?", ['55555555-5555-4555-8555-555555555501']);
+      const rerunSummary = await importer.importProject(portableRoot, projectId);
+      expect(rerunSummary.tasks).toBe(0);
+      const stillLive = await db.getRepository(TaskEntity).findOneByOrFail({ id: '55555555-5555-4555-8555-555555555501' });
+      expect(stillLive.status).toBe('running');
+      expect(stillLive.executionRunnerId).toBe('runner-live-1');
     } finally {
       await db.destroy();
     }

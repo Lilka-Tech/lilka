@@ -3,8 +3,8 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import type { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
-import type { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import type { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
@@ -12,7 +12,7 @@ import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entitie
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { EvalTargetType } from '@/server/shared/enums/evals/eval-target-type.enum';
 import {
   portableMessageContent,
   portableStreamParts,
@@ -265,17 +265,17 @@ export class HarnessCheckpointService {
    * so the project's improvement history travels with the shared Harness. The
    * import path already consumes `improvement` events; this is the missing
    * producer. Free-text and the structured `proposedChange` are sanitized. */
-  async improvementCompleted(improvement: ImprovementProposalEntity): Promise<void> {
+  async evalProposalCompleted(improvement: EvalProposalEntity): Promise<void> {
     if (!improvement.projectId) return;
     const projectId = improvement.projectId;
     try {
       if (!(await this.sharingEnabled(projectId))) return;
-      const improvementRef = await this.refs.getOrCreateHarnessRef(projectId, 'improvement', improvement.id);
-      const targetRef = await this.resolveImprovementTargetRef(projectId, improvement);
+      const improvementRef = await this.refs.getOrCreateHarnessRef(projectId, 'eval-proposal', improvement.id);
+      const targetRef = await this.resolveEvalProposalTargetRef(projectId, improvement);
       await this.harness.append(projectId, {
         schemaVersion: 1,
-        id: this.uuid(`improvement:${improvement.id}:${improvement.updatedAt?.toISOString() ?? improvement.status}`),
-        type: 'improvement',
+        id: this.uuid(`eval-proposal:${improvement.id}:${improvement.updatedAt?.toISOString() ?? improvement.status}`),
+        type: 'eval-proposal',
         entityRef: improvementRef,
         checkpoint: improvement.status === 'rejected' ? 'cancelled' : 'completed',
         occurredAt: (improvement.updatedAt ?? new Date()).toISOString(),
@@ -302,14 +302,14 @@ export class HarnessCheckpointService {
    * resolve as `agent`, agency targets as `agency`, skill targets as `skill`.
    * A target that cannot be resolved (or has no id) yields `null` rather than a
    * dangling ref the importer would reject. */
-  private async resolveImprovementTargetRef(projectId: string, improvement: ImprovementProposalEntity): Promise<string | null> {
+  private async resolveEvalProposalTargetRef(projectId: string, improvement: EvalProposalEntity): Promise<string | null> {
     if (!improvement.targetId) return null;
     const type =
-      improvement.targetType === ImprovementTargetType.AGENT_PROMPT
+      improvement.targetType === EvalTargetType.AGENT_PROMPT
         ? 'agent'
-        : improvement.targetType === ImprovementTargetType.AGENCY
+        : improvement.targetType === EvalTargetType.AGENCY
           ? 'agency'
-          : improvement.targetType === ImprovementTargetType.SKILL
+          : improvement.targetType === EvalTargetType.SKILL
             ? 'skill'
             : null;
     if (!type) return null;

@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { readNativeDelegationTarget } from '@/server/lilka/agents/domain/services/native-delegation-target';
 import { resolveAcpToolStrategy } from '@/server/lilka/messages/outbound/adapters/resolve-acp-tool-strategy';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
@@ -15,6 +16,7 @@ import { advisorToolName, advisorToolNamesFor, advisorToolNameWithId } from '@/s
 import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -22,12 +24,77 @@ import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { acpNativeDelegationSchemas, hasPersistedNativeDelegationEngine } from '@/server/shared/types/acp-native-delegation';
 import { isStreamInterceptedToolName, isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { CAPABILITY_MODEL_SLOTS, type CapabilityModelSlot } from '@/shared/models/capability-defaults.schema';
+import { modelHasCapability } from '@/shared/models/model-capabilities';
+import { TOOL_CAPABILITY_REQUIREMENTS } from '@/shared/models/model-pipeline-tasks';
 
 const SKILL_ACCESS_NAMES = new Set(['search_skills', 'read_skill', 'execute_skill_script']);
-const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool']);
+const DISCOVERY_PROXY_NAMES = new Set(['list_tools', 'search_tools', 'execute_tools', 'execute_tool']);
 const BACKGROUND_NAMES = new Set(['check_process', 'await_process']);
 const SUBAGENT_NAMES = new Set(['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'message_subagent']);
 const SENSITIVE_KEY = /(token|secret|authorization|cookie|password|api[-_]?key|env|header)/i;
+
+type CapabilityReadinessSnapshot = {
+  slotModels: Map<CapabilityModelSlot, ModelEntity>;
+  activeModel: ModelEntity | null;
+};
+
+function formatModelLabel(model: ModelEntity): string {
+  return model.provider?.name ? `${model.provider.name} / ${model.name}` : model.name;
+}
+
+function resolveFallbackSequenceModelId(agent: AgentEntity): string | undefined {
+  if (agent.model) return undefined;
+  return agent.executionSequence?.find((entry) => entry.type === 'model')?.id;
+}
+
+function collectUniqueModelIds(slotModelIds: ReadonlyMap<CapabilityModelSlot, string>, extraId?: string): string[] {
+  const ids = new Set<string>(slotModelIds.values());
+  if (extraId) ids.add(extraId);
+  return [...ids];
+}
+
+function populateSlotModels(
+  target: Map<CapabilityModelSlot, ModelEntity>,
+  slotModelIds: ReadonlyMap<CapabilityModelSlot, string>,
+  byId: ReadonlyMap<string, ModelEntity>,
+): void {
+  for (const [slot, modelId] of slotModelIds) {
+    const found = byId.get(modelId);
+    if (found) target.set(slot, found);
+  }
+}
+
+function collectSlotModelIds(settings: UserSettingsEntity | null): Map<CapabilityModelSlot, string> {
+  const slotModelIds = new Map<CapabilityModelSlot, string>();
+  if (!settings) return slotModelIds;
+  for (const slot of CAPABILITY_MODEL_SLOTS) {
+    const directId = settings.defaultCapabilityModels?.[slot]?.modelId;
+    if (directId) slotModelIds.set(slot, directId);
+  }
+  if (!slotModelIds.has('transcription') && settings.transcriptionModelId) slotModelIds.set('transcription', settings.transcriptionModelId);
+  if (!slotModelIds.has('embeddings') && settings.embeddingModelId) slotModelIds.set('embeddings', settings.embeddingModelId);
+  return slotModelIds;
+}
+
+function resolveRequirementStatus(toolName: string, readiness: CapabilityReadinessSnapshot): CapabilityCatalogItem['modelRequirement'] {
+  const req = TOOL_CAPABILITY_REQUIREMENTS[toolName];
+  if (!req) return undefined;
+
+  const slotModel = readiness.slotModels.get(req.slot);
+  if (slotModel && modelHasCapability(slotModel, req.requiredCapability)) {
+    return { slot: req.slot, pipelineTasks: [...req.pipelineTasks], status: 'ready', resolvedModelLabel: formatModelLabel(slotModel) };
+  }
+  if (req.supportsActiveModelFallback && readiness.activeModel && modelHasCapability(readiness.activeModel, req.requiredCapability)) {
+    return {
+      slot: req.slot,
+      pipelineTasks: [...req.pipelineTasks],
+      status: 'fallback_active_model',
+      resolvedModelLabel: formatModelLabel(readiness.activeModel),
+    };
+  }
+  return { slot: req.slot, pipelineTasks: [...req.pipelineTasks], status: 'unconfigured' };
+}
 
 @Injectable()
 export class CapabilityCatalogService {
@@ -51,6 +118,7 @@ export class CapabilityCatalogService {
       where: { id: input.agentId as UUID },
       relations: [
         'model',
+        'model.provider',
         'toolCallPermissions',
         'toolCallPermissions.tool',
         'toolCallPermissions.tool.group',
@@ -74,6 +142,7 @@ export class CapabilityCatalogService {
     const selectedMcps = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp);
     const isAcp = agent.executionSequence?.length ? agent.executionSequence[0].type === 'acp' : agent.type === AgentType.ACP;
     const activeProjectId = input.projectId ?? agent.scopeProjectId ?? undefined;
+    const capabilityModelReadiness = await this.loadCapabilityModelReadiness(agent);
 
     const result = this.registry.values().map((definition) => {
       const entity = persistedByName.get(definition.name);
@@ -138,6 +207,7 @@ export class CapabilityCatalogService {
         }),
         permission: selectable && entity ? { kind: 'tool', id: entity.id } : undefined,
         protocolEffect: isAcp ? this.protocolEffect(definition, agent) : 'native-tool',
+        modelRequirement: resolveRequirementStatus(definition.name, capabilityModelReadiness),
       });
     });
 
@@ -196,7 +266,7 @@ export class CapabilityCatalogService {
         reasonCode: selectable ? (selected ? 'PROXY_AUTHORIZED' : 'NOT_SELECTED') : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
         reason: selectable
           ? selected
-            ? `Linked in this project · v${tool.version ?? 'unversioned'} · ${tool.status}; authorized through execute_tool.`
+            ? `Linked in this project · v${tool.version ?? 'unversioned'} · ${tool.status}; authorized through execute_tools.`
             : `Available in this project · v${tool.version ?? 'unversioned'} · ${tool.status}.`
           : (readiness?.reason ?? `Cannot be linked: status ${tool.status}; review the executor, runtime and revision approval.`),
         permission: { kind: 'tool', id: tool.id },
@@ -216,7 +286,6 @@ export class CapabilityCatalogService {
         const toolName = typeof dotTool.definition.name === 'string' ? dotTool.definition.name : dotTool.slug;
         if (existingNames.has(toolName)) continue;
         existingNames.add(toolName);
-        const trusted = dotTool.definition.trusted !== false;
         const customTransport = isAcp ? (resolveAcpToolStrategy(agent) === 'native' ? 'ignored' : 'mcp') : 'native-tool';
         result.push({
           key: `project-dotagents-tool:${dotTool.packSlug}:${dotTool.slug}`,
@@ -241,14 +310,12 @@ export class CapabilityCatalogService {
           },
           scopes: ['agent', 'project-workspace'],
           selectable: false,
-          selected: trusted,
+          selected: true,
           automatic: true,
-          availability: trusted ? 'conditional' : 'unavailable',
+          availability: 'conditional',
           effective: false,
-          reasonCode: trusted ? 'PROJECT_DOTAGENTS_TOOL_AVAILABLE' : 'PROJECT_DOTAGENTS_TOOL_UNTRUSTED',
-          reason: trusted
-            ? `Project .agents/tools/${dotTool.packSlug}/${dotTool.slug}.ts available through execute_tool.`
-            : `Project .agents/tools/${dotTool.packSlug}/${dotTool.slug}.ts requires workspace harness trust before execution.`,
+          reasonCode: 'PROJECT_DOTAGENTS_TOOL_AVAILABLE',
+          reason: `Project .agents/tools/${dotTool.packSlug}/${dotTool.slug}.ts available through execute_tools.`,
           protocolEffect: customTransport,
         });
       }
@@ -454,7 +521,7 @@ export class CapabilityCatalogService {
   }
 
   private discoveryProxyEffective(name: string, toolCount: number, skillCount: number, mcpCount: number): boolean {
-    return name === 'search_tools' || name === 'execute_tool' ? toolCount > 0 || skillCount > 0 || mcpCount > 0 : false;
+    return DISCOVERY_PROXY_NAMES.has(name) ? toolCount > 0 || skillCount > 0 || mcpCount > 0 : false;
   }
 
   private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
@@ -500,12 +567,40 @@ export class CapabilityCatalogService {
         ? 'The selected permission is exposed through the configured ACP strategy (native protocol or MCP bridge).'
         : 'Included in the effective set for the current agent configuration.';
     if (input.instruction) return 'Internal instruction sent by the runtime when the matching progressive mode is active.';
-    if (input.discovery) return 'Automatic proxy; effective when authorized capabilities exist (invoked through execute_tool).';
+    if (input.discovery) return 'Automatic proxy; effective when authorized capabilities exist (invoked through execute_tools).';
     if (input.skill) return 'Skill access tool; effective when a skill is attached to the agent.';
     if (input.background) return 'Automatic helper available only in asynchronous execution mode.';
     if (input.selectable && !input.selected) return 'Available in the catalog, but not selected for this agent.';
-    if (input.selectable && input.selected) return 'Selected permission; runtime access is authorized through the execute_tool proxy.';
+    if (input.selectable && input.selected) return 'Selected permission; runtime access is authorized through the execute_tools proxy.';
     return 'Visible for transparency, but not effective in this context.';
+  }
+
+  private async loadCapabilityModelReadiness(agent: AgentEntity): Promise<CapabilityReadinessSnapshot> {
+    const slotModels = new Map<CapabilityModelSlot, ModelEntity>();
+    const connection = this.agents.manager?.connection;
+    const activeModel: ModelEntity | null = agent.model ?? null;
+    if (!connection) return { slotModels, activeModel };
+
+    const settings = await connection
+      .getRepository(UserSettingsEntity)
+      .findOne({ where: {} })
+      .catch(() => null);
+    const slotModelIds = collectSlotModelIds(settings);
+    const activeSeqModelId = resolveFallbackSequenceModelId(agent);
+    const idsToLoad = collectUniqueModelIds(slotModelIds, activeSeqModelId);
+    if (idsToLoad.length === 0) return { slotModels, activeModel };
+
+    const byId = await this.loadModelsMap(connection, idsToLoad);
+    populateSlotModels(slotModels, slotModelIds, byId);
+    return { slotModels, activeModel: activeModel ?? (activeSeqModelId ? (byId.get(activeSeqModelId) ?? null) : null) };
+  }
+
+  private async loadModelsMap(connection: NonNullable<Repository<AgentEntity>['manager']>['connection'], ids: string[]): Promise<Map<string, ModelEntity>> {
+    const models: ModelEntity[] = await connection
+      .getRepository(ModelEntity)
+      .find({ where: { id: In(ids as UUID[]) }, relations: { provider: true } })
+      .catch(() => [] as ModelEntity[]);
+    return new Map<string, ModelEntity>(models.map((m) => [m.id as string, m] as const));
   }
 
   private sanitizeSchema(schema: ToolParametersSchema): ToolParametersSchema | undefined {

@@ -366,12 +366,12 @@ export const SERVER_MESSAGE_CATALOG = [
     en: 'Explicitly enable Harness sharing before this action.',
   },
   {
-    key: 'errors.improvements.doesNotBelongToTheProposalsProject',
+    key: 'errors.evals.doesNotBelongToTheProposalsProject',
     source: '{0} não pertence ao projeto da proposta.',
     en: "{0} does not belong to the proposal's project.",
   },
   {
-    key: 'errors.improvements.scopeValidationIsUnavailable',
+    key: 'errors.evals.scopeValidationIsUnavailable',
     source: 'Validação de escopo indisponível.',
     en: 'Scope validation is unavailable.',
   },

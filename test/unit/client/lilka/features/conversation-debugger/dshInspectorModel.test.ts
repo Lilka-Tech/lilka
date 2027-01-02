@@ -163,4 +163,109 @@ describe('buildDshInspectorTimeline', () => {
     expect(model.nodes[0]?.llm?.outputText).toBe('All stations passed.');
     expect(model.nodes[0]?.llm?.requestJson).not.toBeNull();
   });
+
+  it('nests payload.stepId lifecycle events inside their station and anchors station span to real trace children', () => {
+    const model = buildDshInspectorTimeline({
+      records: [
+        {
+          visitId: 'v-eval',
+          stepId: 'step-eval',
+          stepName: 'Avaliador',
+          agentName: 'EngineEvaluator',
+          input: '',
+          output: 'REJECTED',
+          status: 'completed',
+          attempt: 1,
+          // Stale record timestamps earlier than actual trace events
+          startedAt: '2026-12-27T23:24:30.000Z',
+          completedAt: '2026-12-27T23:25:23.000Z',
+        },
+        {
+          visitId: 'v-ideator',
+          stepId: 'step-ideator',
+          stepName: 'Gerador de Ideias',
+          agentName: 'EngineIdeator',
+          input: '',
+          output: 'Done',
+          status: 'completed',
+          attempt: 1,
+          startedAt: '2026-12-27T23:26:33.000Z',
+          completedAt: '2026-12-27T23:29:29.000Z',
+        },
+      ],
+      events: [
+        { id: 'e1', sequence: 1, type: 'task.started', occurredAt: '2026-12-27T23:23:29.000Z', payload: {} },
+        {
+          id: 'e2',
+          sequence: 2,
+          type: 'step.started',
+          stepId: null,
+          occurredAt: '2026-12-27T23:26:29.876Z',
+          payload: { stepId: 'step-eval', attempt: 1 },
+        },
+        {
+          id: 'e3',
+          sequence: 3,
+          type: 'model.request.sent',
+          stepId: 'step-eval',
+          modelCallId: 'call-eval',
+          occurredAt: '2026-12-27T23:26:30.000Z',
+          payload: {},
+        },
+        {
+          id: 'e4',
+          sequence: 4,
+          type: 'task.comment.posted',
+          stepId: null,
+          occurredAt: '2026-12-27T23:27:15.710Z',
+          payload: { stepId: 'step-eval', attempt: 1, commentId: 'c1' },
+        },
+        {
+          id: 'e5',
+          sequence: 5,
+          type: 'model.response.completed',
+          stepId: 'step-eval',
+          modelCallId: 'call-eval',
+          occurredAt: '2026-12-27T23:27:49.470Z',
+          payload: {},
+        },
+        {
+          id: 'e6',
+          sequence: 6,
+          type: 'step.completed',
+          stepId: null,
+          occurredAt: '2026-12-27T23:27:49.476Z',
+          payload: { stepId: 'step-eval', attempt: 1 },
+        },
+        {
+          id: 'e7',
+          sequence: 7,
+          type: 'step.started',
+          stepId: null,
+          occurredAt: '2026-12-27T23:27:49.761Z',
+          payload: { stepId: 'step-ideator', attempt: 1 },
+        },
+        {
+          id: 'e8',
+          sequence: 8,
+          type: 'step.completed',
+          stepId: null,
+          occurredAt: '2026-12-27T23:29:39.191Z',
+          payload: { stepId: 'step-ideator', attempt: 1 },
+        },
+      ],
+    });
+
+    // Top-level nodes should only be task.started -> STATION Avaliador -> STATION Gerador de Ideias (zero leaked step events!)
+    expect(model.nodes.map((n) => `${n.kind}:${n.title}`)).toEqual([
+      'event:task.started',
+      'station:Avaliador (EngineEvaluator)',
+      'station:Gerador de Ideias (EngineIdeator)',
+    ]);
+    const evalStation = model.nodes[1]!;
+    expect(evalStation.children?.map((c) => c.title)).toEqual(['step.started', 'Chamada ao Modelo', 'task.comment.posted', 'step.completed']);
+    expect(evalStation.startMs).toBe(Date.parse('2026-12-27T23:26:29.876Z'));
+    expect(evalStation.endMs).toBe(Date.parse('2026-12-27T23:27:49.476Z'));
+    expect(evalStation.endMs).toBeLessThan(model.nodes[2]!.startMs);
+  });
 });

@@ -1,9 +1,13 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
+import type { ContextNavGroup } from '@/client/lilka/components/shells/ContextNav';
 import { t as uiText } from '@/client/lilka/i18n';
 import styles from './MarketplaceEditorial.module.css';
 
+type CategoryOption = { id: string; label: string; count?: number };
+
 type Props = {
-  categories: Array<{ id: string; label: string; count?: number }>;
+  categories?: CategoryOption[];
+  groups?: ContextNavGroup[];
   category: string;
   selected: boolean;
   onCategoryChange: (category: string) => void;
@@ -13,7 +17,11 @@ type Props = {
   busy?: boolean;
 };
 
-export function MarketplaceCompactNavigation({ categories, category, selected, onCategoryChange, onBack, notice, error, busy }: Props) {
+function formatOptionLabel(item: CategoryOption): string {
+  return typeof item.count === 'number' && item.count > 0 ? `${item.label} (${item.count})` : item.label;
+}
+
+export function MarketplaceCompactNavigation({ categories, groups, category, selected, onCategoryChange, onBack, notice, error, busy }: Props) {
   return (
     <div className={styles.compactNavigation}>
       <nav aria-label={uiText('console.compact.marketplace.navigation.4196d0')} className={styles.compactControls}>
@@ -23,12 +31,29 @@ export function MarketplaceCompactNavigation({ categories, category, selected, o
           value={category}
           onChange={(event) => onCategoryChange(event.target.value)}
         >
-          {categories.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-              {item.count === undefined ? '' : ` (${item.count})`}
-            </option>
-          ))}
+          {groups
+            ? groups.map((group) =>
+                group.label ? (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.items.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {formatOptionLabel(item)}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : (
+                  group.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {formatOptionLabel(item)}
+                    </option>
+                  ))
+                ),
+              )
+            : (categories ?? []).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {formatOptionLabel(item)}
+                </option>
+              ))}
         </select>
         {selected && (
           <Button variant="ghost" size="sm" onClick={onBack}>

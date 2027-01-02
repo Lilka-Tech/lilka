@@ -7,6 +7,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
@@ -39,6 +40,8 @@ export interface WorkspaceStepSummary {
   id: string;
   name: string;
   description?: string | null;
+  stationKind: StepKind;
+  stepKind: StepKind;
   parentId: string | null;
   agentId: string | null;
   agentName: string | null;
@@ -46,7 +49,11 @@ export interface WorkspaceStepSummary {
   subAgencyName: string | null;
   numberOfReexecutions: number | null;
   allowedNextStepIds: string[];
+  allowedNextStationIds: string[];
+  returnStationId: string | null;
+  returnStepId: string | null;
   maxRetries: number;
+  stationConfig?: StepEntity['stationConfig'];
   isParallelContainer: boolean;
   parallelChildIds: string[];
 }
@@ -87,9 +94,11 @@ export interface WorkspaceTriggerSummary {
 
 export interface WorkspaceTaskSummary {
   id: string;
+  title: string | null;
   type: string;
   status: string;
   agencyId: string | null;
+  dependsOnTaskId: string | null;
   input: string | null;
   output: string | null;
   createdAt: Date;
@@ -112,6 +121,10 @@ export interface WorkspaceModelSummary {
   pricePerMTokensOut: number | null;
   pricePerMTokensCachedIn: number | null;
   contextWindow: number | null;
+}
+
+function stepReference(relation: { id: string; name: string } | null | undefined, fallbackId: string | null | undefined) {
+  return { id: relation?.id ?? fallbackId ?? null, name: relation?.name ?? null };
 }
 
 @Injectable()
@@ -167,19 +180,31 @@ export class WorkspaceToolsMappers {
   }
 
   mapStepSummary(step: StepEntity): WorkspaceStepSummary {
+    const parent = stepReference(step.parent, step.parentId);
+    const agent = stepReference(step.agent, step.agentId);
+    const subAgency = stepReference(step.subAgency, step.subAgencyId);
     const parallelChildIds = (step.parallelChildren ?? []).map((child) => child.id);
+    const stepKind = step.stepKind ?? 'normal';
+    const allowedNextStepIds = step.allowedNextStepIds ?? [];
+    const returnStepId = step.returnStepId ?? null;
     return {
       id: step.id,
       name: step.name,
       description: step.description,
-      parentId: step.parent?.id ?? step.parentId ?? null,
-      agentId: step.agent?.id ?? step.agentId ?? null,
-      agentName: step.agent?.name ?? null,
-      subAgencyId: step.subAgency?.id ?? step.subAgencyId ?? null,
-      subAgencyName: step.subAgency?.name ?? null,
+      stationKind: stepKind,
+      stepKind,
+      parentId: parent.id,
+      agentId: agent.id,
+      agentName: agent.name,
+      subAgencyId: subAgency.id,
+      subAgencyName: subAgency.name,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
-      allowedNextStepIds: step.allowedNextStepIds ?? [],
+      allowedNextStepIds,
+      allowedNextStationIds: allowedNextStepIds,
+      returnStationId: returnStepId,
+      returnStepId,
       maxRetries: step.maxRetries,
+      stationConfig: step.stationConfig ?? null,
       isParallelContainer: parallelChildIds.length > 0,
       parallelChildIds,
     };
@@ -226,13 +251,21 @@ export class WorkspaceToolsMappers {
   }
 
   mapTaskSummary(task: TaskEntity): WorkspaceTaskSummary {
+    const clip = (value: string | null | undefined, max = 240): string | null => {
+      if (!value) return null;
+      const compact = value.replace(/\s+/g, ' ').trim();
+      if (!compact) return null;
+      return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
+    };
     return {
       id: task.id,
+      title: task.title ?? null,
       type: task.type,
       status: task.status,
       agencyId: task.agencyId ?? null,
-      input: task.input ?? null,
-      output: task.output ?? null,
+      dependsOnTaskId: task.dependsOnTaskId ?? null,
+      input: clip(task.input),
+      output: clip(task.output),
       createdAt: task.createdAt,
     };
   }

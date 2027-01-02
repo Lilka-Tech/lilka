@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "id": "terminal-bench-2.0-hard",
+  "title": "Terminal-Bench 2.0 Curated Hard Subset (SWE, Debug, Build, Systems, Security)",
+  "dataset": "terminal-bench@2.0",
+  "registrySource": "harbor-legacy-registry:https://raw.githubusercontent.com/laude-institute/harbor/main/registry.json",
+  "verifiedAt": "2026-12-22",
+  "unrestrictedFs": true,
+  "defaultTimeoutSec": 1200,
+  "repeatsK": 3,
+  "budget": {
+    "maxUsdPerTask": 2.5,
+    "maxUsdTotal": 150.0
+  },
+  "selectionCriteria": {
+    "targetSize": 18,
+    "categories": ["swe-debug", "build-compiler", "security-crypto", "systems-algorithms"],
+    "excludeGpuRequired": true,
+    "notes": "Stratified non-saturated Terminal-Bench 2.0 software engineering, debugging, compiler/build, security, and systems tasks."
+  },
+  "tasks": [
+    {
+      "id": "fix-ocaml-gc",
+      "category": "swe-debug",
+      "rationale": "Low-level runtime/GC debugging in OCaml requiring root-cause analysis and verification."
+    },
+    {
+      "id": "custom-memory-heap-crash",
+      "category": "swe-debug",
+      "rationale": "Memory corruption and custom allocator crash diagnosis."
+    },
+    {
+      "id": "cancel-async-tasks",
+      "category": "swe-debug",
+      "rationale": "Concurrent async cancellation edge cases and race prevention."
+    },
+    {
+      "id": "db-wal-recovery",
+      "category": "swe-debug",
+      "rationale": "Write-ahead log corruption recovery and transactional durability."
+    },
+    {
+      "id": "kv-store-grpc",
+      "category": "swe-debug",
+      "rationale": "Networked gRPC key-value store implementation and protocol compliance."
+    },
+    {
+      "id": "compile-compcert",
+      "category": "build-compiler",
+      "rationale": "Complex verified C compiler toolchain configuration and build."
+    },
+    {
+      "id": "build-cython-ext",
+      "category": "build-compiler",
+      "rationale": "Native Cython C-extension compilation, ABI headers, and packaging."
+    },
+    {
+      "id": "make-mips-interpreter",
+      "category": "build-compiler",
+      "rationale": "Implementing a working MIPS binary/instruction interpreter from scratch."
+    },
+    {
+      "id": "sqlite-with-gcov",
+      "category": "build-compiler",
+      "rationale": "Building SQLite with gcov instrumentation and extracting accurate coverage."
+    },
+    {
+      "id": "cobol-modernization",
+      "category": "build-compiler",
+      "rationale": "Cross-language legacy COBOL analysis and behavioral modernization."
+    },
+    {
+      "id": "fix-code-vulnerability",
+      "category": "security-crypto",
+      "rationale": "Identifying and patching real application security vulnerabilities without regressions."
+    },
+    {
+      "id": "break-filter-js-from-html",
+      "category": "security-crypto",
+      "rationale": "Adversarial HTML/JS sanitizer bypass analysis."
+    },
+    {
+      "id": "filter-js-from-html",
+      "category": "security-crypto",
+      "rationale": "Hardening HTML sanitization against XSS bypass payloads."
+    },
+    {
+      "id": "feal-differential-cryptanalysis",
+      "category": "security-crypto",
+      "rationale": "Algorithmic differential cryptanalysis key recovery."
+    },
+    {
+      "id": "schemelike-metacircular-eval",
+      "category": "systems-algorithms",
+      "rationale": "Metacircular interpreter semantics, lexical scoping, and edge cases."
+    },
+    {
+      "id": "write-compressor",
+      "category": "systems-algorithms",
+      "rationale": "Lossless compression algorithm meeting strict size and exact round-trip constraints."
+    },
+    {
+      "id": "git-multibranch",
+      "category": "systems-algorithms",
+      "rationale": "Multi-branch git history surgery and conflict-free repository state verification."
+    },
+    {
+      "id": "query-optimize",
+      "category": "systems-algorithms",
+      "rationale": "SQL/query execution plan optimization under performance and exactness constraints."
+    }
+  ]
+}

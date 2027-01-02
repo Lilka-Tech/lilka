@@ -530,7 +530,7 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     expect(snapshot.harness.models.map((model: any) => model.ref)).toEqual([`model:${primary}`, `model:${fallback}`]);
   });
 
-  it('exports fallback ACP requirements in queue order and refuses a missing backend', async () => {
+  it('rejects agents with ACP fallback sequences during snapshot export and refuses a missing standalone ACP backend', async () => {
     const useCase = createUseCase();
     const primary = '00000000-0000-4000-8000-000000000083';
     const fallback = '00000000-0000-4000-8000-000000000084';
@@ -545,10 +545,10 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       id,
       entity: { id, name: id },
     }));
-    const snapshot = await useCase.execute(projectId);
-    expect(snapshot.harness.acpProviders.map((item: any) => item.ref)).toEqual([`acp-provider:${primary}`, `acp-provider:${fallback}`]);
-    expect(snapshot.harness.agents[0].executionSequence.map((item: any) => item.ref)).toEqual([`acp-provider:${primary}`, `acp-provider:${fallback}`]);
-    agent.resolvedExecutionSequence.pop();
+    await expect(useCase.execute(projectId)).rejects.toThrow(/não suportam fallback/i);
+
+    agent.executionSequence = [{ type: 'acp', id: primary }];
+    agent.resolvedExecutionSequence = [];
     await expect(useCase.execute(projectId)).rejects.toThrow();
   });
 
@@ -667,7 +667,7 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
   });
 });
 
-it('exports custom model closure with explicit credential slots and ACP requirements without secrets', async () => {
+it('exports HTTP custom model closure with explicit credential slots without secrets and rejects ACP entries in custom models', async () => {
   const useCase = createUseCase();
   const agent = (await useCase.agentRepository.findAgentsByIds())[0];
   agent.toolCallPermissions = [];
@@ -692,7 +692,7 @@ it('exports custom model closure with explicit credential slots and ACP requirem
       provider: providers[0],
       executionSequence: [
         { type: 'model', id: concreteId, credentialId },
-        { type: 'acp', id: acpId },
+        { type: 'model', id: concreteId },
       ],
     },
     { id: concreteId, name: 'Concrete', provider: providers[1], interactionKind: 'generative' },
@@ -700,20 +700,15 @@ it('exports custom model closure with explicit credential slots and ACP requirem
   agent.executionSequence = [{ type: 'model', id: customId }];
   useCase.modelsRepository = { findByIds: async (ids: string[]) => catalog.filter((model) => ids.includes(model.id)) };
   useCase.providersRepository = { findById: async (id: string) => providers.find((provider) => provider.id === id) };
-  useCase.cognitiveAcpProviders = {
-    findOneBy: async ({ id }: { id: string }) =>
-      id === acpId ? { id, name: 'Work ACP', registryId: 'codex-acp', command: 'secret-command', envData: { TOKEN: 'never-export-acp' } } : null,
-  };
   const snapshot = await useCase.execute(projectId);
   expect(snapshot.harness.models).toHaveLength(2);
   expect(snapshot.harness.models[0].executionSequence).toEqual([
     { type: 'model', id: concreteId, credentialId, ref: `model:${concreteId}` },
-    { type: 'acp', id: acpId, ref: `acp-provider:${acpId}` },
+    { type: 'model', id: concreteId, ref: `model:${concreteId}` },
   ]);
   expect(snapshot.harness.providers.find((provider: any) => provider.name === 'openai').credentials).toEqual([{ id: credentialId, name: 'Work' }]);
-  expect(snapshot.harness.acpProviders).toEqual([{ ref: `acp-provider:${acpId}`, name: 'Work ACP', registryId: 'codex-acp' }]);
+  expect(snapshot.harness.acpProviders).toEqual([]);
   expect(JSON.stringify(snapshot)).not.toContain('never-export');
-  expect(JSON.stringify(snapshot)).not.toContain('secret-command');
   expect(snapshot.harness.providers.find((provider: any) => provider.name === 'openai').baseUrl).toBe(
     'https://synthetic.invalid/v1?region=us&api_key=&sig=&filter=a%20b',
   );
@@ -725,6 +720,9 @@ it('exports custom model closure with explicit credential slots and ACP requirem
   const reexported = await useCase.execute(projectId);
   expect(reexported.harness.providers.find((provider: any) => provider.name === 'openai').credentials).toEqual([{ id: originalCredentialId, name: 'Work' }]);
   expect(reexported.harness.models[0].executionSequence[0].credentialId).toBe(originalCredentialId);
+
+  catalog[0].executionSequence.push({ type: 'acp', id: acpId } as never);
+  await expect(useCase.execute(projectId)).rejects.toThrow(/não podem participar de modelos personalizados/i);
 });
 
 it('exports router closure including System 1 judge and remaps explicit credential metadata without secrets', async () => {

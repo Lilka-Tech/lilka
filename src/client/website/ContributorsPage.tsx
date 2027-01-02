@@ -1,19 +1,30 @@
+import { Link } from 'react-router-dom';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
+import { WebsiteBackground } from './components/WebsiteBackground';
 import { contributors } from './contributors';
-import { LegalFooter, LegalHeader } from './LegalPage';
+import { getSiteCopy } from './copy';
+import type { WebsiteLocale } from './i18n/routing';
+import './lilka-landing.css';
 import './contribution.css';
 
-export function ContributorsPage() {
+export function ContributorsPage({ locale = 'en' }: { locale?: WebsiteLocale }) {
+  const reduced = useReducedMotion();
+  const { contributors: copy } = getSiteCopy(locale);
+
   return (
-    <div className="legal-shell">
-      <LegalHeader />
+    <div className={`site-shell landing lilka-landing legal-shell${reduced ? ' is-reduced' : ''}`}>
+      <WebsiteBackground reduced={reduced} />
+      <SiteHeader locale={locale} activeNav="contributors" />
+
       <main className="legal-main contribution-main">
         <div className="legal-hero">
-          <p className="eyebrow">People behind the product</p>
-          <h1>Built with contribution.</h1>
-          <p className="legal-intro">
-            People who contributed to Lilka's code, with credit linked to each public profile. Git history preserves authorship for every change.
-          </p>
+          <p className="eyebrow">{copy.eyebrow}</p>
+          <h1>{copy.title}</h1>
+          <p className="legal-intro">{copy.intro}</p>
         </div>
+
         <div className="contributors-grid">
           {contributors.map((person) => (
             <a className="contributor-card" href={person.url} key={person.login} target="_blank" rel="noreferrer">
@@ -25,18 +36,20 @@ export function ContributorsPage() {
             </a>
           ))}
         </div>
+
         <section className="legal-sections">
-          <h2>Your name could be here too.</h2>
-          <p>A fix, a test, a clearer explanation. Every incorporated contribution is part of the work that supports Lilka.</p>
-          <a href="/contribute">Read the agreement and contribute →</a>
-          <h2>How we recognize participation</h2>
+          <h2>{copy.joinTitle}</h2>
+          <p>{copy.joinBody}</p>
+          <Link to="/contribute">{copy.joinCta} →</Link>
+          <h2>{copy.recognitionTitle}</h2>
           <p>
-            The list is updated from human profiles associated with repository contributions. Bots and AI tools are not presented as human authors. Credit
-            corrections can be requested at <a href="mailto:contact@lilka.tech">contact@lilka.tech</a>.
+            {copy.recognitionPrefix}
+            <a href={`mailto:${copy.contactEmail}`}>{copy.contactEmail}</a>.
           </p>
         </section>
       </main>
-      <LegalFooter />
+
+      <SiteFooter locale={locale} />
     </div>
   );
 }

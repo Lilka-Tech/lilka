@@ -5,14 +5,19 @@ import { z } from 'zod';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import { ExplorationRunnerService } from '@/server/lilka/exploration/application/services/exploration-runner.service';
 import { SubmitA2uiActionUseCase } from '@/server/lilka/messages/domain/use-cases/submit-a2ui-action.use-case';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
+import { ExecutionTargetRefSchema } from '@/server/shared/types/execution-target.type';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 import { MessagesRepository } from '../../domain/repositories/messages.repository';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
+import { ExecutionTargetResolverService } from '../../domain/services/execution-target-resolver.service';
 import { diagnoseExecutor } from '../../domain/services/executor-readiness';
 import { MessageJournalReferenceService } from '../../domain/services/message-journal-reference.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
@@ -107,7 +112,33 @@ export class MessageRouter {
     readonly _conversations: ConversationRepository,
     private readonly messages: MessagesRepository,
     @Optional() private readonly messageJournal?: MessageJournalReferenceService,
+    @Optional() private readonly executionTargetResolver?: ExecutionTargetResolverService,
+    @Optional() private readonly explorationRunner?: ExplorationRunnerService,
   ) {}
+
+  @Query({
+    input: z
+      .object({
+        projectId: UuidSchema.nullable().optional(),
+        query: z.string().max(200).optional(),
+      })
+      .optional(),
+    output: z.array(
+      z.object({
+        ref: ExecutionTargetRefSchema,
+        kind: z.enum(['agent', 'harness-model', 'model']),
+        mentionToken: z.string(),
+        harnessLabel: z.string(),
+        modelLabel: z.string(),
+        displayLabel: z.string(),
+        description: z.string().optional(),
+      }),
+    ),
+  })
+  async queryExecutionTargets(@Input() input?: { projectId?: string | null; query?: string }) {
+    if (!this.executionTargetResolver) return [];
+    return this.executionTargetResolver.listAvailableTargets(input?.projectId, input?.query);
+  }
 
   @Query({ input: QueryConversationMessageJournalPageSchema, output: MessageJournalReferencePageSchema })
   queryConversationMessageJournalPage(@Input() input: z.infer<typeof QueryConversationMessageJournalPageSchema>) {
@@ -178,6 +209,27 @@ export class MessageRouter {
     try {
       const agent = await this.agents.queryAgentById(data.agentId);
       assertAgentProjectScope(agent, data.projectId);
+      if (isSystemOneCognitiveKind(agent)) {
+        const entries = resolveAgentExecutionEntries(agent);
+        if (entries.length > 0) {
+          const first = entries[0];
+          if (first.type !== 'model' || first.entity.interactionKind !== 'choice') {
+            return { status: 'unavailable' as const, source: 'configuration' as const, checkedAt: Date.now(), tested: false as const, resources: [] };
+          }
+          return diagnoseExecutor(agent);
+        }
+        const resolved = await this.explorationRunner?.canResolveDecisionModel({ projectId: data.projectId ?? agent.scopeProjectId ?? null });
+        if (!resolved) {
+          return { status: 'unavailable' as const, source: 'configuration' as const, checkedAt: Date.now(), tested: false as const, resources: [] };
+        }
+        return {
+          status: 'configured' as const,
+          source: 'configuration' as const,
+          checkedAt: Date.now(),
+          tested: false as const,
+          resources: [{ id: resolved.id, kind: 'model' as const, status: 'configured' as const }],
+        };
+      }
       return diagnoseExecutor(agent);
     } catch (error) {
       this.logger.warn(`executor readiness unavailable agentId=${data.agentId}: ${error instanceof Error ? error.message : String(error)}`);
@@ -347,6 +399,9 @@ export class MessageRouter {
     const conversation = await this._conversations.findConversationMetadataById(data.conversationId);
     if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
     const agent = await this.agents.queryAgentById(conversation.targetId);
+    if (isSystemOneCognitiveKind(agent)) {
+      return { status: 'no_op' as const, strategy: null, checkpoint: null };
+    }
     const executionEntries = resolveAgentExecutionEntries(agent);
     const backend = executionEntries[0]?.type === 'acp' ? 'acp' : 'model';
     const firstModelEntry = executionEntries.find((entry) => entry.type === 'model');

@@ -63,7 +63,7 @@ export function waitForStreamOperation<T>(operation: Promise<T>, signal?: AbortS
 }
 
 export const channelStreamBudget = new StreamResourceBudget(8 * 1024 * 1024);
-export const journalStreamBudget = new StreamResourceBudget(4 * 1024 * 1024);
+export const journalStreamBudget = new StreamResourceBudget(8 * 1024 * 1024);
 export const conversationLiveBudget = new StreamResourceBudget(4 * 1024 * 1024);
 export const replayStreamBudget = new StreamResourceBudget(16 * 1024 * 1024);
 export const runRetentionBudget = new StreamResourceBudget(32 * 1024 * 1024);
@@ -116,7 +116,7 @@ export class StreamRunRetention {
       typeof oldText === 'string' &&
       oldText.length + text.length <= 16384
     ) {
-      this.reserve(Buffer.byteLength(text) * 4 + 64);
+      this.reserve(Buffer.byteLength(text) * 4);
       const source = record.journalSource as Record<string, unknown> | undefined;
       const oldSource = previous.journalSource as Record<string, unknown> | undefined;
       const merged = {

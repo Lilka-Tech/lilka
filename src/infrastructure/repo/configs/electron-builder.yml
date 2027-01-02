@@ -51,6 +51,7 @@ mac:
   extendInfo:
     NSAppleEventsUsageDescription: Lilka lê a origem da aba ativa do navegador para respeitar exclusões de sites no Computer History, sem controlar a página.
     NSAudioCaptureUsageDescription: Lilka precisa capturar o áudio do sistema para incluir som nas gravações de tela.
+    NSLocalNetworkUsageDescription: Lilka conecta-se a hosts e serviços da rede local (como servidores de inferência, runners remotos via SSH e ferramentas MCP locais).
     NSMicrophoneUsageDescription: Lilka precisa acessar o microfone para incluir sua voz nas gravações.
   target:
     - dmg

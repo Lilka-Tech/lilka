@@ -5,13 +5,21 @@ import type { TriggerEntity } from '../entities/trigger.entity';
 import { compileWatchFilePattern } from '../filesystem-watcher/policies/watch-file-pattern.policy';
 
 const AGENCY_REQUIRED_TRIGGER_TYPES = new Set<TriggerType>([TriggerType.FILE_WATCH, TriggerType.IDLE, TriggerType.AGENCY_TASK_COMPLETE]);
+const VALID_EVAL_ACTIONS = new Set(['run_suite', 'run_regression_suites', 'consolidate_signals']);
 
 /** Validate the resulting entity, never a patch in isolation. */
 export function assertTriggerConfiguration(trigger: Partial<TriggerEntity>): void {
-  if (!trigger.agencyId && !trigger.agentId && !(trigger.type === TriggerType.CRON && trigger.conversationId))
-    throw new BadRequestException('A trigger requires an agent or agency target');
-  if (trigger.type && AGENCY_REQUIRED_TRIGGER_TYPES.has(trigger.type) && !trigger.agencyId) {
-    throw new BadRequestException(`Trigger type "${trigger.type}" requires an agencyId (line) target`);
+  const isEvalTarget = trigger.targetKind === 'eval';
+  if (isEvalTarget) {
+    if (!trigger.evalAction || !VALID_EVAL_ACTIONS.has(trigger.evalAction)) {
+      throw new BadRequestException('An eval trigger requires a valid evalAction (run_suite, run_regression_suites, consolidate_signals)');
+    }
+  } else {
+    if (!trigger.agencyId && !trigger.agentId && !(trigger.type === TriggerType.CRON && trigger.conversationId))
+      throw new BadRequestException('A trigger requires an agent or agency target');
+    if (trigger.type && AGENCY_REQUIRED_TRIGGER_TYPES.has(trigger.type) && !trigger.agencyId) {
+      throw new BadRequestException(`Trigger type "${trigger.type}" requires an agencyId (line) target`);
+    }
   }
   if (trigger.type === TriggerType.CRON) {
     if (!trigger.cronExpression || !cron.validate(trigger.cronExpression)) throw new BadRequestException('Invalid cronExpression');
@@ -37,7 +45,8 @@ export function assertTriggerConfiguration(trigger: Partial<TriggerEntity>): voi
   if (trigger.type === TriggerType.IDLE && (!trigger.idleDuration || !/^[1-9]\d*[mhd]$/.test(trigger.idleDuration))) {
     throw new BadRequestException('idleDuration must be positive, for example 30m');
   }
-  if (trigger.type === TriggerType.AGENCY_TASK_COMPLETE && !trigger.sourceAgencyId) throw new BadRequestException('sourceAgencyId is required');
+  if (!isEvalTarget && trigger.type === TriggerType.AGENCY_TASK_COMPLETE && !trigger.sourceAgencyId)
+    throw new BadRequestException('sourceAgencyId is required');
 }
 
 /** A type transition cannot retain configuration belonging to its previous runtime. */

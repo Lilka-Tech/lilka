@@ -1,9 +1,14 @@
+import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { ExecutableAgencyStep } from '../../domain/use-cases/types';
-import type { StepExecutionRecord } from '../types/task.types';
+import type { PendingResumeRoute, StepExecutionRecord } from '../types/task.types';
 
 export type ExecutionCheckpoint = {
   stepIndex: number;
   input: string;
+  pendingFinalLabel?: AgencyOutcomeLabel;
+  pendingTerminalWalkthrough?: string | null;
+  pendingHandoffArtifacts?: readonly string[] | null;
+  consumedResumeRoute?: boolean;
 };
 
 function flattenStepTree(step: ExecutableAgencyStep): ExecutableAgencyStep[] {
@@ -23,10 +28,48 @@ export function resolveExecutionCheckpoint(
   steps: ExecutableAgencyStep[],
   records: StepExecutionRecord[],
   taskInput: string,
-  options: { entryStepId: string; resumeStepId?: string | null },
+  options: {
+    entryStepId: string;
+    resumeStepId?: string | null;
+    currentAgencyId?: string | null;
+    invocationDepth?: number;
+    pendingResumeRoute?: PendingResumeRoute | null;
+  },
 ): ExecutionCheckpoint {
   const initialIndex = steps.findIndex((step) => step.id === options.entryStepId);
   if (initialIndex < 0) throw new Error(`Agency entry step ${options.entryStepId} is not available for execution.`);
+
+  const resumeRoute = options.pendingResumeRoute;
+  if (resumeRoute) {
+    const depth = options.invocationDepth ?? 0;
+    const isTargetLevel = resumeRoute.invocationPath.length === depth && (!options.currentAgencyId || resumeRoute.agencyId === options.currentAgencyId);
+    if (isTargetLevel) {
+      const targetIndex = steps.findIndex((step) => step.id === resumeRoute.targetStepId);
+      if (targetIndex >= 0) {
+        return {
+          stepIndex: targetIndex,
+          input: resumeRoute.input,
+          pendingFinalLabel: resumeRoute.label,
+          pendingTerminalWalkthrough: resumeRoute.walkthrough ?? null,
+          pendingHandoffArtifacts: resumeRoute.artifacts ?? null,
+          consumedResumeRoute: true,
+        };
+      }
+    } else if (depth < resumeRoute.invocationPath.length) {
+      const wrapperScope = resumeRoute.invocationPath[depth];
+      const wrapperIndex = steps.findIndex((step) => step.id === wrapperScope.wrapperStepId);
+      if (wrapperIndex >= 0) {
+        const wrapperRecord = [...records]
+          .reverse()
+          .find((record) => record.stepId === wrapperScope.wrapperStepId && record.visitId === wrapperScope.wrapperVisitId);
+        return {
+          stepIndex: wrapperIndex,
+          input: wrapperRecord?.input ?? taskInput,
+        };
+      }
+    }
+  }
+
   if (records.length === 0) {
     return { stepIndex: initialIndex >= 0 ? initialIndex : 0, input: taskInput };
   }

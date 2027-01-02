@@ -57,7 +57,7 @@ describe('Lil K-agent readiness & Home -> Lil K-agent rename (Onda 4)', () => {
       expect.objectContaining({
         description: GLOBAL_LILKAGENT_DESCRIPTION,
         systemPrompt: GLOBAL_LILKAGENT_PROMPT,
-        injectSkillMarkdown: false,
+        injectSkillMarkdown: true,
       }),
       { nativeIdentityMigration: true },
     );
@@ -89,28 +89,32 @@ describe('Lil K-agent readiness & Home -> Lil K-agent rename (Onda 4)', () => {
     expect(updateAgent).not.toHaveBeenCalled();
   });
 
-  it('grants all selectable tools (including shell and user_hooks) to global lilkagent while withholding memory-write tools', async () => {
+  it('grants curated tools (shell, settings, tasks) to global lilkagent while withholding non-allowlisted built-in tools', async () => {
     const tools = [
       { id: 't-shell', name: 'run_shell', group: 'shell' },
-      { id: 't-user-hooks', name: 'manage_user_hooks', group: 'user_hooks' },
       { id: 't-settings', name: 'get_user_settings', group: 'workspace' },
+      { id: 't-create-task', name: 'create_task', group: 'harness-control' },
+      { id: 't-user-hooks', name: 'manage_user_hooks', group: 'user_hooks' },
       { id: 't-mem-write', name: 'publish_memory_candidates', group: 'workspace' },
+      { id: 't-run-line', name: 'run_line', group: 'harness-control' },
     ];
     const grants: Array<{ agentId: string; toolId: string }> = [];
     const seed = new WorkspaceToolsPermissionsSeed(
       { execute: async () => [{ id: 'global-1', name: 'lilkagent', type: AgentType.INTERNAL, scopeProjectId: null }] } as never,
       { findOne: async () => null, delete: async () => undefined } as never,
       { execute: async (input: { agentId: string; toolId: string }) => grants.push(input) } as never,
-      { execute: async ({ name }: { name: string }) => tools.filter((t) => t.name === name) } as never,
+      { execute: async ({ name }: { name?: string }) => (name ? tools.filter((t) => t.name === name) : tools) } as never,
       { values: () => tools } as never,
     );
 
     await seed.seedPermissions();
     const grantedIds = grants.map((grant) => grant.toolId);
     expect(grantedIds).toContain('t-shell');
-    expect(grantedIds).toContain('t-user-hooks');
     expect(grantedIds).toContain('t-settings');
+    expect(grantedIds).toContain('t-create-task');
+    expect(grantedIds).not.toContain('t-user-hooks');
     expect(grantedIds).not.toContain('t-mem-write');
+    expect(grantedIds).not.toContain('t-run-line');
   });
 
   it('allows global get_agent inspection while enforcing project boundary when projectId is set', async () => {

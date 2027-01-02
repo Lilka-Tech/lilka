@@ -1,11 +1,11 @@
 import { BadRequestException, Body, Controller, Delete, Get, Headers, Inject, Param, Post, Query } from '@nestjs/common';
-import { RestTenantContextService } from '@/server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
 import type { MarketplaceArtifactMetadata, MarketplaceArtifactType } from '../domain/entities/marketplace.entities';
 import type { ApiKeyScope } from '../domain/services/api-key.service';
 import { API_KEY_SCOPES, ApiKeyService } from '../domain/services/api-key.service';
 import { MarketplaceService } from '../domain/services/marketplace.service';
 import { MarketplacePackageDeliveryService } from '../domain/services/marketplace-package-delivery.service';
 import { MarketplacePaymentProviderService } from '../domain/services/marketplace-payment-provider.service';
+import { RestTenantContextService } from './rest-tenant-context.service';
 
 @Controller('v1/marketplace')
 export class MarketplaceController {

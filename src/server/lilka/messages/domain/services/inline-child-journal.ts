@@ -2,7 +2,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
 import type { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
-import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES, JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -20,7 +21,7 @@ export class InlineChildJournalAttempt {
     readonly modelCallId: string,
     private readonly signal?: AbortSignal,
   ) {
-    this.buffer = new JournalPartBuffer(journal, executionId, modelCallId, 16, 64 * 1024, { signal });
+    this.buffer = new JournalPartBuffer(journal, executionId, modelCallId, 16, DEFAULT_JOURNAL_PART_MAX_BYTES, { signal });
   }
   static async prepare(
     journal: ExecutionJournalService,
@@ -72,7 +73,7 @@ export class InlineChildJournalAttempt {
           complete = true;
           return next.value;
         }
-        yield await this.buffer.append(next.value);
+        yield await this.buffer.append(pruneStreamChunk(next.value));
       }
     } catch (error) {
       primary = error;

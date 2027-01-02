@@ -133,8 +133,16 @@ describe('SkillCatalogService', () => {
       args: { target: 'local' },
     });
 
-    expect(result).toEqual({ stdout: 'ok', stderr: '' });
+    expect(result).toEqual({ output: 'ok', stdout: 'ok', stderr: '' });
     expect(executeSkillScriptUseCase.execute).toHaveBeenCalledWith('skill-1', 'smoke', { target: 'local' });
+
+    executeSkillScriptUseCase.execute = mock(async () => ({ stdout: 'out line', stderr: 'err line' }));
+    const both = await service.executeScript({
+      ref: SkillCatalogRefService.build('installed', 'skill-1'),
+      scriptName: 'smoke',
+      args: {},
+    });
+    expect(both).toEqual({ output: 'out line\nerr line', stdout: 'out line', stderr: 'err line' });
   });
   it('rejects missing or removed installed skills before any script executes', async () => {
     const { service, executeSkillScriptUseCase } = makeService([makeSource({ install: mock(async () => ({ skillId: null })) } as never)], null);

@@ -3,11 +3,16 @@ import { z } from 'zod';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { STEP_KINDS } from '@/server/shared/constants/step-kind.constants';
+import { StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
+import type { StepMaxRetriesExceededPolicy, StepPreCheckConfig, StepStationConfig } from '@/server/shared/types/agency.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableNumberSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 import { type CurationStage, CurationStageSchema } from '../curation-stage';
+
+export { StationHarnessSchema, StepPreCheckConfigSchema, StepStationConfigSchema } from '@/server/shared/schemas/station-config.schema';
+export type { StepMaxRetriesExceededPolicy, StepPreCheckConfig, StepStationConfig };
 
 @Entity()
 export class StepEntity {
@@ -49,8 +54,14 @@ export class StepEntity {
   @ZodColumn({ type: 'json', default: '[]' }, z.array(z.string().uuid()).default([]))
   allowedNextStepIds!: string[];
 
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  returnStepId?: UUID | null;
+
   @ZodColumn({ default: 3 }, z.number().int().min(0).default(3))
   maxRetries!: number;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, StepStationConfigSchema.nullable().optional())
+  stationConfig?: StepStationConfig | null;
 
   @ZodColumn({}, z.string().min(1))
   name!: string;

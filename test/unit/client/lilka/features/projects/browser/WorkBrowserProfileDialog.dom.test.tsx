@@ -49,7 +49,6 @@ describe('WorkBrowserProfileDialog (DOM)', () => {
         get: async () => ({
           projectId: 'proj-ui',
           label: 'Staging',
-          homeUrl: 'https://staging.example.com',
           userAgentMode: 'chrome_compatible',
           customUserAgent: '',
           defaultHeaders: {},
@@ -61,7 +60,6 @@ describe('WorkBrowserProfileDialog (DOM)', () => {
         update: async (_id: string, patch: Record<string, unknown>) => ({
           projectId: 'proj-ui',
           label: String(patch.label ?? 'Staging'),
-          homeUrl: (patch.homeUrl as string | null) ?? null,
           userAgentMode: 'chrome_compatible',
           customUserAgent: '',
           defaultHeaders: {},
@@ -178,12 +176,13 @@ describe('WorkBrowserProfileDialog (DOM)', () => {
     const favs = readWorkBrowserFavorites('proj-ui');
     expect(favs.roots).toHaveLength(1);
 
-    // Switch to Bookmarks tab and verify imported folder appears
+    // Switch to Bookmarks tab and verify imported bookmark appears directly at root
     await act(async () => {
       tabs[1].click();
       await new Promise((r) => setTimeout(r, 10));
     });
-    expect(container.textContent).toContain('Dia (Trabalho)');
+    expect(container.textContent).toContain('Lilka App');
+    expect(container.textContent).not.toContain('Dia (Trabalho)');
 
     // Switch to Cookies tab
     await act(async () => {

@@ -10,26 +10,30 @@ export const LOCAL_SECRET_CIPHERTEXT_PREFIX = 'lk1:';
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
-const DEFAULT_KEY_PATH = path.join(resolveLilkaDataDirectory(), '.local-secret-cache-key');
+
+function resolveDefaultKeyPath(): string {
+  return path.join(resolveLilkaDataDirectory(), '.local-secret-cache-key');
+}
 
 export function isLocalAesCiphertext(ciphertext: string): boolean {
   return ciphertext.startsWith(LOCAL_SECRET_CIPHERTEXT_PREFIX);
 }
 
-function getOrCreateKey(keyPath: string): Buffer {
+function getOrCreateKey(keyPath?: string): Buffer {
+  const resolvedPath = keyPath ?? resolveDefaultKeyPath();
   try {
-    const existing = fs.readFileSync(keyPath);
+    const existing = fs.readFileSync(resolvedPath);
     if (existing.length === 32) return existing;
   } catch {
     /* create below */
   }
   const key = randomBytes(32);
-  fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(keyPath, key, { mode: 0o600 });
+  fs.mkdirSync(path.dirname(resolvedPath), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(resolvedPath, key, { mode: 0o600 });
   return key;
 }
 
-export function encryptWithLocalAesKey(plaintext: string, keyPath = DEFAULT_KEY_PATH): string {
+export function encryptWithLocalAesKey(plaintext: string, keyPath?: string): string {
   const key = getOrCreateKey(keyPath);
   const iv = randomBytes(IV_LENGTH);
   const cipher = createCipheriv(ALGORITHM, key, iv);
@@ -38,7 +42,7 @@ export function encryptWithLocalAesKey(plaintext: string, keyPath = DEFAULT_KEY_
   return LOCAL_SECRET_CIPHERTEXT_PREFIX + Buffer.concat([iv, tag, encrypted]).toString('base64');
 }
 
-export function decryptWithLocalAesKey(ciphertext: string, keyPath = DEFAULT_KEY_PATH): string {
+export function decryptWithLocalAesKey(ciphertext: string, keyPath?: string): string {
   if (!isLocalAesCiphertext(ciphertext)) throw new Error('Not a local AES secret ciphertext');
   const key = getOrCreateKey(keyPath);
   const data = Buffer.from(ciphertext.slice(LOCAL_SECRET_CIPHERTEXT_PREFIX.length), 'base64');
@@ -52,7 +56,7 @@ export function decryptWithLocalAesKey(ciphertext: string, keyPath = DEFAULT_KEY
 
 /** AES-GCM fallback when Electron safeStorage is unavailable (dev server / tests). */
 export class LocalAesSafeStorageAdapter extends SafeStoragePort {
-  constructor(private readonly keyPath: string = DEFAULT_KEY_PATH) {
+  constructor(private readonly keyPath?: string) {
     super();
   }
 

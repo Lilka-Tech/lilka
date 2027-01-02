@@ -14,7 +14,7 @@ export type HarnessSectionId =
   | 'secrets'
   | 'recordings'
   | 'triggers'
-  | 'improvements'
+  | 'evals'
   | 'browser'
   | 'general';
 
@@ -32,7 +32,7 @@ const SECTION_LABEL_PATTERNS: Record<HarnessSectionId, RegExp> = {
   secrets: /^(Secrets|Segredos)(\s+\d+)?$/i,
   recordings: /^(Recordings|Gravações)(\s+\d+)?$/i,
   triggers: /^Triggers(\s+\d+)?$/i,
-  improvements: /^(Improvements|Melhorias)(\s+\d+)?$/i,
+  evals: /^Evals(\s+\d+)?$/i,
   browser: /^(Browser|Navegador)(\s+\d+)?$/i,
   general: /^(Settings|Configuração|Configurações|General|Geral)$/i,
 };

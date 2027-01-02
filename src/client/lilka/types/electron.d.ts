@@ -107,6 +107,19 @@ export interface ElectronAPI {
     listener: (payload: { projectId: string; collab: import('../electron/work-browser-collab').PublicCollabState | null }) => void,
   ) => () => void;
   openWorkBrowserDevTools?: (webContentsId: number) => Promise<{ ok: boolean; opened?: boolean }>;
+  workBrowserAutofill?: {
+    getStatus: (projectId: string) => Promise<import('../electron/work-browser-autofill-ipc').AutofillStatusResponse>;
+    listForUrl: (payload: { projectId: string; url: string; query?: string }) => Promise<import('../electron/work-browser-autofill-ipc').AutofillListResponse>;
+    unlock: (payload: { projectId: string; url: string }) => Promise<import('../electron/work-browser-autofill-ipc').AutofillUnlockResponse>;
+    lock: () => Promise<{ unlocked: false }>;
+    listVaults: () => Promise<import('@/shared/vault-providers/vault-provider.types').VaultSummary[]>;
+    generatePassword: (recipe?: import('@/shared/vault-providers/vault-provider.types').PasswordRecipe) => Promise<{ password: string }>;
+    fill: (payload: import('../electron/work-browser-autofill-ipc').AutofillFillInput) => Promise<{ ok: true; hasTotp: boolean }>;
+    copyTotp: (payload: { itemId: string; vaultId?: string }) => Promise<{ ok: boolean }>;
+    createAndFill: (
+      payload: import('../electron/work-browser-autofill-ipc').AutofillCreateAndFillInput,
+    ) => Promise<{ ok: true; item: import('@/shared/vault-providers/vault-provider.types').WebLoginCandidate }>;
+  };
   workBrowserProfile?: {
     get: (projectId: string) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').WorkBrowserProfileConfig>;
     update: (
@@ -158,6 +171,14 @@ export interface ElectronAPI {
       kind?: import('../features/projects/views/browser/workBrowserProfile.types').BrowserFileImportKind;
       domainFilter?: string[];
     }) => Promise<import('../features/projects/views/browser/workBrowserProfile.types').BrowserImportResult>;
+    consumePendingBookmarks?: (projectId: string) => Promise<
+      Array<{
+        folderTitle?: string;
+        nodes: import('../features/projects/views/browser/workBrowserFavoritesStorage').WorkBrowserTreeNode[];
+        replace?: boolean;
+        importedAt: string;
+      }>
+    >;
     openFullDiskAccessSettings: () => Promise<{ ok: boolean }>;
   };
   captureWebview?: (webContentsId: number) => Promise<string>;
@@ -170,6 +191,49 @@ export interface ElectronAPI {
   updateAutoUpdatePreferences?: (preferences: Partial<AutoUpdatePreferences>) => Promise<AutoUpdatePreferences>;
   checkForUpdates?: () => Promise<boolean>;
   downloadUpdate?: () => Promise<boolean>;
+  ambient?: {
+    getState: () => Promise<{ mode: string; detail?: Record<string, unknown> }>;
+    syncConfig: () => Promise<{ ok: boolean }>;
+    triggerAction: (action: string, data?: Record<string, unknown>) => Promise<unknown>;
+    trashPath: (targetPath: string) => Promise<{ trashed: boolean }>;
+    sendOverlayStroke: (stroke: Record<string, unknown>) => void;
+    sendOverlayClick: (click: { x: number; y: number; button: number }) => void;
+    onFloatingState: (listener: (state: { mode: string; detail?: Record<string, unknown> }) => void) => () => void;
+    onFloatingMeter: (listener: (meter: { micRms: number; sourceRms?: number; elapsedMs?: number }) => void) => () => void;
+    onFloatingCommand: (listener: (payload: { command: string; [key: string]: unknown }) => void) => () => void;
+    onOverlayConfig: (listener: (cfg: { interactive: boolean; tool?: string }) => void) => () => void;
+    onOverlayClear: (listener: () => void) => () => void;
+    onNavigate: (listener: (routePath: string) => void) => () => void;
+    onHotkeyCaptured?: (
+      listener: (event: {
+        keyCode: number;
+        command: boolean;
+        option: boolean;
+        control: boolean;
+        shift: boolean;
+        fn: boolean;
+        isModifierOnly: boolean;
+        cancelled: boolean;
+      }) => void,
+    ) => () => void;
+  };
+  handoff?: {
+    start: () => Promise<{ ok: boolean }>;
+    stop: () => Promise<{ ok: boolean }>;
+    toggle: () => Promise<{ ok: boolean }>;
+    sendPrompt: (text: string) => Promise<{ ok: boolean }>;
+    approveAction: (confirmationId: string) => Promise<{ ok: boolean }>;
+    rejectAction: (confirmationId: string) => Promise<{ ok: boolean }>;
+    setOutputMode: (mode: 'text' | 'silent' | 'voice') => Promise<{ ok: boolean }>;
+    togglePause: () => Promise<{ ok: boolean }>;
+    toggleInk: () => Promise<{ active: boolean }>;
+    startPtt: () => Promise<{ ok: boolean }>;
+    stopPtt: () => Promise<{ ok: boolean }>;
+    togglePtt: () => Promise<{ ok: boolean }>;
+    setFocusableTemporarily: (focusable: boolean) => Promise<{ ok: boolean }>;
+    notifyTtsEnded: () => Promise<{ ok: boolean }>;
+    onOverlayTelemetry: (listener: (telemetry: import('@/shared/models/handoff.schema').HandoffOverlayTelemetry) => void) => () => void;
+  };
 }
 
 declare global {

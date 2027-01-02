@@ -7,8 +7,8 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { EvalProposalEntity } from '@/server/lilka/evals/domain/entities/eval-proposal.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -25,6 +25,7 @@ import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -42,6 +43,7 @@ import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema'
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { routerModelEntries } from '@/server/shared/types/custom-model-router';
+import { ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR, ACP_FALLBACK_UNSUPPORTED_ERROR, isValidAgentExecutionSequence } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
@@ -77,7 +79,7 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(TraceEventEntity) private readonly traceEvents: Repository<TraceEventEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
-    @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
+    @InjectRepository(EvalProposalEntity) private readonly evalProposals: Repository<EvalProposalEntity>,
     @Optional() @Inject(SyncProjectGitOriginsUseCase) private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
     @Optional() @Inject(ModelsRepository) private readonly modelsRepository?: ModelsRepository,
     @Optional() @Inject(ProvidersRepository) private readonly providersRepository?: ProvidersRepository,
@@ -95,7 +97,7 @@ export class BuildProjectSnapshotUseCase {
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     if (this.syncProjectGitOriginsUseCase) {
-      await this.syncProjectGitOriginsUseCase.execute(projectId);
+      await this.syncProjectGitOriginsUseCase.execute(projectId, { fresh: !options.automaticSharing });
     }
     const refreshedProject = (await this.projectRepository.findById(projectId)) ?? project;
     const linkedAgents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
@@ -155,9 +157,14 @@ export class BuildProjectSnapshotUseCase {
         if (!dependencies.some((model) => model.id === id)) throw new NotFoundException(`Custom model stage is unavailable for export: ${id}`);
       models.push(...dependencies);
     }
+    for (const agent of agents) {
+      if (!isValidAgentExecutionSequence(agent.executionSequence ?? [])) {
+        throw new BadRequestException(ACP_FALLBACK_UNSUPPORTED_ERROR);
+      }
+    }
     for (const model of models) {
       for (const entry of modelDependencies(model)) {
-        if (entry.type !== 'model') continue;
+        if (entry.type !== 'model') throw new BadRequestException(ACP_CUSTOM_MODEL_UNSUPPORTED_ERROR);
         const target = models.find((candidate) => candidate.id === entry.id);
         if (model.routerConfig && target?.provider.name === 'github-copilot-account')
           throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
@@ -177,8 +184,8 @@ export class BuildProjectSnapshotUseCase {
     }
     const acpRefs = new Map<string, string>();
     const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
-    const allEntries = [...agents.flatMap((agent) => agent.executionSequence ?? []), ...models.flatMap((model) => modelDependencies(model))];
-    for (const entry of allEntries) {
+    const allAgentEntries = agents.flatMap((agent) => agent.executionSequence ?? []);
+    for (const entry of allAgentEntries) {
       if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
       const provider =
         agents.flatMap((agent) => agent.resolvedExecutionSequence ?? []).find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??
@@ -253,8 +260,8 @@ export class BuildProjectSnapshotUseCase {
     ]);
     const mcpsById = new Map([...permittedMcps, ...projectMcps].map((mcp) => [mcp.id, mcp]));
     const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
-    if (this.improvements.manager?.connection) {
-      for (const skill of skillsById.values()) await assertSkillMemorySources(this.improvements.manager.connection, skill.id);
+    if (this.evalProposals.manager?.connection) {
+      for (const skill of skillsById.values()) await assertSkillMemorySources(this.evalProposals.manager.connection, skill.id);
     }
     if (options.automaticSharing) {
       for (const agent of agents)
@@ -304,6 +311,8 @@ export class BuildProjectSnapshotUseCase {
               }
             : {}),
           contextStrategy: agent.contextStrategy,
+          cognitiveKind: agent.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+          ...(agent.explorationConfig ? { explorationConfig: agent.explorationConfig } : {}),
           modelRef: agent.model?.id ? (modelRefs.get(agent.model.id) ?? null) : null,
           generationModelRef: null,
           temperature: agent.temperature ?? null,
@@ -375,6 +384,7 @@ export class BuildProjectSnapshotUseCase {
           name: detailed.name,
           description: detailed.description,
           outputFormat: detailed.outputFormat,
+          ...(detailed.continuousLoop ? { continuousLoop: true } : {}),
           ...(detailed.conversationProcessing !== undefined ? { conversationProcessing: await processingPolicy(detailed.conversationProcessing) } : {}),
           entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
           steps: (detailed.steps ?? []).map((s) => ({
@@ -387,6 +397,7 @@ export class BuildProjectSnapshotUseCase {
             subAgencyRef: s.subAgencyId ? (agencyRefs.get(s.subAgencyId) ?? null) : null,
             allowedNextStepRefs: (s.allowedNextStepIds ?? []).map((id) => stepRefs.get(id as UUID)).filter((x): x is string => Boolean(x)),
             maxRetries: s.maxRetries,
+            stationConfig: s.stationConfig ?? undefined,
             parentRef: s.parentId ? (stepRefs.get(s.parentId) ?? null) : null,
           })),
         };
@@ -465,10 +476,10 @@ export class BuildProjectSnapshotUseCase {
     const recordingRefs = await this.portableRefs(projectId, 'recording', recordings);
     const triggers = await this.triggers.find({ where: { projectId } });
     const triggerRefs = await this.portableRefs(projectId, 'trigger', triggers);
-    const improvements = (await this.improvements.find()).filter(
+    const evalProposals = (await this.evalProposals.find()).filter(
       (item) => item.projectId === projectId || (item.targetId && (agentRefs.has(item.targetId) || agencyRefs.has(item.targetId))),
     );
-    const improvementRefs = await this.portableRefs(projectId, 'improvement', improvements);
+    const evalProposalRefs = await this.portableRefs(projectId, 'eval-proposal', evalProposals);
     const snapshot: ProjectSnapshot = {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       meta: {
@@ -715,8 +726,8 @@ export class BuildProjectSnapshotUseCase {
         runOnce: t.runOnce,
         idleDuration: t.idleDuration,
       })),
-      improvements: improvements.map((i) => ({
-        ref: improvementRefs.get(i.id)!,
+      evalProposals: evalProposals.map((i) => ({
+        ref: evalProposalRefs.get(i.id)!,
         targetType: i.targetType,
         targetRef: i.targetId ? (agentRefs.get(i.targetId) ?? agencyRefs.get(i.targetId) ?? null) : null,
         title: i.title,

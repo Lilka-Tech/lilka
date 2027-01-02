@@ -173,8 +173,10 @@ export class StepRepositoryAdapter implements StepRepository {
       parentId: data.parentId as UUID | undefined,
       numberOfReexecutions: data.numberOfReexecutions,
       allowedNextStepIds: data.allowedNextStepIds ?? [],
+      returnStepId: (data.returnStepId ?? null) as UUID | null,
       maxRetries: data.maxRetries,
       stepKind: data.stepKind ?? 'normal',
+      stationConfig: data.stationConfig ?? null,
     });
     const result = runSerializedRepositoryWrite(this.repository, () => this.repository.save(step));
     this.logger.debug('completed');

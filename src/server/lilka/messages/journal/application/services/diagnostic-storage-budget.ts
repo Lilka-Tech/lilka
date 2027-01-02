@@ -16,8 +16,8 @@ export function diagnosticStorageLimits(env: Record<string, string | undefined> 
     return value;
   };
   return {
-    bytes: read('LILKA_DIAGNOSTIC_MAX_BYTES', 256 * 1024 * 1024),
-    rows: read('LILKA_DIAGNOSTIC_MAX_ROWS', 1000000),
+    bytes: read('LILKA_DIAGNOSTIC_MAX_BYTES', 1024 * 1024 * 1024),
+    rows: read('LILKA_DIAGNOSTIC_MAX_ROWS', 4_000_000),
   };
 }
 const requiredTables = {
@@ -28,10 +28,13 @@ const requiredTables = {
 } as const;
 const q = (name: string) => '"' + name.replaceAll('"', '""') + '"';
 const length = (alias: string, column: string) => `length(CAST(COALESCE(${alias}${q(column)},'') AS BLOB))`;
-const terminal = (alias: string, columns: readonly string[]) =>
-  `((${alias}type IN ('execution.completed','execution.failed','execution.cancelled','execution.abandoned') AND ${alias}modelCallId IS NULL) OR (${alias}type IN ('model.response.completed','model.response.failed','model.response.cancelled','model.response.abandoned','model.response.compacted','lilka.generation.preparation.completed','lilka.generation.preparation.failed','lilka.generation.preparation.cancelled','lilka.generation.preparation.abandoned','lilka.generation.preparation.compacted') AND ${alias}modelCallId IS NOT NULL)) AND (${length(alias, 'payload')}+${length(alias, 'redactionMetadata')})<=1024 AND (256+${columns.map((column) => length(alias, column)).join('+')})<=4096`;
+const terminal = (alias: string, columns: readonly string[]) => {
+  const rowLengths = columns.length ? columns.map((column) => length(alias, column)).join('+') : '0';
+  return `((${alias}type IN ('execution.completed','execution.failed','execution.cancelled','execution.abandoned') AND ${alias}modelCallId IS NULL) OR (${alias}type IN ('model.response.completed','model.response.failed','model.response.cancelled','model.response.abandoned','model.response.compacted','lilka.generation.preparation.completed','lilka.generation.preparation.failed','lilka.generation.preparation.cancelled','lilka.generation.preparation.abandoned','lilka.generation.preparation.compacted') AND ${alias}modelCallId IS NOT NULL)) AND (${length(alias, 'payload')}+${length(alias, 'redactionMetadata')})<=1024 AND (256+${rowLengths})<=4096`;
+};
 function cost(table: string, columns: readonly string[], alias = '', rowColumns = columns) {
-  const normal = `(256+${columns.map((column) => length(alias, column)).join('+')})`;
+  const columnLengths = columns.length ? columns.map((column) => length(alias, column)).join('+') : '0';
+  const normal = `(256+${columnLengths})`;
   return table === 'trace_event_entity'
     ? `CASE WHEN ${terminal(alias, rowColumns)} THEN 0 ELSE ${normal} END`
     : table === 'execution_trace_entity' || table === 'execution_model_call_entity'
@@ -78,6 +81,64 @@ function classifyColumns(columns: BudgetColumn[]) {
     fixed,
   };
 }
+type AccountedSignature = { columns: string[]; fixed: string[] };
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.length > 0);
+}
+function parseAdditivePreviousSignature(rawSignature: unknown, currentRowColumns: readonly string[]): AccountedSignature | null {
+  if (typeof rawSignature !== 'string' || Buffer.byteLength(rawSignature, 'utf8') > 65536) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawSignature);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const { columns, fixed } = parsed as { columns?: unknown; fixed?: unknown };
+  if (!isStringList(columns) || !isStringList(fixed)) return null;
+  const seen = new Set<string>();
+  const currentSet = new Set(currentRowColumns);
+  for (const column of [...columns, ...fixed]) {
+    if (seen.has(column) || !currentSet.has(column)) return null;
+    seen.add(column);
+  }
+  return seen.size > 0 ? { columns, fixed } : null;
+}
+async function reconcileAdditiveTableSchema(
+  manager: EntityManager,
+  table: string,
+  previous: AccountedSignature,
+  columns: readonly string[],
+  rowColumns: readonly string[],
+  signature: string,
+): Promise<void> {
+  const prevRowColumns = [...previous.columns, ...previous.fixed];
+  const [usage] = await manager.query('SELECT usedBytes,usedRows,maxBytes,maxRows FROM diagnostic_storage_budget WHERE id=1');
+  const [delta] = await manager.query(
+    `SELECT COALESCE(SUM((${cost(table, columns, '', rowColumns)})-(${cost(table, previous.columns, '', prevRowColumns)})),0) AS bytes,COALESCE(SUM((${rows(table, columns, '', rowColumns)})-(${rows(table, previous.columns, '', prevRowColumns)})),0) AS count FROM ${q(table)}`,
+  );
+  const deltaBytes = Number(delta?.bytes);
+  const deltaRows = Number(delta?.count);
+  const usedBytes = Number(usage?.usedBytes);
+  const usedRows = Number(usage?.usedRows);
+  const nextUsedBytes = usedBytes + deltaBytes;
+  const nextUsedRows = usedRows + deltaRows;
+  if (
+    !usage ||
+    ![usedBytes, usedRows, Number(usage.maxBytes), Number(usage.maxRows), deltaBytes, deltaRows, nextUsedBytes, nextUsedRows].every(Number.isSafeInteger) ||
+    nextUsedBytes < 0 ||
+    nextUsedRows < 0
+  ) {
+    throw Error('DIAGNOSTIC_STORAGE_COUNTER_INVALID');
+  }
+  await manager.query('UPDATE diagnostic_storage_budget SET usedBytes=usedBytes+?,usedRows=usedRows+? WHERE id=1', [deltaBytes, deltaRows]);
+  await manager.query('UPDATE diagnostic_storage_accounted_table SET columnSignature=? WHERE tableName=?', [signature, table]);
+  for (const operation of ['insert', 'update', 'delete']) await manager.query(`DROP TRIGGER IF EXISTS ${q(`lilka_budget_${table}_${operation}`)}`);
+  for (const operation of ['INSERT', 'UPDATE']) await manager.query(`DROP TRIGGER IF EXISTS ${q(`lilka_budget_fixed_${table}_${operation}`)}`);
+  if (table === 'trace_event_entity') {
+    for (const operation of ['insert', 'update']) await manager.query(`DROP TRIGGER IF EXISTS ${q(`lilka_budget_terminal_owner_${operation}`)}`);
+  }
+}
 /** Logical payload+row accounting. Each trace/model pre-reserves a bounded unique terminal control. No automatic purge. */
 export async function migrateDiagnosticStorageBudget(db: DataSource, limits = diagnosticStorageLimits()) {
   if (db.options.type !== 'sqlite') return { installed: false, reason: 'non-sqlite' };
@@ -108,7 +169,11 @@ export async function migrateDiagnosticStorageBudget(db: DataSource, limits = di
     for (const [table, columns] of Object.entries(allColumns)) {
       const [accounted] = await manager.query('SELECT tableName,columnSignature FROM diagnostic_storage_accounted_table WHERE tableName=?', [table]);
       const signature = JSON.stringify({ columns, fixed: fixedColumns[table] });
-      if (accounted && accounted.columnSignature !== signature) throw Error('DIAGNOSTIC_STORAGE_SCHEMA_CHANGED');
+      if (accounted && accounted.columnSignature !== signature) {
+        const previous = parseAdditivePreviousSignature(accounted.columnSignature, rowColumns[table]);
+        if (!previous) throw Error('DIAGNOSTIC_STORAGE_SCHEMA_CHANGED');
+        await reconcileAdditiveTableSchema(manager, table, previous, columns, rowColumns[table], signature);
+      }
       if (!accounted) {
         const [row] = await manager.query(
           `SELECT COALESCE(SUM(${cost(table, columns, '', rowColumns[table])}),0) AS bytes,COALESCE(SUM(${rows(table, columns, '', rowColumns[table])}),0) AS count FROM ${q(table)}`,

@@ -5,7 +5,7 @@ import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/sha
 
 export type DecisionExplorationStreamInput = {
   readonly agent: AgentEntity;
-  readonly model: ModelEntity;
+  readonly model?: ModelEntity | null;
   readonly objective: string;
   readonly workspaceRoot?: string | null;
   readonly projectId?: string | null;

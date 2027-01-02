@@ -9,7 +9,9 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
@@ -18,7 +20,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-import { progressiveCapabilityModes } from '../services/agent-capability-mode.policy';
+import { progressiveCapabilityModes, resolveAgentToolUseMode } from '../services/agent-capability-mode.policy';
 import { CreateAgentUseCase } from './create-agent.use-case';
 
 @Injectable()
@@ -55,6 +57,12 @@ export class CopyAgentToProjectUseCase {
 
     if (source.scopeProjectId === targetProjectId) {
       throw new ConflictException(`Agent ${agentId} already belongs to project ${targetProjectId}`);
+    }
+    if (source.type === AgentType.ACP_DIRECT || Boolean(source.managedAcpProviderId)) {
+      throw new ConflictException(`Global ACP harness "${source.name}" is already available in every project and does not need to be copied.`);
+    }
+    if (source.type === AgentType.SYSTEM) {
+      throw new ConflictException(`System agent "${source.name}" cannot be copied into a project.`);
     }
 
     const lineageRef = `copy-agent:${agentId}`;
@@ -234,6 +242,8 @@ export class CopyAgentToProjectUseCase {
       const uniqueName = resolveUniqueResourceName(portableText('name') as string, targetAgents, { projectName: targetProject?.name });
       copy = await this.createAgent.execute({
         type: source.type,
+        cognitiveKind: source.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+        ...(source.explorationConfig ? { explorationConfig: structuredClone(source.explorationConfig) } : {}),
         name: uniqueName,
         description: portableText('description') as string,
         systemPrompt: portableText('systemPrompt'),
@@ -245,6 +255,7 @@ export class CopyAgentToProjectUseCase {
         acpEnv: null,
         acpOptions,
         ...progressiveCapabilityModes(),
+        toolUseMode: resolveAgentToolUseMode(source.toolUseMode),
         toolExecutionMode: source.toolExecutionMode,
         injectSkillMarkdown: source.injectSkillMarkdown,
         generativeUiEnabled: source.generativeUiEnabled,
@@ -253,8 +264,8 @@ export class CopyAgentToProjectUseCase {
         injectUserMemory: source.injectUserMemory,
         // Portable definition only: logical requirements, no credentials or local bindings.
         ...(source.ioProfile ? { ioProfile: structuredClone(source.ioProfile) } : {}),
+        ...(source.capabilityModels ? { capabilityModels: structuredClone(source.capabilityModels) } : {}),
         fallbackModelIds: source.fallbackModelIds,
-        fallbackAcpProviderIds: source.fallbackAcpProviderIds,
         executionSequence: source.executionSequence,
         temperature: source.temperature,
         topP: source.topP,

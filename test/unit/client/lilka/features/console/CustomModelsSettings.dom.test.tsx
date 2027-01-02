@@ -37,6 +37,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
   const previousLanguage = UI_LANGUAGE;
   afterEach(() => {
     setUiLanguage(previousLanguage);
+    globalThis.window?.localStorage?.removeItem('lilka:free-setup-done');
   });
 
   async function mountSettings(
@@ -44,6 +45,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
       fullTab?: boolean;
       catalog?: ReturnType<typeof createBaseCatalog>;
       freeConfigured?: boolean;
+      sequence?: Array<{ type: string; id: string; credentialId?: string }>;
       writes?: Array<Record<string, unknown>>;
       loads?: string[];
     } = {},
@@ -56,21 +58,28 @@ describe('CustomModelsSettings and ModelsTab', () => {
 
     const trpcHandlers: TrpcHandlerMap = {
       'freeSetupRouter.describeFreeSetup': () => ({
-        apiKeys: [{ id: 'groq', label: 'Groq', configured: freeConfigured }],
-        oauth: [],
-        acps: [],
+        apiKeys: [
+          { provider: 'kilo-gateway', displayName: 'Kilo Gateway', keyCreationUrl: 'https://kilo.ai', configured: freeConfigured, keyless: true },
+          { provider: 'groq', displayName: 'Groq', keyCreationUrl: 'https://console.groq.com/keys', configured: false },
+        ],
       }),
       'modelRouter.queryModels': () => catalog,
       'modelRouter.queryCustomModelSequence': ({ id }: { id: string }) => {
         loads.push(id);
-        return [
-          { type: 'model', id: 'model-x', credentialId: 'key-y' },
-          { type: 'acp', id: 'acp-z' },
-        ];
+        return (
+          options.sequence ?? [
+            { type: 'model', id: 'model-x', credentialId: 'key-y' },
+            { type: 'model', id: 'model-x', credentialId: 'key-z' },
+          ]
+        );
       },
       'modelRouter.saveCustomModel': (input: Record<string, unknown>) => {
         writes.push(input);
         return {};
+      },
+      'freeSetupRouter.applyFreeApiKey': (input: Record<string, unknown>) => {
+        writes.push({ __applyFreeApiKey: input });
+        return { configured: true };
       },
       'modelRouter.deleteModel': () => ({}),
       'modelRouter.createModel': () => ({}),
@@ -78,7 +87,6 @@ describe('CustomModelsSettings and ModelsTab', () => {
       'modelRouter.syncAccountModels': () => ({}),
       'providerRouter.queryProviders': () => createBaseProviders(),
       'providerRouter.syncAllModels': () => ({}),
-      'acpRouter.queryAcpProviders': () => [{ id: 'acp-z', name: 'ACP Z' }],
       'userSettingsRouter.queryUserSettings': () => ({}),
       'agentRouter.queryAgents': () => [],
     };
@@ -93,7 +101,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
       strictTrpc: false,
     });
     await view.waitFor(() => {
-      expect(view.container.textContent).toContain('Criar modelo');
+      expect(view.container.textContent).toContain('Criar modelo personalizado');
       expect(view.container.textContent).toContain('Existing route');
     });
     return { view, writes, loads };
@@ -116,13 +124,14 @@ describe('CustomModelsSettings and ModelsTab', () => {
     let configured = false;
     const { CustomModelsSettings } = await import('@/client/lilka/features/console/views/SettingsView/tabs/CustomModelsSettings');
     const trpcHandlers: TrpcHandlerMap = {
-      'freeSetupRouter.describeFreeSetup': () => ({ apiKeys: [{ configured }], oauth: [], acps: [] }),
+      'freeSetupRouter.describeFreeSetup': () => ({
+        apiKeys: [{ provider: 'kilo-gateway', displayName: 'Kilo Gateway', keyCreationUrl: 'https://kilo.ai', configured, keyless: true }],
+      }),
       'modelRouter.queryModels': () => [
         { id: 'free', name: 'Lilka Free', provider: { name: 'custom-models' } },
         { id: 'other', name: 'My sequence', executionSequence: [], provider: { name: 'custom-models' } },
       ],
       'providerRouter.queryProviders': () => [],
-      'acpRouter.queryAcpProviders': () => [],
     };
 
     const view = await renderWithProviders(<CustomModelsSettings />, { trpcHandlers, strictTrpc: false });
@@ -139,12 +148,14 @@ describe('CustomModelsSettings and ModelsTab', () => {
     expect(view.container.textContent).not.toContain('Manage connections');
   });
 
-  it('creates and reorders a chain with the same model under distinct keys and an ACP', async () => {
+  it('creates and reorders an HTTP-only chain with distinct keys and exposes no ACP step option', async () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
-    await clickButton(root, 'Criar modelo', view);
-    await view.type(root.querySelector<HTMLInputElement>('input')!, 'My route');
+    await clickButton(root, 'Criar modelo personalizado', view);
+    await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'My route');
+    expect(root.querySelector('[aria-label="Tipo da etapa 1"]')).toBeNull();
+    expect(root.textContent).not.toContain('Conexão ACP');
     await selectOption(root, 'Destino da etapa 1', 'model-x', view);
     await selectOption(root, 'Chave da etapa 1', 'key-y', view);
 
@@ -156,13 +167,10 @@ describe('CustomModelsSettings and ModelsTab', () => {
     await clickButton(root, 'Adicionar etapa', view);
     await selectOption(root, 'Destino da etapa 2', 'model-x', view);
     await selectOption(root, 'Chave da etapa 2', 'key-z', view);
-    await clickButton(root, 'Adicionar etapa', view);
-    await selectOption(root, 'Tipo da etapa 3', 'acp', view);
-    await selectOption(root, 'Destino da etapa 3', 'acp-z', view);
-    await clickButton(root, 'Subir', view, 2);
+    await clickButton(root, 'Subir', view, 1);
 
-    expect(root.querySelector<HTMLSelectElement>('[aria-label="Tipo da etapa 2"]')?.value).toBe('acp');
-    expect(root.querySelector<HTMLSelectElement>('[aria-label="Chave da etapa 3"]')?.value).toBe('key-z');
+    expect(root.querySelector<HTMLSelectElement>('[aria-label="Chave da etapa 1"]')?.value).toBe('key-z');
+    expect(root.querySelector<HTMLSelectElement>('[aria-label="Chave da etapa 2"]')?.value).toBe('key-y');
 
     await clickButton(root, 'Salvar modelo', view);
     await view.waitFor(() => {
@@ -170,16 +178,15 @@ describe('CustomModelsSettings and ModelsTab', () => {
         {
           name: 'My route',
           executionSequence: [
-            { type: 'model', id: 'model-x', credentialId: 'key-y' },
-            { type: 'acp', id: 'acp-z' },
             { type: 'model', id: 'model-x', credentialId: 'key-z' },
+            { type: 'model', id: 'model-x', credentialId: 'key-y' },
           ],
         },
       ]);
     });
   });
 
-  it('loads and edits the effective Lilka Free sequence while preserving its setup wizard in ModelsTab', async () => {
+  it('renders Lilka Free with an inline expandable providers panel, setup-complete toggle, inline key save, and no setup modal', async () => {
     const { view, writes, loads } = await mountSettings({ fullTab: true });
     const root = view.container;
 
@@ -188,42 +195,115 @@ describe('CustomModelsSettings and ModelsTab', () => {
       expect(freeHeading).toBeDefined();
     });
 
-    const freeCard = [...root.querySelectorAll('strong')].find((item) => item.textContent === 'Lilka Free')!.parentElement!.parentElement!;
-    expect(freeCard.textContent).toContain('Seleção automática');
+    const freeCard = [...root.querySelectorAll('article')].find((item) => item.textContent?.includes('Lilka Free'))!;
+    expect(freeCard).toBeDefined();
+    expect(freeCard.textContent).toContain('Pool automático');
+    expect(freeCard.textContent).toContain('1/2 provedores');
+    expect(freeCard.textContent).not.toContain('Configurar provedores');
     expect([...freeCard.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Remover')).toBe(false);
 
-    await clickButton(freeCard, 'Editar', view);
+    const details = freeCard.querySelector('details')!;
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    await view.click(details.querySelector('summary')!);
+    expect(document.body.querySelector('dialog[open]')).toBeNull();
+    expect(details.textContent).toContain('Kilo Gateway');
+    expect(details.textContent).toContain('Groq');
+    expect(details.textContent).not.toContain('Agentes ACP');
+
+    // Inline key entry calls applyFreeApiKey without opening a modal.
+    await clickButton(details, 'Inserir chave', view);
+    const keyInput = details.querySelector<HTMLInputElement>('input[type="password"]')!;
+    expect(keyInput).not.toBeNull();
+    await view.type(keyInput, 'gsk-inline-test');
+    await clickButton(details, 'Salvar chave', view);
     await view.waitFor(() => {
-      expect(loads).toEqual(['free']);
+      expect(writes).toContainEqual({ __applyFreeApiKey: { provider: 'groq', apiKey: 'gsk-inline-test' } });
+    });
+
+    // Marking setup as complete persists in localStorage and hides pending providers by default.
+    const doneCheckbox = details.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await view.click(doneCheckbox);
+    expect(window.localStorage.getItem('lilka:free-setup-done')).toBe('true');
+    await view.waitFor(() => {
+      expect(freeCard.textContent).toContain('Configurado');
+      expect(details.textContent).not.toContain('Groq');
+      expect(details.textContent).toContain('Mostrar pendentes (1)');
+    });
+
+    expect(loads).toContain('free');
+    const manageButton = [...freeCard.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Gerenciar');
+    expect(manageButton).toBeDefined();
+    expect(manageButton?.getAttribute('aria-expanded')).toBe('true');
+    await view.click(manageButton!);
+    expect(details.open).toBe(false);
+    expect(manageButton?.getAttribute('aria-expanded')).toBe('false');
+    await view.click(manageButton!);
+    expect(details.open).toBe(true);
+    expect(document.body.querySelector('dialog[open]')).toBeNull();
+
+    await clickButton(freeCard, 'Editar sequência', view);
+    await view.waitFor(() => {
       expect(root.querySelector<HTMLSelectElement>('[aria-label="Destino da etapa 1"]')?.value).toBe('model-x');
     });
 
-    const input = root.querySelector<HTMLInputElement>('input')!;
+    const input = root.querySelector<HTMLInputElement>('input[disabled]')!;
     expect(input.value).toBe('Lilka Free');
     expect(input.disabled).toBe(true);
+    expect(root.textContent).not.toContain('Configurar provedores');
 
     await selectOption(root, 'Chave da etapa 1', 'key-z', view);
     await clickButton(root, 'Salvar modelo', view);
     await view.waitFor(() => {
-      expect(writes).toEqual([
-        {
-          id: 'free',
-          name: 'Lilka Free',
-          executionSequence: [
-            { type: 'model', id: 'model-x', credentialId: 'key-z' },
-            { type: 'acp', id: 'acp-z' },
-          ],
-        },
-      ]);
+      expect(writes).toContainEqual({
+        id: 'free',
+        name: 'Lilka Free',
+        executionSequence: [
+          { type: 'model', id: 'model-x', credentialId: 'key-z' },
+          { type: 'model', id: 'model-x', credentialId: 'key-z' },
+        ],
+      });
     });
+  });
+
+  it('filters long sequences in the editor and exposes Restore automatic when Lilka Free has a custom sequence', async () => {
+    const catalog = createBaseCatalog();
+    const freeModel = catalog.find((item) => item.id === 'free')!;
+    const longSequence = Array.from({ length: 7 }, () => ({ type: 'model', id: 'model-x', credentialId: 'key-y' }));
+    freeModel.executionSequence = longSequence as never;
+
+    const { view, writes } = await mountSettings({ catalog });
+    const root = view.container;
+
+    const freeCard = [...root.querySelectorAll('article')].find((item) => item.textContent?.includes('Lilka Free'))!;
+    expect(freeCard.textContent).toContain('Sequência personalizada');
+    expect(freeCard.textContent).toContain('Restaurar automático');
+
+    await clickButton(freeCard, 'Restaurar automático', view);
+    await view.waitFor(() => {
+      expect(writes).toContainEqual({ id: 'free', name: 'Lilka Free', executionSequence: null });
+    });
+
+    const freeSeqMock = await mountSettings({
+      catalog: createBaseCatalog().map((item) => (item.id === 'custom' ? { ...item, executionSequence: longSequence } : item)),
+      sequence: longSequence,
+    });
+    const customCard = [...freeSeqMock.view.container.querySelectorAll('article')].find((item) => item.textContent?.includes('Existing route'))!;
+    await clickButton(customCard, 'Editar sequência', freeSeqMock.view);
+    await freeSeqMock.view.waitFor(() => {
+      expect(freeSeqMock.view.container.querySelector('input[type="search"]')).not.toBeNull();
+    });
+    const filterInput = freeSeqMock.view.container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await freeSeqMock.view.type(filterInput, 'no-such-model');
+    expect(freeSeqMock.view.container.textContent).toContain('Nenhuma etapa corresponde ao filtro.');
   });
 
   it('keeps imported empty credential slots editable without switching to the primary key', async () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
-    await clickButton(root, 'Criar modelo', view);
-    await view.type(root.querySelector<HTMLInputElement>('input')!, 'Awaiting local key');
+    await clickButton(root, 'Criar modelo personalizado', view);
+    await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'Awaiting local key');
     await selectOption(root, 'Destino da etapa 1', 'model-x', view);
     await selectOption(root, 'Chave da etapa 1', 'empty-key', view);
     await clickButton(root, 'Salvar modelo', view);
@@ -238,8 +318,8 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const root = view.container;
 
     for (const routerName of ['Fast answers', 'Careful answers']) {
-      await clickButton(root, 'Criar modelo', view);
-      await view.type(root.querySelector<HTMLInputElement>('input')!, routerName);
+      await clickButton(root, 'Criar modelo personalizado', view);
+      await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, routerName);
       await selectOption(root, 'Tipo de modelo', 'router', view);
       expect(root.textContent).toContain('A cada interação');
       expect(root.querySelector('[aria-label="Tipo da etapa 1"]')).toBeNull();
@@ -280,8 +360,8 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const { view, writes } = await mountSettings();
     const root = view.container;
 
-    await clickButton(root, 'Criar modelo', view);
-    await view.type(root.querySelector<HTMLInputElement>('input')!, 'Combined');
+    await clickButton(root, 'Criar modelo personalizado', view);
+    await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'Combined');
     await selectOption(root, 'Tipo de modelo', 'router', view);
     await selectOption(root, 'Participante 1', 'model-x', view);
     await selectOption(root, 'Participante 2', 'model-x', view);
@@ -326,8 +406,9 @@ describe('CustomModelsSettings and ModelsTab', () => {
     const { view, writes, loads } = await mountSettings({ catalog });
     const root = view.container;
 
-    const card = [...root.querySelectorAll('strong')].find((node) => node.textContent === 'Existing route')!.parentElement!.parentElement!;
+    const card = [...root.querySelectorAll('article')].find((node) => node.textContent?.includes('Existing route'))!;
     expect(card.textContent).toContain('Router · 1 participantes');
+    loads.length = 0;
     await clickButton(card, 'Editar', view);
 
     expect(loads).toEqual([]);
@@ -336,7 +417,7 @@ describe('CustomModelsSettings and ModelsTab', () => {
     expect(root.querySelector('[aria-label="Conexão de Modelo decisor"]')).toBeNull();
     expect(root.textContent).toContain('Usa a conexão própria do modelo System 1.');
 
-    await view.type(root.querySelector<HTMLInputElement>('input')!, 'Updated router');
+    await view.type(root.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!, 'Updated router');
     await clickButton(root, 'Salvar modelo', view);
     await view.waitFor(() => {
       expect(writes[0]).toMatchObject({

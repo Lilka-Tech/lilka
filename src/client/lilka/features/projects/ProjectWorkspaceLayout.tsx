@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
-import { clearLastActiveProjectId, writeLastActiveProjectId, writeProjectLastTab } from '@/client/lilka/lib/projectWorkspaceStorage';
+import { clearLastActiveProjectId, writeLastActiveProjectId, writeProjectLastLocation, writeProjectLastTab } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
@@ -118,8 +118,9 @@ function ProjectWorkspaceShell() {
       return;
     }
     writeProjectLastTab(projectId, activeTab);
+    writeProjectLastLocation(projectId, location.pathname, location.search);
     writeLastActiveProjectId(projectId);
-  }, [activeTab, isError, isProjectLoading, project, projectId]);
+  }, [activeTab, isError, isProjectLoading, location.pathname, location.search, project, projectId]);
 
   useEffect(() => {
     if (!projectId) return;

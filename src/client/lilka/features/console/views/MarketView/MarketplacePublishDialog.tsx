@@ -72,11 +72,11 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
   const [isPublishing, setIsPublishing] = useState(false);
   const [visualMode, setVisualMode] = useState<VisualPublishMode>(initialTheme ? 'existing' : 'new');
   const [themeModeHint, setThemeModeHint] = useState<'dark' | 'light'>('dark');
-  const [themeBackground, setThemeBackground] = useState('#282a36');
-  const [themePanel, setThemePanel] = useState('#303241');
-  const [themeForeground, setThemeForeground] = useState('#f8f8f2');
-  const [themeAccent, setThemeAccent] = useState('#bd93f9');
-  const [themeBorder, setThemeBorder] = useState('#44475a');
+  const [themeBackground, setThemeBackground] = useState('#000000');
+  const [themePanel, setThemePanel] = useState('#111111');
+  const [themeForeground, setThemeForeground] = useState('#f2f2f2');
+  const [themeAccent, setThemeAccent] = useState('#cbd500');
+  const [themeBorder, setThemeBorder] = useState('#1f1f1f');
   const [folderSvg, setFolderSvg] = useState(DEFAULT_FOLDER_SVG);
   const [fileSvg, setFileSvg] = useState(DEFAULT_FILE_SVG);
   const [typescriptSvg, setTypescriptSvg] = useState(DEFAULT_TYPESCRIPT_SVG);
@@ -994,14 +994,14 @@ function buildThemeTokens({
     '--lk-accent-2': mixHex(accent, foreground, 0.14),
     '--lk-accent-soft': mixHex(background, accent, 0.22),
     '--lk-accent-ring': mixHex(background, accent, 0.34),
-    '--lk-ok': '#50fa7b',
-    '--lk-ok-soft': mixHex(background, '#50fa7b', 0.18),
-    '--lk-run': '#f1fa8c',
-    '--lk-run-soft': mixHex(background, '#f1fa8c', 0.18),
-    '--lk-err': '#ff5555',
-    '--lk-err-soft': mixHex(background, '#ff5555', 0.18),
-    '--lk-info': '#8be9fd',
-    '--lk-info-soft': mixHex(background, '#8be9fd', 0.18),
+    '--lk-ok': '#5fb372',
+    '--lk-ok-soft': mixHex(background, '#5fb372', 0.18),
+    '--lk-run': '#cbd500',
+    '--lk-run-soft': mixHex(background, '#cbd500', 0.18),
+    '--lk-err': '#e05252',
+    '--lk-err-soft': mixHex(background, '#e05252', 0.18),
+    '--lk-info': '#a3b899',
+    '--lk-info-soft': mixHex(background, '#a3b899', 0.18),
   };
 }
 
@@ -1226,12 +1226,12 @@ export async function publishToolArtifact({
   return submission;
 }
 
-const DEFAULT_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#bd93f9" d="M6 16a6 6 0 0 1 6-6h15l6 6h19a6 6 0 0 1 6 6v3H6z"/><path fill="#8be9fd" d="M6 24h52v25a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/></svg>`;
+const DEFAULT_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#cbd500" d="M6 16a6 6 0 0 1 6-6h15l6 6h19a6 6 0 0 1 6 6v3H6z"/><path fill="#386641" d="M6 24h52v25a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/></svg>`;
 
-const DEFAULT_FILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f8f8f2" d="M16 6h23l9 9v43H16z"/><path fill="#d6d6d0" d="M39 6v11h9"/></svg>`;
+const DEFAULT_FILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f2f2f2" d="M16 6h23l9 9v43H16z"/><path fill="#c8c8c8" d="M39 6v11h9"/></svg>`;
 
-const DEFAULT_TYPESCRIPT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#3178c6" d="M8 8h48v48H8z"/><path fill="#fff" d="M18 25h25v6h-9v21h-7V31h-9z"/></svg>`;
+const DEFAULT_TYPESCRIPT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#111111" d="M8 8h48v48H8z"/><path fill="#cbd500" d="M18 25h25v6h-9v21h-7V31h-9z"/></svg>`;
 
-const DEFAULT_JSON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f1fa8c" d="M16 6h24l8 8v44H16z"/><path fill="#282a36" d="M25 42c-4 0-7-3-7-8s3-8 7-8v5c-1 0-2 1-2 3s1 3 2 3zm14 0v-5c1 0 2-1 2-3s-1-3-2-3v-5c4 0 7 3 7 8s-3 8-7 8z"/></svg>`;
+const DEFAULT_JSON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#cbd500" d="M16 6h24l8 8v44H16z"/><path fill="#000000" d="M25 42c-4 0-7-3-7-8s3-8 7-8v5c-1 0-2 1-2 3s1 3 2 3zm14 0v-5c1 0 2-1 2-3s-1-3-2-3v-5c4 0 7 3 7 8s-3 8-7 8z"/></svg>`;
 
-const DEFAULT_MARKDOWN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#8be9fd" d="M8 12h48v40H8z"/><path fill="#282a36" d="M16 40V24h6l5 6 5-6h6v16h-6v-8l-5 6-5-6v8zm28 0 8-8h-5v-8h-6v8h-5z"/></svg>`;
+const DEFAULT_MARKDOWN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#386641" d="M8 12h48v40H8z"/><path fill="#f2f2f2" d="M16 40V24h6l5 6 5-6h6v16h-6v-8l-5 6-5-6v8zm28 0 8-8h-5v-8h-6v8h-5z"/></svg>`;

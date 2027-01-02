@@ -26,11 +26,11 @@ export const editorTabsBarDockedStyle: CSSProperties = {
   width: '100%',
   height: '100%',
   flex: 1,
-  padding: '6px 6px 0',
+  padding: '6px 2px 0 0',
   boxSizing: 'border-box',
   background: 'transparent',
   borderBottom: 0,
-  overflow: 'visible',
+  overflow: 'hidden',
 };
 
 export const editorTabsScrollStyle: CSSProperties = {

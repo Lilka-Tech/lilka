@@ -7,7 +7,6 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Inline, Stack } from '@/client/lilka/components/ui/layout';
 import { Text } from '@/client/lilka/components/ui/text';
 import { t as uiText } from '@/client/lilka/i18n';
-import { writeWorkBrowserHomeUrl } from '../workBrowserFavoritesStorage';
 import type { WorkBrowserProfileConfig, WorkBrowserProfileStats, WorkBrowserUserAgentMode } from '../workBrowserProfile.types';
 
 const cardStyle: CSSProperties = {
@@ -40,10 +39,10 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
   const [config, setConfig] = useState<WorkBrowserProfileConfig | null>(null);
   const [stats, setStats] = useState<WorkBrowserProfileStats | null>(null);
   const [label, setLabel] = useState('');
-  const [homeUrl, setHomeUrl] = useState('');
   const [userAgentMode, setUserAgentMode] = useState<WorkBrowserUserAgentMode>('chrome_compatible');
   const [customUserAgent, setCustomUserAgent] = useState('');
   const [agentAccessEnabled, setAgentAccessEnabled] = useState(true);
+  const [autofillEnabled, setAutofillEnabled] = useState(true);
   const [blockedDomainsText, setBlockedDomainsText] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -65,10 +64,10 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
     setConfig(nextConfig);
     setStats(nextStats);
     setLabel(nextConfig.label ?? '');
-    setHomeUrl(nextConfig.homeUrl ?? '');
     setUserAgentMode(nextConfig.userAgentMode);
     setCustomUserAgent(nextConfig.customUserAgent ?? '');
     setAgentAccessEnabled(!nextConfig.agentAccessPaused);
+    setAutofillEnabled(nextConfig.autofillEnabled !== false);
     setBlockedDomainsText(nextConfig.blockedAgentDomains.join('\n'));
     if (nextWebMcp) setWebMcpStatus(nextWebMcp);
   }, [api, projectId]);
@@ -88,13 +87,12 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
         .filter(Boolean);
       const updated = await api.update(projectId, {
         label,
-        homeUrl: homeUrl.trim() || null,
         userAgentMode,
         customUserAgent,
         agentAccessPaused: !agentAccessEnabled,
+        autofillEnabled,
         blockedAgentDomains,
       });
-      writeWorkBrowserHomeUrl(projectId, updated.homeUrl);
       setConfig(updated);
       setStatusMessage(uiText('browser.profile.saved'));
       onProfileMutated?.();
@@ -173,18 +171,6 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Text size={11} weight={500}>
-            {uiText('browser.profile.homeUrl')}
-          </Text>
-          <input
-            value={homeUrl}
-            onChange={(event) => setHomeUrl(event.target.value)}
-            placeholder={uiText('browser.profile.homeUrlPlaceholder')}
-            style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
-          />
-        </label>
-
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Text size={11} weight={500}>
             {uiText('browser.profile.userAgentMode')}
           </Text>
           <select value={userAgentMode} onChange={(event) => setUserAgentMode(event.target.value as WorkBrowserUserAgentMode)} style={inputStyle}>
@@ -211,6 +197,11 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
           <input type="checkbox" checked={agentAccessEnabled} onChange={(event) => setAgentAccessEnabled(event.target.checked)} />
           <Text size={12}>{uiText('browser.profile.agentAccessEnabled')}</Text>
+        </label>
+
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
+          <input type="checkbox" checked={autofillEnabled} onChange={(event) => setAutofillEnabled(event.target.checked)} />
+          <Text size={12}>{uiText('browser.profile.autofillEnabled')}</Text>
         </label>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -271,7 +262,7 @@ export function ProfileOverviewTab({ projectId, onProfileMutated }: { projectId:
           <Button variant="ghost" size="sm" onClick={() => void handleClear({ history: true })}>
             {uiText('browser.profile.clearHistory')}
           </Button>
-          <Button variant="ghost" size="sm" style={{ color: 'var(--lk-danger, #e5484d)' }} onClick={() => setResetConfirmOpen(true)}>
+          <Button variant="ghost" size="sm" style={{ color: 'var(--lk-danger, #e05252)' }} onClick={() => setResetConfirmOpen(true)}>
             <Icon name="Trash" size="sm" />
             {uiText('browser.profile.resetAll')}
           </Button>

@@ -38,36 +38,37 @@ describe('AcpToolInputTracker', () => {
     });
   });
   for (const provider of ['Cursor', 'Kiro'])
-    it(`keeps authoritative ${provider} cross-chat results when provider replaces the receipt`, () => {
-      const tracker = new AcpToolInputTracker();
-      const toolName = provider === 'Cursor' ? 'lilka-workspace: execute_tool' : '@lilka-workspace/execute_tool';
-      const args = { name: 'send_message_to_conversation', args: { conversationId: 'target', message: 'Hello' } };
-      tracker.registerToolCall(
-        'send-call',
-        toolName,
-        'other',
-        provider === 'Cursor' ? { providerIdentifier: 'lilka-workspace', toolName: 'execute_tool', args } : args,
-      );
-      const output = {
-        success: true,
-        conversationMessage: {
-          sourceConversationId: 'origin',
-          sourceConversationTitle: 'Origin',
-          targetConversationId: 'target',
-          targetConversationTitle: 'Target',
-          message: 'Hello',
-        },
-      };
-      const chunks = tracker.observeWorkspaceResult('execute_tool', args, output);
-      expect(chunks).toEqual([
-        { type: 'tool-call', toolCallId: 'send-call', toolName: 'send_message_to_conversation', input: args.args },
-        { type: 'tool-result', toolCallId: 'send-call', toolName: 'send_message_to_conversation', output },
-      ]);
-      expect(tracker.reconcileAuthoritativeResult({ type: 'tool-result', toolCallId: 'send-call', toolName, output: { success: true } })).toEqual(chunks[1]);
-      expect(tracker.reconcileAuthoritativeResult({ type: 'tool-call', toolCallId: 'send-call', toolName, input: args })).toMatchObject({
-        toolName: 'send_message_to_conversation',
+    for (const proxyName of ['execute_tools', 'execute_tool'])
+      it(`keeps authoritative ${provider} cross-chat results via ${proxyName} when provider replaces the receipt`, () => {
+        const tracker = new AcpToolInputTracker();
+        const toolName = provider === 'Cursor' ? `lilka-workspace: ${proxyName}` : `@lilka-workspace/${proxyName}`;
+        const args = { name: 'send_message_to_conversation', args: { conversationId: 'target', message: 'Hello' } };
+        tracker.registerToolCall(
+          'send-call',
+          toolName,
+          'other',
+          provider === 'Cursor' ? { providerIdentifier: 'lilka-workspace', toolName: proxyName, args } : args,
+        );
+        const output = {
+          success: true,
+          conversationMessage: {
+            sourceConversationId: 'origin',
+            sourceConversationTitle: 'Origin',
+            targetConversationId: 'target',
+            targetConversationTitle: 'Target',
+            message: 'Hello',
+          },
+        };
+        const chunks = tracker.observeWorkspaceResult(proxyName, args, output);
+        expect(chunks).toEqual([
+          { type: 'tool-call', toolCallId: 'send-call', toolName: 'send_message_to_conversation', input: args.args },
+          { type: 'tool-result', toolCallId: 'send-call', toolName: 'send_message_to_conversation', output },
+        ]);
+        expect(tracker.reconcileAuthoritativeResult({ type: 'tool-result', toolCallId: 'send-call', toolName, output: { success: true } })).toEqual(chunks[1]);
+        expect(tracker.reconcileAuthoritativeResult({ type: 'tool-call', toolCallId: 'send-call', toolName, input: args })).toMatchObject({
+          toolName: 'send_message_to_conversation',
+        });
       });
-    });
 
   it('keeps all persisted team member receipts when Cursor summarizes the spawn result', () => {
     const tracker = new AcpToolInputTracker();

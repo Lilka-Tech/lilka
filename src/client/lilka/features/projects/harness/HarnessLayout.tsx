@@ -10,15 +10,15 @@ import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSec
 import { HarnessContentShell } from './HarnessContentShell';
 import { HarnessRedirect } from './HarnessRedirect';
 import { HarnessSectionExplorer } from './HarnessSectionExplorer';
-import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
+import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef, isEditableMasterDetailSection } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
 import { HarnessBrowserContent } from './sections/HarnessBrowserContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
+import { HarnessEvalsContent } from './sections/HarnessEvalsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessHooksContent } from './sections/HarnessHooksContent';
-import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessSecretsContent } from './sections/HarnessSecretsContent';
 import { HarnessSkillsContent } from './sections/HarnessSkillsContent';
@@ -101,7 +101,7 @@ export function HarnessLayout() {
         <Route path="resources/:sectionId" element={<HarnessShell toast={toast} />} />
         <Route path="resources/:sectionId/:resourceId" element={<HarnessShell toast={toast} />} />
         <Route path="resources/:sectionId/:resourceId/:editorSection" element={<HarnessShell toast={toast} />} />
-        <Route path="harness-improvements" element={<HarnessRedirect to="resources/improvements" />} />
+        <Route path="harness-evals" element={<HarnessRedirect to="resources/evals" />} />
         <Route path="settings/*" element={<HarnessRedirect to="resources/general" />} />
         <Route path="workshop" element={<HarnessRedirect to="resources/agents" />} />
         <Route path="workshop/:resourceType" element={<WorkshopLegacyRedirect />} />
@@ -256,7 +256,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   secrets: uiText('secrets.harness.section.description.4e2a18'),
   recordings: uiText('projects.videos.captured.and.saved.in.this.project.start.recordings.1a262f'),
   triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
-  improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
+  evals: uiText('evals.sectionDescription'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
   browser: uiText('browser.profile.sectionDescription'),
   hooks: 'Pacotes de hooks TypeScript (.agents/hooks/) atribuíveis a cada agente do projeto.',
@@ -288,14 +288,21 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
     );
   }
 
+  const isFocusedRouteEditor = isEditableMasterDetailSection(section.id) && Boolean(resourceRoute.resourceId);
+  const isToolsWorkspace = section.id === 'tools';
+  const hideSectionSelect = isFocusedRouteEditor || isToolsWorkspace;
+
   return (
     <HarnessContentShell
       section={section}
       category={category}
       description={description}
-      sectionOptions={sections}
-      onSectionSelect={onSectionSelect}
-      showSectionPicker={showSectionPicker}
+      flush={isFocusedRouteEditor || isToolsWorkspace}
+      compactBreadcrumbOnly={isFocusedRouteEditor}
+      onBreadcrumbSectionClick={isFocusedRouteEditor ? () => resourceRoute.onSelectResource(null) : undefined}
+      sectionOptions={hideSectionSelect ? [] : sections}
+      onSectionSelect={hideSectionSelect ? undefined : onSectionSelect}
+      showSectionPicker={hideSectionSelect ? false : showSectionPicker}
     >
       {renderSectionContent(section.id, resourceRoute, projectId)}
     </HarnessContentShell>
@@ -330,8 +337,8 @@ function renderSectionContent(sectionId: string, resourceRoute: HarnessResourceR
       return <ProjectRecordingsSection embedded />;
     case 'triggers':
       return <HarnessTriggersContent />;
-    case 'improvements':
-      return <HarnessImprovementsContent />;
+    case 'evals':
+      return <HarnessEvalsContent />;
     case 'browser':
       return <HarnessBrowserContent />;
     case 'general':

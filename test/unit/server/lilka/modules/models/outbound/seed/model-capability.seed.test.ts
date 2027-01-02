@@ -244,4 +244,34 @@ describe('ModelCapabilitySeed', () => {
     expect(mocks._updates[0].interactionKind).toBeUndefined();
     expect(mocks._updates[0].supportsTools).toBeUndefined();
   });
+
+  it('enriches manually added Hugging Face models via HF Hub pipeline_tag', async () => {
+    const mocks = createMockUseCases([{ id: 'uuid-hf', name: 'Salesforce/blip-image-captioning-large', provider: { name: 'huggingface' } }]);
+    const mockHttpPort = {
+      get: async (options: { url: string }) => {
+        if (options.url.includes('openrouter.ai')) return [{ statusCode: 200, body: { data: [] } }, null];
+        if (options.url.includes('Salesforce/blip-image-captioning-large')) {
+          return [{ statusCode: 200, body: { id: 'Salesforce/blip-image-captioning-large', pipeline_tag: 'image-to-text' } }, null];
+        }
+        return [{ statusCode: 404, body: null }, null];
+      },
+    };
+    const seed = new ModelCapabilitySeed(
+      createMockLogger() as any,
+      mockHttpPort as any,
+      mocks.queryModelsUseCase as any,
+      mocks.bulkUpdateCapabilitiesUseCase as any,
+    );
+
+    await seed.syncCapabilities();
+
+    expect(mocks._updates).toHaveLength(1);
+    expect(mocks._updates[0]).toMatchObject({
+      id: 'uuid-hf',
+      pipelineTag: 'image-to-text',
+      inputModalities: ['image'],
+      outputModalities: ['text'],
+      interactionKind: 'generative',
+    });
+  });
 });

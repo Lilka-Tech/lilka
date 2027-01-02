@@ -1,0 +1,7 @@
+[08:05] CORRECTION | eixo:prompt | Execucoes do Biome sem --config-path src/infrastructure/repo/configs/biome.json converteram imports de DI NestJS em import type.
+[08:06] CORRECTION | eixo:skill | visitId e wrapperVisitId hidratados de .agents/lines/*/tasks/*.md precisam ser UUID deterministico (stableUuid) para satisfazer TaskDto.
+[08:07] POSITIVE | eixo:prompt | Separacao de responsabilidades em stations da Feature Delivery Line com gate de Security & QA preveniu regressoes de contrato e i18n.
+# consolidated-until: 08:08
+[08:10] CORRECTION | eixo:tool | Ao adicionar entidades filhas sem coluna projectId (ex. eval_trial_entity), atualizar project-deletion-policy.ts deletando por runId antes da tabela pai.
+[08:11] CORRECTION | eixo:prompt | Ao remover ou renomear testes que exercitam utilitarios em test/shared/, verificar knip e quality-baseline.json antes de concluir.
+[08:12] POSITIVE | eixo:hook | Hook recommend_eval_on_change mantem adocao progressiva sem bloquear edicoes em skills, agents ou lines.

@@ -1,6 +1,6 @@
 .queuedMessageRow {
   border: 1px solid var(--lk-border);
-  border-radius: 8px;
+  border-radius: var(--lk-r-sm);
   padding: 7px 8px;
   background: var(--lk-bg);
 }
@@ -9,7 +9,7 @@
   width: 100%;
   resize: vertical;
   border: 1px solid var(--lk-border);
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel);
   color: var(--lk-fg);
   padding: 6px;
@@ -36,7 +36,7 @@
   min-height: 28px;
   min-width: 28px;
   border: 1px solid var(--lk-border);
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
   justify-content: center;
 }
 
@@ -45,7 +45,7 @@
 }
 
 .continueText {
-  color: var(--lk-accent);
+  color: var(--lk-accent-ink);
 }
 
 .composerOuter {
@@ -76,15 +76,16 @@
 }
 
 .composerShell {
-  border: 1px solid color-mix(in oklab, var(--lk-border-strong) 72%, transparent);
-  border-radius: 12px;
+  border: 1px solid var(--lk-border-strong);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel);
   box-shadow: none;
   padding: 10px;
   transition: border-color 120ms ease;
 }
 
 .composerShell:focus-within {
-  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  border-color: var(--lk-accent-ink);
 }
 
 .queuedSection {
@@ -105,7 +106,7 @@
   gap: 6px;
   padding: 4px 6px;
   border: 1px solid var(--lk-border);
-  border-radius: 6px;
+  border-radius: var(--lk-r-sm);
 }
 
 .audioPreview {
@@ -148,11 +149,4 @@
 
 .agentPickerSlot {
   min-width: 0;
-}
-
-.voiceError {
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

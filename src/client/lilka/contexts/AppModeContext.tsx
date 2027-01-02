@@ -37,7 +37,7 @@ export const normalizeStoredMode = (raw: string | null): AppMode => {
   if (raw === 'cowork') return 'projects';
   if (raw === 'browser') return 'console';
   if (raw === 'agents' || raw === 'agencies') return 'projects';
-  if (raw === 'workshop') return 'projects';
+  if (raw === 'workshop' || raw === 'inbox') return 'projects';
   return isAppMode(raw) ? raw : DEFAULT_MODE;
 };
 

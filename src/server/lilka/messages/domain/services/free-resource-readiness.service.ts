@@ -1,22 +1,19 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { generateText } from 'ai';
 import { DataSource } from 'typeorm';
-import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { admissionJournalFor } from './admission-journal';
 import { admittedLanguageModel } from './execution-admission';
 
 export type ResourceReadiness = {
   resourceId: string;
-  kind: 'acp' | 'model';
+  kind: 'model';
   status: 'ready' | 'unavailable';
   checkedAt: number;
   quota: {
@@ -35,7 +32,7 @@ export type ResourceReadiness = {
   reason?: 'authentication' | 'quota' | 'model-unavailable' | 'connection';
 };
 
-/** Short lived, credential-sensitive observations. Handshakes alone never prove inference availability. */
+/** Short lived, credential-sensitive readiness observations for remote HTTP free models. */
 @Injectable()
 export class FreeResourceReadinessService {
   private readonly checks = new Map<string, { fingerprint: string; report: ResourceReadiness; selectedAt?: number }>();
@@ -46,7 +43,6 @@ export class FreeResourceReadinessService {
   private static readonly TTL = 5 * 60_000;
 
   constructor(
-    private readonly acp: AcpStreamPort,
     private readonly ai: AiPort,
     @Optional() @InjectDataSource() private readonly admissionDataSource?: DataSource,
   ) {}
@@ -60,10 +56,10 @@ export class FreeResourceReadinessService {
         if (!item || typeof item !== 'object') continue;
         const { fingerprint, report, selectedAt } = item;
         if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint) || !report) continue;
-        if (!['acp', 'model'].includes(report.kind) || typeof report.resourceId !== 'string') continue;
+        if (report.kind !== 'model' || typeof report.resourceId !== 'string') continue;
         if (!['ready', 'unavailable'].includes(report.status) || !Number.isFinite(report.checkedAt)) continue;
         if (Date.now() - report.checkedAt >= FreeResourceReadinessService.TTL && !Number.isFinite(selectedAt)) continue;
-        this.checks.set(`${report.kind}:${report.resourceId}`, { fingerprint, report, selectedAt: Number.isFinite(selectedAt) ? selectedAt : undefined });
+        this.checks.set(`model:${report.resourceId}`, { fingerprint, report, selectedAt: Number.isFinite(selectedAt) ? selectedAt : undefined });
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.logger.warn('Could not restore free resource readiness; checking resources again.');
@@ -75,14 +71,7 @@ export class FreeResourceReadinessService {
   }
 
   private fingerprint(config: unknown): string {
-    // Repository entities and connection parameters carry different metadata.
-    // Only transport configuration may invalidate an ACP observation.
-    let normalized = config;
-    if (Array.isArray(config) && config.length === 3 && config[0]?.command) {
-      const [provider, automatic, options] = config;
-      normalized = [{ command: provider.command, args: provider.args ?? [], envData: provider.envData ?? {} }, automatic, options];
-    }
-    return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+    return createHash('sha256').update(JSON.stringify(config)).digest('hex');
   }
 
   private save(): void {
@@ -100,7 +89,7 @@ export class FreeResourceReadinessService {
       .catch(() => this.logger.warn('Could not save free resource readiness.'));
   }
 
-  recordSuccess(kind: 'acp' | 'model', id: string, config: unknown): void {
+  recordSuccess(kind: 'model', id: string, config: unknown): void {
     const key = `${kind}:${id}`;
     this.checks.set(key, {
       fingerprint: this.fingerprint(config),
@@ -114,7 +103,7 @@ export class FreeResourceReadinessService {
     return [...this.checks.values()].map(({ report }) => report).filter((report) => Date.now() - report.checkedAt < FreeResourceReadinessService.TTL);
   }
 
-  priority(kind: 'acp' | 'model', id: string, config?: unknown): number {
+  priority(kind: 'model', id: string, config?: unknown): number {
     const observation = this.checks.get(`${kind}:${id}`);
     if (config !== undefined && observation?.fingerprint !== this.fingerprint(config)) return 1;
     const report = observation?.report;
@@ -123,57 +112,11 @@ export class FreeResourceReadinessService {
     return Date.now() - report.checkedAt < FreeResourceReadinessService.TTL ? 0 : 1;
   }
 
-  available(kind: 'acp' | 'model', id: string, config?: unknown): boolean {
+  available(kind: 'model', id: string, config?: unknown): boolean {
     const observation = this.checks.get(`${kind}:${id}`);
     if (config !== undefined && observation?.fingerprint !== this.fingerprint(config)) return true;
     const cached = observation?.report;
     return !cached || Date.now() - cached.checkedAt >= FreeResourceReadinessService.TTL || cached.status === 'ready';
-  }
-
-  async checkAcp(agent: AgentEntity, provider: { id?: string; command: string; args?: string[]; envData?: Record<string, string> }): Promise<void> {
-    const id = provider.id ?? provider.command;
-    const report = await this.check('acp', id, [provider, agent.lilkaFreeRouting, agent.acpOptions], async () => {
-      const workspaceCwd = await mkdtemp(join(tmpdir(), 'lilka-acp-probe-'));
-      try {
-        // A disposable session keeps the probe out of the conversation; no client tools or permissions are granted.
-        const stream = this.acp.generateStream({
-          agent: { ...agent, systemPrompt: '', toolCallPermissions: [], knowledgeLabIds: [] },
-          nativePermissionPolicy: 'deny',
-          readinessProbe: true,
-          acpCommand: provider.command,
-          acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
-          acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
-          workspaceCwd,
-          history: [],
-          userPrompt: 'Connection test. Reply only OK. Do not inspect files or run commands.',
-          skills: [],
-          permittedMcps: [],
-          autoApprove: false,
-          abortSignal: AbortSignal.timeout(20_000),
-        });
-        let responded = false;
-        for (;;) {
-          const next = await stream.next();
-          if (next.done) break;
-          if (next.value.type === 'text-delta' && next.value.text.trim()) responded = true;
-        }
-        if (!responded) throw new Error('Model returned no response');
-        return { status: 'unknown' as const };
-      } finally {
-        await rm(workspaceCwd, { recursive: true, force: true });
-      }
-    });
-    if (report.status !== 'ready') {
-      const guidance =
-        report.reason === 'model-unavailable'
-          ? 'O modelo gratuito não está disponível por este ACP. Escolha outro recurso ou configure um modelo compatível no provedor.'
-          : report.reason === 'authentication'
-            ? 'Autentique o provedor para continuar.'
-            : report.reason === 'quota'
-              ? 'Aguarde a renovação da cota ou escolha outro recurso.'
-              : 'Confira a conexão e a instalação do ACP.';
-      throw new Error(`ACP indisponível (${report.reason}); ${guidance}`);
-    }
   }
 
   async checkModel(model: ModelEntity): Promise<ResourceReadiness> {
@@ -249,15 +192,16 @@ export class FreeResourceReadinessService {
     );
   }
 
-  recordFailure(kind: 'acp' | 'model', id: string, config: unknown, error: unknown): void {
+  private classifyFailureReason(error: unknown): NonNullable<ResourceReadiness['reason']> {
     const message = String(error).toLowerCase();
-    const reason = /429|402|quota|credit|rate.limit|balance|payment method|billing/.test(message)
-      ? 'quota'
-      : /401|403|auth/.test(message)
-        ? 'authentication'
-        : /404|model.*unavailable|deprecated|free.tier|free option|gratuita/.test(message)
-          ? 'model-unavailable'
-          : 'connection';
+    if (/401|403|auth|login/.test(message)) return 'authentication';
+    if (/429|402|quota|credit|rate[ ._-]?limit|usage[ ._-]?limit|limit reached|go-limit|balance|payment method|billing/.test(message)) return 'quota';
+    if (/404|model.*unavailable|deprecated|free[ ._-]?tier|free option|gratuita|modelo gratuito/.test(message)) return 'model-unavailable';
+    return 'connection';
+  }
+
+  recordFailure(kind: 'model', id: string, config: unknown, error: unknown): void {
+    const reason = this.classifyFailureReason(error);
     const key = `${kind}:${id}`;
     this.checks.set(key, {
       fingerprint: this.fingerprint(config),
@@ -273,32 +217,8 @@ export class FreeResourceReadinessService {
     this.save();
   }
 
-  /** Audit one working free model per connected provider, with two requests in flight at most. */
-  async auditModels(models: ModelEntity[]): Promise<void> {
-    const grouped = new Map<string, ModelEntity[]>();
-    for (const model of models) {
-      const key = model.provider?.id ?? '';
-      grouped.set(key, [...(grouped.get(key) ?? []), model]);
-    }
-    const groups = [...grouped.values()];
-    let index = 0;
-    await Promise.all(
-      [0, 1].map(async () => {
-        while (index < groups.length) {
-          const candidates = groups[index++];
-          for (const model of candidates
-            .toSorted((a, b) => Number(b.name === 'openrouter/free') - Number(a.name === 'openrouter/free') || a.name.localeCompare(b.name))
-            .slice(0, 3)) {
-            const report = await this.checkModel(model);
-            if (report.status === 'ready' || report.reason === 'authentication' || report.reason === 'quota') break;
-          }
-        }
-      }),
-    );
-  }
-
   private async check(
-    kind: 'acp' | 'model',
+    kind: 'model',
     id: string,
     config: unknown,
     probe: () => Promise<ResourceReadiness['quota']>,
@@ -316,15 +236,8 @@ export class FreeResourceReadinessService {
       try {
         report = { resourceId: id, kind, status: 'ready', checkedAt: Date.now(), quota: await probe() };
       } catch (error) {
-        const message = String(error).toLowerCase();
         // Retain classifications only: vendor errors can contain credentials or prompt content.
-        const reason = /401|403|auth|login/.test(message)
-          ? 'authentication'
-          : /429|402|quota|credit|rate.limit|balance|payment method|billing/.test(message)
-            ? 'quota'
-            : /404|model|free option|gratuita|free[ -]?tier.*(?:only|within|restricted)/.test(message)
-              ? 'model-unavailable'
-              : 'connection';
+        const reason = this.classifyFailureReason(error);
         report = { resourceId: id, kind, status: 'unavailable', checkedAt: Date.now(), quota: observedQuota, reason };
       }
       // A real execution or a credential change can finish while the probe is in flight.

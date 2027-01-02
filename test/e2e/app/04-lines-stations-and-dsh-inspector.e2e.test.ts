@@ -74,12 +74,19 @@ test.describe('Lines, Stations, multi-station execution, cancellation, and DSH E
     await expect(page.getByText(/Create Agency/i)).toHaveCount(0);
     await lines.selectLineInHarness('Release Pipeline');
 
-    // Verify seeded Stations are visible in the Flow / Stations editor (order-independent across same-ms seeds)
+    // Verify seeded Stations are visible in the production-line rail (order-independent across same-ms seeds)
     await expect
-      .poll(async () => page.locator('input[aria-label^="Nome da station"]').evaluateAll((elements) => elements.map((el) => (el as HTMLInputElement).value)), {
-        timeout: 15_000,
-      })
-      .toEqual(expect.arrayContaining(['Plan', 'Execute']));
+      .poll(
+        async () =>
+          page
+            .getByRole('navigation', { name: /Production line|Linha de produção|Línea de producción/i })
+            .getByRole('button')
+            .allTextContents(),
+        {
+          timeout: 15_000,
+        },
+      )
+      .toEqual(expect.arrayContaining([expect.stringContaining('Plan'), expect.stringContaining('Execute')]));
 
     // Navigate from Harness Line editor to Work Line Monitor via "Open execution"
     await expect(lines.openExecutionButton).toBeVisible();
@@ -121,6 +128,7 @@ test.describe('Lines, Stations, multi-station execution, cancellation, and DSH E
               targetStepId: finalStepId,
               instruction: 'Multi-station E2E delivery completed cleanly.',
               label: 'concluído',
+              walkthrough: 'Multi-station E2E delivery completed cleanly. Plan and Execute stations verified green.',
             },
           },
         ],
@@ -148,6 +156,7 @@ test.describe('Lines, Stations, multi-station execution, cancellation, and DSH E
 
     // Reload page to confirm persisted task status & output survive refresh
     await page.reload();
+    await lines.openTaskFromMonitor(new RegExp(taskPrompt, 'i'));
     await expect(lines.executionSection).toBeVisible();
     await expect(page.getByTestId('line-task-output')).toContainText('Multi-station E2E delivery completed cleanly.');
 

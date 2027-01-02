@@ -781,6 +781,7 @@ export async function startUnifiedE2EServer(options: UnifiedE2EServerOptions = {
     'LILKA_COMPACT_LOGS',
     'LILKA_LOG_LEVEL',
     'LILKA_DESKTOP_ENDPOINT_FILE',
+    'LILKA_DISABLE_DEFAULT_HOOKS',
   ] as const;
 
   const previousEnv: Partial<Record<(typeof managedEnvKeys)[number], string | undefined>> = {};
@@ -796,6 +797,7 @@ export async function startUnifiedE2EServer(options: UnifiedE2EServerOptions = {
   process.env.LILKA_MEMORY_PROJECT_ROOT = memoryProjectRoot;
   process.env.LILKA_COMPACT_LOGS = 'true';
   process.env.LILKA_LOG_LEVEL = options.logLevel ?? process.env.LILKA_E2E_LOG_LEVEL ?? 'warn';
+  process.env.LILKA_DISABLE_DEFAULT_HOOKS = 'true';
   delete process.env.LILKA_DESKTOP_ENDPOINT_FILE;
 
   const modelHub = new ModelFixtureHub();

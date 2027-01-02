@@ -14,6 +14,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './HarnessSecretsContent.module.css';
 import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
+import { VaultProviderSyncPanel } from './VaultProviderSyncPanel';
 
 /** Project-scoped secrets managed directly in `.agents/.env`, plus optional Lilka Cloud team secrets. */
 export function HarnessSecretsContent() {
@@ -177,53 +178,55 @@ function ScopedHarnessSecrets() {
         </InlineStatus>
       ) : (
         <>
-          <EditorialPanel eyebrow="Variáveis Armazenadas" title={uiText('harness.secrets.activeTitle')} flush>
-            {projectSecrets.data?.length === 0 ? (
-              <div className={styles.emptyState}>
-                <InlineStatus compact>{uiText('secrets.harness.empty.scope.a1d6e9')}</InlineStatus>
-              </div>
-            ) : (
-              <ul className={`${editorialStyles.rowList} ${styles.secretsList}`}>
-                {(projectSecrets.data ?? []).map((secret) => (
-                  <li key={secret.id} className={`${editorialStyles.rowItem} ${styles.secretRow}`}>
-                    <div className={`${editorialStyles.rowItemText} ${styles.secretMain}`}>
-                      <code className={`${editorialStyles.mono} ${styles.secretName}`}>{secret.name}</code>
-                      <code className={`${editorialStyles.rowItemMono} ${styles.secretValue}`}>{revealed[secret.id] ?? uiText('secrets.masked')}</code>
-                    </div>
-                    <div className={editorialStyles.inlineActions}>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => void toggleReveal(secret.id)}>
-                        {revealed[secret.id] ? <Icon name="EyeOff" className={styles.iconSmall} /> : <Icon name="Eye" className={styles.iconSmall} />}
-                        {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
-                      </Button>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => void copySecret(secret.id)} title={uiText('harness.secrets.copyValue')}>
-                        <Icon name="Copy" className={styles.iconSmall} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setName(secret.name);
-                          setValue('');
-                        }}
-                      >
-                        <Icon name="Pencil" className={styles.iconSmall} /> {uiText('common.edit')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={revokeProject.isPending}
-                        onClick={() => revokeProject.mutate({ projectId: localProjectId, secretId: secret.id })}
-                      >
-                        <Icon name="Trash" className={styles.iconSmall} /> {uiText('secrets.revoke')}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </EditorialPanel>
+          <div data-testid="active-project-secrets-panel">
+            <EditorialPanel eyebrow="Variáveis Armazenadas" title={uiText('harness.secrets.activeTitle')} flush>
+              {projectSecrets.data?.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <InlineStatus compact>{uiText('secrets.harness.empty.scope.a1d6e9')}</InlineStatus>
+                </div>
+              ) : (
+                <ul className={`${editorialStyles.rowList} ${styles.secretsList}`}>
+                  {(projectSecrets.data ?? []).map((secret) => (
+                    <li key={secret.id} className={`${editorialStyles.rowItem} ${styles.secretRow}`}>
+                      <div className={`${editorialStyles.rowItemText} ${styles.secretMain}`}>
+                        <code className={`${editorialStyles.mono} ${styles.secretName}`}>{secret.name}</code>
+                        <code className={`${editorialStyles.rowItemMono} ${styles.secretValue}`}>{revealed[secret.id] ?? uiText('secrets.masked')}</code>
+                      </div>
+                      <div className={editorialStyles.inlineActions}>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => void toggleReveal(secret.id)}>
+                          {revealed[secret.id] ? <Icon name="EyeOff" className={styles.iconSmall} /> : <Icon name="Eye" className={styles.iconSmall} />}
+                          {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => void copySecret(secret.id)} title={uiText('harness.secrets.copyValue')}>
+                          <Icon name="Copy" className={styles.iconSmall} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setName(secret.name);
+                            setValue('');
+                          }}
+                        >
+                          <Icon name="Pencil" className={styles.iconSmall} /> {uiText('common.edit')}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={revokeProject.isPending}
+                          onClick={() => revokeProject.mutate({ projectId: localProjectId, secretId: secret.id })}
+                        >
+                          <Icon name="Trash" className={styles.iconSmall} /> {uiText('secrets.revoke')}
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </EditorialPanel>
+          </div>
 
           {cloudVaultReady && remoteProjectId ? (
             <ManagedProjectSecretsPanel remoteProjectId={remoteProjectId} />
@@ -234,6 +237,8 @@ function ScopedHarnessSecrets() {
           )}
         </>
       )}
+
+      <VaultProviderSyncPanel projectId={localProjectId} />
 
       {!canManageSecrets ? (
         <InlineStatus compact tone="info">

@@ -39,7 +39,15 @@ const IndexV2Schema = z.object({
   entries: z.array(MarketplaceCatalogEntrySchema),
 });
 const IndexSchema = z.union([IndexV1Schema, IndexV2Schema]);
+const CachedIndexSchema = z.object({
+  etag: z.string().optional(),
+  sha256: z.string().length(64),
+  commit: z.string().length(40),
+  metadataVersion: z.number().int().nonnegative().default(0),
+  entries: z.array(EntryV1Schema),
+});
 type EntryV1 = z.infer<typeof EntryV1Schema>;
+type CachedSkillsIndex = z.infer<typeof CachedIndexSchema>;
 
 @Injectable()
 export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceContract {
@@ -127,6 +135,54 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     return Promise.resolve([]);
   }
 
+  private buildFetchHeaders(resolvedUrl: string, indexUrl: string, cached: CachedSkillsIndex | null): Record<string, string> | undefined {
+    if (resolvedUrl === indexUrl && cached?.etag) {
+      return { 'if-none-match': cached.etag };
+    }
+    return undefined;
+  }
+
+  private async readResponseBody(response: Response): Promise<string> {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.text();
+    if (body.length > 2 * 1024 * 1024) throw new Error('catalog exceeds 2 MiB');
+    return body;
+  }
+
+  private assertConsistentCommit(cached: CachedSkillsIndex | null, commit: string, sha256: string): void {
+    if (cached && cached.commit === commit && cached.sha256 !== sha256) {
+      throw new Error('catalog content changed without a new commit');
+    }
+  }
+
+  private async persistIndexCache(envelope: CachedSkillsIndex): Promise<void> {
+    const temporary = `${this.cachePath}.${process.pid}.tmp`;
+    await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600 });
+    await fs.promises.rename(temporary, this.cachePath);
+  }
+
+  private async fetchRemoteIndex(indexUrl: string, cached: CachedSkillsIndex | null): Promise<Array<EntryV1 & { downloads?: number }>> {
+    const resolvedUrl = await resolveMarketplaceCatalogRevision(indexUrl);
+    const response = await fetch(resolvedUrl, {
+      signal: AbortSignal.timeout(15_000),
+      headers: this.buildFetchHeaders(resolvedUrl, indexUrl, cached),
+    });
+    if (response.status === 304 && cached) return cached.entries;
+    const body = await this.readResponseBody(response);
+    const index = IndexSchema.parse(JSON.parse(body));
+    const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
+    const envelope: CachedSkillsIndex = {
+      etag: response.headers.get('etag') ?? undefined,
+      sha256: createHash('sha256').update(body).digest('hex'),
+      commit: index.commit,
+      metadataVersion,
+      entries: index.entries.map((entry) => this.normalizeEntry(entry)),
+    };
+    this.assertConsistentCommit(cached, index.commit, envelope.sha256);
+    await this.persistIndexCache(envelope);
+    return envelope.entries;
+  }
+
   private async loadIndex(): Promise<Array<EntryV1 & { downloads?: number }>> {
     const { url: indexUrl, localRoot, bundledRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_SKILLS_INDEX_URL, 'skills');
     // Development reads the catalog from this repository instead of the branch.
@@ -135,52 +191,16 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
-      const resolvedUrl = await resolveMarketplaceCatalogRevision(indexUrl);
-      const response = await fetch(resolvedUrl, {
-        signal: AbortSignal.timeout(15_000),
-        headers: resolvedUrl === indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
-      });
-      if (response.status === 304 && cached) return cached.entries;
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body = await response.text();
-      if (body.length > 2 * 1024 * 1024) throw new Error('catalog exceeds 2 MiB');
-      const index = IndexSchema.parse(JSON.parse(body));
-      const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
-      const envelope = {
-        etag: response.headers.get('etag') ?? undefined,
-        sha256: createHash('sha256').update(body).digest('hex'),
-        commit: index.commit,
-        metadataVersion,
-        entries: index.entries.map((entry) => this.normalizeEntry(entry)),
-      };
-      if (cached && cached.commit === index.commit && cached.sha256 !== envelope.sha256) throw new Error('catalog content changed without a new commit');
-      const temporary = `${this.cachePath}.${process.pid}.tmp`;
-      await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600 });
-      await fs.promises.rename(temporary, this.cachePath);
-      return envelope.entries;
+      return await this.fetchRemoteIndex(indexUrl, cached);
     } catch (error) {
       return this.recoverIndexFailure(error, cached, bundledRoot);
     }
   }
 
-  private async readCache(): Promise<{
-    etag?: string;
-    sha256: string;
-    commit: string;
-    metadataVersion: number;
-    entries: Array<EntryV1 & { downloads?: number }>;
-  } | null> {
+  private async readCache(): Promise<CachedSkillsIndex | null> {
     try {
       const value = JSON.parse(await fs.promises.readFile(this.cachePath, 'utf8'));
-      return z
-        .object({
-          etag: z.string().optional(),
-          sha256: z.string().length(64),
-          commit: z.string().length(40),
-          metadataVersion: z.number().int().nonnegative().default(0),
-          entries: z.array(EntryV1Schema),
-        })
-        .parse(value);
+      return CachedIndexSchema.parse(value);
     } catch {
       return null;
     }

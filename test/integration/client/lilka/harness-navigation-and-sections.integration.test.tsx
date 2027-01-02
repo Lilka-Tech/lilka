@@ -213,12 +213,10 @@ function makeHarnessTrpcHandlers(overrides: TrpcHandlerMap = {}): TrpcHandlerMap
       id: 'settings-1',
       localDisplayName: 'QA Lead',
     }),
-    'improvementRouter.queryProposals': () => [],
-    'improvementRouter.listProposals': () => [],
-    'improvementRouter.getPolicy': () => ({
-      autoApprove: false,
-      schedule: null,
-    }),
+    'evalRouter.queryProposals': () => [],
+    'evalRouter.listSuites': () => [],
+    'evalRouter.listRuns': () => [],
+    'evalRouter.listCombinedSignals': () => [],
     ...overrides,
   };
 }
@@ -268,13 +266,16 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
       trpcHandlers: makeHarnessTrpcHandlers(),
     });
 
-    // 1. Agents section
+    // 1. Agents section + 4 grouped uppercase monochrome sidebar subsections
     await view.waitFor(() => {
       expect(view.container.querySelector('[data-testid="harness-path"]')?.textContent).toBe(`/projects/${PROJECT_ID}/harness/resources/agents`);
       expect(view.container.textContent).toContain('Release Engineer');
       expect(view.container.textContent).toContain('.agents/agents/');
     });
     expect(findExplorerButton(view.container, 'Agents')?.getAttribute('aria-pressed')).toBe('true');
+    const sidebarGroupIds = [...view.container.querySelectorAll('[data-harness-sidebar-group]')].map((el) => el.getAttribute('data-harness-sidebar-group'));
+    expect(sidebarGroupIds).toEqual(['orchestration', 'context-memory', 'extensions', 'operations']);
+    expect(view.container.querySelector('[data-harness-scope-pill="true"]')?.textContent).toContain('.agents/agents/');
 
     // 2. Lines section
     const linesBtn = findExplorerButton(view.container, 'Lines');
@@ -371,7 +372,7 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
     expect(findExplorerButton(view.container, 'Tasks and runs')).toBeUndefined();
 
     // Countable sections with 0 items still show a "0" badge
-    for (const emptyLabel of ['Tasks', 'Conversations', 'Commands', 'Knowledge', 'Secrets', 'Recordings', 'Improvements', 'Browser']) {
+    for (const emptyLabel of ['Tasks', 'Conversations', 'Commands', 'Knowledge', 'Secrets', 'Recordings', 'Evals', 'Browser']) {
       const btn = findExplorerButton(view.container, emptyLabel);
       expect(btn).toBeDefined();
       expect(btn?.querySelector('[data-section-count]')?.textContent).toBe('0');
@@ -501,7 +502,7 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
     });
   });
 
-  it('redirects legacy harness routes (settings/system-one, overview, sharing, workshop/:type/:id/:section, harness-improvements) to canonical paths', async () => {
+  it('redirects legacy harness routes (settings/system-one, overview, sharing, workshop/:type/:id/:section, harness-evals) to canonical paths', async () => {
     const cases: Array<{ from: string; expected: string }> = [
       {
         from: `/projects/${PROJECT_ID}/harness/settings/system-one`,
@@ -520,8 +521,8 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
         expected: `/projects/${PROJECT_ID}/harness/resources/lines/line-1/flow`,
       },
       {
-        from: `/projects/${PROJECT_ID}/harness/harness-improvements`,
-        expected: `/projects/${PROJECT_ID}/harness/resources/improvements`,
+        from: `/projects/${PROJECT_ID}/harness/harness-evals`,
+        expected: `/projects/${PROJECT_ID}/harness/resources/evals`,
       },
     ];
 
@@ -552,5 +553,99 @@ describe('Harness navigation, sections, .agents/ sync, and legacy redirects', ()
 
       await view.unmount();
     }
+  });
+
+  it('opens Agent and Line in the unified full-bleed focused editor without Runs/Versions tabs and returns to catalog', async () => {
+    const lineRecord = {
+      id: 'line-1',
+      projectId: PROJECT_ID,
+      name: 'Deploy Pipeline',
+      description: 'Automated staged rollout',
+      entryStepId: 'st-1',
+      continuousLoop: false,
+      steps: [{ id: 'st-1', name: 'Build', agentId: 'agent-1', parentId: null }],
+      variables: [],
+      rules: [],
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+
+    const view = await renderWithProviders(<HarnessTestApp />, {
+      route: `/projects/${PROJECT_ID}/harness/resources/agents`,
+      trpcHandlers: makeHarnessTrpcHandlers({
+        'lineRouter.queryLineById': () => lineRecord,
+        'lineRouter.queryLinesByProject': () => [lineRecord],
+        'stationRouter.queryStationsByLine': () => [{ id: 'st-1', name: 'Build', agentId: 'agent-1', parentId: null, allowedNextStepIds: [] }],
+        'agentRouter.queryAgents': () => [],
+        'lineRouter.queryLines': () => [lineRecord],
+        'hookConfigurationRouter.listDotAgentsHookPacks': () => ({ packs: [] }),
+        'hookConfigurationRouter.getAgentHookAssignments': () => ({ packSlugs: [] }),
+      }),
+    });
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-harness-view="catalog"]')).not.toBeNull();
+      expect(view.container.textContent).toContain('Release Engineer');
+    });
+
+    const agentRow = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => btn.textContent?.includes('Release Engineer'));
+    expect(agentRow).toBeDefined();
+    await view.click(agentRow!);
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-harness-compact-bar="true"]')).not.toBeNull();
+      expect(view.container.querySelector('[data-harness-view="editor"]')).not.toBeNull();
+      expect(view.container.querySelector('[data-harness-scope-pill="true"]')?.textContent).toContain('.agents/agents/');
+    });
+
+    const agentTabs = [...view.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+    expect(agentTabs).toEqual(['Overview', 'Prompt', 'Identity', 'Hooks', 'Capabilities']);
+    expect(agentTabs).not.toContain('Runs');
+
+    const agentCompactBar = view.container.querySelector('[data-harness-compact-bar="true"]');
+    expect(agentCompactBar?.textContent).toContain('New');
+    const agentsBackBtn = [...(agentCompactBar?.querySelectorAll('button') ?? [])].find((btn) => btn.textContent?.includes('Agents'));
+    expect(agentsBackBtn).toBeDefined();
+    await view.click(agentsBackBtn!);
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-harness-view="catalog"]')).not.toBeNull();
+    });
+
+    const linesNavBtn = findExplorerButton(view.container, 'Lines');
+    expect(linesNavBtn).toBeDefined();
+    await view.click(linesNavBtn!);
+
+    await view.waitFor(() => {
+      expect(view.container.textContent).toContain('Deploy Pipeline');
+    });
+
+    const lineRow = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => btn.textContent?.includes('Deploy Pipeline'));
+    expect(lineRow).toBeDefined();
+    await view.click(lineRow!);
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-harness-compact-bar="true"]')).not.toBeNull();
+      expect(view.container.querySelector('[data-harness-view="editor"]')).not.toBeNull();
+      expect(view.container.querySelector('[data-harness-scope-pill="true"]')?.textContent).toContain('.agents/lines/');
+    });
+
+    const lineTabs = await view.waitFor(() => {
+      const tabs = [...view.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+      expect(tabs).toEqual(['Overview', 'Details', 'Workflow', 'Participants']);
+      return tabs;
+    });
+    expect(lineTabs).not.toContain('Runs');
+    expect(lineTabs).not.toContain('Versions');
+
+    const lineCompactBar = view.container.querySelector('[data-harness-compact-bar="true"]');
+    expect(lineCompactBar?.textContent).toContain('New');
+    const linesBackBtn = [...(lineCompactBar?.querySelectorAll('button') ?? [])].find((btn) => btn.textContent?.includes('Lines'));
+    expect(linesBackBtn).toBeDefined();
+    await view.click(linesBackBtn!);
+
+    await view.waitFor(() => {
+      expect(view.container.querySelector('[data-harness-view="catalog"]')).not.toBeNull();
+    });
   });
 });

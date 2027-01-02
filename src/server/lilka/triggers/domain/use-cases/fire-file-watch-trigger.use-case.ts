@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { FileChangeEvent } from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/file-change-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { EvalTriggerDispatchRegistry } from '../contracts/eval-trigger-dispatch.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
@@ -15,6 +16,7 @@ export class FireFileWatchTriggerUseCase {
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
+    @Optional() private readonly evalTriggerDispatch?: EvalTriggerDispatchRegistry,
   ) {}
 
   async handle(event: FileChangeEvent): Promise<void> {
@@ -29,6 +31,11 @@ export class FireFileWatchTriggerUseCase {
       await this.triggerScopePolicy.assertRunnable(trigger);
     } catch (error) {
       this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale file-watch trigger');
+      return;
+    }
+
+    if (trigger.targetKind === 'eval' && trigger.projectId) {
+      await this.evalTriggerDispatch?.dispatch({ trigger, projectId: trigger.projectId, context: { filePath: event.filePath } });
       return;
     }
 

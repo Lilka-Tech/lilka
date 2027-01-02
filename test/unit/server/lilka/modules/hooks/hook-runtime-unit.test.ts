@@ -5,6 +5,7 @@ import { HookReactionDispatcher, type ReactionDispatch, type ReactionRepository 
 import { HookReactionWorker } from '@/server/lilka/hooks/application/reactions/hook-reaction-worker';
 import { WorkerReactionPublisher } from '@/server/lilka/hooks/application/reactions/worker-reaction.publisher';
 import { HookRuntimeCoordinator, type HookRuntimeError, type RuntimeAction, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { AgentActionAdapter, OperationalActionAdapters } from '@/server/lilka/hooks/outbound/actions';
 import { type RetrievalKind, ScopedRetrievalActions } from '@/server/lilka/hooks/outbound/retrieval';
 import { AgentsInstructionsContextAction, type AgentsInstructionsState } from '@/server/lilka/messages/domain/services/agents-instructions-context-action';
@@ -1948,6 +1949,141 @@ describe('stable lifecycle call-site wiring', () => {
     expect(l.events.every((event) => event.conversationId === 'conversation-1')).toBe(true);
     // The run boundary now distinguishes subagent runs; the turn boundary is shared.
     expect(l.events.map((e) => e.eventName)).toEqual(['subagent_start', 'agent_message_before', 'agent_message_after', 'subagent_stop']);
+  });
+
+  it('emits only turn lifecycle events on follow-up interactive chat turns so session_end does not fire on every turn', async () => {
+    const l = lifecycle();
+    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+    useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
+    useCase.conversationService = {
+      queryById: async () => ({ id: 'conversation-1', projectId: null }),
+    };
+    useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 1 };
+    useCase.stableLifecycle = l.service;
+    useCase.executeForAgent = async function* () {
+      yield { type: 'text-delta', text: 'follow-up' };
+      return 'ok';
+    };
+    await drain(useCase.execute({ agentId: 'a1', conversationId: 'conversation-1', userPrompt: 'turn 2', generationRunId: 'run2' }));
+    expect(l.events.map((e) => e.eventName)).toEqual(['agent_message_before', 'agent_message_after']);
+  });
+
+  it('skips default lilka-hooks pack, memoryRuntime, and seeded DB hooks at runtime when LILKA_DISABLE_DEFAULT_HOOKS=true while still executing user-authored hooks', async () => {
+    const previousFlag = process.env.LILKA_DISABLE_DEFAULT_HOOKS;
+    process.env.LILKA_DISABLE_DEFAULT_HOOKS = 'true';
+    try {
+      const executedDbActions: string[] = [];
+      let memoryRuntimeCalls = 0;
+      let tsExecutorCalls = 0;
+      let lilkaPackBound = true;
+
+      const defaultSeededDef = {
+        id: 'def-default',
+        ownerType: 'agent',
+        ownerId: 'agent-1',
+        event: 'tool_calling_before',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        condition: null,
+        revision: 1,
+        migrationSource: { kind: 'lilkagent-tool-failure-default', id: 'agent-1' },
+        actions: [{ id: 'act-default', enabled: true, order: 0, revision: 1, condition: null, config: { kind: 'tool' }, failurePolicy: { kind: 'continue' } }],
+      };
+      const customUserDef = {
+        id: 'def-custom',
+        ownerType: 'project',
+        ownerId: 'proj-1',
+        event: 'tool_calling_before',
+        resolution: 'compose',
+        enabled: true,
+        order: 1,
+        condition: null,
+        revision: 1,
+        migrationSource: null,
+        actions: [{ id: 'act-custom', enabled: true, order: 0, revision: 1, condition: null, config: { kind: 'tool' }, failurePolicy: { kind: 'continue' } }],
+      };
+
+      const fakeDataSource = {
+        getRepository: () => ({
+          find: async ({ where }: { where: { ownerType: string; ownerId: string } }) => {
+            if (where.ownerType === 'agent' && where.ownerId === 'agent-1') return [defaultSeededDef];
+            if (where.ownerType === 'project' && where.ownerId === 'proj-1') return [customUserDef];
+            return [];
+          },
+        }),
+      };
+
+      const sink = new ScopedLifecycleSink(
+        fakeDataSource as never,
+        async () => 'user-1',
+        async (action) => {
+          executedDbActions.push(action.id);
+          return {};
+        },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          run: async (input) => {
+            memoryRuntimeCalls += 1;
+            return { state: input.state, deferredTasks: [] };
+          },
+        },
+        undefined,
+        {
+          isHookPackActive: async (_ev: unknown, slug: string) => slug === 'lilka-hooks' && lilkaPackBound,
+          executeForEvent: async (input: { state: Record<string, unknown> }) => {
+            tsExecutorCalls += 1;
+            return { state: { ...input.state, customTsHookRan: true }, effects: [], diagnostics: [], traces: [] };
+          },
+        } as never,
+      );
+
+      const withDefaultPack = await sink.execute(
+        {
+          boundary: 'tool',
+          phase: 'before',
+          operationId: 'op-no-hooks-1',
+          runId: 'run-no-hooks-1',
+          planRevision: 0,
+          projectId: 'proj-1',
+          agentId: 'agent-1',
+          agentName: 'lilkagent',
+          toolName: 'run_shell',
+        },
+        { toolInput: { command: 'ls' } },
+      );
+      expect(memoryRuntimeCalls).toBe(0);
+      expect(tsExecutorCalls).toBe(0);
+      expect(withDefaultPack.customTsHookRan).toBeUndefined();
+      expect(executedDbActions).toEqual(['act-custom']);
+
+      // When agent uses explicit user-authored hooks (not lilka-hooks pack), TS hooks still execute under --no-hooks
+      lilkaPackBound = false;
+      const withCustomHook = await sink.execute(
+        {
+          boundary: 'tool',
+          phase: 'before',
+          operationId: 'op-no-hooks-2',
+          runId: 'run-no-hooks-2',
+          planRevision: 0,
+          projectId: 'proj-1',
+          agentId: 'agent-1',
+          agentName: 'lilkagent',
+          toolName: 'add_pair',
+        },
+        { toolInput: { a: 1 } },
+      );
+      expect(memoryRuntimeCalls).toBe(0);
+      expect(tsExecutorCalls).toBe(1);
+      expect(withCustomHook.customTsHookRan).toBe(true);
+    } finally {
+      if (previousFlag === undefined) delete process.env.LILKA_DISABLE_DEFAULT_HOOKS;
+      else process.env.LILKA_DISABLE_DEFAULT_HOOKS = previousFlag;
+    }
   });
 });
 

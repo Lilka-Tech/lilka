@@ -1,0 +1,16 @@
+id: lilka-work-browser
+name: Skill — Lilka Work Browser
+description: Avalia disparo determinístico e disciplina operacional de tabs, refs e confirmação WebMCP da skill lilka-work-browser.
+target_type: skill
+target_ref: skill:lilka-work-browser
+mode: lightweight
+kind: regression
+trials: 1
+thresholds:
+  min_pass_rate: 1
+  max_cost_usd: 0.1
+  timeout_ms: 60000
+tags:
+  - skill
+  - browser
+  - triggers

@@ -53,7 +53,7 @@ export function buildAgentDuplicateInput(agent: AgentSource): AgentDuplicateInpu
     name: uiText('console.copy.4b4cec', { value0: agent.name }),
     description: agent.description,
     systemPrompt: agent.systemPrompt,
-    toolUseMode: AgentCapabilityMode.DISCOVERY,
+    toolUseMode: agent.toolUseMode === AgentCapabilityMode.TOOL_NAMES ? AgentCapabilityMode.TOOL_NAMES : AgentCapabilityMode.DISCOVERY,
     skillUseMode: AgentCapabilityMode.DISCOVERY,
     mcpUseMode: AgentCapabilityMode.DISCOVERY,
     reasoningEffort: agent.reasoningEffort,

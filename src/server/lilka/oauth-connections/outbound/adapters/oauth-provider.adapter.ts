@@ -12,8 +12,10 @@ export class OAuthProviderAdapter {
     private readonly tokenRefresh: OAuthTokenRefreshService,
   ) {}
 
-  async getModelInstance(modelName: string, providerName: string): Promise<LanguageModel | null> {
-    const connection = await this.repo.findByProvider(providerName);
+  async getModelInstance(modelName: string, providerName: string, connectionId?: string): Promise<LanguageModel | null> {
+    const connection = connectionId
+      ? await this.repo.findById(connectionId).then((found) => (found && found.providerName === providerName ? found : null))
+      : await this.repo.findDefaultByProvider(providerName);
     if (!connection || connection.status === 'requires_reauth') return null;
 
     const token = await this.tokenRefresh.getValidToken(connection);

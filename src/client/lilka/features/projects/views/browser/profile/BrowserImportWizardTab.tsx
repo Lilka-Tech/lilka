@@ -110,7 +110,7 @@ export function BrowserImportWizardTab({ projectId, onImported, onReloadTabs }: 
         },
       });
       if (res.bookmarksTree.length > 0) {
-        importWorkBrowserBookmarkTree(projectId, res.bookmarksTree, `${activeSource.displayName} (${res.profileName})`);
+        importWorkBrowserBookmarkTree(projectId, res.bookmarksTree);
       }
       setResult(res);
       onImported?.();
@@ -131,7 +131,7 @@ export function BrowserImportWizardTab({ projectId, onImported, onReloadTabs }: 
         kind: 'auto',
       });
       if (res.bookmarksTree.length > 0) {
-        importWorkBrowserBookmarkTree(projectId, res.bookmarksTree, res.profileName);
+        importWorkBrowserBookmarkTree(projectId, res.bookmarksTree);
       }
       setResult(res);
       onImported?.();

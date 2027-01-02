@@ -1,9 +1,4 @@
-/**
- * High-resolution 3D studio assets for the Lilka landing page.
- * Each visual is stored as WebP (primary) + PNG (fallback) in public/assets/landing/
- * with seamless #0B0D10 obsidian edge blending.
- */
-export const landingVisualKeys = ['hero', 'transparency', 'tools', 'lines', 'dotagents'] as const;
+export const landingVisualKeys = ['hero', 'workflow', 'hooks', 'gitDiff', 'workspace', 'knowledge', 'models', 'ambient'] as const;
 export type LandingVisualKey = (typeof landingVisualKeys)[number];
 
 export type LandingVisualAsset = {
@@ -11,37 +6,64 @@ export type LandingVisualAsset = {
   png: string;
   width: number;
   height: number;
+  caption: string;
 };
 
 export const landingVisuals: Record<LandingVisualKey, LandingVisualAsset> = {
   hero: {
-    webp: '/assets/landing/hero-modular.webp',
-    png: '/assets/landing/hero-modular.png',
-    width: 1152,
-    height: 864,
+    webp: '/images/lilka-lines-current.webp',
+    png: '/images/lilka-lines-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Workspace › Lines',
   },
-  transparency: {
-    webp: '/assets/landing/transparency-layers.webp',
-    png: '/assets/landing/transparency-layers.png',
-    width: 1152,
-    height: 864,
+  workflow: {
+    webp: '/images/lilka-workflow-current.webp',
+    png: '/images/lilka-workflow-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Project Harness › Lines › Workflow',
   },
-  tools: {
-    webp: '/assets/landing/tools-rail.webp',
-    png: '/assets/landing/tools-rail.png',
-    width: 1152,
-    height: 864,
+  hooks: {
+    webp: '/images/lilka-hooks-current.webp',
+    png: '/images/lilka-hooks-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Console › Hooks',
   },
-  lines: {
-    webp: '/assets/landing/lines-stations.webp',
-    png: '/assets/landing/lines-stations.png',
-    width: 1344,
-    height: 560,
+  gitDiff: {
+    webp: '/images/lilka-git-diff-current.webp',
+    png: '/images/lilka-git-diff-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Workspace › Git Diff',
   },
-  dotagents: {
-    webp: '/assets/landing/dotagents-network.webp',
-    png: '/assets/landing/dotagents-network.png',
-    width: 1152,
-    height: 864,
+  workspace: {
+    webp: '/images/lilka-workspace-current.webp',
+    png: '/images/lilka-workspace-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Workspace › Files & Editor',
+  },
+  knowledge: {
+    webp: '/images/lilka-knowledge-current.webp',
+    png: '/images/lilka-knowledge-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'harness-engineer · Project Harness › Knowledge',
+  },
+  models: {
+    webp: '/images/lilka-models-current.webp',
+    png: '/images/lilka-models-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'Console › Models',
+  },
+  ambient: {
+    webp: '/images/lilka-ambient-current.webp',
+    png: '/images/lilka-ambient-current.png',
+    width: 1440,
+    height: 900,
+    caption: 'Settings › Handoff & Ambient (macOS)',
   },
 };

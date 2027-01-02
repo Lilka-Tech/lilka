@@ -28,8 +28,15 @@ function loadNativeFilesystem(): NativeFilesystem {
   return native;
 }
 
-export function harnessNativeCandidates(execPath: string, moduleDirectory: string, resourcesPath?: string): string[] {
+export function harnessNativeCandidates(
+  execPath: string,
+  moduleDirectory: string,
+  resourcesPath?: string,
+  envOverride = process.env.LILKA_HARNESS_FS_PATH,
+): string[] {
+  const overridePath = envOverride?.trim();
   return [
+    ...(overridePath ? [resolve(overridePath)] : []),
     ...(resourcesPath ? [resolve(resourcesPath, 'runtime/native/harness-fs.node')] : []),
     resolve(dirname(execPath), '../native/harness-fs.node'),
     resolve(moduleDirectory, '../../../../../../output/native/harness-fs/harness-fs.node'),

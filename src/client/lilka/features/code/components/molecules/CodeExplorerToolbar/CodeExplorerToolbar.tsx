@@ -39,10 +39,11 @@ export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: Cod
       <button
         type="button"
         aria-pressed={!showProtectedFiles}
-        aria-label={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
-        title={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
+        aria-label={showProtectedFiles ? uiText('code.explorer.hideArtifacts') : uiText('code.explorer.showArtifacts')}
+        title={showProtectedFiles ? uiText('code.explorer.hideArtifacts') : uiText('code.explorer.showArtifacts')}
         onClick={() => updatePreferences({ codeHideConfiguredFiles: showProtectedFiles })}
         className={iconButtonClass}
+        data-artifacts-filter-toggle="true"
         style={{
           height: compact ? '100%' : undefined,
           alignSelf: compact ? 'center' : undefined,

@@ -35,6 +35,15 @@ export class OAuthConnectionEntity {
   @Column({ type: 'varchar', nullable: true })
   userName?: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  label?: string | null;
+
+  @Column({ type: 'boolean', default: false })
+  isDefault!: boolean;
+
+  @Column({ type: 'varchar', nullable: true })
+  accountPlan?: string | null;
+
   @Column({ type: 'varchar', default: 'connected' })
   status!: OAuthConnectionStatus;
 

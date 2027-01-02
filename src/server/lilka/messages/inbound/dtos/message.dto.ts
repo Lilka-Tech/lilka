@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ConversationMessageSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { ExecutionTargetRefSchema } from '@/server/shared/types/execution-target.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -80,6 +81,10 @@ export const ConversationStreamInputSchema = z
     editFromMessageId: UuidSchema.optional(),
     /** Set by the desktop from the authenticated Lilka account, then persisted as local active identity. */
     accountUserId: UuidSchema.optional(),
+    /** Optional per-turn execution target override (account, model, or ACP harness/model). */
+    executionOverride: ExecutionTargetRefSchema.nullable().optional(),
+    /** Structured `@agente` / `@harness>modelo` targets referenced in the user's message. */
+    mentionedTargets: z.array(ExecutionTargetRefSchema).max(16).optional(),
   })
   .refine((input) => input.userPrompt.trim().length > 0 || Boolean(input.attachments?.length), {
     message: 'A mensagem precisa ter texto ou ao menos um anexo.',
@@ -94,6 +99,7 @@ export const ContinueConversationGenerationInputSchema = z.object({
   context: WorkspaceContextSchema.optional(),
   warmSessionId: UuidSchema.optional(),
   accountUserId: UuidSchema.optional(),
+  executionOverride: ExecutionTargetRefSchema.nullable().optional(),
 });
 export const ConversationGenerationRunIdSchema = z.object({
   runId: UuidSchema,

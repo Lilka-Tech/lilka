@@ -74,8 +74,8 @@
 .checkpointBody {
   margin-top: 8px;
   padding: 10px 12px;
-  border-left: 2px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
-  background: color-mix(in oklab, var(--lk-bg-2) 82%, transparent);
+  border-left: 2px solid var(--lk-accent-ink);
+  background: var(--lk-bg-2);
 }
 
 .checkpointText {
@@ -99,9 +99,9 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
-  background: color-mix(in oklab, var(--lk-panel) 85%, transparent);
+  background: var(--lk-panel);
 }
 
 .historySearchInput {
@@ -109,7 +109,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   color: var(--lk-fg);
@@ -124,7 +124,7 @@
 .historyNavButton {
   height: 30px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--lk-r-sm);
   border: 1px solid var(--lk-border);
   background: var(--lk-bg-2);
   color: var(--lk-fg-2);

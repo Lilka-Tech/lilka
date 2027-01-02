@@ -365,7 +365,7 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
         name: 'Portable route',
         executionSequence: [
           { type: 'model', id: modelId, credentialId: keyId },
-          { type: 'acp', id: acpId },
+          { type: 'model', id: modelId },
         ],
       },
       { ref: `model:${modelId}`, providerRef: 'provider:remote', name: 'gpt-concrete' },
@@ -390,11 +390,20 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
         mcpRefs: [],
         skillRefs: [],
       },
+      {
+        ref: 'agent:acp',
+        name: 'Standalone ACP',
+        type: 'acp',
+        executionSequence: [{ type: 'acp', id: acpId }],
+        toolPermissionRefs: [],
+        mcpRefs: [],
+        skillRefs: [],
+      },
     ];
     return { useCase, snapshot, mappings, agents, models, providers };
   }
 
-  it('imports custom routes and direct selections with new blank local keys and mapped model/ACP IDs', async () => {
+  it('imports custom routes, direct selections and standalone ACP agents with new blank local keys and mapped IDs', async () => {
     const f = fixture();
     await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } });
     const provider = f.providers.get(f.mappings.get('provider:remote')!)!;
@@ -407,11 +416,29 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
     const custom = f.models.get(f.mappings.get(`model:${customId}`)!)!;
     expect(custom.executionSequence).toEqual([
       { type: 'model', id: f.mappings.get(`model:${modelId}`), credentialId: provider.credentials[0].id },
-      { type: 'acp', id: localAcp, registryId: undefined },
+      { type: 'model', id: f.mappings.get(`model:${modelId}`) },
     ]);
     const direct = [...f.agents.values()].find((agent) => agent.name === 'Direct');
     expect(direct.executionSequence[0].credentialId).toBe(provider.credentials[0].id);
+    const standaloneAcp = [...f.agents.values()].find((agent) => agent.name === 'Standalone ACP');
+    expect(standaloneAcp.executionSequence).toEqual([{ type: 'acp', id: localAcp, registryId: undefined }]);
     expect(f.providers.get('unrelated').credentials[0].apiKey).toBe('local-named-secret');
+  });
+
+  it('rejects ACP entries inside custom models and ACP fallbacks on agents before writing', async () => {
+    const f = fixture();
+    f.snapshot.harness.models[0].executionSequence.push({ type: 'acp', id: acpId });
+    await expect(f.useCase.execute(projectId, f.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } })).rejects.toThrow(
+      /não podem participar de modelos personalizados/i,
+    );
+    expect(f.mappings.size).toBe(0);
+
+    const f2 = fixture();
+    f2.snapshot.harness.agents[2].executionSequence.push({ type: 'model', id: modelId });
+    await expect(f2.useCase.execute(projectId, f2.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } })).rejects.toThrow(
+      /não suportam fallback/i,
+    );
+    expect(f2.mappings.size).toBe(0);
   });
 
   it('reapplying the same origin preserves configured local secrets and unrelated keys', async () => {
@@ -430,7 +457,7 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
     expect(updated.credentials[0]).toMatchObject({ id: localKeyId, apiKey: 'configured-after-import' });
     expect(updated.apiKey).toBe('configured-primary');
     expect(updated.credentials[1].apiKey).toBe('other-secret');
-    expect(f.agents.size).toBe(2);
+    expect(f.agents.size).toBe(3);
     expect(f.models.size).toBe(2);
   });
 
@@ -542,5 +569,134 @@ describe('ApplyProjectSnapshotUseCase custom models and credentials', () => {
     expect(router.decisionModel).toEqual({ type: 'model', id: f.mappings.get(`model:${judgeId}`) });
     expect(router.synthesisModel).toEqual(router.candidates[0]);
     expect(localProvider.credentials[0].apiKey).toBe('');
+  });
+
+  it('resolves imported task comment stepRef against agency step mappings', async () => {
+    const mappings = new Map<string, string>();
+    const savedComments: any[] = [];
+    const createdSteps = new Map<string, any>();
+    const project = { id: projectId, name: 'Destination' };
+    const useCase = Object.assign(Object.create(ApplyProjectSnapshotUseCase.prototype), {
+      _logger: { warn() {}, info() {} },
+      projects: { findById: async () => project, findAll: async () => [project], update: async () => undefined },
+      refs: {
+        resolveMappedLocalId: async (_: string, ref: string) => mappings.get(ref) ?? null,
+        registerMapping: async (value: any) => {
+          mappings.set(value.harnessRef, value.localId);
+        },
+      },
+      skills: { find: async () => [], findOne: async () => null, create: (value: unknown) => value },
+      agents: {
+        findAgentById: async () => null,
+        createAgent: async (data: any) => ({ ...data, id: 'agent-local-1' }),
+        updateAgent: async (id: string, data: any) => ({ ...data, id }),
+      },
+      agencies: {
+        create: async (data: any) => ({ ...data, id: 'agency-local-1' }),
+        update: async (id: string, data: any) => ({ ...data, id }),
+      },
+      agencyFinalStepService: {
+        ensureTerminalSteps: async () => ({
+          finalStep: { id: 'step-final-local' },
+          failStep: { id: 'step-fail-local' },
+        }),
+        classifyTerminalStep: (step: { stepKind?: string }) => (step.stepKind === 'final' ? 'final' : step.stepKind === 'fail' ? 'fail' : null),
+      },
+      steps: {
+        create: async (data: any) => {
+          const row = { ...data, id: 'step-planner-local' };
+          createdSteps.set(row.id, row);
+          return row;
+        },
+        update: async (data: any) => {
+          const row = { ...(createdSteps.get(data.id) ?? {}), ...data };
+          createdSteps.set(row.id, row);
+          return row;
+        },
+        findByAgency: async () => [...createdSteps.values()],
+        delete: async () => undefined,
+      },
+      tasks: {
+        findOne: async () => null,
+        create: (data: any) => data,
+        save: async (data: any) => ({ ...data, id: 'task-local-1' }),
+      },
+      comments: {
+        findOne: async () => null,
+        create: (data: any) => data,
+        save: async (data: any) => {
+          const row = { ...data, id: 'comment-local-1' };
+          savedComments.push(row);
+          return row;
+        },
+      },
+    });
+
+    const snapshot: any = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.meta.name = 'Portable';
+    snapshot.meta.linkedAgentRefs = ['agent:planner'];
+    snapshot.meta.linkedAgencyRefs = ['agency:line'];
+    snapshot.harness.agents = [
+      {
+        ref: 'agent:planner',
+        name: 'Planner',
+        type: 'internal',
+        toolPermissionRefs: [],
+        mcpRefs: [],
+        skillRefs: [],
+      },
+    ];
+    snapshot.harness.agencies = [
+      {
+        ref: 'agency:line',
+        name: 'Line',
+        description: 'Loop',
+        outputFormat: 'md',
+        entryStepRef: 'step:planner',
+        steps: [
+          {
+            ref: 'step:planner',
+            name: 'Planejador',
+            stepKind: 'normal',
+            agentRef: 'agent:planner',
+            allowedNextStepRefs: [],
+            maxRetries: 3,
+          },
+        ],
+      },
+    ];
+    snapshot.tasks.items = [
+      {
+        ref: 'task:1',
+        type: 'agency',
+        status: 'completed',
+        input: 'go',
+        agencyRef: 'agency:line',
+        createdAt: '2026-12-27T18:00:00.000Z',
+        updatedAt: '2026-12-27T18:00:00.000Z',
+      },
+    ];
+    snapshot.tasks.comments = [
+      {
+        ref: 'comment:1',
+        taskRef: 'task:1',
+        stepRef: 'step:planner',
+        attempt: 1,
+        authorType: 'agent',
+        body: 'Verified root cause.',
+        evidence: [],
+        executionScope: null,
+        createdAt: '2026-12-27T18:00:00.000Z',
+      },
+    ];
+
+    await useCase.execute(projectId, snapshot);
+
+    expect(savedComments).toHaveLength(1);
+    expect(savedComments[0]).toMatchObject({
+      taskId: 'task-local-1',
+      stepId: 'step-planner-local',
+      body: 'Verified root cause.',
+    });
   });
 });

@@ -1,127 +1,546 @@
 .root {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
   gap: 12px;
-  padding: 16px;
-  height: 100%;
+  padding: 14px 18px 18px;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   background: var(--lk-bg-solid);
-  min-width: 0;
+  box-sizing: border-box;
 }
 
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--lk-divider);
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--lk-border);
 }
 
-.toolbarTitle {
+.toolbarMeta {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.track {
-  display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 10px;
-  max-width: 880px;
-  width: 100%;
 }
 
-.stationCard {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+.inlineLoopToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.inlineLoopToggle:hover {
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
+}
+
+/* --- 1. Minimalist Horizontal Production Line Track --- */
+.railPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
   background: var(--lk-panel-solid);
-  transition: border-color 120ms ease;
+  min-inline-size: 0;
+  flex-shrink: 0;
 }
 
-.stationCardSelected {
-  border-color: var(--lk-accent);
+.railTrack {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 1px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
-.stationCardInvalid {
+.railItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.railStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 4px 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: 5px;
+  background: var(--lk-bg-solid);
+  color: var(--lk-fg-2);
+  font-family: var(--lk-ff);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.railStep:hover {
+  border-color: var(--lk-border-strong);
+  color: var(--lk-fg);
+}
+
+.railStepGate {
+  border-style: dashed;
+}
+
+.railStepEntry {
+  border-color: var(--lk-border-strong);
+}
+
+.railStepSelected {
+  border-style: solid;
+  border-color: var(--lk-accent-ink);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+
+.railStepTerminal {
+  color: var(--lk-fg-3);
+  background: transparent;
+}
+
+.railStepDisabledLoop {
+  opacity: 0.48;
+  text-decoration: line-through;
+}
+
+.railStepInvalid {
   border-color: var(--lk-err);
 }
 
-.cardHeader {
+.railIndex {
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  color: var(--lk-fg-3);
+}
+
+.railStepSelected .railIndex {
+  color: var(--lk-accent-ink);
+}
+
+.railName {
+  font-weight: 500;
+}
+
+.railArrow {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  color: var(--lk-accent-ink);
+  padding-inline: 2px;
+}
+
+.railArrowMuted {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  opacity: 0.45;
+  padding-inline: 2px;
+}
+
+.railTerminals {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.railTerminalPair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.railSlash {
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  opacity: 0.55;
+}
+
+.railReturnLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--lk-divider);
+}
+
+.railReturnEntry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.railReturnSep {
+  color: var(--lk-fg-3);
+  opacity: 0.45;
+}
+
+.railReturnLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.railReturnLink:hover {
+  color: var(--lk-fg);
+  background: color-mix(in oklab, var(--lk-fg) 6%, transparent);
+}
+
+.railStep:focus-visible,
+.railReturnLink:focus-visible,
+.compactRowMain:focus-visible,
+.reorderBtn:focus-visible,
+.targetChip:focus-visible,
+.inlineLoopToggle:focus-visible {
+  outline: 2px solid var(--lk-fg-2);
+  outline-offset: 2px;
+}
+
+/* --- 2. Bottom Split: Compact List (left) + Station Inspector (right) --- */
+.workspace {
+  container: line-workspace / inline-size;
+  flex: 0 0 auto;
+  width: 100%;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 12px;
+  align-items: start;
+}
+
+@container line-workspace (inline-size >= 640px) {
+  .workspace {
+    grid-template-columns: minmax(260px, 0.85fr) minmax(360px, 1.15fr);
+    align-items: start;
+  }
+}
+
+.listPane {
+  min-inline-size: 0;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+  overflow: hidden;
+}
+
+.compactList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.compactRow {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-block-end: 1px solid var(--lk-divider);
+  background: transparent;
+  transition: background 120ms ease;
+  min-inline-size: 0;
+}
+
+.compactRow:last-child {
+  border-block-end: 0;
+}
+
+.compactRow:hover {
+  background: color-mix(in oklab, var(--lk-fg) 3%, transparent);
+}
+
+.compactRowSelected {
+  background: color-mix(in oklab, var(--lk-fg) 7%, transparent);
+}
+
+.compactRowSelected::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 2px;
+  background: var(--lk-accent-ink);
+}
+
+.compactRowInvalid::before {
+  background: var(--lk-err);
+}
+
+.compactRowTerminal {
+  opacity: 0.78;
+}
+
+.compactRowTerminalFirst {
+  border-block-start: 1px solid var(--lk-border);
+}
+
+.compactRowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.compactRowTop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 0;
+}
+
+.compactRowName {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lk-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compactRoutes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  color: var(--lk-fg-3);
+}
+
+.compactRouteItem {
+  white-space: nowrap;
+}
+
+.compactRowSub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  padding-inline-start: 22px;
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.metaAgent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 100%;
+}
+
+.reorderGroup {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-inline-start: 1px solid var(--lk-divider);
+  padding: 2px;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.reorderBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 22px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.reorderBtn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--lk-fg) 8%, transparent);
+  color: var(--lk-fg);
+}
+
+.reorderBtn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* --- Side Inspector with Sticky Save/Cancel Footer --- */
+.inspector {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel-solid);
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.inspectorHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+}
+
+.inspectorTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.inspectorHeading {
+  font-family: var(--lk-ff-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.inspectorBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+}
+
+.inspectorFooter {
+  position: sticky;
+  inset-block-end: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--lk-border);
+  background: color-mix(in oklab, var(--lk-bg-solid) 75%, var(--lk-panel-solid));
 }
 
-.cardTitleGroup {
-  display: flex;
+.dirtyHint {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.footerActions {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
 }
 
-.indexBadge {
-  font-family: var(--lk-ff-mono);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: var(--lk-r-xs);
-  border: 1px solid var(--lk-border);
-  background: var(--lk-bg-2-solid);
+.terminalInspectorBody {
+  padding: 14px;
+}
+
+.terminalHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--lk-fg-3);
 }
 
-.nameInput {
-  flex: 1 1 180px;
-  min-width: 140px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: var(--lk-r-xs);
-  background: transparent;
+.inspectorEmpty {
+  padding: 28px 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--lk-fg-3);
+}
+
+/* --- Minimalist Monochromatic Tags & Form Controls --- */
+.indexCode {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.entryTag {
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--lk-border-strong);
   color: var(--lk-fg);
-  font-family: var(--lk-ff);
-  font-size: 13px;
-  font-weight: 600;
+  background: color-mix(in oklab, var(--lk-fg) 8%, transparent);
+  flex-shrink: 0;
 }
 
-.nameInput:hover,
-.nameInput:focus {
-  border-color: var(--lk-border-strong);
-  background: var(--lk-bg-solid);
-  outline: none;
-}
-
-.entryBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--lk-ok-soft);
-  color: var(--lk-ok);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.kindBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--lk-bg-2-solid);
-  color: var(--lk-fg-3);
+.inlineTag {
   font-family: var(--lk-ff-mono);
   font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--lk-border);
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+
+.mutedText {
+  font-size: 10px;
+  color: var(--lk-fg-3);
+  margin-inline-start: auto;
+}
+
+.modelMeta {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+  color: var(--lk-fg-3);
+  max-inline-size: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .headerActions {
@@ -133,7 +552,7 @@
 
 .fieldsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
 }
 
@@ -141,7 +560,14 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 0;
+  min-inline-size: 0;
+}
+
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .fieldLabel {
@@ -150,76 +576,95 @@
   color: var(--lk-fg-3);
 }
 
-.selectControl {
-  height: 30px;
-  padding: 0 8px;
+.textControl,
+.selectControl,
+.numberControl {
+  block-size: 32px;
+  padding-inline: 9px;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-xs);
+  border-radius: 5px;
   background: var(--lk-bg-solid);
   color: var(--lk-fg);
   font-family: var(--lk-ff);
   font-size: 12px;
+}
+
+.textControl:focus-visible,
+.selectControl:focus-visible,
+.numberControl:focus-visible,
+.descriptionArea:focus-visible {
+  outline: 2px solid var(--lk-fg-2);
+  outline-offset: 1px;
+  border-color: var(--lk-border-strong);
 }
 
 .numberControl {
-  height: 30px;
-  width: 96px;
-  padding: 0 8px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-xs);
-  background: var(--lk-bg-solid);
-  color: var(--lk-fg);
+  inline-size: 84px;
   font-family: var(--lk-ff-mono);
-  font-size: 12px;
 }
 
 .descriptionArea {
-  width: 100%;
-  min-height: 54px;
-  padding: 7px 9px;
+  inline-size: 100%;
+  min-block-size: 148px;
+  padding: 9px 10px;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-xs);
+  border-radius: 5px;
   background: var(--lk-bg-solid);
   color: var(--lk-fg);
   font-family: var(--lk-ff);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   resize: vertical;
+  box-sizing: border-box;
 }
 
+/* --- Allowed send_task targets (Forward / Return / Failure) --- */
 .routesSection {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--lk-divider);
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--lk-divider);
 }
 
-.routesHeader {
+.targetGroups {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
 }
 
-.routesList {
+.targetGroup {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.routeChip {
+.targetGroupLabel {
+  font-family: var(--lk-ff-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--lk-fg-3);
+}
+
+.targetChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.targetChip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
+  min-block-size: 26px;
+  padding: 2px 9px;
   border: 1px solid var(--lk-border);
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--lk-bg-solid);
   color: var(--lk-fg-3);
   font-family: var(--lk-ff);
   font-size: 11px;
-  font-weight: 500;
   cursor: pointer;
   transition:
     border-color 120ms ease,
@@ -227,21 +672,35 @@
     color 120ms ease;
 }
 
-.routeChip:hover {
+.targetChip:hover {
   border-color: var(--lk-border-strong);
+  color: var(--lk-fg-2);
+}
+
+.targetGlyph {
+  font-family: var(--lk-ff-mono);
+  font-size: 10.5px;
+}
+
+.targetChipForwardActive {
+  border-style: solid;
+  border-color: var(--lk-accent-ink);
+  background: var(--lk-bg-2);
+  color: var(--lk-accent-ink);
+}
+
+.targetChipReturnActive {
+  border-style: dashed;
+  border-color: var(--lk-fg-2);
+  background: color-mix(in oklab, var(--lk-fg) 5%, var(--lk-bg-solid));
   color: var(--lk-fg);
 }
 
-.routeChipForwardActive {
-  border-color: var(--lk-info);
-  background: var(--lk-info-soft);
-  color: var(--lk-info);
-}
-
-.routeChipReturnActive {
-  border-color: var(--lk-run);
-  background: var(--lk-run-soft);
-  color: var(--lk-run);
+.targetChipFailureActive {
+  border-style: solid;
+  border-color: var(--lk-border-strong);
+  background: color-mix(in oklab, var(--lk-fg) 6%, var(--lk-bg-solid));
+  color: var(--lk-fg-2);
 }
 
 .parallelChildrenBox {
@@ -250,7 +709,7 @@
   gap: 6px;
   padding: 8px 10px;
   border: 1px dashed var(--lk-border-strong);
-  border-radius: var(--lk-r-sm);
+  border-radius: 5px;
   background: var(--lk-bg-solid);
 }
 
@@ -265,7 +724,7 @@
 
 .validationHint {
   padding: 6px 9px;
-  border-radius: var(--lk-r-xs);
+  border-radius: 4px;
   background: var(--lk-err-soft);
   color: var(--lk-err);
   font-size: 11px;

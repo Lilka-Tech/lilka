@@ -277,9 +277,10 @@ describe('Lines & Stations and task workflow integration', () => {
         { id: 'agent-qa', name: 'QA Reviewer', type: 'standard' },
       ],
       'taskRouter.queryTasksByAgencyMetadata': () => [...tasksStore],
-      'taskRouter.createTask': (input: { input?: string; autoStart?: boolean }) => {
+      'taskRouter.createTask': (input: { title?: string | null; input?: string; autoStart?: boolean }) => {
         const next = makeTask({
           id: `task-manual-${tasksStore.length + 1}`,
+          title: input.title ?? null,
           status: input.autoStart ? 'running' : 'pending',
           input: input.input ?? '',
         });
@@ -320,7 +321,10 @@ describe('Lines & Stations and task workflow integration', () => {
       expect(view.container.querySelector('[data-testid="kanban-metrics"]')?.textContent).toBe('running:1|done:1|errored:1');
     });
 
-    // Create a queued manual task (autoStart: false).
+    // Create a queued manual task (autoStart: false) with explicit title.
+    const titleInput = view.container.querySelector<HTMLInputElement>('input[type="text"]');
+    expect(titleInput).not.toBeNull();
+    await view.type(titleInput!, 'Nightly DB backup');
     const textarea = view.container.querySelector<HTMLTextAreaElement>('textarea');
     await view.type(textarea!, 'Queued database backup');
     const createManualBtn = [...view.container.querySelectorAll<HTMLButtonElement>('button')].find((btn) => /create task/i.test(btn.textContent ?? ''));
@@ -330,6 +334,7 @@ describe('Lines & Stations and task workflow integration', () => {
     await view.waitFor(() => {
       expect(createdTasks).toHaveLength(1);
       expect(createdTasks[0]?.status).toBe('pending');
+      expect(createdTasks[0]?.title).toBe('Nightly DB backup');
       expect(view.container.textContent).toContain('Queued database backup');
     });
 

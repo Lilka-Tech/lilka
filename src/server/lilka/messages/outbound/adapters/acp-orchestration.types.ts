@@ -2,7 +2,18 @@ import type { SendTaskRouteCatalogEntry } from '@/server/lilka/messages/domain/s
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 
 export type AcpOrchestrationIntent =
-  | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null; label?: string | null } }
+  | {
+      toolName: 'send_task';
+      input: {
+        instruction: string;
+        targetStepId?: string | null;
+        label?: string | null;
+        observations?: string;
+        artifacts?: string[];
+        verification?: string;
+        walkthrough?: string;
+      };
+    }
   | {
       toolName: 'post_task_comment';
       input: {
@@ -23,6 +34,7 @@ export type AcpOrchestrationIntent =
 export type AcpOrchestrationSession = {
   collaborationProtocolVersion?: number;
   terminalStep: boolean;
+  continuousLoop?: boolean;
   completionMode?: AgencyCompletionMode;
   finalStepId?: string | null;
   failStepId?: string | null;

@@ -147,19 +147,19 @@ export function createThemeDraft(): ThemeDraft {
     description: uiText('components.local.theme.created.in.console.c45693'),
     semver: '1.0.0',
     modeHint: 'dark',
-    background: '#282a36',
+    background: '#000000',
     backgroundImage: '',
     backgroundFit: 'cover',
     texture: 'none',
     textureOpacity: 0.18,
-    panel: '#303241',
-    foreground: '#f8f8f2',
-    accent: '#bd93f9',
-    border: '#44475a',
-    editorSelection: '#44475a',
-    editorLineHighlight: '#303241',
-    editorCursor: '#f8f8f2',
-    editorSearchMatch: '#bd93f9',
+    panel: '#111111',
+    foreground: '#f2f2f2',
+    accent: '#cbd500',
+    border: '#1f1f1f',
+    editorSelection: '#1b1d00',
+    editorLineHighlight: '#181818',
+    editorCursor: '#cbd500',
+    editorSearchMatch: '#cbd500',
   };
 }
 
@@ -172,19 +172,19 @@ export function themeDraftFromLocal(theme: LocalAppearanceTheme): ThemeDraft {
     description: theme.description ?? '',
     semver: theme.semver,
     modeHint: theme.modeHint ?? 'dark',
-    background: safeHex(theme.tokens['--lk-bg'], '#282a36'),
+    background: safeHex(theme.tokens['--lk-bg'], '#000000'),
     backgroundImage: readOptionalString(theme.backgroundConfig?.image) ?? '',
     backgroundFit: readBackgroundFit(theme.backgroundConfig?.fit),
     texture: readTextureKind(backgroundTexture.type),
     textureOpacity: readNumber(backgroundTexture.opacity, 0.18),
-    panel: safeHex(theme.tokens['--lk-panel'], '#303241'),
-    foreground: safeHex(theme.tokens['--lk-fg'], '#f8f8f2'),
-    accent: safeHex(theme.tokens['--lk-accent'], '#bd93f9'),
-    border: safeHex(theme.tokens['--lk-border'], '#44475a'),
-    editorSelection: safeHex(readOptionalString(editorColors['editor.selectionBackground']), safeHex(theme.tokens['--lk-border'], '#44475a')),
-    editorLineHighlight: safeHex(readOptionalString(editorColors['editor.lineHighlightBackground']), safeHex(theme.tokens['--lk-panel'], '#303241')),
-    editorCursor: safeHex(readOptionalString(editorColors['editorCursor.foreground']), safeHex(theme.tokens['--lk-fg'], '#f8f8f2')),
-    editorSearchMatch: safeHex(readOptionalString(editorColors['editor.findMatchBackground']), safeHex(theme.tokens['--lk-accent'], '#bd93f9')),
+    panel: safeHex(theme.tokens['--lk-panel'], '#111111'),
+    foreground: safeHex(theme.tokens['--lk-fg'], '#f2f2f2'),
+    accent: safeHex(theme.tokens['--lk-accent'], '#cbd500'),
+    border: safeHex(theme.tokens['--lk-border'], '#1f1f1f'),
+    editorSelection: safeHex(readOptionalString(editorColors['editor.selectionBackground']), safeHex(theme.tokens['--lk-border'], '#1f1f1f')),
+    editorLineHighlight: safeHex(readOptionalString(editorColors['editor.lineHighlightBackground']), safeHex(theme.tokens['--lk-panel'], '#111111')),
+    editorCursor: safeHex(readOptionalString(editorColors['editorCursor.foreground']), safeHex(theme.tokens['--lk-fg'], '#f2f2f2')),
+    editorSearchMatch: safeHex(readOptionalString(editorColors['editor.findMatchBackground']), safeHex(theme.tokens['--lk-accent'], '#cbd500')),
   };
 }
 
@@ -650,14 +650,14 @@ function buildThemeTokens({
     '--lk-accent-2': mixHex(accent, foreground, 0.14),
     '--lk-accent-soft': mixHex(background, accent, 0.22),
     '--lk-accent-ring': mixHex(background, accent, 0.34),
-    '--lk-ok': '#50fa7b',
-    '--lk-ok-soft': mixHex(background, '#50fa7b', 0.18),
-    '--lk-run': '#f1fa8c',
-    '--lk-run-soft': mixHex(background, '#f1fa8c', 0.18),
-    '--lk-err': '#ff5555',
-    '--lk-err-soft': mixHex(background, '#ff5555', 0.18),
-    '--lk-info': '#8be9fd',
-    '--lk-info-soft': mixHex(background, '#8be9fd', 0.18),
+    '--lk-ok': '#5fb372',
+    '--lk-ok-soft': mixHex(background, '#5fb372', 0.18),
+    '--lk-run': '#cbd500',
+    '--lk-run-soft': mixHex(background, '#cbd500', 0.18),
+    '--lk-err': '#e05252',
+    '--lk-err-soft': mixHex(background, '#e05252', 0.18),
+    '--lk-info': '#a3b899',
+    '--lk-info-soft': mixHex(background, '#a3b899', 0.18),
   };
 }
 
@@ -683,14 +683,14 @@ function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
 }
 
-const DEFAULT_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#bd93f9" d="M6 17a6 6 0 0 1 6-6h14l6 6h20a6 6 0 0 1 6 6v4H6z"/><path fill="#8be9fd" d="M6 25h52v24a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/></svg>`;
+const DEFAULT_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#cbd500" d="M6 17a6 6 0 0 1 6-6h14l6 6h20a6 6 0 0 1 6 6v4H6z"/><path fill="#386641" d="M6 25h52v24a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/></svg>`;
 
-const DEFAULT_FOLDER_OPEN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#bd93f9" d="M6 18a6 6 0 0 1 6-6h14l6 6h18a6 6 0 0 1 6 6v3H20l-5 23H6z"/><path fill="#8be9fd" d="M18 27h42l-7 27H11z"/></svg>`;
+const DEFAULT_FOLDER_OPEN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#cbd500" d="M6 18a6 6 0 0 1 6-6h14l6 6h18a6 6 0 0 1 6 6v3H20l-5 23H6z"/><path fill="#386641" d="M18 27h42l-7 27H11z"/></svg>`;
 
-const DEFAULT_SRC_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#50fa7b" d="M6 17a6 6 0 0 1 6-6h14l6 6h20a6 6 0 0 1 6 6v4H6z"/><path fill="#8be9fd" d="M6 25h52v24a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/><path fill="#282a36" d="m25 42-7-7 7-7 4 4-3 3 3 3zm14 0-4-4 3-3-3-3 4-4 7 7z"/></svg>`;
+const DEFAULT_SRC_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#5fb372" d="M6 17a6 6 0 0 1 6-6h14l6 6h20a6 6 0 0 1 6 6v4H6z"/><path fill="#386641" d="M6 25h52v24a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/><path fill="#000000" d="m25 42-7-7 7-7 4 4-3 3 3 3zm14 0-4-4 3-3-3-3 4-4 7 7z"/></svg>`;
 
-const DEFAULT_FILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f8f8f2" d="M16 6h23l9 9v43H16z"/><path fill="#d6d6d0" d="M39 6v11h9"/></svg>`;
+const DEFAULT_FILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f2f2f2" d="M16 6h23l9 9v43H16z"/><path fill="#c8c8c8" d="M39 6v11h9"/></svg>`;
 
-const DEFAULT_TYPESCRIPT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#3178c6" d="M8 8h48v48H8z"/><path fill="#fff" d="M18 25h25v6h-9v21h-7V31h-9z"/></svg>`;
+const DEFAULT_TYPESCRIPT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#111111" d="M8 8h48v48H8z"/><path fill="#cbd500" d="M18 25h25v6h-9v21h-7V31h-9z"/></svg>`;
 
-const DEFAULT_JSON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f1fa8c" d="M16 6h24l8 8v44H16z"/><path fill="#282a36" d="M25 42c-4 0-7-3-7-8s3-8 7-8v5c-1 0-2 1-2 3s1 3 2 3zm14 0v-5c1 0 2-1 2-3s-1-3-2-3v-5c4 0 7 3 7 8s-3 8-7 8z"/></svg>`;
+const DEFAULT_JSON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#cbd500" d="M16 6h24l8 8v44H16z"/><path fill="#000000" d="M25 42c-4 0-7-3-7-8s3-8 7-8v5c-1 0-2 1-2 3s1 3 2 3zm14 0v-5c1 0 2-1 2-3s-1-3-2-3v-5c4 0 7 3 7 8s-3 8-7 8z"/></svg>`;

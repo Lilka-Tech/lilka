@@ -1,6 +1,24 @@
 export enum ProviderName {
   OPENCODE = 'opencode',
+  /** OpenCode Zen HTTP free tier (isolated from paid opencode-go keys). */
+  OPENCODE_ZEN = 'opencode-zen',
   OPENROUTER = 'openrouter',
+  KILO_GATEWAY = 'kilo-gateway',
+  OVHCLOUD = 'ovhcloud',
+  FREEAI = 'freeai',
+  RUNCRATE = 'runcrate',
+  VAAYA = 'vaaya',
+  FREEINFERENCE = 'freeinference',
+  KIMCHI = 'kimchi',
+  POOLSIDE = 'poolside',
+  ZAI = 'zai',
+  GONKA = 'gonka',
+  CLOUDFLARE = 'cloudflare',
+  ZENMUX = 'zenmux',
+  ROUTEWAY = 'routeway',
+  ANYROUTER = 'anyrouter',
+  ORCAROUTER = 'orcarouter',
+  AGNES = 'agnes',
   OPENAI = 'openai',
   ANTHROPIC = 'anthropic',
   GOOGLE = 'google',
@@ -36,6 +54,8 @@ export enum ProviderName {
   TYPESAFE = 'typesafe',
   /** Local on-device Whisper speech-to-text runtime. */
   WHISPER_LOCAL = 'whisper-local',
+  /** Local on-device ONNX runtime powered by @huggingface/transformers. */
+  LOCAL_ONNX = 'local-onnx',
   /** Umbrella meta-provider that aggregates every free resource (free tiers, OAuth subscriptions, ACP agents). */
   LILKA_FREE = 'lilka-free',
 }

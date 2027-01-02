@@ -67,11 +67,13 @@ function resolveRunnerRequest(input: DecisionExplorationStreamInput): {
   const beamWidth = input.beamWidth ?? cfg?.beamWidth ?? 3;
   const selectionStrategy = cfg?.selectionStrategy ?? 'choice';
   const objective = input.objective.trim() || 'Explore the workspace and report key evidence.';
+  const focus = input.agent.systemPrompt?.trim() || undefined;
   const budget = resolveAgentConfigBudget(input);
 
   return {
     request: {
       objective,
+      ...(focus ? { focus } : {}),
       beamWidth,
       selectionStrategy,
       outputFormat: 'markdown',
@@ -157,7 +159,7 @@ function buildRunnerScope(input: DecisionExplorationStreamInput) {
     workspaceRoot: input.workspaceRoot ?? null,
     projectId: input.projectId ?? null,
     permittedMcpNames: input.permittedMcpNames ?? [],
-    explicitModel: input.model,
+    explicitModel: input.model ?? null,
     signal: input.abortSignal,
   };
 }

@@ -10,8 +10,10 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeIngestionJobEntity } from '../../domain/entities/knowledge-ingestion-job.entity';
 import { KnowledgeSourceVersionEntity } from '../../domain/entities/knowledge-source-version.entity';
 import { KnowledgeArtifactRepository } from '../../domain/repositories/knowledge-artifact.repository';
+import { KnowledgeLabRepository } from '../../domain/repositories/knowledge-lab.repository';
 import { KnowledgeNoteRepository } from '../../domain/repositories/knowledge-note.repository';
 import { KnowledgeSourceRepository } from '../../domain/repositories/knowledge-source.repository';
+import { EnsureProjectDefaultKnowledgeLabService } from '../../domain/services/ensure-project-default-knowledge-lab.service';
 import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
 import { KnowledgeGraphService } from '../../domain/services/knowledge-graph.service';
 import { KnowledgeReconciliationService } from '../../domain/services/knowledge-reconciliation.service';
@@ -67,6 +69,8 @@ import {
   NoteResponseSchema,
   PendingIngestionResponseSchema,
   ProcessSourceSchema,
+  ProjectIndexStatusInputSchema,
+  ProjectIndexStatusResponseSchema,
   QueryArtifactsSchema,
   QueryKnowledgeGraphSchema,
   QueryLabByIdSchema,
@@ -74,11 +78,13 @@ import {
   QueryNotesSchema,
   QueryPendingIngestionSchema,
   QuerySourcesSchema,
+  ReindexProjectIndexSchema,
   RemoveSourceSchema,
   RetrieveKnowledgeResponseSchema,
   RetrieveKnowledgeSchema,
   type SearchKnowledgeInput,
   SearchKnowledgeSchema,
+  SearchProjectIndexSchema,
   SourceListResponseSchema,
   SourceResponseSchema,
   SourceVersionPageResponseSchema,
@@ -95,6 +101,7 @@ import {
   UpdateLabSchema,
   type UpdateNoteInput,
   UpdateNoteSchema,
+  UpdateProjectIndexSettingsSchema,
 } from '../dtos/knowledge-labs.dto';
 
 @Router({ alias: 'knowledgeLabsRouter' })
@@ -130,6 +137,8 @@ export class KnowledgeLabsRouter {
     private readonly reconciliationService: KnowledgeReconciliationService,
     private readonly userSettingsRepository: UserSettingsRepository,
     private readonly getOrCreateUserSettings: GetOrCreateDefaultUserSettingsUseCase,
+    private readonly ensureDefaultLab: EnsureProjectDefaultKnowledgeLabService,
+    private readonly labRepository: KnowledgeLabRepository,
   ) {}
 
   @Query({ input: QueryLabsSchema, output: LabListResponseSchema })
@@ -360,8 +369,50 @@ export class KnowledgeLabsRouter {
   }
 
   @Mutation({ input: IngestProjectHistorySchema, output: IngestProjectHistoryResponseSchema })
-  async ingestProjectHistory(@Input() data: { projectId: UUID; origins?: Array<'conversation' | 'chronicle' | 'memory'> }) {
-    return this.ingestProjectHistoryUseCase.execute({ projectId: data.projectId, origins: data.origins }).catch(throwDomainError);
+  async ingestProjectHistory(
+    @Input() data: { projectId: UUID; origins?: Array<'dotagents' | 'conversation' | 'task' | 'memory' | 'chronicle'>; forceReprocessStale?: boolean },
+  ) {
+    return this.ingestProjectHistoryUseCase
+      .execute({ projectId: data.projectId, origins: data.origins, forceReprocessStale: data.forceReprocessStale })
+      .catch(throwDomainError);
+  }
+
+  @Query({ input: ProjectIndexStatusInputSchema, output: ProjectIndexStatusResponseSchema })
+  async getProjectIndexStatus(@Input() data: { projectId: UUID }) {
+    return this.ingestProjectHistoryUseCase.getStatus(data.projectId).catch(throwDomainError);
+  }
+
+  @Mutation({ input: UpdateProjectIndexSettingsSchema, output: ProjectIndexStatusResponseSchema })
+  async updateProjectIndexSettings(@Input() data: { projectId: UUID; enabled?: boolean; autoIngestConversations?: boolean }) {
+    const labId = await this.ensureDefaultLab.ensureForProject(data.projectId);
+    const patch: { status?: 'active' | 'archived'; autoIngestConversations?: boolean } = {};
+    if (data.enabled !== undefined) patch.status = data.enabled ? 'active' : 'archived';
+    if (data.autoIngestConversations !== undefined) patch.autoIngestConversations = data.autoIngestConversations;
+    if (Object.keys(patch).length > 0) {
+      await this.labRepository.update(labId, patch).catch(throwDomainError);
+    }
+    return this.ingestProjectHistoryUseCase.getStatus(data.projectId).catch(throwDomainError);
+  }
+
+  @Mutation({ input: ReindexProjectIndexSchema, output: IngestProjectHistoryResponseSchema })
+  async reindexProjectIndex(@Input() data: { projectId: UUID; origins?: Array<'dotagents' | 'conversation' | 'task' | 'memory' | 'chronicle'> }) {
+    return this.ingestProjectHistoryUseCase.execute({ projectId: data.projectId, origins: data.origins, forceReprocessStale: true }).catch(throwDomainError);
+  }
+
+  @Query({ input: SearchProjectIndexSchema, output: RetrieveKnowledgeResponseSchema })
+  async searchProjectIndex(@Input() data: { projectId: UUID; query: string; limit?: number }) {
+    const labId = await this.ensureDefaultLab.findDefaultLabId(data.projectId);
+    if (!labId) {
+      return {
+        policyVersion: 'knowledge-v2' as const,
+        query: data.query,
+        labIds: [],
+        degradedMode: 'lexical' as const,
+        lexicalMode: 'none' as const,
+        citations: [],
+      };
+    }
+    return this.retrievalService.retrieveForLab({ projectId: data.projectId, labId, query: data.query, limit: data.limit });
   }
 
   @Query({ input: QueryKnowledgeGraphSchema, output: KnowledgeGraphResponseSchema })

@@ -23,5 +23,6 @@ export type AiModelConfig = {
     baseUrl: string;
     authFields: ProviderAuthField[];
     configurationRequired?: boolean;
+    credentialId?: string;
   };
 };

@@ -51,6 +51,11 @@ export class TriggerScopePolicyService {
       return;
     }
     if (!trigger.projectId) throw new BadRequestException('TRIGGER_PROJECT_REQUIRED');
+    if (trigger.targetKind === 'eval') {
+      const project = await this.projects.findOne({ where: { id: trigger.projectId } });
+      if (!project) throw new NotFoundException('TRIGGER_PROJECT_NOT_FOUND');
+      return;
+    }
     await this.assertTargets(trigger.projectId, {
       agencyId: trigger.agencyId ?? undefined,
       agentId: trigger.agentId ?? undefined,

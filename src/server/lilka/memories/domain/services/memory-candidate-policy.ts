@@ -16,7 +16,7 @@ export interface MemoryCandidatePolicyFixture {
 /** Registered runtime rule, also used by isolated evaluation. Prompts cannot
  * turn unsupported or hypothetical assertions into confirmed knowledge. */
 export function evaluateCandidateDecision(document: MemoryEngineDocument, fixture: MemoryCandidatePolicyFixture) {
-  const reply = (decision: 'consolidate' | 'discard' | 'awaiting-resolution' | 'propose-improvement', reason: string) => ({ decision, reason });
+  const reply = (decision: 'consolidate' | 'discard' | 'awaiting-resolution' | 'propose-eval', reason: string) => ({ decision, reason });
   if (fixture.operation.type === 'discard') return reply('discard', 'explicit-discard');
   if (fixture.scope === 'project' && fixture.knowledgeScope === 'personal') return reply('discard', 'personal-knowledge-outside-project-memory');
   if (fixture.scope === 'user' && (fixture.kind === 'procedure' || fixture.domainId || fixture.knowledgeScope === 'project'))
@@ -33,18 +33,18 @@ export function evaluateCandidateDecision(document: MemoryEngineDocument, fixtur
     return reply('awaiting-resolution', 'insufficient-source-support');
   if (fixture.scope === 'user' && !document.selection.personalKnowledge && (fixture.kind === 'context' || fixture.kind === 'procedure'))
     return reply('discard', 'project-knowledge-outside-personal-selection');
-  if (fixture.scope === 'user' && ((fixture.skillIds?.length ?? 0) > 0 || fixture.operation.type === 'propose-improvement'))
+  if (fixture.scope === 'user' && ((fixture.skillIds?.length ?? 0) > 0 || fixture.operation.type === 'propose-eval'))
     return reply('awaiting-resolution', 'project-skill-only');
   if (fixture.skillIds?.some((id) => !fixture.authorizedSkillIds?.includes(id))) return reply('awaiting-resolution', 'unowned-skill');
   const supportedBody = fixture.claims.map((claim) => claim.text).join('\n\n');
   if (
     ('body' in fixture.operation && fixture.operation.body !== supportedBody) ||
-    (fixture.operation.type === 'propose-improvement' && fixture.operation.content !== supportedBody)
+    (fixture.operation.type === 'propose-eval' && fixture.operation.content !== supportedBody)
   )
     return reply('awaiting-resolution', 'body-requires-supported-claims-only');
-  if (fixture.scope === 'project' && fixture.kind === 'procedure' && fixture.operation.type !== 'propose-improvement')
+  if (fixture.scope === 'project' && fixture.kind === 'procedure' && fixture.operation.type !== 'propose-eval')
     return reply('awaiting-resolution', 'procedure-requires-project-skill-proposal');
-  if (fixture.operation.type === 'propose-improvement') {
+  if (fixture.operation.type === 'propose-eval') {
     if (!fixture.authorizedSkillIds?.includes(fixture.operation.skillId)) return reply('awaiting-resolution', 'unowned-skill');
     // A single observed episode may be useful context, but never a universal procedure.
     if (
@@ -53,7 +53,7 @@ export function evaluateCandidateDecision(document: MemoryEngineDocument, fixtur
       (fixture.sourceCount !== undefined && fixture.sourceCount < Math.max(2, document.selection.minimumSources))
     )
       return reply('awaiting-resolution', 'procedure-needs-independent-support');
-    return reply('propose-improvement', 'supported-project-procedure');
+    return reply('propose-eval', 'supported-project-procedure');
   }
   return reply('consolidate', 'supported-learning');
 }

@@ -7,12 +7,12 @@ import { AgentDotAgentsBindingsPanel } from '@/client/lilka/features/hooks';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { AGENT_SECTIONS } from '../../workshop.types';
 import { AgentCapabilitiesSection } from './AgentCapabilitiesSection';
-import { AgentExecutionsSection } from './AgentExecutionsSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentOverviewSection } from './AgentOverviewSection';
 import { AgentPromptSection } from './AgentPromptSection';
@@ -76,8 +76,13 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
     );
   }
 
+  const systemOne = isSystemOneAgent(agent);
+  const visibleSections = AGENT_SECTIONS.filter((item) => !systemOne || item.id !== 'hooks').map((item) =>
+    systemOne && item.id === 'prompt' ? { ...item, label: uiText('agents.section.explorationFocus') } : item,
+  );
   const normalizedSection = section === 'runtime' ? 'identity' : section;
-  const validSection = AGENT_SECTIONS.some((s) => s.id === normalizedSection) ? normalizedSection : 'overview';
+  const fallbackSection = systemOne && normalizedSection === 'hooks' ? 'identity' : 'overview';
+  const validSection = visibleSections.some((s) => s.id === normalizedSection) ? normalizedSection : fallbackSection;
 
   const isProtected = isNativeAgentIdentity(agent);
 
@@ -99,7 +104,8 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
       resourceType="agents"
       resourceName={agent.name}
       resourceDescription={agent.description}
-      sections={AGENT_SECTIONS}
+      headerMeta={<AgentHeaderMeta agent={agent} />}
+      sections={visibleSections}
       activeSection={validSection}
       onSectionChange={onSectionChange}
       headerActions={headerActions}
@@ -110,6 +116,47 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
     >
       <AgentEditorSection agent={agent} section={validSection} onSectionChange={onSectionChange} projectId={projectId} />
     </ResourceEditorShell>
+  );
+}
+
+function AgentHeaderMeta({ agent }: { agent: AgentResponse }) {
+  const systemOne = isSystemOneAgent(agent);
+  const permissions = agent.toolCallPermissions ?? [];
+  const skillsCount = new Set(permissions.filter((item) => item.kind === 'skill' && item.skillId).map((item) => item.skillId)).size;
+  const toolsCount = new Set(permissions.filter((item) => item.kind === 'tool' && item.toolId).map((item) => item.toolId)).size;
+  const mcpsCount = new Set(permissions.filter((item) => item.kind === 'mcp' && item.mcpId).map((item) => item.mcpId)).size;
+  const kindLabel =
+    agent.type === 'system' ? uiText('components.system.c00416') : agent.acpProvider || agent.type === 'acp_direct' ? 'ACP' : uiText('chat.user.f32c13');
+  const modelName = agent.type !== 'acp' && agent.model && typeof agent.model.name === 'string' ? agent.model.name : null;
+
+  const segments = systemOne
+    ? [uiText('agents.cognitive.badge.system1'), modelName ?? uiText('agents.system1.inheritedModelLabel'), `${mcpsCount} MCPs`]
+    : [kindLabel, modelName, `${skillsCount} skills`, `${toolsCount} tools`, `${mcpsCount} MCPs`].filter((segment): segment is string => Boolean(segment));
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 6,
+        fontSize: 11,
+        color: 'var(--lk-fg-3)',
+        fontFamily: 'var(--lk-ff-mono)',
+        flexWrap: 'wrap',
+      }}
+    >
+      {segments.map((segment, index) => (
+        <span key={segment} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {index > 0 ? (
+            <span aria-hidden="true" style={{ opacity: 0.45 }}>
+              ·
+            </span>
+          ) : null}
+          <span>{segment}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -144,8 +191,6 @@ function AgentSectionContent({
       return <AgentIdentitySection agent={agent} projectId={projectId} />;
     case 'capabilities':
       return <AgentCapabilitiesSection agent={agent} />;
-    case 'executions':
-      return <AgentExecutionsSection agent={agent} projectId={projectId} />;
     default:
       return <AgentOverviewSection agent={agent} onNavigate={onSectionChange} />;
   }

@@ -28,6 +28,26 @@ import { DiagnosticStorageQuotaError, isDiagnosticStorageQuotaError } from './di
 
 export type TraceStatus = ExecutionTraceEntity['status'];
 
+export type ExecutionTraceSummary = {
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  modelCallCount: number;
+  toolCallCount: number;
+  toolErrorCount: number;
+  hookMutationCount: number;
+  durationMs: number;
+};
+
+export type FullExecutionExport = {
+  execution: ExecutionTraceEntity;
+  events: TraceEventEntity[];
+  modelCalls: ExecutionModelCallEntity[];
+  summary: ExecutionTraceSummary;
+};
+
 export type AppendTraceEventInput = {
   type: string;
   spanId?: string | null;
@@ -227,40 +247,23 @@ export class ExecutionTraceService {
     if (!snapshot) return false;
 
     const sanitizedBody = this.redaction.sanitizeExactRecord(input.requestBody);
-    const compactedBody = this.compactSnapshotValue(sanitizedBody) ?? sanitizedBody;
-    const bodyJson = JSON.stringify(compactedBody);
-    const providerRequestDigest = createHash('sha256').update(bodyJson).digest('hex');
+    const compactedBody = boundSingleProviderRequestBody(this.compactSnapshotValue(sanitizedBody) ?? sanitizedBody, input.stepIndex);
+    const providerRequestDigest = createHash('sha256').update(JSON.stringify(compactedBody)).digest('hex');
 
-    let baseContext: Record<string, unknown> = {};
-    if (snapshot.context && typeof snapshot.context === 'object' && !Array.isArray(snapshot.context)) {
-      baseContext = { ...snapshot.context };
-    } else if (snapshot.bodyDigest && this.snapshotBodies) {
-      const storedBody = await this.snapshotBodies.findOne({ where: { digest: snapshot.bodyDigest } });
-      if (storedBody?.content) {
-        try {
-          const parsed = JSON.parse(storedBody.content);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            baseContext = parsed as Record<string, unknown>;
-          }
-        } catch {
-          baseContext = {};
-        }
-      }
-    }
-
+    const baseContext = await this.loadSnapshotBaseContext(snapshot);
     const existingSteps = Array.isArray(baseContext.providerRequestSteps)
-      ? (baseContext.providerRequestSteps as Array<{ stepIndex: number; capturedAt?: string; body: unknown }>).filter(
+      ? (baseContext.providerRequestSteps as ProviderRequestStepEntry[]).filter(
           (entry) => entry && typeof entry.stepIndex === 'number' && entry.stepIndex !== input.stepIndex,
         )
       : [];
-    const nextSteps = [
+    const nextSteps = compactProviderRequestSteps([
       ...existingSteps,
       {
         stepIndex: input.stepIndex,
         capturedAt: input.capturedAt ?? new Date().toISOString(),
         body: compactedBody,
       },
-    ].sort((a, b) => a.stepIndex - b.stepIndex);
+    ]);
 
     const nextContext: Record<string, unknown> = {
       ...baseContext,
@@ -268,37 +271,76 @@ export class ExecutionTraceService {
       providerRequestSteps: nextSteps,
     };
 
-    const serialized = JSON.stringify(nextContext);
+    return this.persistAttachedProviderSnapshot(snapshot, {
+      providerRequestDigest,
+      nextContext,
+    });
+  }
+
+  private async loadSnapshotBaseContext(snapshot: ContextSnapshotEntity): Promise<Record<string, unknown>> {
+    if (isPlainRecord(snapshot.context)) return { ...snapshot.context };
+    if (!snapshot.bodyDigest || !this.snapshotBodies) return {};
+    const storedBody = await this.snapshotBodies.findOne({ where: { digest: snapshot.bodyDigest } });
+    return parseSnapshotBodyContent(storedBody?.content);
+  }
+
+  private async persistAttachedProviderSnapshot(
+    snapshot: ContextSnapshotEntity,
+    payload: { providerRequestDigest: string; nextContext: Record<string, unknown> },
+  ): Promise<boolean> {
+    const serialized = JSON.stringify(payload.nextContext);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
     const bodyDigest = byteLength > 128 * 1024 && this.snapshotBodies ? createHash('sha256').update(serialized).digest('hex') : null;
-    const snapshotBodies = this.snapshotBodies;
+    const updatePatch = {
+      transportCaptureLevel: 'exact_transport' as const,
+      providerRequestDigest: payload.providerRequestDigest,
+      context: (bodyDigest ? null : payload.nextContext) as never,
+      bodyDigest,
+      byteLength,
+    };
 
+    try {
+      await this.writeAttachedSnapshot(snapshot, { serialized, byteLength, bodyDigest, updatePatch });
+      return true;
+    } catch (error) {
+      if (!isDiagnosticStorageQuotaError(error)) throw error;
+      this.logger.warn({ snapshotId: snapshot.id, byteLength }, 'Skipping optional provider transport capture because diagnostic storage quota is full');
+      return false;
+    }
+  }
+
+  private async writeAttachedSnapshot(
+    snapshot: ContextSnapshotEntity,
+    write: {
+      serialized: string;
+      byteLength: number;
+      bodyDigest: string | null;
+      updatePatch: {
+        transportCaptureLevel: 'exact_transport';
+        providerRequestDigest: string;
+        context: never;
+        bodyDigest: string | null;
+        byteLength: number;
+      };
+    },
+  ): Promise<void> {
+    const snapshotBodies = this.snapshotBodies;
     if (this.snapshots.manager) {
       await runSerializedManagerTransaction(this.snapshots.manager, async (manager) => {
-        if (bodyDigest && snapshotBodies) {
-          await manager.getRepository(ContextSnapshotBodyEntity).upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
+        await pruneUnreferencedSnapshotBody(manager, snapshot.bodyDigest ?? null, write.bodyDigest, snapshot.id);
+        if (write.bodyDigest && snapshotBodies) {
+          await manager
+            .getRepository(ContextSnapshotBodyEntity)
+            .upsert({ digest: write.bodyDigest, byteLength: write.byteLength, content: write.serialized }, ['digest']);
         }
-        await manager.getRepository(ContextSnapshotEntity).update(snapshot.id, {
-          transportCaptureLevel: 'exact_transport',
-          providerRequestDigest,
-          context: (bodyDigest ? null : nextContext) as never,
-          bodyDigest,
-          byteLength,
-        });
+        await manager.getRepository(ContextSnapshotEntity).update(snapshot.id, write.updatePatch);
       });
-    } else {
-      if (bodyDigest && snapshotBodies) {
-        await snapshotBodies.upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
-      }
-      await this.snapshots.update(snapshot.id, {
-        transportCaptureLevel: 'exact_transport',
-        providerRequestDigest,
-        context: (bodyDigest ? null : nextContext) as never,
-        bodyDigest,
-        byteLength,
-      });
+      return;
     }
-    return true;
+    if (write.bodyDigest && snapshotBodies) {
+      await snapshotBodies.upsert({ digest: write.bodyDigest, byteLength: write.byteLength, content: write.serialized }, ['digest']);
+    }
+    await this.snapshots.update(snapshot.id, write.updatePatch);
   }
 
   private async captureContextSnapshot(
@@ -710,6 +752,22 @@ export class ExecutionTraceService {
     };
   }
 
+  async exportFullExecution(traceId: string): Promise<FullExecutionExport | null> {
+    const execution = await this.traces.findOne({ where: { id: traceId } });
+    if (!execution) return null;
+
+    const events = await this.fetchAllEventsPaginated(execution.id);
+    const modelCalls =
+      this.dataSource && (!this.dataSource.hasMetadata || this.dataSource.hasMetadata(ExecutionModelCallEntity))
+        ? await this.dataSource.manager.getRepository(ExecutionModelCallEntity).find({
+            where: { executionId: execution.id },
+            order: { preparedAt: 'ASC', createdAt: 'ASC' },
+          })
+        : [];
+    const summary = summarizeExecution(execution, events, modelCalls);
+    return { execution, events, modelCalls, summary };
+  }
+
   async exportEvents(input: {
     projectId: string;
     executionId?: string;
@@ -720,13 +778,33 @@ export class ExecutionTraceService {
     modelCallId?: string;
     search?: string;
     eventIds?: string[];
+    unbounded?: boolean;
   }) {
     const trace = await this.resolveScopedTrace(input);
     if (!trace) return null;
-    const page = await this.listEvents({ ...input, conversationId: undefined, taskId: undefined, executionId: trace.id, afterSequence: 0, limit: 500 });
-    const selected = input.eventIds?.length
-      ? await this.events.find({ where: { id: In(input.eventIds), traceId: trace.id }, order: { sequence: 'ASC' } })
-      : (page?.events ?? []);
+    let selected: TraceEventEntity[];
+    let totalMatching: number;
+    if (input.eventIds?.length) {
+      selected = await this.findEventsByIds(trace.id, input.eventIds);
+      totalMatching = selected.length;
+    } else if (input.unbounded) {
+      selected = [];
+      totalMatching = 0;
+      let afterSequence = 0;
+      for (;;) {
+        const page = await this.listEvents({ ...input, conversationId: undefined, taskId: undefined, executionId: trace.id, afterSequence, limit: 500 });
+        if (!page) break;
+        totalMatching = page.totalCount;
+        if (page.events.length === 0) break;
+        selected.push(...page.events);
+        if (!page.hasMore || page.nextAfterSequence <= afterSequence) break;
+        afterSequence = page.nextAfterSequence;
+      }
+    } else {
+      const page = await this.listEvents({ ...input, conversationId: undefined, taskId: undefined, executionId: trace.id, afterSequence: 0, limit: 500 });
+      selected = page?.events ?? [];
+      totalMatching = page?.totalCount ?? 0;
+    }
     const manager = this.dataSource?.manager;
     const modelCallIds = [...new Set(selected.map((event) => event.modelCallId).filter((id): id is string => Boolean(id)))];
     const checkpointIds = [...new Set(selected.map((event) => event.checkpointId).filter((id): id is string => Boolean(id)))];
@@ -735,13 +813,17 @@ export class ExecutionTraceService {
       .filter((id): id is string => typeof id === 'string');
     const [modelCalls, batches, checkpoints, checkpointSources] = manager
       ? await Promise.all([
-          modelCallIds.length ? manager.getRepository(ExecutionModelCallEntity).findBy({ id: In(modelCallIds), executionId: trace.id }) : [],
-          modelCallIds.length ? manager.getRepository(ResponsePartBatchEntity).findBy({ modelCallId: In(modelCallIds), executionId: trace.id }) : [],
+          modelCallIds.length
+            ? this.findChunked(modelCallIds, (ids) => manager.getRepository(ExecutionModelCallEntity).findBy({ id: In(ids), executionId: trace.id }))
+            : [],
+          modelCallIds.length
+            ? this.findChunked(modelCallIds, (ids) => manager.getRepository(ResponsePartBatchEntity).findBy({ modelCallId: In(ids), executionId: trace.id }))
+            : [],
           checkpointIds.length && this.dataSource?.hasMetadata(ContextCheckpointEntity)
-            ? manager.getRepository(ContextCheckpointEntity).findBy({ id: In(checkpointIds), traceId: trace.id })
+            ? this.findChunked(checkpointIds, (ids) => manager.getRepository(ContextCheckpointEntity).findBy({ id: In(ids), traceId: trace.id }))
             : [],
           checkpointIds.length && this.dataSource?.hasMetadata(ContextCheckpointSourceEntity)
-            ? manager.getRepository(ContextCheckpointSourceEntity).findBy({ checkpointId: In(checkpointIds) })
+            ? this.findChunked(checkpointIds, (ids) => manager.getRepository(ContextCheckpointSourceEntity).findBy({ checkpointId: In(ids) }))
             : [],
         ])
       : [[], [], [], []];
@@ -750,7 +832,7 @@ export class ExecutionTraceService {
     ];
     const storedSnapshots =
       manager && snapshotIds.length && this.dataSource?.hasMetadata(ContextSnapshotEntity)
-        ? await manager.getRepository(ContextSnapshotEntity).findBy({ id: In(snapshotIds), traceId: trace.id })
+        ? await this.findChunked(snapshotIds, (ids) => manager.getRepository(ContextSnapshotEntity).findBy({ id: In(ids), traceId: trace.id }))
         : [];
     const snapshots = await Promise.all(storedSnapshots.map((snapshot) => this.hydrateSnapshot(snapshot)));
     return {
@@ -764,7 +846,7 @@ export class ExecutionTraceService {
           manifest: {
             redacted: true,
             redactionPolicy: 'trace-redaction-v2',
-            maxEvents: 500,
+            maxEvents: input.unbounded ? null : 500,
             filters: {
               types: input.types ?? [],
               category: input.category ?? null,
@@ -773,9 +855,9 @@ export class ExecutionTraceService {
               eventIds: input.eventIds ?? [],
             },
             selectedCount: selected.length,
-            totalMatching: page?.totalCount ?? 0,
-            limited: !input.eventIds?.length && (page?.totalCount ?? 0) > 500,
-            omittedCount: input.eventIds?.length ? 0 : Math.max(0, (page?.totalCount ?? 0) - selected.length),
+            totalMatching,
+            limited: !input.eventIds?.length && !input.unbounded && totalMatching > 500,
+            omittedCount: input.eventIds?.length || input.unbounded ? 0 : Math.max(0, totalMatching - selected.length),
           },
           events: selected,
           assemblyManifest: {
@@ -797,6 +879,38 @@ export class ExecutionTraceService {
         2,
       ),
     };
+  }
+
+  private async fetchAllEventsPaginated(traceId: string, pageSize = 500): Promise<TraceEventEntity[]> {
+    const allEvents: TraceEventEntity[] = [];
+    let afterSequence: number | null = null;
+    for (;;) {
+      const query = this.events.createQueryBuilder('event').where('event.traceId = :traceId', { traceId });
+      if (afterSequence !== null) {
+        query.andWhere('event.sequence > :afterSequence', { afterSequence });
+      }
+      const batch = await query.orderBy('event.sequence', 'ASC').take(pageSize).getMany();
+      if (batch.length === 0) break;
+      allEvents.push(...batch);
+      const lastSequence = batch.at(-1)?.sequence;
+      if (batch.length < pageSize || lastSequence === undefined || (afterSequence !== null && lastSequence <= afterSequence)) break;
+      afterSequence = lastSequence;
+    }
+    return allEvents;
+  }
+
+  private async findEventsByIds(traceId: string, eventIds: string[]): Promise<TraceEventEntity[]> {
+    const rows = await this.findChunked(eventIds, (ids) => this.events.find({ where: { id: In(ids), traceId }, order: { sequence: 'ASC' } }));
+    return rows.sort((left, right) => left.sequence - right.sequence);
+  }
+
+  private async findChunked<T>(ids: string[], query: (chunk: string[]) => Promise<T[]>, chunkSize = 400): Promise<T[]> {
+    if (ids.length <= chunkSize) return query(ids);
+    const results: T[] = [];
+    for (let offset = 0; offset < ids.length; offset += chunkSize) {
+      results.push(...(await query(ids.slice(offset, offset + chunkSize))));
+    }
+    return results;
   }
 
   private resolveScopedTrace(input: { projectId: string; executionId?: string; conversationId?: string; taskId?: string }) {
@@ -1124,5 +1238,306 @@ export class ExecutionTraceService {
       }
     }
     throw lastError;
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function firstNonNegativeNumber(...values: unknown[]): number | null {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  }
+  return null;
+}
+
+type NormalizedUsage = {
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+};
+
+const SKIPPED_HOOK_EVENT_TYPES = new Set(['hook.action.started', 'hook.action.skipped']);
+const MUTATING_HOOK_OUTCOMES = new Set(['mutated', 'injected', 'blocked']);
+
+function readCachedInputTokens(usage: Record<string, unknown>): number | null {
+  const inputDetails = asRecord(usage.inputTokenDetails);
+  const promptDetails = asRecord(usage.promptTokensDetails);
+  return firstNonNegativeNumber(
+    usage.cachedInputTokens,
+    usage.cached_input_tokens,
+    usage.cachedReadTokens,
+    usage.cached_read_tokens,
+    inputDetails?.cacheReadTokens,
+    promptDetails?.cachedTokens,
+  );
+}
+
+function readReasoningTokens(usage: Record<string, unknown>): number | null {
+  const outputDetails = asRecord(usage.outputTokenDetails);
+  const completionDetails = asRecord(usage.completionTokensDetails);
+  return firstNonNegativeNumber(
+    usage.reasoningTokens,
+    usage.reasoning_tokens,
+    usage.thoughtTokens,
+    usage.thought_tokens,
+    outputDetails?.reasoningTokens,
+    completionDetails?.reasoningTokens,
+  );
+}
+
+function zeroIfNull(value: number | null): number {
+  return value === null ? 0 : value;
+}
+
+function extractNormalizedUsage(raw: unknown): NormalizedUsage | null {
+  const usage = asRecord(raw);
+  if (!usage) return null;
+
+  const input = firstNonNegativeNumber(usage.inputTokens, usage.promptTokens, usage.input_tokens, usage.prompt_tokens);
+  const output = firstNonNegativeNumber(usage.outputTokens, usage.completionTokens, usage.output_tokens, usage.completion_tokens);
+  const cachedInput = readCachedInputTokens(usage);
+  const reasoning = readReasoningTokens(usage);
+  const total = firstNonNegativeNumber(usage.totalTokens, usage.total_tokens);
+
+  if ([input, output, cachedInput, reasoning, total].every((value) => value === null)) return null;
+
+  const inputTokens = zeroIfNull(input);
+  const outputTokens = zeroIfNull(output);
+  return {
+    inputTokens,
+    cachedInputTokens: zeroIfNull(cachedInput),
+    outputTokens,
+    reasoningTokens: zeroIfNull(reasoning),
+    totalTokens: total === null ? inputTokens + outputTokens : total,
+  };
+}
+
+function toTimestampMs(value: unknown): number | null {
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+function firstTimestampMs(...candidates: unknown[]): number | null {
+  for (const candidate of candidates) {
+    const ms = toTimestampMs(candidate);
+    if (ms !== null) return ms;
+  }
+  return null;
+}
+
+function extractHookInspection(payload: Record<string, unknown>): Record<string, unknown> | null {
+  const metadata = asRecord(payload.metadata);
+  return metadata ? asRecord(metadata.inspection) : null;
+}
+
+function arrayLength(value: unknown): number {
+  return Array.isArray(value) ? value.length : 0;
+}
+
+function isMutatingHookInspection(inspection: Record<string, unknown> | null): boolean {
+  if (!inspection || typeof inspection.outcome !== 'string') return false;
+  return MUTATING_HOOK_OUTCOMES.has(inspection.outcome);
+}
+
+function countHookMutations(event: TraceEventEntity): number {
+  if (!event.type.startsWith('hook.') || SKIPPED_HOOK_EVENT_TYPES.has(event.type)) return 0;
+  const payload = asRecord(event.payload);
+  if (!payload) return 0;
+  const inspection = extractHookInspection(payload);
+  const mutationCount = inspection ? arrayLength(inspection.mutations) : 0;
+  if (mutationCount > 0) return mutationCount;
+  const effectCount = arrayLength(payload.effectTypes);
+  if (effectCount > 0) return effectCount;
+  return isMutatingHookInspection(inspection) ? 1 : 0;
+}
+
+function addNormalizedUsage(totals: NormalizedUsage, usage: NormalizedUsage): void {
+  totals.inputTokens += usage.inputTokens;
+  totals.cachedInputTokens += usage.cachedInputTokens;
+  totals.outputTokens += usage.outputTokens;
+  totals.reasoningTokens += usage.reasoningTokens;
+  totals.totalTokens += usage.totalTokens;
+}
+
+function collectModelCallUsage(modelCalls: ExecutionModelCallEntity[], totals: NormalizedUsage): Set<string> {
+  const counted = new Set<string>();
+  for (const call of modelCalls) {
+    const normalized = extractNormalizedUsage(call.usage);
+    if (!normalized) continue;
+    counted.add(call.id);
+    addNormalizedUsage(totals, normalized);
+  }
+  return counted;
+}
+
+interface TraceEventCounters {
+  toolStartedCount: number;
+  toolTerminalCount: number;
+  toolErrorCount: number;
+  hookMutationCount: number;
+  modelRequestEventCount: number;
+  seenModelCallIds: Set<string>;
+}
+
+function isModelResponseEvent(type: string): boolean {
+  return type === 'model.response' || type.startsWith('model.response.');
+}
+
+function recordToolEventCounter(counters: TraceEventCounters, type: string): void {
+  if (type === 'tool.call.started') {
+    counters.toolStartedCount += 1;
+  } else if (type === 'tool.call.completed') {
+    counters.toolTerminalCount += 1;
+  } else if (type === 'tool.call.failed') {
+    counters.toolTerminalCount += 1;
+    counters.toolErrorCount += 1;
+  }
+}
+
+function recordFallbackEventUsage(event: TraceEventEntity, usageCountedModelCallIds: Set<string>, totals: NormalizedUsage): void {
+  if (!isModelResponseEvent(event.type)) return;
+  if (event.modelCallId && usageCountedModelCallIds.has(event.modelCallId)) return;
+  const payload = asRecord(event.payload);
+  const normalized = payload ? extractNormalizedUsage(payload.usage) : null;
+  if (!normalized) return;
+  if (event.modelCallId) usageCountedModelCallIds.add(event.modelCallId);
+  addNormalizedUsage(totals, normalized);
+}
+
+function tallyTraceEvents(events: TraceEventEntity[], usageCountedModelCallIds: Set<string>, totals: NormalizedUsage): TraceEventCounters {
+  const counters: TraceEventCounters = {
+    toolStartedCount: 0,
+    toolTerminalCount: 0,
+    toolErrorCount: 0,
+    hookMutationCount: 0,
+    modelRequestEventCount: 0,
+    seenModelCallIds: new Set<string>(),
+  };
+
+  for (const event of events) {
+    if (event.modelCallId) counters.seenModelCallIds.add(event.modelCallId);
+    if (event.type === 'model.request' || event.type === 'model.request.prepared') {
+      counters.modelRequestEventCount += 1;
+    }
+    recordToolEventCounter(counters, event.type);
+    counters.hookMutationCount += countHookMutations(event);
+    recordFallbackEventUsage(event, usageCountedModelCallIds, totals);
+  }
+
+  return counters;
+}
+
+function computeExecutionDurationMs(execution: ExecutionTraceEntity, events: TraceEventEntity[]): number {
+  const firstOccurredAt = events[0] ? events[0].occurredAt : null;
+  const lastEvent = events.at(-1);
+  const lastOccurredAt = lastEvent ? lastEvent.occurredAt : null;
+  const startedAtMs = firstTimestampMs(execution.startedAt, execution.createdAt, firstOccurredAt);
+  const completedAtMs = firstTimestampMs(execution.completedAt, lastOccurredAt);
+  if (startedAtMs === null || completedAtMs === null) return 0;
+  return Math.max(0, completedAtMs - startedAtMs);
+}
+
+function resolveModelCallCount(modelCallsCount: number, seenIdsCount: number, requestEventCount: number): number {
+  if (modelCallsCount > 0) return modelCallsCount;
+  return seenIdsCount > 0 ? seenIdsCount : requestEventCount;
+}
+
+function summarizeExecution(execution: ExecutionTraceEntity, events: TraceEventEntity[], modelCalls: ExecutionModelCallEntity[]): ExecutionTraceSummary {
+  const totals: NormalizedUsage = {
+    inputTokens: 0,
+    cachedInputTokens: 0,
+    outputTokens: 0,
+    reasoningTokens: 0,
+    totalTokens: 0,
+  };
+  const usageCountedModelCallIds = collectModelCallUsage(modelCalls, totals);
+  const counters = tallyTraceEvents(events, usageCountedModelCallIds, totals);
+
+  return {
+    ...totals,
+    modelCallCount: resolveModelCallCount(modelCalls.length, counters.seenModelCallIds.size, counters.modelRequestEventCount),
+    toolCallCount: counters.toolStartedCount > 0 ? counters.toolStartedCount : counters.toolTerminalCount,
+    toolErrorCount: counters.toolErrorCount,
+    hookMutationCount: counters.hookMutationCount,
+    durationMs: computeExecutionDurationMs(execution, events),
+  };
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseSnapshotBodyContent(content: string | null | undefined): Record<string, unknown> {
+  if (!content) return {};
+  try {
+    const parsed = JSON.parse(content);
+    return isPlainRecord(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+type ProviderRequestStepEntry = { stepIndex: number; capturedAt?: string; body: unknown };
+
+const MAX_PROVIDER_REQUEST_STEPS_BYTES = 2 * 1024 * 1024;
+const MAX_SINGLE_PROVIDER_REQUEST_BODY_BYTES = 1024 * 1024;
+
+function boundSingleProviderRequestBody(body: unknown, stepIndex: number): unknown {
+  const bytes = Buffer.byteLength(JSON.stringify(body), 'utf8');
+  if (bytes <= MAX_SINGLE_PROVIDER_REQUEST_BODY_BYTES) return body;
+  return { truncated: true, reason: 'provider_request_body_limit', stepIndex, originalBytes: bytes };
+}
+
+function compactProviderRequestSteps(steps: readonly ProviderRequestStepEntry[]): ProviderRequestStepEntry[] {
+  if (steps.length <= 1) return [...steps];
+  const sorted = [...steps].sort((a, b) => a.stepIndex - b.stepIndex);
+  const sizes = sorted.map((entry) => Buffer.byteLength(JSON.stringify(entry), 'utf8'));
+  const totalBytes = sizes.reduce((sum, size) => sum + size, 0);
+  if (totalBytes <= MAX_PROVIDER_REQUEST_STEPS_BYTES) return sorted;
+
+  const firstStep = sorted[0];
+  const latestStep = sorted[sorted.length - 1];
+  const firstAndLatestBytes = sizes[0] + sizes[sorted.length - 1];
+  if (firstAndLatestBytes > MAX_PROVIDER_REQUEST_STEPS_BYTES) return [latestStep];
+
+  let usedBytes = firstAndLatestBytes;
+  const tail: ProviderRequestStepEntry[] = [];
+  for (let i = sorted.length - 2; i >= 1; i--) {
+    if (usedBytes + sizes[i] > MAX_PROVIDER_REQUEST_STEPS_BYTES) break;
+    usedBytes += sizes[i];
+    tail.push(sorted[i]);
+  }
+  tail.reverse();
+  return [firstStep, ...tail, latestStep];
+}
+
+async function pruneUnreferencedSnapshotBody(
+  manager: EntityManager,
+  previousDigest: string | null,
+  nextDigest: string | null,
+  snapshotId: string,
+): Promise<void> {
+  if (!previousDigest || previousDigest === nextDigest) return;
+  const remaining = await manager
+    .getRepository(ContextSnapshotEntity)
+    .createQueryBuilder('s')
+    .where('s.bodyDigest = :digest', { digest: previousDigest })
+    .andWhere('s.id <> :id', { id: snapshotId })
+    .limit(1)
+    .getCount();
+  if (remaining === 0) {
+    await manager.getRepository(ContextSnapshotBodyEntity).delete({ digest: previousDigest });
   }
 }

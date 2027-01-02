@@ -1,7 +1,7 @@
 import type { Interface as ReadlineInterface } from 'node:readline';
 import type { AcpBoundedReader } from '@/server/lilka/messages/domain/services/acp-bounded-reader';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
-import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { EvalSandboxPolicy, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { AcpDiagnosticSnapshot } from './acp-diagnostic-buffer';
 import type { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';
@@ -39,6 +39,7 @@ export type AcpTerminalHandle = {
 
 export type AcpIncomingRequestContext = {
   nativePermissionPolicy?: 'deny';
+  evalSandbox?: EvalSandboxPolicy;
   clientCapabilities: AcpClientCapabilities;
   workspaceCwd?: string;
   sessionId?: string;

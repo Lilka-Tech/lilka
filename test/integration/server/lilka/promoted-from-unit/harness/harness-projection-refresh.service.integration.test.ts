@@ -341,4 +341,96 @@ describe('HarnessProjectionRefreshService', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it('keeps failure backoff intact across wildcard mutations and scopes project/comment/task mutations without wildcard storms', async () => {
+    const failingRoot = await mkdtemp(join(tmpdir(), 'lilka-refresh-failing-'));
+    const healthyRoot = await mkdtemp(join(tmpdir(), 'lilka-refresh-healthy-'));
+    const failingProject = { id: 'failing', localFolderPath: failingRoot, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
+    const healthyProject = { id: 'healthy', localFolderPath: healthyRoot, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
+    const failingCalls = mock(async () => {
+      throw new Error('Simulated conflict');
+    });
+    const healthyCalls = mock(async () => undefined);
+    const refresh = service({
+      projects: {
+        findAll: async () => [failingProject, healthyProject],
+        findById: async (id: string) => (id === 'failing' ? failingProject : healthyProject),
+      },
+      location: {
+        resolvePortableForProject: async (project: { id: string }) => ({
+          root: project.id === 'failing' ? failingRoot : healthyRoot,
+          migrationState: 'migrated',
+        }),
+      },
+      history: {
+        projectProject: async (_root: string, projectId: string) => (projectId === 'failing' ? failingCalls() : healthyCalls()),
+      },
+      configurationProjection: { project: async () => undefined },
+    });
+    try {
+      await writeFile(join(failingRoot, 'agents.md'), '# Failing\n');
+      await writeFile(join(healthyRoot, 'agents.md'), '# Healthy\n');
+      let time = new Date('2030-02-01T00:00:00.000Z').getTime();
+      setSystemTime(time);
+
+      // Initial refresh: failing fails (5s backoff), healthy succeeds once and records fingerprint.
+      await refresh.refresh();
+      expect(failingCalls).toHaveBeenCalledTimes(1);
+      expect(healthyCalls).toHaveBeenCalledTimes(1);
+
+      const capture = (event: Record<string, unknown>) => (refresh as unknown as { captureMutation(event: unknown): void }).captureMutation(event);
+
+      // Live task heartbeat, partial stepExecutions update, persistedAt-only message update, and task-scoped messages must NOT queue any invalidation.
+      capture({
+        metadata: { tableName: 'task_entity' },
+        entity: { status: 'running', executionHeartbeatAt: new Date() },
+        databaseEntity: { id: 't1', projectId: 'healthy', status: 'running' },
+        updatedColumns: [{ propertyName: 'executionHeartbeatAt' }],
+      });
+      capture({
+        metadata: { tableName: 'task_entity' },
+        entity: { stepExecutions: [], updatedAt: new Date() },
+      });
+      capture({
+        metadata: { tableName: 'message_entity' },
+        entity: { persistedAt: new Date() },
+      });
+      capture({
+        metadata: { tableName: 'message_entity' },
+        entity: { taskId: 't1', conversationId: null },
+      });
+      expect([...(refresh as unknown as { dirtyProjects: Set<string> }).dirtyProjects]).toEqual([]);
+
+      // project_entity and task_comment_entity resolve to their owning project instead of '*'.
+      capture({ metadata: { tableName: 'project_entity' }, entity: { id: 'healthy' } });
+      capture({
+        metadata: { tableName: 'task_comment_entity' },
+        entity: { taskId: 't1' },
+        manager: { getRepository: () => ({ findOne: async () => ({ id: 't1', projectId: 'healthy' }) }) },
+      });
+      await Promise.resolve();
+      expect([...(refresh as unknown as { dirtyProjects: Set<string> }).dirtyProjects]).toEqual(['healthy']);
+      (refresh as unknown as { dirtyProjects: Set<string> }).dirtyProjects.clear();
+
+      // A wildcard mutation must NOT reset the failing project's backoff window.
+      capture({ metadata: { tableName: 'model_entity' }, entity: { id: 'm1' } });
+      time += 1_000;
+      setSystemTime(time);
+      await (refresh as unknown as { refreshDirty(): Promise<void> }).refreshDirty();
+      expect(failingCalls).toHaveBeenCalledTimes(1);
+
+      // Advancing past 5s backoff retries ONLY the failing project, NOT the unchanged healthy project.
+      healthyCalls.mockClear();
+      time += 5_000;
+      setSystemTime(time);
+      await refresh.refresh();
+      expect(failingCalls).toHaveBeenCalledTimes(2);
+      expect(healthyCalls).toHaveBeenCalledTimes(0);
+    } finally {
+      refresh.onApplicationShutdown();
+      setSystemTime();
+      await rm(failingRoot, { recursive: true, force: true });
+      await rm(healthyRoot, { recursive: true, force: true });
+    }
+  });
 });

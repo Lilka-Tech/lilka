@@ -313,6 +313,52 @@ export class MarketplaceCatalogService {
     }
   }
 
+  private buildRefreshHeaders(resolvedUrl: string, indexUrl: string, cached: z.infer<typeof CacheSchema> | null): Record<string, string> | undefined {
+    if (resolvedUrl === indexUrl && cached?.etag) {
+      return { 'if-none-match': cached.etag };
+    }
+    return undefined;
+  }
+
+  private async readCatalogResponseBody(response: Response): Promise<string> {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.text();
+    if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace catalog exceeds 2 MiB');
+    return body;
+  }
+
+  private assertConsistentCatalogCommit(cached: z.infer<typeof CacheSchema> | null, commit: string, sha256: string): void {
+    if (cached && cached.commit === commit && cached.sha256 !== sha256) {
+      throw new Error('Marketplace catalog changed without a new commit');
+    }
+  }
+
+  private async fetchRemoteCatalog(indexUrl: string, cached: z.infer<typeof CacheSchema> | null): Promise<MarketplaceCatalogEntry[]> {
+    const resolvedUrl = await resolveMarketplaceCatalogRevision(indexUrl);
+    const response = await fetch(resolvedUrl, {
+      signal: AbortSignal.timeout(15_000),
+      headers: this.buildRefreshHeaders(resolvedUrl, indexUrl, cached),
+    });
+    if (response.status === 304 && cached) {
+      this.lastRemoteCommit = cached.commit;
+      return cached.entries;
+    }
+    const body = await this.readCatalogResponseBody(response);
+    const catalog = MarketplaceCatalogSchema.parse(normalizeCatalogPayload(JSON.parse(body), false));
+    const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
+    const envelope: z.infer<typeof CacheSchema> = {
+      etag: response.headers.get('etag') ?? undefined,
+      sha256: createHash('sha256').update(body).digest('hex'),
+      commit: catalog.commit,
+      metadataVersion,
+      entries: catalog.entries,
+    };
+    this.assertConsistentCatalogCommit(cached, catalog.commit, envelope.sha256);
+    await this.persistCatalogCache(envelope);
+    this.lastRemoteCommit = catalog.commit;
+    return catalog.entries;
+  }
+
   private async refreshCatalog(): Promise<MarketplaceCatalogEntry[]> {
     const { url: indexUrl, localRoot, bundledRoot } = await resolveMarketplaceCatalogSource(MARKETPLACE_CATALOG_INDEX_URL, 'catalog');
     // Development reads the catalog from this repository: the checkout is the
@@ -322,31 +368,7 @@ export class MarketplaceCatalogService {
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
-      const resolvedUrl = await resolveMarketplaceCatalogRevision(indexUrl);
-      const response = await fetch(resolvedUrl, {
-        signal: AbortSignal.timeout(15_000),
-        headers: resolvedUrl === indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
-      });
-      if (response.status === 304 && cached) {
-        this.lastRemoteCommit = cached.commit;
-        return cached.entries;
-      }
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body = await response.text();
-      if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace catalog exceeds 2 MiB');
-      const catalog = MarketplaceCatalogSchema.parse(normalizeCatalogPayload(JSON.parse(body), false));
-      const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
-      const envelope = {
-        etag: response.headers.get('etag') ?? undefined,
-        sha256: createHash('sha256').update(body).digest('hex'),
-        commit: catalog.commit,
-        metadataVersion,
-        entries: catalog.entries,
-      };
-      if (cached && cached.commit === catalog.commit && cached.sha256 !== envelope.sha256) throw new Error('Marketplace catalog changed without a new commit');
-      await this.persistCatalogCache(envelope);
-      this.lastRemoteCommit = catalog.commit;
-      return catalog.entries;
+      return await this.fetchRemoteCatalog(indexUrl, cached);
     } catch (error) {
       return this.recoverRefreshFailure(error, cached, bundledRoot);
     }

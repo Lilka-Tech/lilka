@@ -60,7 +60,7 @@ it('cancels initial fitting and ignores late stream callbacks after unmount', as
     },
   }));
   mock.module('@/client/lilka/contexts/ThemeContext', () => ({
-    useTheme: () => ({ colorTheme: null }),
+    useTheme: () => ({ effectiveTheme: 'dark', colorTheme: null }),
   }));
   mock.module('@/client/lilka/service', () => ({
     trpcClient: {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { resolveUniqueSlug, toDotAgentsSlug } from '@/server/shared/dotagents';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import {
   ModelSnapshotSchema,
@@ -165,7 +166,16 @@ export class PortableConfigurationProjectionService {
             knowledgeLabRefs: agent.knowledgeLabRefs,
             contextStrategy: agent.contextStrategy,
             agentType: agent.type,
+            cognitiveKind: agent.cognitiveKind ?? AgentCognitiveKind.SYSTEM_2,
+            explorationConfig: agent.explorationConfig ?? null,
             executionSequence,
+            hookPack: previous?.kind === 'agent' ? previous.document.config.hookPack : undefined,
+            supportModel:
+              (agent as { capabilityModels?: { support?: string | null } | null }).capabilityModels?.support ??
+              (previous?.kind === 'agent' ? previous.document.config.supportModel : undefined),
+            capabilityModels:
+              (agent as { capabilityModels?: Record<string, string | null | undefined> | null }).capabilityModels ??
+              (previous?.kind === 'agent' ? previous.document.config.capabilityModels : undefined),
             decisionGraph: normalizeProjectedDecisionGraph(agent.decisionGraph),
             actionSurface: null,
             generation: {
@@ -206,6 +216,7 @@ export class PortableConfigurationProjectionService {
           },
           config: {
             entryStepId: agency.entryStepRef,
+            ...(agency.continuousLoop ? { continuousLoop: true } : {}),
             conversationProcessing: agency.conversationProcessing ?? null,
             output: { path: null, format: agency.outputFormat ?? 'md' },
             steps: agency.steps.map((step) => ({
@@ -218,6 +229,7 @@ export class PortableConfigurationProjectionService {
               parentId: step.parentRef ?? null,
               allowedNextStepIds: step.allowedNextStepRefs,
               maxRetries: step.maxRetries,
+              stationConfig: step.stationConfig,
               curationStage: step.curationStage,
             })),
           },
@@ -256,19 +268,19 @@ export class PortableConfigurationProjectionService {
       await this.store.writeTrigger(root, trigger, slug);
     }
 
-    const usedImprovementSlugs = new Set<string>();
-    const activeImprovementIds = new Set<string>();
-    for (const improvement of [...snapshot.improvements].sort((a, b) => stableId(a.ref).localeCompare(stableId(b.ref)))) {
+    const usedEvalProposalSlugs = new Set<string>();
+    const activeEvalProposalIds = new Set<string>();
+    for (const improvement of [...snapshot.evalProposals].sort((a, b) => stableId(a.ref).localeCompare(stableId(b.ref)))) {
       const id = stableId(improvement.ref);
-      activeImprovementIds.add(id);
-      const slug = resolveUniqueSlug(toDotAgentsSlug(improvement.title, 80, id), usedImprovementSlugs);
-      usedImprovementSlugs.add(slug);
-      const previous = existingById.get(`improvement:${id}`);
-      const nextPath = `improvements/${slug}.md`;
+      activeEvalProposalIds.add(id);
+      const slug = resolveUniqueSlug(toDotAgentsSlug(improvement.title, 80, id), usedEvalProposalSlugs);
+      usedEvalProposalSlugs.add(slug);
+      const previous = existingById.get(`eval-proposal:${id}`);
+      const nextPath = `evals/proposals/${slug}.md`;
       if (previous && previous.path !== nextPath && this.filesystem) {
         await this.filesystem.remove(root, previous.path).catch(() => undefined);
       }
-      await this.store.writeImprovement(root, improvement, slug);
+      await this.store.writeEvalProposal(root, improvement, slug);
     }
 
     if (options.pruneMissing && this.filesystem) {
@@ -279,7 +291,7 @@ export class PortableConfigurationProjectionService {
         else if (entry.kind === 'agency' && !activeAgencyIds.has(id)) await this.filesystem.remove(root, entry.path);
         else if (entry.kind === 'command' && !activeCommandIds.has(id)) await this.filesystem.remove(root, entry.path);
         else if (entry.kind === 'trigger' && !activeTriggerIds.has(id)) await this.filesystem.remove(root, entry.path);
-        else if (entry.kind === 'improvement' && !activeImprovementIds.has(id)) await this.filesystem.remove(root, entry.path);
+        else if (entry.kind === 'eval-proposal' && !activeEvalProposalIds.has(id)) await this.filesystem.remove(root, entry.path);
       }
     }
   }

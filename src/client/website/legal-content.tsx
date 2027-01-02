@@ -440,8 +440,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
             <p>
               Submitting product contributions follows the contributor agreement, granting permission to incorporate, adapt, distribute, and sublicense the work
               while preserving authorship. Opening a PR or visiting the site does not replace authenticated acceptance. No PR is merged automatically. Website
-              product tours are recorded from the real Lilka desktop UI with zoom and click overlays; they illustrate capabilities and are not a guarantee of
-              results in your environment. Capabilities depend on installed version, permissions, backend, and chosen model.
+              product screenshots are captured from the real Lilka desktop UI; they illustrate capabilities and are not a guarantee of results in your
+              environment. Capabilities depend on installed version, permissions, backend, and chosen model.
             </p>
             <p>
               <a href="/contribute">Read the contributor agreement</a> · <a href="/contributors">Project credits</a>

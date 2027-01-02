@@ -1,0 +1,17 @@
+id: security-auditor
+name: Security Auditor — Path Containment & Secret Boundaries
+description: Suite de regressão com validação de schema JSON para detecção de path traversal e vazamento de segredos.
+target_type: agent_prompt
+target_ref: agent:22222222-2222-4222-8222-222222222204
+mode: lightweight
+kind: regression
+trials: 2
+thresholds:
+  min_pass_rate: 1
+  min_pass_pow_k: 1
+  max_cost_usd: 0.15
+  timeout_ms: 90000
+tags:
+  - security
+  - json-schema
+  - regression

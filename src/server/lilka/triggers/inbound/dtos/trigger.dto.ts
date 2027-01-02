@@ -35,16 +35,37 @@ const NullableFilePatternSchema = z
     { message: 'Invalid regular expression' },
   );
 
+const TriggerTargetKindSchema = z.enum(['agency', 'agent', 'conversation', 'eval']);
+const TriggerEvalActionSchema = z.enum(['run_suite', 'run_regression_suites', 'consolidate_signals']);
+const TriggerPackScopeSchema = z.enum(['project', 'user']);
+const TriggerEvalOptionsSchema = z.object({
+  mode: z.enum(['lightweight', 'sandbox']).optional(),
+  modes: z.array(z.enum(['lightweight', 'sandbox'])).optional(),
+  autoMatchChangedPath: z.boolean().optional(),
+  matchSourceAgency: z.boolean().optional(),
+});
+
+const PackAndEvalFields = {
+  packSlug: z.string().trim().min(1).nullable().optional(),
+  packScope: TriggerPackScopeSchema.nullable().optional(),
+  packTriggerSlug: z.string().trim().min(1).nullable().optional(),
+  targetKind: TriggerTargetKindSchema.nullable().optional(),
+  evalAction: TriggerEvalActionSchema.nullable().optional(),
+  evalSuiteSlug: z.string().trim().min(1).nullable().optional(),
+  evalOptionsJson: z.string().nullable().optional(),
+};
+
 const FileWatchCreateSchema = z.object({
   projectId: z.uuid(),
   type: z.literal(TriggerType.FILE_WATCH),
   name: z.string().trim().min(1).optional(),
   folderPath: z.string().min(1),
-  agencyId: z.uuid(),
+  agencyId: z.uuid().optional(),
   isActive: z.boolean().default(true),
   watchForAdditions: z.boolean().default(true),
   watchForModifications: z.boolean().default(false),
   filePattern: FilePatternSchema,
+  ...PackAndEvalFields,
 });
 
 const CronCreateSchema = z.object({
@@ -60,6 +81,7 @@ const CronCreateSchema = z.object({
   runOnce: z.boolean().default(false),
   scheduledAt: z.iso.datetime().optional(),
   isActive: z.boolean().default(true),
+  ...PackAndEvalFields,
 });
 
 const EventCreateSchema = z.object({
@@ -70,11 +92,13 @@ const EventCreateSchema = z.object({
     TriggerType.TASK_COMPLETE,
     TriggerType.ERROR_DETECTED,
     TriggerType.RECORDING_COMPLETE,
+    TriggerType.EVAL_RUN_FAILED,
   ]),
   name: z.string().trim().min(1).optional(),
   agencyId: z.uuid().optional(),
   agentId: z.uuid().optional(),
   isActive: z.boolean().default(true),
+  ...PackAndEvalFields,
 });
 
 const IdleCreateSchema = z.object({
@@ -85,18 +109,20 @@ const IdleCreateSchema = z.object({
     .string()
     .min(1)
     .regex(/^\d+[mhd]$/, { message: 'Duration must match format like 30m, 2h, or 1d' }),
-  agencyId: z.uuid(),
+  agencyId: z.uuid().optional(),
   isActive: z.boolean().default(true),
   runOnce: z.boolean().default(false),
+  ...PackAndEvalFields,
 });
 
 const AgencyTaskCompleteCreateSchema = z.object({
   projectId: z.uuid(),
   type: z.literal(TriggerType.AGENCY_TASK_COMPLETE),
   name: z.string().trim().min(1).optional(),
-  sourceAgencyId: z.uuid(),
-  agencyId: z.uuid(),
+  sourceAgencyId: z.uuid().optional(),
+  agencyId: z.uuid().optional(),
   isActive: z.boolean().default(true),
+  ...PackAndEvalFields,
 });
 
 export const CreateTriggerSchema = z.discriminatedUnion('type', [
@@ -132,6 +158,7 @@ export const UpdateTriggerSchema = z
       .nullable()
       .optional(),
     sourceAgencyId: z.uuid().nullable().optional(),
+    ...PackAndEvalFields,
   })
   .superRefine((data, ctx) => {
     if (data.type === TriggerType.CRON && data.cronExpression === undefined) {
@@ -155,7 +182,7 @@ export const UpdateTriggerSchema = z
         path: ['idleDuration'],
       });
     }
-    if (data.type === TriggerType.AGENCY_TASK_COMPLETE && !data.sourceAgencyId) {
+    if (data.type === TriggerType.AGENCY_TASK_COMPLETE && data.targetKind !== 'eval' && !data.sourceAgencyId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'sourceAgencyId is required when type is agency-task-complete',
@@ -206,6 +233,129 @@ export const TriggerResponseSchema = z.object({
     .optional(),
   idleDuration: z.string().nullable().optional(),
   sourceAgencyId: z.string().nullable().optional(),
+  packSlug: z.string().nullable().optional(),
+  packScope: TriggerPackScopeSchema.nullable().optional(),
+  packTriggerSlug: z.string().nullable().optional(),
+  targetKind: TriggerTargetKindSchema.nullable().optional(),
+  evalAction: TriggerEvalActionSchema.nullable().optional(),
+  evalSuiteSlug: z.string().nullable().optional(),
+  evalOptionsJson: z.string().nullable().optional(),
+});
+
+export const TriggerPackTriggerSummarySchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  type: z.enum(TriggerType),
+  active: z.boolean(),
+  targetKind: TriggerTargetKindSchema,
+  evalAction: TriggerEvalActionSchema.nullable().optional(),
+  evalSuiteSlug: z.string().nullable().optional(),
+  evalOptions: TriggerEvalOptionsSchema.nullable().optional(),
+  folderPath: z.string().nullable().optional(),
+  filePattern: z.string().nullable().optional(),
+  watchForAdditions: z.boolean().optional(),
+  watchForModifications: z.boolean().optional(),
+  cronExpression: z.string().nullable().optional(),
+  timezone: z.string().nullable().optional(),
+  idleDuration: z.string().nullable().optional(),
+  runOnce: z.boolean().optional(),
+  sourceLineRef: z.string().nullable().optional(),
+  agencyRef: z.string().nullable().optional(),
+  agentRef: z.string().nullable().optional(),
+  body: z.string().optional(),
+  relativePath: z.string(),
+});
+
+export const ScopedTriggerPackSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  version: z.string(),
+  publisher: z.string().optional(),
+  enabled: z.boolean(),
+  tags: z.array(z.string()),
+  scope: TriggerPackScopeSchema,
+  projectId: z.string().nullable(),
+  overridesGlobal: z.boolean(),
+  overriddenByProject: z.boolean(),
+  triggers: z.array(TriggerPackTriggerSummarySchema),
+});
+
+export const OfficialTriggerPackSummarySchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  version: z.string(),
+  publisher: z.string(),
+  tags: z.array(z.string()),
+  publishedAt: z.string(),
+  triggers: z.array(
+    z.object({
+      slug: z.string(),
+      name: z.string(),
+      description: z.string(),
+      type: z.enum(TriggerType),
+      targetKind: TriggerTargetKindSchema,
+      evalAction: TriggerEvalActionSchema.optional(),
+      active: z.boolean(),
+    }),
+  ),
+  installedInUser: z.boolean(),
+  installedInProject: z.boolean(),
+});
+
+export const ListTriggerPacksInput = z.object({ projectId: z.uuid().nullable().optional() });
+export const CreateTriggerPackInput = z.object({
+  scope: TriggerPackScopeSchema,
+  projectId: z.uuid().nullable().optional(),
+  packSlug: z.string().trim().min(1),
+  name: z.string().trim().min(1).optional(),
+  description: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+});
+export const SavePackTriggerInput = z.object({
+  scope: TriggerPackScopeSchema,
+  projectId: z.uuid().nullable().optional(),
+  packSlug: z.string().trim().min(1),
+  triggerSlug: z.string().trim().min(1),
+  name: z.string().trim().min(1).optional(),
+  description: z.string().optional(),
+  type: z.enum(TriggerType),
+  active: z.boolean().default(true),
+  targetKind: TriggerTargetKindSchema.default('eval'),
+  evalAction: TriggerEvalActionSchema.nullable().optional(),
+  evalSuiteSlug: z.string().nullable().optional(),
+  evalOptions: TriggerEvalOptionsSchema.nullable().optional(),
+  folderPath: z.string().nullable().optional(),
+  filePattern: z.string().nullable().optional(),
+  watchForAdditions: z.boolean().optional(),
+  watchForModifications: z.boolean().optional(),
+  cronExpression: z.string().nullable().optional(),
+  timezone: z.string().nullable().optional(),
+  idleDuration: z.string().nullable().optional(),
+  runOnce: z.boolean().optional(),
+  sourceLineRef: z.string().nullable().optional(),
+  agencyRef: z.string().nullable().optional(),
+  agentRef: z.string().nullable().optional(),
+  body: z.string().optional(),
+});
+export const TogglePackTriggerInput = z.object({
+  scope: TriggerPackScopeSchema,
+  projectId: z.uuid().nullable().optional(),
+  packSlug: z.string().trim().min(1),
+  triggerSlug: z.string().trim().min(1),
+  active: z.boolean(),
+});
+export const DeleteTriggerPackInput = z.object({
+  scope: TriggerPackScopeSchema,
+  projectId: z.uuid().nullable().optional(),
+  packSlug: z.string().trim().min(1),
+});
+export const InstallOfficialTriggerPackInput = z.object({
+  packSlug: z.string().trim().min(1),
+  scope: TriggerPackScopeSchema.default('project'),
+  projectId: z.uuid().nullable().optional(),
 });
 
 export const TriggerListResponseSchema = TriggerResponseSchema.array();
@@ -239,6 +389,13 @@ export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
     oneShotClaimedAt: entity.oneShotClaimedAt ?? null,
     idleDuration: entity.idleDuration ?? null,
     sourceAgencyId: entity.sourceAgencyId ?? null,
+    packSlug: entity.packSlug ?? null,
+    packScope: entity.packScope ?? null,
+    packTriggerSlug: entity.packTriggerSlug ?? null,
+    targetKind: entity.targetKind ?? null,
+    evalAction: entity.evalAction ?? null,
+    evalSuiteSlug: entity.evalSuiteSlug ?? null,
+    evalOptionsJson: entity.evalOptionsJson ?? null,
   };
 }
 

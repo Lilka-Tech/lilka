@@ -9,12 +9,12 @@ import { ConversationProcessingSeedService } from '../agencies/outbound/seed/con
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { EvalsModule } from '../evals/evals.module';
 import { ExplorationModule } from '../exploration/exploration.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { GoalsModule } from '../goals/goals.module';
 import { HarnessModule } from '../harness/harness.module';
 import { HooksModule } from '../hooks/hooks.module';
-import { ImprovementsModule } from '../improvements/improvements.module';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
@@ -41,6 +41,7 @@ import { DotAgentsKnowledgeCapabilityService } from './application/services/dota
 import { DotAgentsSubagentCapabilityService } from './application/services/dotagents-subagent-capability.service';
 import { DotAgentsTaskCapabilityService } from './application/services/dotagents-task-capability.service';
 import { DotAgentsToolLoaderService } from './application/services/dotagents-tool-loader.service';
+import { DefaultLinesSeed } from './outbound/bootstrap/default-lines.seed';
 import { ToolBootstrapService } from './outbound/bootstrap/tool-bootstrap.service';
 import { ToolGroupsSeed } from './outbound/bootstrap/tool-groups.seed';
 import { ToolMetadataSyncSeed } from './outbound/bootstrap/tool-metadata-sync.seed';
@@ -73,7 +74,7 @@ import { ToolsModule } from './tools.module';
     SkillsModule,
     McpsModule,
     MemoriesModule,
-    ImprovementsModule,
+    EvalsModule,
     KnowledgeLabsModule,
     NotificationsModule,
     GoalsModule,
@@ -103,6 +104,7 @@ import { ToolsModule } from './tools.module';
     DotAgentsCapabilityService,
     DotAgentsToolLoaderService,
     ToolBootstrapService,
+    DefaultLinesSeed,
     WorkspaceToolsPermissionsSeed,
   ],
 })

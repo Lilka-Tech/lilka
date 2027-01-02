@@ -49,6 +49,7 @@ export const HOOK_EVENTS: readonly HookEventDescriptor[] = [
   // Session (root run) lifecycle.
   descriptor('session_start', 'session', AGENT_AGENCY_SCRIPT),
   descriptor('session_end', 'session', AGENT_AGENCY_SCRIPT),
+  descriptor('session_reset', 'session', AGENT_AGENCY_SCRIPT),
   descriptor('run_cancel', 'session', NONE),
   // Subagent (run with parentRunId) lifecycle.
   descriptor('subagent_start', 'subagent', NONE),
@@ -61,6 +62,7 @@ export const HOOK_EVENTS: readonly HookEventDescriptor[] = [
   descriptor('turn_interrupt', 'message', NONE),
   // Context compression.
   descriptor('context_limit_reached', 'compression', AGENT_AGENCY_SCRIPT),
+  descriptor('context_history_prune', 'compression', AGENT_AGENCY_SCRIPT),
   descriptor('context_compression_before', 'compression', ['compression', 'agent', 'agency']),
   descriptor('context_compression_after', 'compression', AGENT_AGENCY_SCRIPT),
   // Tool calling.

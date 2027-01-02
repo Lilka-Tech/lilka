@@ -5,19 +5,21 @@ export const AGENTS_MD_READ_CANDIDATES = ['agents.md'] as const;
 export const DOTAGENTS_LAYOUT = {
   // Portable memory & work layers
   agentsMd: AGENTS_MD_CANONICAL_FILENAME,
-  /** Portable memory home: declarative policy, facts, domains, chronicles and work. */
+  /** Portable memory home: declarative policy, brief, domains and work. */
   memoryDir: 'memories',
   /** Pre-pluralization memory folder, safely migrated into `memories/` on sight. */
   legacyMemoryDir: 'memory',
   memoryMainFile: 'memory.md',
   memoryConfigFile: 'memories/config.yaml',
-  memoryFactsDir: 'memories/facts',
+  memoryBriefFile: 'memories/brief.md',
+  memoryFactsDir: 'facts',
   memoryDomainsDir: 'memories/domains',
   memoryDomainsOverviewFile: 'memories/domains/overview.md',
   memoryChroniclesDir: 'memories/chronicles',
   memoryChroniclesConsolidatedDir: 'memories/chronicles/consolidated',
   memoryWorkDir: 'memories/work',
-  memoryWorkHistoryFile: 'memories/work/history.md',
+  memoryWorkOverviewFile: 'memories/work/overview.md',
+  memoryWorkHistoryFile: 'memories/work/overview.md',
   memoryHooksFile: 'hooks/memory.yaml',
   factsDir: 'facts',
   chroniclesDir: 'chronicles',
@@ -40,7 +42,10 @@ export const DOTAGENTS_LAYOUT = {
   knowledgeDir: 'knowledges',
   legacyKnowledgeDir: 'knowledge',
   pluginsDir: 'plugins',
-  improvementsDir: 'improvements',
+  evalsDir: 'evals',
+  evalSignalsDir: 'evals/signals',
+  evalSuitesDir: 'evals/suites',
+  evalProposalsDir: 'evals/proposals',
   standaloneTasksDir: 'tasks',
   taskCommentsDir: 'comments',
   // Resource entry filenames

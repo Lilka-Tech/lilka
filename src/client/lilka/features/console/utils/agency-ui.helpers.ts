@@ -1,14 +1,5 @@
-/** Deterministic OKLCH palette (8 hues) — good contrast on light/dark. */
-const AGENT_PALETTE = [
-  'oklch(0.62 0.16 30)',
-  'oklch(0.62 0.16 75)',
-  'oklch(0.62 0.16 130)',
-  'oklch(0.6 0.14 175)',
-  'oklch(0.6 0.16 230)',
-  'oklch(0.58 0.18 280)',
-  'oklch(0.62 0.18 320)',
-  'oklch(0.6 0.16 0)',
-] as const;
+/** Deterministic Lilka brand palette (6 high-contrast dark/moss/olive swatches). */
+const AGENT_PALETTE = ['#1F1F1F', '#262626', '#386641', '#2A4D32', '#4B5300', '#192B1E'] as const;
 
 /** djb2-ish hash so the same agentId always maps to the same swatch. */
 function hashString(value: string): number {

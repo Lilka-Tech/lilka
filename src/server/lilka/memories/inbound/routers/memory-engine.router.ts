@@ -2,7 +2,7 @@ import { ConflictException, Inject } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
+import { MemoryEngineEvolutionService } from '@/server/lilka/evals/domain/services/memory-engine-evolution.service';
 import { MemoryCandidateService } from '../../domain/services/memory-candidate.service';
 import { MemoryDomainService } from '../../domain/services/memory-domain.service';
 import { MemoryEngineAccessService } from '../../domain/services/memory-engine-access.service';

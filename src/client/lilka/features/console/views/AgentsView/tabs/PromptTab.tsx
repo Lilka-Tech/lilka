@@ -3,6 +3,7 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import styles from './PromptTab.module.css';
 import { SaveStatusLabel } from './SaveStatusLabel';
@@ -105,7 +106,7 @@ const promptEditorCss = `
 export function PromptTab({ agent }: PromptTabProps) {
   const { updateField, status, error, lastSavedAt, flush } = useDebouncedAgentUpdate(agent.id);
   const [systemPrompt, setSystemPrompt] = useState(agent.systemPrompt ?? '');
-  const choiceEngine = agent.model?.interactionKind === 'choice' || agent.fallbackModels?.some((model) => model.interactionKind === 'choice');
+  const systemOne = isSystemOneAgent(agent);
 
   useEffect(() => {
     setSystemPrompt(agent.systemPrompt ?? '');
@@ -113,26 +114,21 @@ export function PromptTab({ agent }: PromptTabProps) {
 
   const chars = systemPrompt.length;
   const approxTokens = Math.round(chars / 4);
+  const title = systemOne ? uiText('agents.prompt.system1Title') : uiText('components.system.prompt.8269be');
+  const subtitle = systemOne ? uiText('agents.prompt.system1Subtitle') : uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1');
 
   return (
     <div className={styles.root}>
       <style>{promptEditorCss}</style>
       <div className="lk-agent-prompt-card-wrap">
-        <Card title={uiText('components.system.prompt.8269be')} subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')} pad={false}>
+        <Card title={title} subtitle={subtitle} pad={false}>
           <div className="lk-agent-prompt-body">
-            {choiceEngine ? (
-              <p>
-                {UI_LOCALE.startsWith('pt')
-                  ? 'Para modelos System 1, estas instruções entram no state de cada escolha. O Agent continua usando as Tools permitidas; as respostas prontas agora ficam na Engine (Workshop → Engines → sua engine).'
-                  : UI_LOCALE.startsWith('es')
-                    ? 'Para modelos System 1, estas instrucciones entran en el state de cada elección. El Agent sigue usando las Tools permitidas; las respuestas predefinidas ahora viven en la Engine (Workshop → Engines → tu engine).'
-                    : 'For System 1 models, these instructions enter the state of every choice. The Agent continues using permitted Tools; ready-made responses now live on the Engine (Workshop → Engines → your engine).'}
-              </p>
-            ) : null}
+            {systemOne ? <InlineStatus compact>{uiText('agents.prompt.system1Notice')}</InlineStatus> : null}
             <textarea
-              aria-label={uiText('components.system.prompt.8269be')}
+              aria-label={title}
               className="lk-agent-prompt-editor"
               value={systemPrompt}
+              placeholder={systemOne ? uiText('agents.prompt.system1Placeholder') : undefined}
               onChange={(e) => {
                 setSystemPrompt(e.target.value);
                 updateField('systemPrompt', e.target.value);

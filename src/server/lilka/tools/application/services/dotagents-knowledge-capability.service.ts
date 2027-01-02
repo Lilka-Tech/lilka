@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { KnowledgeArtifactRepository } from '@/server/lilka/knowledge-labs/domain/repositories/knowledge-artifact.repository';
 import { KnowledgeNoteRepository } from '@/server/lilka/knowledge-labs/domain/repositories/knowledge-note.repository';
+import { EnsureProjectDefaultKnowledgeLabService } from '@/server/lilka/knowledge-labs/domain/services/ensure-project-default-knowledge-lab.service';
 import { KnowledgeAccessPolicyService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-access-policy.service';
+import { KnowledgeRetrievalService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
 import { AddKnowledgeSourceUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/create-knowledge-artifact.use-case';
 import { CreateKnowledgeNoteUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/create-knowledge-note.use-case';
@@ -26,6 +28,8 @@ export class DotAgentsKnowledgeCapabilityService {
     private readonly noteRepository: KnowledgeNoteRepository,
     private readonly artifactRepository: KnowledgeArtifactRepository,
     private readonly accessPolicy: KnowledgeAccessPolicyService,
+    @Optional() private readonly retrievalService?: KnowledgeRetrievalService,
+    @Optional() private readonly ensureDefaultLab?: EnsureProjectDefaultKnowledgeLabService,
   ) {}
 
   build(): Record<string, unknown> {
@@ -44,13 +48,31 @@ export class DotAgentsKnowledgeCapabilityService {
 
   private async searchProject(projectId: string, query: string) {
     const labs = await this.queryLabs.execute(projectId as UUID);
-    const results: Array<{ id: UUID; sourceId: UUID; content: string; heading?: string | null; labId: UUID }> = [];
-    for (const lab of labs.filter((item) => item.status === 'active')) {
-      const chunks = await this.searchKnowledge.execute({ labId: lab.id, query, limit: 20 });
-      results.push(...chunks.map(({ id, sourceId, content, heading }) => ({ id, sourceId, content, heading, labId: lab.id })));
-      if (results.length >= 50) break;
+    const defaultLabId = this.ensureDefaultLab ? await this.ensureDefaultLab.findDefaultLabId(projectId as UUID) : null;
+    const labIds = labs.filter((item) => item.status === 'active').map((item) => item.id);
+    if (defaultLabId) labIds.push(defaultLabId);
+
+    if (this.retrievalService) {
+      const retrieved = await this.retrievalService.retrieveForLabs(labIds, query, 20);
+      const results = retrieved.citations.map((citation) => ({
+        id: citation.chunkId,
+        sourceId: citation.sourceId,
+        sourceTitle: citation.sourceTitle,
+        content: citation.content,
+        labId: citation.labId,
+        score: Number(citation.score.toFixed(4)),
+        isProjectIndex: Boolean(defaultLabId && citation.labId === defaultLabId),
+      }));
+      return { results, count: results.length, degradedMode: retrieved.degradedMode };
     }
-    return { results: results.slice(0, 50), count: Math.min(results.length, 50) };
+
+    const fallbackResults: Array<{ id: UUID; sourceId: UUID; content: string; heading?: string | null; labId: UUID }> = [];
+    for (const labId of labIds) {
+      const chunks = await this.searchKnowledge.execute({ labId, query, limit: 20 });
+      fallbackResults.push(...chunks.map(({ id, sourceId, content, heading }) => ({ id, sourceId, content, heading, labId })));
+      if (fallbackResults.length >= 50) break;
+    }
+    return { results: fallbackResults.slice(0, 50), count: Math.min(fallbackResults.length, 50), degradedMode: 'lexical' as const };
   }
 
   private async listLabs(projectId: string) {

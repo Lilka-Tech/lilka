@@ -57,7 +57,7 @@ export function ProcessingRunDetails({ run }: { run: ConversationProcessingRun }
                 {route.proposalId ? (
                   <div>
                     {copy('proposal')}:{' '}
-                    <a href={projectHarnessPath(run.projectId, { section: 'harness-improvements', proposal: route.proposalId })}>{route.proposalId}</a>
+                    <a href={projectHarnessPath(run.projectId, { section: 'harness-evals', proposal: route.proposalId })}>{route.proposalId}</a>
                   </div>
                 ) : null}
                 {route.handoff ? (

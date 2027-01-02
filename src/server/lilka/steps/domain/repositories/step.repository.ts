@@ -1,4 +1,5 @@
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+import type { StepStationConfig } from '@/server/shared/types/agency.type';
 import type { CurationStage } from '../curation-stage';
 import { StepEntity } from '../entities/step.entity';
 
@@ -12,8 +13,19 @@ export type StepCreateData = {
   parentId?: string;
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
+  returnStepId?: string | null;
   maxRetries?: number;
   stepKind?: StepKind;
+  stationConfig?: StepStationConfig | null;
+};
+
+export type ParallelTaskDefinition = {
+  id?: string;
+  name: string;
+  description: string;
+  agentId: string;
+  maxRetries?: number;
+  stationConfig?: StepStationConfig | null;
 };
 
 export type StepUpdateData = {
@@ -26,13 +38,15 @@ export type StepUpdateData = {
   parentId?: string | null;
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
+  returnStepId?: string | null;
   maxRetries?: number;
   stepKind?: StepKind;
+  stationConfig?: StepStationConfig | null;
   executionContext?: Record<string, unknown>;
   /** Transient editor input. Persisted as child steps, not as an entity column. */
   parallelAgentIds?: string[];
   /** Structured work items executed concurrently inside one flow step. */
-  parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>;
+  parallelTasks?: ParallelTaskDefinition[];
 };
 
 export abstract class StepRepository {

@@ -39,7 +39,7 @@ module.exports = {
           '^src/server/lilka/conversations/domain/',
           '^src/server/lilka/terminal/domain/',
           '^src/server/lilka/agencies/domain/',
-          '^src/server/lilka/improvements/domain/',
+          '^src/server/lilka/evals/domain/',
           '^src/server/lilka/connectors/domain/',
           '^src/server/lilka/projects/domain/',
           '^src/server/lilka/steps/domain/',

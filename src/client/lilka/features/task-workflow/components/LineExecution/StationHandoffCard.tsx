@@ -54,7 +54,7 @@ export function StationHandoffCard({ handoff, nested = false }: { handoff: Stati
           </div>
           <div className={styles.handoffMeta}>
             <span className={kindTagClass}>{kindLabel}</span>
-            <span className={styles.handoffToolLabel}>{'send_task'}</span>
+            <span className={styles.handoffToolLabel}>{'via send_task'}</span>
             {formattedTime ? <span>{formattedTime}</span> : null}
           </div>
         </div>

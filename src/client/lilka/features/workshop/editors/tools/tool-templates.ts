@@ -1,4 +1,12 @@
-export type DotAgentsToolTemplateId = 'decisions' | 'image_generate' | 'image_vision' | 'audio_tts' | 'video_generate' | 'embeddings' | 'text';
+export type DotAgentsToolTemplateId =
+  | 'decisions'
+  | 'image_generate'
+  | 'image_vision'
+  | 'audio_tts'
+  | 'audio_generate'
+  | 'video_generate'
+  | 'embeddings'
+  | 'text';
 
 export interface DotAgentsToolTemplateSpec {
   readonly id: DotAgentsToolTemplateId;
@@ -151,6 +159,47 @@ export default defineTool({
       kind: 'audio',
       model: result.model,
       provider: result.provider,
+      items: [result.audio],
+    };
+  },
+});
+`,
+  },
+  {
+    id: 'audio_generate',
+    labelKey: 'tools.templates.audioGenerate',
+    defaultPack: 'media-audio',
+    defaultSlug: 'create_soundscape',
+    buildSource: (slug, pack) => `import { defineTool, z } from '@dotagents/sdk';
+
+export default defineTool({
+  name: ${JSON.stringify(slug)},
+  description: 'Gera áudio geral, música ou efeitos sonoros (text-to-audio) usando ctx.audio.',
+  pack: ${JSON.stringify(pack)},
+  tags: ['media', 'audio', 'text-to-audio'],
+  timeoutMs: 240_000,
+  input: z.object({
+    prompt: z.string().min(1).describe('Descrição detalhada da trilha, efeito sonoro ou ambiente.'),
+    durationSeconds: z.number().min(1).max(60).optional(),
+    format: z.enum(['wav', 'mp3', 'flac']).optional(),
+    outputPath: z.string().optional(),
+  }),
+  async execute(input, ctx) {
+    if (!ctx.audio) {
+      return { error: 'Nenhum modelo text-to-audio configurado. Defina em Console › Models › Padrões ou na aba Modelos desta tool.' };
+    }
+    const result = await ctx.audio.generateAudio({
+      prompt: input.prompt,
+      durationSeconds: input.durationSeconds,
+      format: input.format,
+      outputPath: input.outputPath,
+    });
+    return {
+      __lilka_render: 'media',
+      kind: 'audio',
+      model: result.model,
+      provider: result.provider,
+      prompt: input.prompt,
       items: [result.audio],
     };
   },

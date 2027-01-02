@@ -25,6 +25,8 @@ import { CloudAppActivation1730000002900 } from './migrations/1730000002900-Clou
 
 import { CloudAppModuleSharing1730000003000 } from './migrations/1730000003000-CloudAppModuleSharing';
 import { OrganizationBilling1730000003100 } from './migrations/1730000003100-OrganizationBilling';
+import { PapersSchema1730000003200 } from './migrations/1730000003200-PapersSchema';
+import { PapersLocaleSupport1730000003300 } from './migrations/1730000003300-PapersLocaleSupport';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -50,4 +52,6 @@ export const API_MIGRATIONS = [
   CloudAppActivation1730000002900,
   CloudAppModuleSharing1730000003000,
   OrganizationBilling1730000003100,
+  PapersSchema1730000003200,
+  PapersLocaleSupport1730000003300,
 ];

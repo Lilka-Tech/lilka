@@ -197,4 +197,28 @@ describe('CreateStepUseCase validations', () => {
     const result = await useCase.execute({ agencyId: 'a1', name: 'Regular Step' });
     expect(result).not.toHaveProperty('order');
   });
+
+  it('accepts a valid returnStepId belonging to the same line and rejects cross-line returnStepId', async () => {
+    const useCase = createUseCase({
+      impl: { id: 'impl', name: 'Implementer', agencyId: 'a1', parentId: null },
+      otherImpl: { id: 'otherImpl', name: 'Other', agencyId: 'a2', parentId: null },
+    });
+
+    const created = await useCase.execute({
+      agencyId: 'a1',
+      name: 'CorrectnessGate',
+      stepKind: 'quality_gate',
+      returnStepId: 'impl',
+    });
+    expect(created.returnStepId).toBe('impl');
+
+    await expect(
+      useCase.execute({
+        agencyId: 'a1',
+        name: 'BadGate',
+        stepKind: 'quality_gate',
+        returnStepId: 'otherImpl',
+      }),
+    ).rejects.toThrow(/belongs to another line/i);
+  });
 });

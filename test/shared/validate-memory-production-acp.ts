@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { LearningSignalInputSchema } from '@/server/lilka/improvements/domain/learning-signal.types';
+import { EvalSignalInputSchema } from '@/server/lilka/evals/domain/eval-signal.types';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
@@ -26,7 +26,7 @@ const request = process.env.LILKA_VALIDATION_REQUEST_FILE
   ? (JSON.parse(await readFile(process.env.LILKA_VALIDATION_REQUEST_FILE, 'utf8')) as { systemPrompt: string; input: string; learningSignal: boolean })
   : undefined;
 const diagnosisSchema = request?.learningSignal
-  ? LearningSignalInputSchema
+  ? EvalSignalInputSchema
   : z
       .object({
         category: z.enum(['preference', 'procedure', 'no-op']),

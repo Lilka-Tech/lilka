@@ -7,7 +7,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { DotAgentsMemoryHookDefinition, DotAgentsMemoryHookEvent, DotAgentsMemoryHooksFile } from '@/server/shared/dotagents/dotagents-memory.schema';
 
-const EVENTS: DotAgentsMemoryHookEvent[] = ['SessionStart', 'PreToolUse', 'Compact', 'Stop'];
+const EVENTS: DotAgentsMemoryHookEvent[] = ['SessionStart', 'PreToolUse', 'PreCompact', 'Compact', 'SessionReset', 'Stop'];
 const ACTIONS: DotAgentsMemoryHookDefinition['action'][] = [
   'inject_hierarchy',
   'enforce_glob_read',

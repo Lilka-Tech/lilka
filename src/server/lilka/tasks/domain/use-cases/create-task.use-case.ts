@@ -18,6 +18,11 @@ import type { CreateTaskInput } from '../types/task.types';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
 import { StartCloudAgencyTaskUseCase } from './start-cloud-agency-task.use-case';
 
+function normalizeTaskTitle(title: string | null | undefined): string | null {
+  const trimmed = typeof title === 'string' ? title.trim() : '';
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /**
  * Creates a task and (unless gated by a dependency) kicks execution off.
  *
@@ -84,6 +89,7 @@ export class CreateTaskUseCase {
       }
       const payload: CreateTaskInput = {
         ...enriched,
+        title: normalizeTaskTitle(enriched.title),
         ...(taskId ? { id: taskId } : {}),
         workspaceSelection: provisionedSelection,
         startStepId: enriched.startStepId ?? enriched.stepId,
@@ -137,6 +143,8 @@ export class CreateTaskUseCase {
       next.context = { ...(next.context ?? {}), originConversationId: parentTask.context.originConversationId };
     if (!next.context?.originAgentId && parentTask?.context?.originAgentId)
       next.context = { ...(next.context ?? {}), originAgentId: parentTask.context.originAgentId };
+    if (!next.context?.originModelId && parentTask?.context?.originModelId)
+      next.context = { ...(next.context ?? {}), originModelId: parentTask.context.originModelId };
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
     if (!next.workspaceSelection && parentTask?.workspaceSelection) next.workspaceSelection = parentTask.workspaceSelection;
     if (!next.workspaceSelection && next.projectId && !next.workspace) next.workspaceSelection = await this.worktrees.currentSelection(next.projectId);

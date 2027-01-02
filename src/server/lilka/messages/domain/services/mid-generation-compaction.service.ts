@@ -19,6 +19,7 @@ const SUMMARY_MAX_TOKENS_RATIO = 0.25;
 const SUMMARY_MAX_TOKENS_CAP = 2048;
 const TOOL_INPUT_MAX_CHARS = 4000;
 const TOOL_OUTPUT_MAX_CHARS = 4000;
+const CONSERVATIVE_CHARS_PER_TOKEN = 2.4;
 
 export type MidGenerationCompactionInput = {
   model: LanguageModel;
@@ -26,6 +27,8 @@ export type MidGenerationCompactionInput = {
   steps: StoredStreamPart[];
   contextWindow: number;
   taskId?: string;
+  conversationId?: string;
+  agentId?: string;
   projectId?: string | null;
   stepId?: string | null;
   modelMetadata?: Record<string, unknown> | null;
@@ -54,19 +57,24 @@ export class MidGenerationCompactionService {
   ) {}
 
   compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
-    const event =
-      input.projectId && this.hookSink && this.hookContent
-        ? {
-            boundary: 'context' as const,
-            phase: 'before' as const,
-            operationId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
-            runId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
-            planRevision: 0,
-            projectId: input.projectId,
-            operationKind: 'compression',
-          }
-        : null;
+    const event = input.projectId && this.hookSink && this.hookContent ? this.buildCompressionHookEvent(input, input.projectId) : null;
     return event ? this.compactWithHook(input, event) : this.compactCore(input);
+  }
+
+  private buildCompressionHookEvent(input: MidGenerationCompactionInput, projectId: string): Parameters<ScopedLifecycleSink['execute']>[0] {
+    const key = `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`;
+    return {
+      boundary: 'context' as const,
+      phase: 'before' as const,
+      operationId: key,
+      runId: key,
+      planRevision: 0,
+      projectId,
+      ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+      ...(input.agentId ? { agentId: input.agentId } : {}),
+      ...(input.taskId ? { taskId: input.taskId } : {}),
+      operationKind: 'compression',
+    };
   }
 
   private async compactWithHook(
@@ -398,6 +406,7 @@ export class MidGenerationCompactionService {
   }
 
   private computeRetainedStepCount(steps: StoredStreamPart[], contextWindow: number): number {
+    if (steps.length === 0) return 0;
     const retainedBudget = Math.floor(contextWindow * RETAINED_STEPS_CONTEXT_RATIO);
     let tokensUsed = 0;
     let count = 0;
@@ -413,8 +422,13 @@ export class MidGenerationCompactionService {
   }
 
   private estimateStepTokens(step: StoredStreamPart): number {
-    const text = this.stepToText(step);
-    return Math.ceil(text.length / 4);
+    let serializedLength: number;
+    try {
+      serializedLength = JSON.stringify(step).length;
+    } catch {
+      serializedLength = this.stepToText(step).length;
+    }
+    return Math.ceil(serializedLength / CONSERVATIVE_CHARS_PER_TOKEN);
   }
 
   private formatStepsForSummary(steps: StoredStreamPart[]): string {

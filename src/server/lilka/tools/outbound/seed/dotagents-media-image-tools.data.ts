@@ -246,6 +246,103 @@ export default defineTool({
 `,
   },
   {
+    slug: 'describe_image',
+    packSlug: 'media-image',
+    description:
+      'Generate a structured image-to-text description (short alt-text caption, detailed visual description, OCR detected text, key elements, and semantic tags) for a local image using ctx.vision.',
+    tags: ['media', 'image', 'image-to-text', 'vision', 'ocr', 'caption'],
+    readOnly: true,
+    source: `import { defineTool, z } from '@dotagents/sdk';
+
+const DescriptionSchema = z.object({
+  caption: z.string().describe('Concise one-sentence alt-text caption.'),
+  description: z.string().describe('Detailed visual description of subjects, layout, colors, and context.'),
+  detectedText: z.array(z.string()).describe('Exact visible text snippets extracted via OCR, empty if none.'),
+  elements: z.array(z.string()).describe('Key objects, UI components, charts, or visual landmarks.'),
+  tags: z.array(z.string()).describe('Short semantic keywords describing the image.'),
+});
+
+export default defineTool({
+  name: 'describe_image',
+  description:
+    'Generate a structured image-to-text description (short alt-text caption, detailed visual description, OCR detected text, key elements, and semantic tags) for a local image using ctx.vision.',
+  pack: 'media-image',
+  tags: ['media', 'image', 'image-to-text', 'vision', 'ocr', 'caption'],
+  readOnly: true,
+  input: z.object({
+    path: z.string().min(1).describe('Workspace or absolute path to the image file.'),
+    detail: z.enum(['concise', 'detailed', 'ocr']).default('detailed').describe('Level of detail or OCR focus.'),
+    language: z.string().optional().describe('Optional BCP-47 language code for the description (e.g., pt, en, es).'),
+    includeOcr: z.boolean().default(true).describe('Extract visible text into detectedText.'),
+  }),
+  async execute(input, ctx) {
+    if (!ctx.vision) {
+      return {
+        error:
+          'No Vision (image-to-text / image-text-to-text) model is configured. Select an image-input model in Console › Models › Padrões or run an agent backed by a multimodal model.',
+        code: 'vision_model_unconfigured',
+      };
+    }
+    const instructions = [
+      input.detail === 'ocr'
+        ? 'Focus primarily on accurate verbatim OCR text extraction while still providing a brief caption and visual context.'
+        : input.detail === 'concise'
+          ? 'Keep caption and description concise and direct.'
+          : 'Provide a thorough, objective visual description covering layout, subjects, colors, and notable details.',
+      input.includeOcr ? 'Extract all readable visible text into detectedText.' : 'Leave detectedText as an empty array.',
+      input.language ? \`Write the output in language: \${input.language}.\` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const messages = [
+      {
+        role: 'user' as const,
+        content: [
+          { type: 'text' as const, text: instructions },
+          { type: 'image' as const, path: input.path },
+        ],
+      },
+    ];
+
+    try {
+      const response = await ctx.vision.generateObject({
+        schema: DescriptionSchema,
+        schemaName: 'ImageDescription',
+        messages,
+        signal: ctx.signal,
+      });
+      return {
+        model: ctx.vision.id,
+        provider: ctx.vision.provider,
+        path: input.path,
+        ...response.object,
+        usage: response.usage ?? null,
+      };
+    } catch {
+      const fallback = await ctx.vision.generateText({
+        messages,
+        signal: ctx.signal,
+      });
+      const text = fallback.text.trim();
+      const firstLine = text.split(/\\r?\\n/).find((line) => line.trim().length > 0) ?? text.slice(0, 160);
+      return {
+        model: ctx.vision.id,
+        provider: ctx.vision.provider,
+        path: input.path,
+        caption: firstLine.slice(0, 200),
+        description: text,
+        detectedText: [],
+        elements: [],
+        tags: [],
+        usage: fallback.usage ?? null,
+      };
+    }
+  },
+});
+`,
+  },
+  {
     slug: 'compare_images',
     packSlug: 'media-image',
     description:

@@ -46,7 +46,29 @@ mock.module('@/client/lilka/service', () => ({
       queryBehaviorHooks: { useQuery: () => ({ data: [] }) },
       updateBehaviorHook: { useMutation: mutation },
     },
-    useUtils: () => ({ invalidate: () => refreshStatus(), harnessRouter: { status: { invalidate: () => refreshStatus() } } }),
+    useUtils: () => ({
+      invalidate: () => refreshStatus(),
+      harnessRouter: { status: { invalidate: () => refreshStatus() } },
+      modelRouter: { queryModels: { invalidate: async () => undefined } },
+      userSettingsRouter: { queryUserSettings: { invalidate: async () => undefined } },
+      knowledgeLabsRouter: {
+        getEmbeddingSettings: { invalidate: async () => undefined },
+        getProjectIndexStatus: { invalidate: async () => undefined },
+      },
+    }),
+    modelRouter: {
+      listLocalModels: { useQuery: () => ({ data: { ollamaAvailable: false, models: [] }, isLoading: false, isError: false, refetch: async () => undefined }) },
+      downloadLocalModel: { useMutation: mutation },
+      cancelLocalModelDownload: { useMutation: mutation },
+      activateLocalModel: { useMutation: mutation },
+      deleteLocalModel: { useMutation: mutation },
+    },
+    knowledgeLabsRouter: {
+      getProjectIndexStatus: { useQuery: () => ({ data: undefined, isLoading: false, isError: false, refetch: async () => undefined }) },
+      updateProjectIndexSettings: { useMutation: mutation },
+      reindexProjectIndex: { useMutation: mutation },
+      searchProjectIndex: { useQuery: () => ({ data: undefined, isFetching: false }) },
+    },
     projectRouter: {
       listSubprojects: { useQuery: () => ({ data: [], refetch: async () => undefined }) },
       setSubprojects: { useMutation: mutation },

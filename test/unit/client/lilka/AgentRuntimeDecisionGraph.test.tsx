@@ -53,6 +53,7 @@ mock.module('@/client/lilka/service', () => ({
       },
     },
     freeSetupRouter: { describeFreeSetup: { useQuery: () => ({ data: null }) } },
+    userSettingsRouter: { queryUserSettings: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     acpRouter: {
       queryAcpProviders: {
         useQuery: () => ({
@@ -80,7 +81,12 @@ mock.module('@/client/lilka/service', () => ({
 }));
 mock.module('@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix', () => ({ AgentRuntimeMatrix: () => null }));
 
-async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<void>, model = true, legacy = false) {
+async function mount(
+  test: (root: HTMLDivElement, browser: Window) => Promise<void>,
+  model = true,
+  legacy = false,
+  cognitiveKind: 'system1' | 'system2' = 'system2',
+) {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -106,6 +112,7 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
           agent={
             {
               id: 'agent-1',
+              cognitiveKind,
               model: model ? { id: 'choice-model' } : null,
               executionSequence: legacy
                 ? [
@@ -132,7 +139,7 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
 }
 
 async function select(root: HTMLDivElement, browser: Window, label: string, value: string) {
-  const element = root.querySelector<HTMLSelectElement>(`[aria-label="${label}"]`)!;
+  const element = root.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
   await act(async () => {
     element.value = value;
     element.dispatchEvent(new browser.Event('change', { bubbles: true }));
@@ -215,4 +222,36 @@ it('selects the primary provider key without carrying the previous key', async (
     },
     true,
     true,
+  ));
+
+it('switches cognitive mode to System 1, hides ACP/capability slots, and exposes only choice models + inherit default', async () =>
+  mount(async (root, browser) => {
+    await select(root, browser, uiText('agentRuntime.cognitiveKind.label'), 'system1');
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(writes.at(-1)).toEqual({ id: 'agent-1', cognitiveKind: 'system1', executionSequence: [] });
+    expect(root.querySelector('#agent-runtime-backend')).toBeNull();
+    expect(root.querySelector('#agent-runtime-system1-picker')).not.toBeNull();
+    const names = [...root.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
+    expect(names).toContain(uiText('agentRuntime.system1.inheritDefault'));
+    expect(names).toContain('Laya typed');
+    expect(names).not.toContain('Text model');
+  }, false));
+
+it('mounts System 1 agent with inherited model label and lets user pin a choice model or reset to inherit', async () =>
+  mount(
+    async (root) => {
+      expect(root.textContent).toContain(uiText('agents.system1.inheritedModelLabel'));
+      await pickModel(root, 'Laya typed');
+      expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [{ type: 'model', id: 'choice-model' }] });
+      const inheritBtn = [...root.querySelectorAll('button.lk-model-picker__option')].find((button) =>
+        button.textContent?.includes(uiText('agentRuntime.system1.inheritDefault')),
+      ) as HTMLButtonElement;
+      await act(async () => inheritBtn.click());
+      expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [] });
+    },
+    false,
+    false,
+    'system1',
   ));

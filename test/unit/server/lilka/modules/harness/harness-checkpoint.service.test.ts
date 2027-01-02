@@ -243,11 +243,11 @@ function baseImprovement(overrides?: Record<string, unknown>) {
 
 it('journals an applied improvement with a resolved target ref and sanitized fields', async () => {
   const { service, append, getOrCreateHarnessRef } = fixture();
-  await service.improvementCompleted(baseImprovement());
-  const [improvement] = eventsOfType(append, 'improvement');
+  await service.evalProposalCompleted(baseImprovement());
+  const [improvement] = eventsOfType(append, 'eval-proposal');
   expect(improvement).toBeDefined();
   expect(improvement.checkpoint).toBe('completed');
-  expect(improvement.payload.ref).toBe(`improvement:${IMPROVEMENT_ID}`);
+  expect(improvement.payload.ref).toBe(`eval-proposal:${IMPROVEMENT_ID}`);
   expect(improvement.payload.targetType).toBe('agent_prompt');
   // agent_prompt targets resolve to an `agent` ref.
   expect(improvement.payload.targetRef).toBe(`agent:${AGENT_ID}`);
@@ -257,14 +257,14 @@ it('journals an applied improvement with a resolved target ref and sanitized fie
 
 it('marks a rejected improvement checkpoint as cancelled', async () => {
   const { service, append } = fixture();
-  await service.improvementCompleted(baseImprovement({ status: 'rejected' }));
-  const [improvement] = eventsOfType(append, 'improvement');
+  await service.evalProposalCompleted(baseImprovement({ status: 'rejected' }));
+  const [improvement] = eventsOfType(append, 'eval-proposal');
   expect(improvement.checkpoint).toBe('cancelled');
 });
 
 it('does not journal an improvement when sharing is disabled', async () => {
   const { service, append } = fixture({ sharingEnabled: false });
-  await service.improvementCompleted(baseImprovement());
+  await service.evalProposalCompleted(baseImprovement());
   expect(append.mock.calls).toHaveLength(0);
 });
 

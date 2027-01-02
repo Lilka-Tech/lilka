@@ -6,6 +6,23 @@ const TOOL_CATALOG_MUTATIONS = new Set([
 ]);
 const HARNESS_CATALOG_MUTATIONS = new Set(['reconcile', 'setSharing', 'ensureSharingFromDisk']);
 
+const TRANSIENT_TRANSPORT_PATTERNS = [
+  'unexpected end of json',
+  'failed to fetch',
+  'networkerror',
+  'load failed',
+  'econnrefused',
+  'socket hang up',
+  'transport_closed',
+];
+
+function isTransientTransportError(error: unknown): boolean {
+  const message = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  if (TRANSIENT_TRANSPORT_PATTERNS.some((pattern) => message.includes(pattern))) return true;
+  const httpStatus = (error as { data?: { httpStatus?: number } } | null)?.data?.httpStatus;
+  return httpStatus === 502 || httpStatus === 503 || httpStatus === 504;
+}
+
 export function createQueryClient(): QueryClient {
   const queryClient = new QueryClient({
     mutationCache: new MutationCache({
@@ -37,7 +54,8 @@ export function createQueryClient(): QueryClient {
       queries: {
         refetchOnWindowFocus: false,
         refetchOnReconnect: true,
-        retry: 1,
+        retry: (failureCount, error) => (isTransientTransportError(error) ? failureCount < 4 : failureCount < 1),
+        retryDelay: (attempt) => Math.min(800 * 2 ** attempt, 4_000),
         staleTime: 30_000,
       },
     },

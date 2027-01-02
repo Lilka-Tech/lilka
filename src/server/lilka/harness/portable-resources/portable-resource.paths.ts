@@ -29,8 +29,11 @@ export const PortableResourcePaths = {
   trigger(triggerSlug: string): string {
     return posix.join('triggers', `${assertSegment(triggerSlug)}.md`);
   },
-  improvement(improvementSlug: string): string {
-    return posix.join('improvements', `${assertSegment(improvementSlug)}.md`);
+  evalProposal(proposalSlug: string): string {
+    return posix.join(DOTAGENTS_LAYOUT.evalProposalsDir, `${assertSegment(proposalSlug)}.md`);
+  },
+  evalSuite(suiteSlug: string): string {
+    return posix.join(DOTAGENTS_LAYOUT.evalSuitesDir, assertSegment(suiteSlug), 'suite.yaml');
   },
   fallbackConversation(conversationSlug: string): string {
     return posix.join('conversations', `${assertSegment(conversationSlug)}.md`);

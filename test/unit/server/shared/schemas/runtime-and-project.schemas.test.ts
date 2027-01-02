@@ -324,8 +324,8 @@ describe('ProjectSnapshotSchema V5', () => {
       active: true,
       updatedAt: '2026-01-01T00:00:00.000Z',
     });
-    snapshot.improvements.push({
-      ref: 'improvement:secret',
+    snapshot.evalProposals.push({
+      ref: 'eval-proposal:secret',
       targetType: 'agent',
       title: 'Nested',
       proposedChange: { nested: [{ credentials: { access_token: 'nested-secret' } }] },

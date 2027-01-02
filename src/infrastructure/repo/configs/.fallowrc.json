@@ -8,7 +8,10 @@
     "dist-electron-dev/**",
     "dist-electron-out/**",
     "dist-runner/**",
+    "dist-lilka-cli/**",
     "dist-coding-agents/**",
+    "test/benchmarks/reports/**",
+    "test/benchmarks/results/**",
     "src/server/apps/*/ui/dist/**",
     "src/server/apps/*/ui/node_modules/**"
   ]

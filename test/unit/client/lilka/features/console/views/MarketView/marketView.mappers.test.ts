@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildMarketItems,
+  filterMarketItemsByCategory,
+  filterMarketItemsByQuickFilter,
   filterMarketItemsBySearch,
   filterMarketItemsByTab,
   marketplaceArtifactKey,
+  mergeOpenVsxAppearanceItems,
+  sortMarketItems,
   toGitMarketplaceItems,
+  toOfficialHookPackItems,
+  toOpenVsxAppearanceMarketItems,
 } from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
 
 describe('marketView mappers', () => {
@@ -419,4 +425,153 @@ it.each(['theme', 'iconTheme'] as const)('uses persisted %s marketplace identity
     },
   );
   expect(items[0]?.removalTarget).toEqual(target);
+});
+
+describe('scope-aware installed filtering, quick filters, and name sort', () => {
+  it('reflects active scope for official hook packs and hides appearance items from project Installed view', () => {
+    const hookEntry = {
+      slug: 'claude-code',
+      name: 'Claude Code',
+      description: 'Hooks',
+      version: '1.0.0',
+      publisher: 'Lilka Official',
+      tags: ['official'],
+      publishedAt: '2026-12-15T00:00:00.000Z',
+      hooks: [],
+      installedInUser: true,
+      installedInProject: false,
+    };
+
+    const [userHook] = toOfficialHookPackItems([hookEntry], { kind: 'user' });
+    const [projectHook] = toOfficialHookPackItems([hookEntry], { kind: 'project', projectId: 'proj-1' });
+    expect(userHook?.installed).toBe(true);
+    expect(userHook?.installedScopes).toEqual(['user']);
+    expect(projectHook?.installed).toBe(false);
+    expect(projectHook?.installedScopes).toEqual(['user']);
+
+    const installedTheme = {
+      id: 'theme-1',
+      type: 'theme' as const,
+      title: 'Dracula',
+      description: '',
+      tags: [],
+      installed: true,
+      active: true,
+      origin: 'official' as const,
+    } as any;
+
+    expect(filterMarketItemsByCategory([userHook!, installedTheme], 'installed', 'user')).toHaveLength(2);
+    expect(filterMarketItemsByCategory([projectHook!, installedTheme], 'installed', 'project')).toEqual([]);
+  });
+
+  it('filters by quick filter (All | Official | Installed) and sorts alphabetically by Name', () => {
+    const items = [
+      {
+        id: '2',
+        type: 'skill',
+        title: 'Zeta',
+        description: '',
+        tags: [],
+        origin: 'community',
+        installed: false,
+        createdAt: '2026-01-02T00:00:00Z',
+        publishedAt: '2026-01-02T00:00:00Z',
+        downloadCount: 0,
+      },
+      {
+        id: '1',
+        type: 'agent',
+        title: 'Alpha',
+        description: '',
+        tags: [],
+        origin: 'official',
+        installed: true,
+        createdAt: '2026-01-01T00:00:00Z',
+        publishedAt: '2026-01-01T00:00:00Z',
+        downloadCount: 0,
+      },
+    ] as any;
+
+    expect(filterMarketItemsByQuickFilter(items, 'official').map((i) => i.id)).toEqual(['1']);
+    expect(filterMarketItemsByQuickFilter(items, 'installed').map((i) => i.id)).toEqual(['1']);
+    expect(sortMarketItems(items, 'name').map((i) => i.title)).toEqual(['Alpha', 'Zeta']);
+    expect(sortMarketItems(items, 'recent').map((i) => i.title)).toEqual(['Zeta', 'Alpha']);
+  });
+});
+
+describe('Open VSX appearance merging and multi-token search', () => {
+  it('merges Open VSX themes and icon themes while deduplicating curated Lilka catalog entries', () => {
+    const local = {
+      installedSkillRefs: new Set<string>(),
+      installedThemeMarketplaceIds: new Set(['open-vsx.enkia.tokyo-night']),
+      installedIconMarketplaceIds: new Set<string>(),
+      activeThemeMarketplaceId: 'open-vsx.enkia.tokyo-night',
+      activeIconMarketplaceId: null,
+      removalTargets: new Map([
+        ['theme:open-vsx.enkia.tokyo-night', { kind: 'theme' as const, id: 'local-tokyo', marketplaceId: 'open-vsx.enkia.tokyo-night' }],
+      ]),
+    };
+
+    const lilkaItems = toGitMarketplaceItems(
+      [
+        {
+          id: 'dracula',
+          name: 'Dracula',
+          description: 'Curated Dracula theme',
+          type: 'theme',
+          version: '1.0.0',
+          downloads: 100,
+          tags: ['theme'],
+          publishedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      local,
+    );
+
+    const openVsxItems = toOpenVsxAppearanceMarketItems(
+      [
+        {
+          id: 'open-vsx.dracula-theme.theme-dracula',
+          extensionId: 'dracula-theme.theme-dracula',
+          type: 'theme',
+          name: 'Dracula',
+          description: 'Duplicate Dracula from Open VSX',
+          version: '2.25.0',
+          publisher: 'dracula-theme',
+          downloads: 5000,
+          publishedAt: '2026-01-02T00:00:00Z',
+          tags: ['open-vsx', 'vscode', 'theme'],
+          iconUrl: null,
+        },
+        {
+          id: 'open-vsx.enkia.tokyo-night',
+          extensionId: 'enkia.tokyo-night',
+          type: 'theme',
+          name: 'Tokyo Night',
+          description: 'Downtown Tokyo theme',
+          version: '1.1.2',
+          publisher: 'enkia',
+          downloads: 190000,
+          publishedAt: '2026-02-06T00:00:00Z',
+          tags: ['open-vsx', 'vscode', 'theme'],
+          iconUrl: null,
+        },
+      ],
+      local,
+    );
+
+    const merged = mergeOpenVsxAppearanceItems(lilkaItems, openVsxItems);
+    expect(merged.map((entry) => entry.title)).toEqual(['Dracula', 'Tokyo Night']);
+    expect(merged[0]?.openVsxId).toBeUndefined();
+    expect(merged[1]).toMatchObject({
+      openVsxId: 'open-vsx.enkia.tokyo-night',
+      sourceLabel: 'Open VSX',
+      installed: true,
+      active: true,
+      removalTarget: { kind: 'theme', id: 'local-tokyo', marketplaceId: 'open-vsx.enkia.tokyo-night' },
+    });
+
+    expect(filterMarketItemsBySearch(merged, 'tokyo theme').map((entry) => entry.title)).toEqual(['Tokyo Night']);
+    expect(filterMarketItemsBySearch(merged, 'enkia.tokyo-night').map((entry) => entry.title)).toEqual(['Tokyo Night']);
+  });
 });

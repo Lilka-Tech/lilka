@@ -178,7 +178,7 @@ it('carries all trusted IDs from the normal chat builder through discovery and d
       taskContext: { taskId: 'task-T' },
     } as any,
   );
-  const output = await (tools.execute_tool as any).execute({
+  const output = await (tools.execute_tools as any).execute({
     name: 'capture_context',
     args: {
       __activeProjectId: 'forged-B',

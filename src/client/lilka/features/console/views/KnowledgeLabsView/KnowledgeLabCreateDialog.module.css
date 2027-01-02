@@ -45,7 +45,7 @@
 .btnPrimary {
   border: none;
   background: var(--lk-accent);
-  color: #fff;
+  color: var(--lk-on-accent);
 }
 
 .errorText {

@@ -1,0 +1,16 @@
+id: feature-delivery-line
+name: Feature Delivery Line — Station Handoff & Quality Gate
+description: Verifica disciplina de roteamento paralelo Frontend/Backend, gate da Security & QA Sub-Line e limite explícito de retornos.
+target_type: agency
+target_ref: agency:33333333-3333-4333-8333-333333333302
+mode: lightweight
+kind: capability
+trials: 1
+thresholds:
+  min_pass_rate: 1
+  max_cost_usd: 0.15
+  timeout_ms: 90000
+tags:
+  - agency
+  - line
+  - quality-gate

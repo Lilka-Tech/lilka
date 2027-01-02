@@ -1,5 +1,8 @@
+import type { StationHarness } from '@/server/shared/types/agency.type';
+
 export type TaskStepMessageContext = {
   id: string;
+  stationHarness?: StationHarness;
   name: string;
   description?: string | null;
   agentId: string;
@@ -9,6 +12,7 @@ export type TaskStepMessageContext = {
   allowedNextStepIds: string[];
   finalStepId?: string | null;
   failStepId?: string | null;
+  continuousLoop?: boolean;
   agencyWorkflow?: {
     name: string;
     description: string;

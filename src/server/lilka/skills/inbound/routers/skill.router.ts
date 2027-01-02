@@ -79,6 +79,7 @@ import {
   SkillFileResponseSchema,
   SkillListResponseSchema,
   SkillResponseSchema,
+  SkillToolAdapterListResponseSchema,
   SkillToolInputSchema,
   SkillToolResponseSchema,
   SkillUsageResponseSchema,
@@ -87,6 +88,7 @@ import {
   toSkillListResponse,
   toSkillResponse,
 } from '../dtos/skill.dto';
+import { listSkillToolAdapters } from '../queries/list-skill-tools';
 import { querySkillCatalogPage } from '../queries/query-skill-catalog-page';
 
 @Router()
@@ -448,6 +450,11 @@ export class SkillRouter {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
+  }
+
+  @Query({ output: SkillToolAdapterListResponseSchema })
+  async listSkillTools() {
+    return listSkillToolAdapters(this.dataSource);
   }
 
   @Query({ input: SkillToolInputSchema, output: SkillToolResponseSchema })

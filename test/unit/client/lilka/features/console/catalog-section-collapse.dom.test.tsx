@@ -82,7 +82,7 @@ it('keeps sections expanded while a search term is active so matches are never h
   }
 });
 
-it('gives the catalog name its own row before wide badges', async () => {
+it('renders catalog name and wide badges in separate tabular row containers', async () => {
   const window = setupDom();
   const { createRoot } = await import('react-dom/client');
   const container = document.createElement('div');
@@ -108,11 +108,52 @@ it('gives the catalog name its own row before wide badges', async () => {
       ),
     );
 
+    const row = container.querySelector('article[aria-label="laya-local"]') as HTMLElement;
     const title = container.querySelector('[title="laya-local"]') as HTMLElement;
     expect(title.textContent).toBe('laya-local');
-    expect(title.style.flexBasis).toBe('100%');
-    expect(title.parentElement?.style.flexWrap).toBe('wrap');
-    expect(title.nextElementSibling?.getAttribute('style')).toContain('flex-wrap: wrap');
+    expect(row.contains(title)).toBe(true);
+    const identityCol = title.parentElement as HTMLElement;
+    expect(identityCol.textContent).toBe('laya-local');
+    expect(identityCol.contains(container.querySelector('span')?.nextElementSibling ?? null)).toBe(false);
+    const spans = [...row.querySelectorAll('span')].map((el) => el.textContent);
+    expect(spans).toContain('custom');
+    expect(spans).toContain('cost disconnected');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});
+
+it('paginates sections beyond 24 items and shows all matches while searching', async () => {
+  const window = setupDom();
+  const { createRoot } = await import('react-dom/client');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const largeSection = [
+    {
+      title: 'Tools (30)',
+      items: Array.from({ length: 30 }, (_, index) => ({
+        id: `tool-${index}`,
+        name: `tool-${String(index).padStart(2, '0')}`,
+      })),
+    },
+  ];
+  try {
+    await act(async () => root.render(<ConsoleCatalogGrid sections={largeSection} />));
+    expect(container.querySelectorAll('article')).toHaveLength(24);
+    const showAllBtn = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Show all 30')) as HTMLButtonElement;
+    expect(showAllBtn).toBeDefined();
+
+    await act(async () => showAllBtn.click());
+    expect(container.querySelectorAll('article')).toHaveLength(30);
+
+    await act(async () => showAllBtn.click());
+    expect(container.querySelectorAll('article')).toHaveLength(24);
+
+    await act(async () => root.render(<ConsoleCatalogGrid sections={largeSection} searchValue="tool-" onSearchChange={() => {}} />));
+    expect(container.querySelectorAll('article')).toHaveLength(30);
   } finally {
     await act(async () => root.unmount());
     container.remove();

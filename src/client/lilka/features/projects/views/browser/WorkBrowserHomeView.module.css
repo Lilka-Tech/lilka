@@ -28,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  min-block-size: 28px;
   padding: 0 9px;
   border-radius: 6px;
   border: 1px solid transparent;
@@ -43,6 +43,14 @@
 .modeTab:hover {
   background: var(--lk-bg-2);
   color: var(--lk-fg);
+}
+
+.modeTab:focus-visible,
+.actionBtn:focus-visible,
+.listRow:focus-visible,
+.emptyActionBtn:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 2px;
 }
 
 .modeTabActive {
@@ -62,8 +70,8 @@
 .actionBtn {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  min-inline-size: 28px;
+  min-block-size: 28px;
   padding: 0;
   border-radius: 6px;
   border: 1px solid var(--lk-border);
@@ -134,9 +142,17 @@
 }
 
 .listGroup {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.listItem {
+  display: flex;
+  min-width: 0;
 }
 
 .folderGroup {
@@ -145,16 +161,10 @@
   gap: 3px;
 }
 
-.tabRowWrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
 .listRow {
   flex: 1;
   min-width: 0;
+  min-block-size: 32px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -171,11 +181,6 @@
 .listRow:hover {
   background: var(--lk-bg-2);
   border-color: var(--lk-border);
-}
-
-.listRowActive {
-  background: var(--lk-accent-soft);
-  border-color: color-mix(in oklab, var(--lk-accent) 40%, var(--lk-border));
 }
 
 .rowBody {
@@ -228,30 +233,39 @@
   color: var(--lk-accent);
 }
 
-.rowCloseBtn {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--lk-fg-4);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.rowCloseBtn:hover {
-  background: var(--lk-bg-3);
-  color: var(--lk-fg);
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px;
 }
 
 .emptyText {
   margin: 0;
-  padding: 8px 6px;
   font-size: 12px;
   color: var(--lk-fg-3);
+}
+
+.emptyActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.emptyActionBtn:hover {
+  border-color: var(--lk-border-strong, var(--lk-border));
+  color: var(--lk-fg);
 }
 
 .settingsBody {

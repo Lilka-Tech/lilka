@@ -122,7 +122,7 @@ export const HarnessManifestSchema = z
   .union([HarnessManifestV2Schema, HarnessManifestV1Schema])
   .transform((value): z.infer<typeof HarnessManifestV2Schema> => (value.schemaVersion === 1 ? { ...value, schemaVersion: 2 } : value));
 
-export const HarnessEventTypeSchema = z.enum(['conversation', 'task', 'task-comment', 'trace', 'improvement']);
+export const HarnessEventTypeSchema = z.enum(['conversation', 'task', 'task-comment', 'trace', 'eval-proposal']);
 export type HarnessEventType = z.infer<typeof HarnessEventTypeSchema>;
 
 export const HarnessEventV1Schema = z

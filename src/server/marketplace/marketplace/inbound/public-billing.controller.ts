@@ -1,7 +1,7 @@
 import { Controller, Get, Headers } from '@nestjs/common';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
 import { QuotaStatusService } from '@/server/api/billing/domain/services/quota-status.service';
-import { RestTenantContextService } from '@/server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
+import { RestTenantContextService } from './rest-tenant-context.service';
 @Controller('v1/billing')
 export class PublicBillingController {
   constructor(

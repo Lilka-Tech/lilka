@@ -62,7 +62,7 @@ export interface RunColumnProps {
 
 function monitorExecutionBorder(status: StatusKind): string {
   if (status === 'error') return 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))';
-  if (status === 'running') return 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-border))';
+  if (status === 'running' || status === 'waiting_human') return 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-border))';
   return 'var(--lk-border)';
 }
 
@@ -70,6 +70,8 @@ const STATUS_DOT: Record<StatusKind, DotStatus> = {
   cancelled: 'idle',
   queued: 'idle',
   running: 'run',
+  // biome-ignore lint/style/useNamingConvention: mirrors canonical StatusKind value
+  waiting_human: 'run',
   done: 'ok',
   error: 'err',
   skipped: 'idle',
@@ -89,15 +91,6 @@ function buildAgentStepTooltip(agentName: string | null, agentDescription: strin
   if (description) return agentName ? `${agentName} — ${description}` : description;
   if (agentName) return uiText('console.no.description.provided.dadaa2', { value0: agentName });
   return uiText('console.no.agent.assigned.to.this.step.639839');
-}
-
-function CloudExecutionBadge() {
-  return (
-    <Text as="span" weight={700} tone="accent" className={styles.cloudBadge} title="Lilka Cloud">
-      <Icon name="Web" size="sm" className={styles.cloudBadgeIcon} />
-      Cloud
-    </Text>
-  );
 }
 
 function AgentStepInfoButton({ agentName, agentDescription }: { agentName: string | null; agentDescription: string | null }) {
@@ -301,7 +294,6 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
             {data.taskLabel}
             {data.presentationDeferred && <small className={styles.deferredHint}>{uiText('chat.history.detail.open')}</small>}
           </span>
-          {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
         </button>
         {data.groupMembers && data.groupMembers.length > 0 && <GroupMembersSection members={data.groupMembers} onOpenMember={onOpenMember} parent={data} />}
       </div>
@@ -339,7 +331,6 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
               {data.attempt && data.attempt > 1 ? uiText('console.attempt.2863a4', { value0: data.attempt }) : ''}
             </Text>
           </div>
-          {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
           <StatusChip status={data.status} />
         </Inline>
 

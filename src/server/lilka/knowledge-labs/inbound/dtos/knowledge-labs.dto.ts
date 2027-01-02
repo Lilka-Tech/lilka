@@ -338,11 +338,12 @@ export const ChunkListResponseSchema = z.array(ChunkResponseSchema);
 export const NoteListResponseSchema = z.array(NoteResponseSchema);
 export const ArtifactListResponseSchema = z.array(ArtifactResponseSchema);
 
-const ProjectHistoryOriginSchema = z.enum(['conversation', 'chronicle', 'memory']);
+const ProjectHistoryOriginSchema = z.enum(['dotagents', 'conversation', 'task', 'memory', 'chronicle']);
 
 export const IngestProjectHistorySchema = z.object({
   projectId: UuidSchema,
   origins: z.array(ProjectHistoryOriginSchema).optional(),
+  forceReprocessStale: z.boolean().optional(),
 });
 
 export const IngestProjectHistoryResponseSchema = z.object({
@@ -356,9 +357,60 @@ export const IngestProjectHistoryResponseSchema = z.object({
 export const QueryPendingIngestionSchema = z.object({ projectId: UuidSchema });
 
 export const PendingIngestionResponseSchema = z.object({
+  dotagents: z.number().int().nonnegative(),
   conversation: z.number().int().nonnegative(),
-  chronicle: z.number().int().nonnegative(),
+  task: z.number().int().nonnegative(),
   memory: z.number().int().nonnegative(),
+  chronicle: z.number().int().nonnegative(),
+});
+
+const ProjectIndexOriginStatusSchema = z.object({
+  indexed: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+
+export const ProjectIndexStatusInputSchema = z.object({
+  projectId: UuidSchema,
+});
+
+export const ProjectIndexStatusResponseSchema = z.object({
+  labId: UuidSchema.nullable(),
+  enabled: z.boolean(),
+  autoIngestConversations: z.boolean(),
+  totalSources: z.number().int().nonnegative(),
+  readySources: z.number().int().nonnegative(),
+  staleSources: z.number().int().nonnegative(),
+  totalChunks: z.number().int().nonnegative(),
+  lastIndexedAt: z.string().nullable(),
+  byOrigin: z.object({
+    dotagents: ProjectIndexOriginStatusSchema,
+    conversation: ProjectIndexOriginStatusSchema,
+    task: ProjectIndexOriginStatusSchema,
+    memory: ProjectIndexOriginStatusSchema,
+    chronicle: ProjectIndexOriginStatusSchema,
+  }),
+  retrievalMode: z.enum(['hybrid', 'lexical']),
+  embeddingModel: z.string().nullable(),
+  embeddingProvider: z.string().nullable(),
+  embeddingDimension: z.number().int().positive().nullable(),
+});
+
+export const UpdateProjectIndexSettingsSchema = z.object({
+  projectId: UuidSchema,
+  enabled: z.boolean().optional(),
+  autoIngestConversations: z.boolean().optional(),
+});
+
+export const ReindexProjectIndexSchema = z.object({
+  projectId: UuidSchema,
+  origins: z.array(ProjectHistoryOriginSchema).optional(),
+});
+
+export const SearchProjectIndexSchema = z.object({
+  projectId: UuidSchema,
+  query: z.string().trim().min(1),
+  limit: z.number().int().min(1).max(20).optional(),
 });
 
 export const QueryKnowledgeGraphSchema = z.object({
@@ -484,7 +536,7 @@ export function toLabResponse(entity: KnowledgeLabEntity): LabResponse {
   };
 }
 
-export const EmbeddingBackendSchema = z.enum(['ollama', 'openai-compatible']);
+export const EmbeddingBackendSchema = z.enum(['ollama', 'openai-compatible', 'local-onnx']);
 
 export const EmbeddingSettingsResponseSchema = z.object({
   modelId: z.string().nullable(),

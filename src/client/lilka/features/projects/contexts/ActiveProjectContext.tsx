@@ -123,8 +123,22 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const scope = useMemo((): ProjectScope | null => {
     if (!project || !projectId) return null;
     // System agents are internal hook engines; project surfaces never list them.
-    const linkedAgents = ((agentsByIdsQuery.data ?? []) as AgentResponse[]).map(toHarnessAgent).filter((agent) => agent.type !== 'system');
-    const linkedAgencies = ((agenciesByIdsQuery.data ?? []) as AgencyResponse[]).map(toHarnessAgency);
+    const seenAgentIds = new Set<string>();
+    const linkedAgents = ((agentsByIdsQuery.data ?? []) as AgentResponse[])
+      .filter((agent) => {
+        if (agent.type === 'system' || seenAgentIds.has(agent.id)) return false;
+        seenAgentIds.add(agent.id);
+        return true;
+      })
+      .map(toHarnessAgent);
+    const seenAgencyIds = new Set<string>();
+    const linkedAgencies = ((agenciesByIdsQuery.data ?? []) as AgencyResponse[])
+      .filter((agency) => {
+        if (seenAgencyIds.has(agency.id)) return false;
+        seenAgencyIds.add(agency.id);
+        return true;
+      })
+      .map(toHarnessAgency);
     return { projectId, project: { ...project, remoteId }, linkedAgents, linkedAgencies, remoteId, isShared };
   }, [agenciesByIdsQuery.data, agentsByIdsQuery.data, isShared, project, projectId, remoteId]);
 

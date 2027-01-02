@@ -6,7 +6,7 @@ import type { ConversationMessageProvenance, SubagentDeliveryReceipt } from './m
  * ask pauses it, a message reports its durable delivery.
  *
  * The envelope may arrive as the direct tool result or nested inside an
- * `execute_tool` result, depending on how the verb was delivered to the model.
+ * `execute_tools` / `execute_tool` result, depending on how the verb was delivered to the model.
  */
 export type SubagentControl =
   | { control: 'submit_result'; accepted: true; result: string }
@@ -27,11 +27,12 @@ const VERB_BY_CONTROL: Record<SubagentControl['control'], readonly string[]> = {
 };
 // biome-ignore-end lint/style/useNamingConvention: control tags mirror the snake_case tool names.
 
-/** The verb addressed by a direct call or by the inner name of an execute_tool call. */
+/** The verb addressed by a direct call or by the inner name of an execute_tools / execute_tool call. */
 export function subagentVerbOf(call: { toolName: string; input?: unknown }): string {
-  if (call.toolName === 'execute_tool' && call.input && typeof call.input === 'object') {
-    const name = (call.input as { name?: unknown }).name;
-    return typeof name === 'string' ? name : '';
+  if ((call.toolName === 'execute_tools' || call.toolName === 'execute_tool') && call.input && typeof call.input === 'object') {
+    const record = call.input as Record<string, unknown>;
+    if (record.code_mode === true) return '';
+    return typeof record.name === 'string' ? record.name : '';
   }
   return call.toolName;
 }

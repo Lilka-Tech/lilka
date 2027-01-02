@@ -29,7 +29,7 @@ const workspaces = ProjectSnapshotSchema.parse({
   tasks: { items: [], comments: [], traces: [] },
   recordings: [],
   triggers: [],
-  improvements: [],
+  evalProposals: [],
   workspaces: {
     bundles: [{ ref: 'workspace-bundle:main', status: 'ready', schemaVersion: 1, trust: 'trusted', reviewStatus: 'approved' }],
     lineages: [

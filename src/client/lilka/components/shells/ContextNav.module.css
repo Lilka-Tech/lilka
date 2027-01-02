@@ -32,13 +32,18 @@
     box-shadow 0.1s;
 }
 
+.itemBase:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: -2px;
+}
+
 .item {
   background: transparent;
 }
 
 .itemActive {
   background: var(--lk-accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 42%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent-ink) 42%, transparent);
 }
 
 .count {
@@ -61,43 +66,67 @@
   width: 100%;
 }
 
-/* Labeled rail used by master/detail surfaces (e.g. Marketplace), matching the
-   project harness section explorer: icon + name + count on compact rows. */
+/* Labeled rail used by master/detail surfaces (e.g. Console, Marketplace),
+   matching the project harness section explorer: icon + name + count. */
 .explorerNav {
-  width: 216px;
-  min-width: 216px;
-  padding: 8px 10px;
+  width: 204px;
+  min-width: 204px;
+  padding: 12px 0;
   align-items: stretch;
   gap: 2px;
-  background: var(--lk-bg);
+  background: var(--lk-bg-2-solid);
 }
 
 .explorerGroup {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: 1px;
+}
+
+.explorerGroup + .explorerGroup {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lk-border);
+}
+
+.explorerGroupLabel {
+  padding: 2px 14px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lk-fg-4);
+  user-select: none;
 }
 
 .explorerItem {
+  position: relative;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  min-height: 38px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--lk-fg-2);
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 0;
+  color: var(--lk-fg-3);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
+  border-left: 2px solid transparent;
 }
 
 .explorerItem:hover {
-  background: var(--lk-bg-2);
+  background: var(--lk-bg-3);
+  color: var(--lk-fg);
 }
 
 .explorerItemActive {
-  background: var(--lk-accent-soft);
-  color: var(--lk-accent);
+  background: transparent;
+  color: var(--lk-accent-ink);
+  border-left-color: var(--lk-accent-ink);
+  font-weight: 600;
   box-shadow: none;
 }
 
@@ -109,6 +138,21 @@
   white-space: nowrap;
 }
 
+.explorerCount {
+  margin-left: auto;
+  font-family: var(--lk-ff-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--lk-fg-4);
+  flex-shrink: 0;
+}
+
+.explorerCountActive {
+  color: var(--lk-accent-ink);
+  opacity: 1;
+}
+
 /* Narrow windows: collapse the labeled rail back to icons so content keeps room. */
 @media (max-width: 1180px) {
   .explorerNav {
@@ -116,6 +160,10 @@
     min-width: 56px;
     padding: 8px 4px;
     align-items: center;
+  }
+
+  .explorerGroupLabel {
+    display: none;
   }
 
   .explorerItem {
@@ -129,6 +177,10 @@
 
   .explorerLabel {
     display: none;
+  }
+
+  .explorerCount {
+    margin-left: 0;
   }
 }
 

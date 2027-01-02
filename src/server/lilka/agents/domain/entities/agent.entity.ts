@@ -5,10 +5,12 @@ import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/dom
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { type AgentIoProfile, NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { type AgentExplorationConfig, NullableAgentExplorationConfigSchema } from '@/server/shared/types/decision-exploration';
@@ -17,6 +19,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { type AgentCapabilityModelsConfig, NullableAgentCapabilityModelsSchema } from '@/shared/models/capability-defaults.schema';
 
 @Entity()
 export class AgentEntity {
@@ -47,6 +50,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentType.INTERNAL }, z.enum(AgentType).default(AgentType.INTERNAL))
   type!: AgentType;
+
+  @ZodColumn({ type: 'varchar', default: AgentCognitiveKind.SYSTEM_2 }, z.enum(AgentCognitiveKind).default(AgentCognitiveKind.SYSTEM_2))
+  cognitiveKind!: AgentCognitiveKind;
 
   @ZodColumn({}, z.string().min(1))
   name!: string;
@@ -79,10 +85,9 @@ export class AgentEntity {
   acpOptions?: Record<string, unknown> | null;
 
   /**
-   * Unified ordered queue of execution backends. Each entry is either an ACP provider
-   * or an LLM model. The system tries them in order; on retryable failure it falls
-   * through to the next entry. Replaces the old `model`/`fallbackModelIds`/`acpProvider`/
-   * `fallbackAcpProviderIds` fields which are kept temporarily for retrocompatibility.
+   * Ordered queue of execution backends. LLM models may define fallback entries;
+   * an ACP connection is always a standalone single engine (length === 1) with no
+   * fallback to or from other backends.
    */
   @ZodColumn({ type: 'simple-json', default: '[]' }, ExecutionSequenceSchema)
   executionSequence!: ExecutionBackendEntry[];
@@ -142,10 +147,9 @@ export class AgentEntity {
   @ManyToOne(() => AcpProviderEntity, { nullable: true, onDelete: 'SET NULL' })
   acpProvider?: Relation<AcpProviderEntity> | null;
 
-  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
-  fallbackAcpProviderIds!: UUID[];
-
-  fallbackAcpProviders?: Relation<AcpProviderEntity>[];
+  /** Present when this agent is a 1:1 managed direct projection of an AcpProviderEntity (`AgentType.ACP_DIRECT`). */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  managedAcpProviderId?: UUID | null;
 
   /** Hydrated at query time by the repository — not persisted. */
   resolvedExecutionSequence?: ResolvedExecutionEntry[];
@@ -174,6 +178,9 @@ export class AgentEntity {
   @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
   contextStrategy!: AgentContextStrategy;
 
+  @ZodColumn({ type: 'varchar', nullable: true }, z.enum(RateLimitSwitchPolicy).nullable().optional())
+  rateLimitSwitchPolicy?: RateLimitSwitchPolicy | null;
+
   @OneToMany(
     () => ToolCallPermissionEntity,
     (permission) => permission.agent,
@@ -190,6 +197,9 @@ export class AgentEntity {
   /** Optional System 1 decision-exploration controls for pure `choice`-model agents. */
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableAgentExplorationConfigSchema)
   explorationConfig?: AgentExplorationConfig | null;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableAgentCapabilityModelsSchema)
+  capabilityModels?: AgentCapabilityModelsConfig | null;
 
   /** Knowledge Labs bound to this agent — used as primary knowledge context during execution. */
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))

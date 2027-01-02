@@ -37,21 +37,25 @@ export function LineProgressStrip({ items, totalPasses, totalReturns, taskStatus
       <div className={styles.progressStepsWrap}>
         {items.map((item, idx) => {
           const stepClass =
-            item.status === 'running'
-              ? `${styles.progressStep} ${styles.progressStepRunning}`
-              : item.status === 'error'
-                ? `${styles.progressStep} ${styles.progressStepError}`
-                : item.status === 'done'
-                  ? `${styles.progressStep} ${styles.progressStepDone}`
-                  : styles.progressStep;
+            item.status === 'waiting_human'
+              ? `${styles.progressStep} ${styles.progressStepWaitingHuman}`
+              : item.status === 'running'
+                ? `${styles.progressStep} ${styles.progressStepRunning}`
+                : item.status === 'error'
+                  ? `${styles.progressStep} ${styles.progressStepError}`
+                  : item.status === 'done'
+                    ? `${styles.progressStep} ${styles.progressStepDone}`
+                    : styles.progressStep;
           const dotClass =
-            item.status === 'running'
-              ? `${styles.statusDot} ${styles.statusDotRunning}`
-              : item.status === 'error'
-                ? `${styles.statusDot} ${styles.statusDotError}`
-                : item.status === 'done'
-                  ? `${styles.statusDot} ${styles.statusDotDone}`
-                  : styles.statusDot;
+            item.status === 'waiting_human'
+              ? `${styles.statusDot} ${styles.statusDotWaitingHuman}`
+              : item.status === 'running'
+                ? `${styles.statusDot} ${styles.statusDotRunning}`
+                : item.status === 'error'
+                  ? `${styles.statusDot} ${styles.statusDotError}`
+                  : item.status === 'done'
+                    ? `${styles.statusDot} ${styles.statusDotDone}`
+                    : styles.statusDot;
           const indexLabel = String(item.index).padStart(2, '0');
           return (
             <Fragment key={item.id}>

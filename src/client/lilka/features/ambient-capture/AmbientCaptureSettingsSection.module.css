@@ -1,0 +1,284 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tabList {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--lk-border);
+  padding-bottom: 0;
+}
+
+.tabButton {
+  position: relative;
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--lk-fg-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 8px 12px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease;
+}
+
+.tabButton:hover,
+.tabButton:focus-visible {
+  color: var(--lk-fg);
+  outline: none;
+}
+
+.tabButton:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--lk-border-strong);
+  border-radius: 6px 6px 0 0;
+}
+
+.tabButton[aria-selected="true"] {
+  color: var(--lk-fg);
+}
+
+.tabButton[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--lk-fg);
+}
+
+.tabPanel {
+  min-width: 0;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.permCard {
+  padding: 13px;
+  border-radius: 10px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.permHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.permStatus {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.permStatus[data-granted="true"] {
+  color: var(--lk-fg-2);
+}
+
+.hotkeyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  border: 1px solid var(--lk-border);
+  font-size: 12.5px;
+}
+
+.hotkeyRowRecording {
+  border-color: var(--lk-accent);
+  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-bg-2));
+}
+
+.hotkeyInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.hotkeyActions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hotkeyHint {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  margin-top: 2px;
+}
+
+.hotkeyError {
+  font-size: 11px;
+  color: var(--lk-err, #e05252);
+  margin-top: 2px;
+}
+
+.srOnly:where(:not(:focus-within, :active)) {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.triggerGroup {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  gap: 2px;
+}
+
+.triggerOption {
+  display: inline-flex;
+  align-items: center;
+  color: var(--lk-fg-3);
+  font-size: 11px;
+  font-weight: 500;
+  min-height: 24px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.triggerOption:hover {
+  color: var(--lk-fg);
+}
+
+.triggerOption:has(input:focus-visible) {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 1px;
+}
+
+.triggerOption[data-checked="true"],
+.triggerOption:has(input:checked) {
+  background: var(--lk-bg-3);
+  color: var(--lk-fg);
+}
+
+.kbd {
+  font-family: var(--lk-ff-mono);
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--lk-bg-3);
+  border: 1px solid var(--lk-border);
+  color: var(--lk-fg);
+}
+
+.kbdRecording {
+  border-color: var(--lk-accent);
+  color: var(--lk-accent);
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  font-size: 12px;
+}
+
+.inlineForm {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.input,
+.textarea {
+  background: var(--lk-bg);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--lk-fg);
+  min-width: 0;
+}
+
+.input {
+  flex: 1 1 160px;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 92px;
+  font-family: var(--lk-ff-mono);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.modeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.providerMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.providerTitle {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--lk-fg);
+}
+
+.providerSub {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.policySelect {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  color: var(--lk-fg);
+  font-size: 11.5px;
+}
+
+.policySelect:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 1px;
+}

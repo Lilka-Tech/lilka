@@ -109,7 +109,7 @@ test.describe('Onboarding, Hub Navigation, Projects & Global Chrome @smoke', () 
       const createDialog = page.getByRole('dialog', { name: /New project|Novo projeto/i });
       await expect(createDialog).toBeVisible();
       await createDialog.getByLabel(/Project name|Nome do projeto/i).fill('Gamma UI Project');
-      await createDialog.getByLabel(/Local folder|Pasta local/i).fill(uiProjectDir);
+      await createDialog.getByRole('textbox', { name: /Local folder|Pasta local/i }).fill(uiProjectDir);
       await createDialog.getByLabel(/Description|Descrição/i).fill('Created via Playwright E2E dialog');
       await createDialog.getByRole('button', { name: /Save project|Salvar projeto/i }).click();
       await expect(createDialog).toBeHidden();

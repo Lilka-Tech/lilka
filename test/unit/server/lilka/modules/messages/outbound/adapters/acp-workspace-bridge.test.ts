@@ -247,4 +247,70 @@ describe('ACP effective tool outcome', () => {
     expect((await fixture.call('status', {})).body.result).toEqual({ success: false, found: false });
     expect(phases).toEqual(['before', 'after']);
   });
+
+  it('unwraps live execute_tools single-tool calls and preserves execute_tools code_mode payloads', async () => {
+    const hookEvents: Array<{ phase: string; toolName: string; toolInput: unknown }> = [];
+    const liveInputs: unknown[] = [];
+    const registry = { get: () => null, values: () => [] } as any;
+    const bridge = new AcpWorkspaceBridge(
+      [],
+      new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry),
+      registry,
+      {},
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new Map(),
+      'project-1',
+      undefined,
+      'agent-1',
+      'run-1',
+      {
+        execute: async (event: any, state: any) => {
+          hookEvents.push({ phase: event.phase, toolName: event.toolName, toolInput: state.toolInput });
+          if (event.phase === 'before' && event.toolName === 'file_read') {
+            return { ...state, toolInput: { ...state.toolInput, patched: true } };
+          }
+          return state;
+        },
+      } as any,
+      undefined,
+      {
+        resolveTools: async () =>
+          ({
+            execute_tools: {
+              description: 'Run tools',
+              inputSchema: { type: 'object', properties: {} },
+              execute: async (args: unknown) => {
+                liveInputs.push(args);
+                return { ok: true };
+              },
+            },
+          }) as any,
+      },
+    );
+    bridges.push(bridge);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map((item) => [item.name, item.value]));
+    const call = async (args: Record<string, unknown>) =>
+      fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'execute_tools', arguments: args }),
+      });
+
+    expect((await call({ name: 'file_read', args: { path: 'a.ts' } })).status).toBe(200);
+    expect((await call({ code_mode: true, code: 'return 1;' })).status).toBe(200);
+    expect(liveInputs).toEqual([
+      { name: 'file_read', args: { path: 'a.ts', patched: true } },
+      { code_mode: true, code: 'return 1;' },
+    ]);
+    expect(hookEvents.map((e) => [e.phase, e.toolName])).toEqual([
+      ['before', 'file_read'],
+      ['after', 'file_read'],
+      ['before', 'execute_tools'],
+      ['after', 'execute_tools'],
+    ]);
+  });
 });

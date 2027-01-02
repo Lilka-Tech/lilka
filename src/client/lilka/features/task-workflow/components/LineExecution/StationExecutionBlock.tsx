@@ -17,6 +17,7 @@ export interface StationExecutionBlockProps {
   isActive?: boolean;
   nested?: boolean;
   liveSlot?: ReactNode;
+  renderHumanGateSlot?: (stepId: string, visitStatus: StatusKind) => ReactNode;
 }
 
 function formatCommentTime(value: Date | string): string {
@@ -26,6 +27,7 @@ function formatCommentTime(value: Date | string): string {
 }
 
 function statusDotClass(status: StatusKind): string {
+  if (status === 'waiting_human') return `${styles.statusDot} ${styles.statusDotWaitingHuman}`;
   if (status === 'running') return `${styles.statusDot} ${styles.statusDotRunning}`;
   if (status === 'error') return `${styles.statusDot} ${styles.statusDotError}`;
   if (status === 'done') return `${styles.statusDot} ${styles.statusDotDone}`;
@@ -33,6 +35,7 @@ function statusDotClass(status: StatusKind): string {
 }
 
 function statusAriaLabel(status: StatusKind): string {
+  if (status === 'waiting_human') return uiText('lines.status.waitingHuman');
   if (status === 'running') return 'Em execução';
   if (status === 'error') return 'Falhou';
   if (status === 'done') return 'Concluída';
@@ -97,7 +100,15 @@ function StationAgentContent({
   );
 }
 
-export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isActive = false, nested = false, liveSlot }: StationExecutionBlockProps) {
+export function StationExecutionBlock({
+  visit,
+  defaultOpen,
+  expandOverride,
+  isActive = false,
+  nested = false,
+  liveSlot,
+  renderHumanGateSlot,
+}: StationExecutionBlockProps) {
   const presentation = useConversationPresentation();
   const forceOpen = presentation?.mode === 'detailed';
   const [localOpen, setLocalOpen] = useState(defaultOpen);
@@ -108,7 +119,8 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
     }
   }, [expandOverride]);
 
-  const open = forceOpen || isActive || localOpen;
+  const humanGateSlot = renderHumanGateSlot?.(visit.stepId, visit.status) ?? null;
+  const open = forceOpen || isActive || Boolean(humanGateSlot) || localOpen;
   const passLabel = String(visit.passNumber).padStart(2, '0');
   const isParallel = visit.parallelTracks.length > 0;
   const isSubLine = Boolean(visit.subLine && visit.subLine.entries.length > 0);
@@ -172,6 +184,12 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
         </div>
 
         <div className={styles.stationHeaderMeta}>
+          {visit.comments.length > 0 ? (
+            <span className={styles.stationCommentCount} title={`${visit.comments.length} ${visit.comments.length === 1 ? 'comentário' : 'comentários'}`}>
+              <Icon name="Chat" size="sm" aria-hidden="true" />
+              <span>{visit.comments.length}</span>
+            </span>
+          ) : null}
           {visit.durationLabel ? <span className={styles.stationDuration}>{visit.durationLabel}</span> : null}
           <span className={statusDotClass(visit.status)} role="img" aria-label={statusAriaLabel(visit.status)} title={statusAriaLabel(visit.status)} />
           <Icon name="Chev" size="sm" className={open ? `${styles.stationChevron} ${styles.stationChevronOpen}` : styles.stationChevron} aria-hidden="true" />
@@ -186,12 +204,21 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
 
       {open ? (
         <div className={styles.stationBody}>
-          {!isParallel && !isSubLine ? (
+          {humanGateSlot}
+          {!isParallel && !isSubLine && !humanGateSlot ? (
             <StationAgentContent
               parts={visit.parts}
               fallbackOutput={visit.fallbackOutput}
               isStreaming={visit.status === 'running'}
-              emptyLabel={!liveSlot ? (visit.status === 'running' ? 'Station em execução…' : 'Nenhuma saída registrada nesta station.') : undefined}
+              emptyLabel={
+                !liveSlot
+                  ? visit.status === 'waiting_human'
+                    ? uiText('lines.status.waitingHuman')
+                    : visit.status === 'running'
+                      ? 'Station em execução…'
+                      : 'Nenhuma saída registrada nesta station.'
+                  : undefined
+              }
             />
           ) : null}
 
@@ -251,8 +278,9 @@ export function StationExecutionBlock({ visit, defaultOpen, expandOverride, isAc
                         visit={entry.visit}
                         defaultOpen
                         expandOverride={expandOverride}
-                        isActive={entry.visit.status === 'running'}
+                        isActive={entry.visit.status === 'running' || entry.visit.status === 'waiting_human'}
                         nested
+                        renderHumanGateSlot={renderHumanGateSlot}
                       />
                       {nextIsStation ? <div aria-hidden="true" className={styles.stationSpacer} /> : null}
                     </Fragment>

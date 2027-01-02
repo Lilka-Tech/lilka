@@ -149,7 +149,7 @@ export function HarnessKnowledgeContent() {
   );
 
   return (
-    <div className={editorialStyles.stack}>
+    <div className={selectedLab ? editorialStyles.focusedWrapper : editorialStyles.stack}>
       {!selectedLab ? <KnowledgeEmbeddingsConfigPanel /> : null}
       <HarnessMasterDetail
         listTitle={uiText('components.knowledge.labs.title.7f3a21')}

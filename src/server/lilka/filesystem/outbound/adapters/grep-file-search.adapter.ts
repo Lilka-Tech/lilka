@@ -19,10 +19,7 @@ export class GrepFileSearchAdapter implements FileSearchContract {
     this.logger.info(`Searching files in ${dirPath}`);
 
     const validatedPath = await this.fileValidation.validatePath(dirPath, projectRoot);
-
-    const args = this.buildGrepArgs(query, validatedPath);
-
-    const { stdout } = await ExecHelper.execFile('grep', args);
+    const stdout = await this.runSearch(query, validatedPath);
 
     const results = this.mapper.toSearchResults(stdout);
 
@@ -31,7 +28,37 @@ export class GrepFileSearchAdapter implements FileSearchContract {
     return results;
   }
 
+  private async runSearch(query: string, searchPath: string): Promise<string> {
+    try {
+      const { stdout } = await ExecHelper.execFile('rg', this.buildRgArgs(query, searchPath));
+      return stdout;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error;
+      const { stdout } = await ExecHelper.execFile('grep', this.buildGrepArgs(query, searchPath));
+      return stdout;
+    }
+  }
+
+  private buildRgArgs(query: string, searchPath: string): string[] {
+    return [
+      '-n',
+      '--no-heading',
+      '--with-filename',
+      '--color',
+      'never',
+      '--no-ignore',
+      '--hidden',
+      '--glob',
+      '!.git',
+      '--glob',
+      '!node_modules',
+      '-e',
+      query,
+      searchPath,
+    ];
+  }
+
   private buildGrepArgs(query: string, searchPath: string): string[] {
-    return ['-rn', '-I', '--', query, searchPath];
+    return ['-rn', '-I', '-E', '-H', '--exclude-dir=.git', '--exclude-dir=node_modules', '--', query, searchPath];
   }
 }

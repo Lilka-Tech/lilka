@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { assertUniqueProjectName } from '@/server/shared/domain/resource-name-uniqueness';
@@ -11,6 +11,12 @@ import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
+
+export interface ProjectPermissionsSeeder {
+  seedForProject(projectId: string): Promise<void>;
+}
+
+export const PROJECT_PERMISSIONS_SEEDER = Symbol('PROJECT_PERMISSIONS_SEEDER');
 
 export type CreateProjectInput = {
   name: string;
@@ -32,6 +38,9 @@ export class CreateProjectUseCase {
     @Optional() private readonly hookDefaults?: ProjectHookDefaultsService,
     @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
     @Optional() private readonly harnessAdoption?: ProjectHarnessAdoptionContract,
+    @Optional()
+    @Inject(PROJECT_PERMISSIONS_SEEDER)
+    private readonly permissionsSeeder?: ProjectPermissionsSeeder,
   ) {}
 
   async execute(data: CreateProjectInput, actorId?: string | null): Promise<Result<ProjectEntity>> {
@@ -89,6 +98,7 @@ export class CreateProjectUseCase {
           this.logger.error(`Failed to seed default project lilkagent for project ${project.id}: ${error}`);
         }
       }
+      await this.seedDefaultProjectPermissions(project.id);
       await this.hookDefaults?.ensureProjectDefaults(project.id);
       if (this.defaultKnowledgeLab) {
         try {
@@ -106,5 +116,14 @@ export class CreateProjectUseCase {
     });
     this.logger.debug('completed');
     return result;
+  }
+
+  private async seedDefaultProjectPermissions(projectId: string): Promise<void> {
+    if (!this.permissionsSeeder) return;
+    try {
+      await this.permissionsSeeder.seedForProject(projectId);
+    } catch (error) {
+      this.logger.error(`Failed to seed default project lilkagent permissions for project ${projectId}: ${error}`);
+    }
   }
 }

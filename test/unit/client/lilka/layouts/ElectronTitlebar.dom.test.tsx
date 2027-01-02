@@ -7,8 +7,11 @@ import { MemoryRouter } from 'react-router-dom';
 mock.module('@/client/lilka/features/projects/components/ProjectSwitcherDropdown', () => ({
   ProjectSwitcherDropdown: () => createElement('div', { 'data-testid': 'project-switcher-stub' }),
 }));
-mock.module('@/client/lilka/features/projects/components/ActiveRecordingsMenu', () => ({
-  RecordingsDropdown: () => null,
+mock.module('@/client/lilka/features/ambient-capture/HandoffTitlebarMenu', () => ({
+  HandoffTitlebarMenu: () => createElement('button', { type: 'button', 'data-testid': 'titlebar-handoff-trigger' }),
+}));
+mock.module('@/client/lilka/features/inbox/NotificationsTitlebarPopover', () => ({
+  NotificationsTitlebarPopover: () => null,
 }));
 
 const mountedRoots: Array<{ root: Root; host: HTMLElement }> = [];

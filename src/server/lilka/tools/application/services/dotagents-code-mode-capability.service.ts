@@ -7,6 +7,10 @@ import { CodeModeRunnerService } from './code-mode-runner.service';
  * captured per turn in `ToolExecutionScope`; this service only forwards the
  * model's code to the runner and never resolves tools on its own.
  */
+type CodeModeScopeWithTools = NonNullable<ToolExecutionScope['codeMode']> & {
+  listTools?: () => Promise<string[]> | string[];
+};
+
 @Injectable()
 export class DotAgentsCodeModeCapabilityService {
   constructor(private readonly runner: CodeModeRunnerService) {}
@@ -19,16 +23,35 @@ export class DotAgentsCodeModeCapabilityService {
 
   private run(scope: ToolExecutionScope | undefined, input: unknown): AsyncGenerator<unknown, void, unknown> {
     const record = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-    const dispatch = scope?.codeMode?.dispatch;
+    const codeMode = scope?.codeMode as CodeModeScopeWithTools | undefined;
+    const dispatch = codeMode?.dispatch;
     if (!dispatch) throw new Error('Code mode is unavailable outside a tool-enabled turn.');
-    return this.runner.run({
+    return this.executeRun(codeMode, dispatch, record);
+  }
+
+  private async *executeRun(
+    codeMode: CodeModeScopeWithTools,
+    dispatch: NonNullable<CodeModeScopeWithTools['dispatch']>,
+    record: Record<string, unknown>,
+  ): AsyncGenerator<unknown, void, unknown> {
+    const availableTools = await resolveAvailableTools(codeMode);
+    yield* this.runner.run({
       code: String(record.code ?? ''),
       dispatch,
-      parentToolCallId: typeof record.parentToolCallId === 'string' ? record.parentToolCallId : (scope?.codeMode?.parentToolCallId ?? undefined),
+      availableTools,
+      parentToolCallId: resolveParentToolCallId(record, codeMode),
       abortSignal: isAbortSignal(record.signal) ? record.signal : undefined,
       timeoutMs: typeof record.timeoutMs === 'number' ? record.timeoutMs : undefined,
     });
   }
+}
+
+async function resolveAvailableTools(codeMode: CodeModeScopeWithTools): Promise<string[] | undefined> {
+  return codeMode.listTools ? await codeMode.listTools() : undefined;
+}
+
+function resolveParentToolCallId(record: Record<string, unknown>, codeMode: CodeModeScopeWithTools): string | undefined {
+  return typeof record.parentToolCallId === 'string' ? record.parentToolCallId : (codeMode.parentToolCallId ?? undefined);
 }
 
 function isAbortSignal(value: unknown): value is AbortSignal {

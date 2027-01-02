@@ -232,6 +232,28 @@ describe('AdvisorExecutorAdapter happy path', () => {
     expect(seenOptions.advisorBindings).toEqual({});
     expect(seenOptions.maxDepth).toBe(3);
   });
+
+  it('grants list_tools, search_tools, and execute_tools for bounded advisors with MCP permissions', async () => {
+    const toolSetBuilder = {
+      buildToolSet: async () => ({
+        list_tools: {},
+        search_tools: {},
+        execute_tools: {},
+        unauthorized_tool: {},
+      }),
+    };
+    const adapter = new AdvisorExecutorAdapter(createPinoLoggerMock() as any, toolSetBuilder as any, mockCapabilityResolver, {
+      findAgentById: async () => makeAdvisor(),
+    } as any);
+    const tools = await (adapter as any).buildAdvisorTools(
+      makeAdvisor(),
+      { toolPermissions: [{ kind: 'mcp', mcp: { name: 'github' } }], skills: [] },
+      undefined,
+      { projectId: 'active-project' },
+      true,
+    );
+    expect(Object.keys(tools).sort()).toEqual(['execute_tools', 'list_tools', 'search_tools']);
+  });
 });
 
 describe('Advisor shared Action Surface runtime', () => {

@@ -2,7 +2,13 @@ import { type GitWorkspaceInspection, GitWorkspaceKind, isHomeProjectPath } from
 import type { ProjectEntity } from '../../domain/entities/project.entity';
 import type { ProjectDetailResponse, ProjectListItemResponse } from '../dtos/project.dto';
 
-export function toProjectListItemResponse(entity: ProjectEntity, workspace?: GitWorkspaceInspection): ProjectListItemResponse {
+export interface ProjectListMetrics {
+  linesCount: number;
+  tasksCount: number;
+  lastActivityAt: string | null;
+}
+
+export function toProjectListItemResponse(entity: ProjectEntity, workspace?: GitWorkspaceInspection, metrics?: ProjectListMetrics): ProjectListItemResponse {
   const workspaceKind =
     workspace?.kind ??
     (entity.localFolderPath
@@ -10,6 +16,9 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
         ? GitWorkspaceKind.Home
         : GitWorkspaceKind.PlainFolder
       : GitWorkspaceKind.Unconfigured);
+  const linkedAgencyIds = entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []);
+  const subprojectPaths = Array.isArray(entity.subprojects) ? entity.subprojects.map((subproject) => subproject.path).filter(Boolean) : [];
+  const updatedAtIso = entity.updatedAt.toISOString();
   return {
     id: entity.id,
     name: entity.name,
@@ -29,9 +38,13 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
     remoteId: entity.remoteId ?? null,
     gitOrigins: entity.gitOrigins ?? [],
     linkedAgentIds: entity.linkedAgentIds ?? [],
-    linkedAgencyIds: entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []),
+    linkedAgencyIds,
+    subprojectPaths,
+    linesCount: metrics?.linesCount ?? linkedAgencyIds.length,
+    tasksCount: metrics?.tasksCount ?? 0,
+    lastActivityAt: metrics?.lastActivityAt ?? updatedAtIso,
     createdAt: entity.createdAt.toISOString(),
-    updatedAt: entity.updatedAt.toISOString(),
+    updatedAt: updatedAtIso,
   };
 }
 
@@ -42,6 +55,10 @@ export function toProjectDetailResponse(entity: ProjectEntity, conversationIds: 
   };
 }
 
-export function toProjectListResponse(entities: ProjectEntity[], workspaces?: Map<string, GitWorkspaceInspection>): ProjectListItemResponse[] {
-  return entities.map((entity) => toProjectListItemResponse(entity, workspaces?.get(entity.id)));
+export function toProjectListResponse(
+  entities: ProjectEntity[],
+  workspaces?: Map<string, GitWorkspaceInspection>,
+  metricsByProjectId?: Map<string, ProjectListMetrics>,
+): ProjectListItemResponse[] {
+  return entities.map((entity) => toProjectListItemResponse(entity, workspaces?.get(entity.id), metricsByProjectId?.get(entity.id)));
 }

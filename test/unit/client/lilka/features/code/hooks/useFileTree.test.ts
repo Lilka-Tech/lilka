@@ -11,6 +11,7 @@ import {
   isCodeExplorerVisibleEntryName,
   isCodeExplorerVisiblePath,
   mergeRefreshedDirectoryChildren,
+  sortCodeExplorerNodes,
 } from '@/client/lilka/features/code/hooks/useFileTree';
 
 describe('isCodeExplorerVisibleEntryName', () => {
@@ -54,9 +55,32 @@ describe('isCodeExplorerVisibleEntryName', () => {
     expect(isCodeExplorerVisibleEntryName('.env', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('.gitignore', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('.specs', options)).toBe(true);
+    expect(isCodeExplorerVisibleEntryName('.agents', options)).toBe(true);
+    expect(isCodeExplorerVisibleEntryName('node_modules', options)).toBe(false);
+    expect(isCodeExplorerVisibleEntryName('dist', options)).toBe(false);
+    expect(isCodeExplorerVisibleEntryName('dist-electron-out', options)).toBe(false);
+    expect(isCodeExplorerVisibleEntryName('output', options)).toBe(false);
+    expect(isCodeExplorerVisibleEntryName('temp', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('.npmrc', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('deploy.pem', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('id_ed25519', options)).toBe(false);
+  });
+
+  it('pins .agents to the top of directories and preserves it even when gitignored', () => {
+    const sorted = sortCodeExplorerNodes([
+      { name: 'src', path: '/workspace/src', isDirectory: true },
+      { name: 'README.md', path: '/workspace/README.md', isDirectory: false },
+      { name: '.agents', path: '/workspace/.agents', isDirectory: true },
+      { name: 'app', path: '/workspace/app', isDirectory: true },
+    ]);
+    expect(sorted.map((node) => node.name)).toEqual(['.agents', 'app', 'src', 'README.md']);
+
+    const filtered = filterCodeExplorerProtectedNodes(
+      sorted,
+      { hideConfiguredFiles: true, hiddenPatterns: DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS, rootPath: '/workspace' },
+      (path) => path === '/workspace/.agents',
+    );
+    expect(filtered.some((node) => node.name === '.agents')).toBe(true);
   });
 
   it('supports simple configured star globs when hide mode is enabled', () => {

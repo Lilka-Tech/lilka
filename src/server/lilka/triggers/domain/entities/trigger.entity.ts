@@ -68,4 +68,25 @@ export class TriggerEntity {
 
   @Column({ nullable: true })
   sourceAgencyId!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  packSlug!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  packScope!: 'project' | 'user' | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  packTriggerSlug!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  targetKind!: 'agency' | 'agent' | 'conversation' | 'eval' | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  evalAction!: 'run_suite' | 'run_regression_suites' | 'consolidate_signals' | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  evalSuiteSlug!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  evalOptionsJson!: string | null;
 }

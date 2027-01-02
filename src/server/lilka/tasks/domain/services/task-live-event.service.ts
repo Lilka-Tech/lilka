@@ -27,6 +27,7 @@ export class TaskLiveEventService implements OnModuleDestroy {
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.evictStaleBuffers(), TaskLiveEventService.CLEANUP_INTERVAL_MS);
+    this.cleanupTimer.unref?.();
   }
 
   onModuleDestroy(): void {
@@ -70,49 +71,27 @@ export class TaskLiveEventService implements OnModuleDestroy {
     if (agencyId) this.publishAgency(agencyId, next);
   }
 
-  async *subscribe(taskId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
+  subscribe(taskId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
+    if (signal?.aborted) return emptyTaskEventStream();
     const fromSequence = Math.max(0, options?.fromSequence ?? 0);
     this.logger.info(`taskId="${taskId}", fromSequence=${fromSequence}`);
-    let lastSequence = fromSequence;
-
-    const iterator = on(this.emitter, this.eventName(taskId)) as AsyncIterableIterator<[TaskExecutionEvent]>;
-    const abortCleanup = () => {
-      iterator.return?.();
-    };
-
-    signal?.addEventListener('abort', abortCleanup);
-
-    try {
-      for (const event of this.bufferedEventsAfter(taskId, fromSequence)) {
-        if (event.sequence <= lastSequence) continue;
-        yield event;
-        lastSequence = event.sequence;
-      }
-
-      for await (const [event] of iterator) {
-        if (event.sequence <= lastSequence) continue;
-        yield event;
-        lastSequence = event.sequence;
-      }
-    } finally {
-      signal?.removeEventListener('abort', abortCleanup);
-      await iterator.return?.(undefined);
-    }
+    return this.streamEvents(this.eventName(taskId), this.bufferedEventsAfter(taskId, fromSequence), fromSequence, signal);
   }
 
-  async *subscribeAgency(agencyId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
+  subscribeAgency(agencyId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
+    if (signal?.aborted) return emptyTaskEventStream();
     const fromSequence = Math.max(0, options?.fromSequence ?? 0);
     this.logger.info(`agencyId="${agencyId}", fromSequence=${fromSequence}`);
-    let lastSequence = fromSequence;
+    return this.streamEvents(this.agencyEventName(agencyId), this.agencyBufferedEventsAfter(agencyId, fromSequence), fromSequence, signal);
+  }
 
-    const iterator = on(this.emitter, this.agencyEventName(agencyId)) as AsyncIterableIterator<[TaskExecutionEvent]>;
-    const abortCleanup = () => {
-      iterator.return?.();
-    };
-    signal?.addEventListener('abort', abortCleanup);
+  private async *streamEvents(channel: string, buffered: TaskExecutionEvent[], fromSequence: number, signal?: AbortSignal): AsyncIterable<TaskExecutionEvent> {
+    let lastSequence = fromSequence;
+    const iterator = on(this.emitter, channel) as AsyncIterableIterator<[TaskExecutionEvent]>;
+    const unsubscribeAbort = bindAbortToEventIterator(signal, iterator);
 
     try {
-      for (const event of this.agencyBufferedEventsAfter(agencyId, fromSequence)) {
+      for (const event of buffered) {
         if (event.sequence <= lastSequence) continue;
         yield event;
         lastSequence = event.sequence;
@@ -124,8 +103,8 @@ export class TaskLiveEventService implements OnModuleDestroy {
         lastSequence = event.sequence;
       }
     } finally {
-      signal?.removeEventListener('abort', abortCleanup);
-      await iterator.return?.(undefined);
+      unsubscribeAbort();
+      await closeTaskEventIterator(iterator);
     }
   }
 
@@ -212,5 +191,29 @@ export class TaskLiveEventService implements OnModuleDestroy {
         this.emitter.removeAllListeners(this.agencyEventName(agencyId));
       }
     }
+  }
+}
+
+function emptyTaskEventStream(): AsyncIterable<TaskExecutionEvent> {
+  return {
+    [Symbol.asyncIterator]: () => ({
+      next: () => Promise.resolve({ value: undefined, done: true }),
+      return: () => Promise.resolve({ value: undefined, done: true }),
+    }),
+  };
+}
+
+function bindAbortToEventIterator(signal: AbortSignal | undefined, iterator: AsyncIterableIterator<[TaskExecutionEvent]>): () => void {
+  if (!signal) return () => {};
+  const abortCleanup = () => {
+    void Promise.resolve(iterator.return?.()).catch(() => undefined);
+  };
+  signal.addEventListener('abort', abortCleanup);
+  return () => signal.removeEventListener('abort', abortCleanup);
+}
+
+async function closeTaskEventIterator(iterator: AsyncIterableIterator<[TaskExecutionEvent]>): Promise<void> {
+  if (typeof iterator.return === 'function') {
+    await iterator.return(undefined);
   }
 }

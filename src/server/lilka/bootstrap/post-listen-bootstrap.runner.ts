@@ -1,6 +1,7 @@
 import { Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ExecutionJournalRecoveryService } from '@/server/lilka/messages/journal/application/services/execution-journal-recovery.service';
+import { EvalSandboxReaperService } from '../evals/domain/services/eval-sandbox-reaper.service';
 import { AppearanceIconSeed } from '../icons/outbound/seed/appearance-icon.seed';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
 import { HistoryDeletionWorkerService } from '../memories/domain/services/history-deletion-worker.service';
@@ -29,6 +30,7 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'subagentReceiptRecovery', token: SubagentDeliveryService },
   { name: 'taskBootstrap', token: TaskBootstrapService },
   { name: 'taskExecutionRecovery', token: TaskExecutionRecoveryService },
+  { name: 'evalSandboxReaper', token: EvalSandboxReaperService },
   { name: 'executionJournalRecovery', token: ExecutionJournalRecoveryService },
 ];
 

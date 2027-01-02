@@ -1,6 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
 // These agents are grouped as system by name in case a legacy row predates the SYSTEM type migration.
 const LILKA_ASSISTANT_NAMES = new Set([
@@ -16,6 +15,7 @@ const SYSTEM_AGENT_NAMES = new Set<string>();
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
 
 export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'> & {
+  cognitiveKind?: 'system1' | 'system2' | null;
   executionSequence?: Array<{
     type: string;
     id: string;
@@ -44,18 +44,14 @@ export function isAcpAgent(agent: {
   if (agent.executionSequence && agent.executionSequence.length > 0) {
     return agent.executionSequence[0].type === 'acp';
   }
-  return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
+  return agent.type === 'acp' || agent.type === 'acp_direct' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
-export function hasAcpExecutionFallback(agent: {
-  executionSequence?: Array<{ type: string }> | null;
-  fallbackModelIds?: string[] | null;
-  fallbackAcpProviderIds?: string[] | null;
-}): boolean {
+export function hasAcpExecutionFallback(agent: { executionSequence?: Array<{ type: string }> | null; fallbackModelIds?: string[] | null }): boolean {
   const sequence = agent.executionSequence ?? [];
   if (sequence[0]?.type === 'acp' && sequence.length > 1) return true;
   if (sequence[0]?.type === 'acp' && (agent.fallbackModelIds?.length ?? 0) > 0) return true;
-  return (agent.fallbackAcpProviderIds?.length ?? 0) > 0;
+  return false;
 }
 
 /** Chat exposes ACP session options only when ACP is the sole backend (no model/ACP fallbacks). */
@@ -84,7 +80,7 @@ export function getPrimaryAcpProvider(agent: {
 
 export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
   if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return uiText('components.system.2bd603');
-  if (agent.type === 'acp') return 'ACP';
+  if (agent.type === 'acp' || agent.type === 'acp_direct') return 'ACP';
   return uiText('task-workflow.user.96dd38');
 }
 
@@ -100,7 +96,10 @@ export function toShortAgentId(agentId: string): string {
 
 /** Label for execution column: ACP provider name for ACP agents, model name for LLM agents. */
 export function getAgentExecutionLabel(
-  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string; name: string }> | null },
+  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & {
+    cognitiveKind?: 'system1' | 'system2' | null;
+    executionSequence?: Array<{ type: string; name: string }> | null;
+  },
 ): string {
   if (agent.executionSequence && agent.executionSequence.length > 0) {
     return (
@@ -118,13 +117,19 @@ export function getAgentExecutionLabel(
     return uiText('components.external.acp.e4f0d1');
   }
   const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
-  return modelName || uiText('utils.no.model.d9664b');
+  if (modelName) return modelName;
+  if (agent.cognitiveKind === 'system1') return uiText('agents.system1.inheritedModelLabel');
+  return uiText('utils.no.model.d9664b');
 }
 
 /** Whether missing model is a real configuration problem (LLM agents only). */
 export function isMissingLlmModel(
-  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string }> | null },
+  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & {
+    cognitiveKind?: 'system1' | 'system2' | null;
+    executionSequence?: Array<{ type: string }> | null;
+  },
 ): boolean {
+  if (agent.cognitiveKind === 'system1') return false;
   if (agent.executionSequence !== undefined && agent.executionSequence !== null) {
     return agent.executionSequence.length === 0;
   }
@@ -187,17 +192,7 @@ export function describeAgentCopy(report?: AgentResponse['copyReport']): string 
   return parts.join(' ');
 }
 
-/** Prepare ACP backends even when a model or the Lilka Free facade runs first. */
-export function shouldWarmAcpInChat(
-  agent: Parameters<typeof getPrimaryAcpProvider>[0] & {
-    model?: { name?: string; provider?: { name?: string } | null } | null;
-    fallbackAcpProviderIds?: string[] | null;
-  },
-): boolean {
-  return Boolean(
-    getPrimaryAcpProvider(agent) ||
-      agent.fallbackAcpProviderIds?.length ||
-      isLilkaFreeModel(agent.model) ||
-      agent.executionSequence?.some((entry) => entry.type === 'model' && isLilkaFreeModel(entry as { name?: string; provider?: { name?: string } })),
-  );
+/** Prepare the ACP backend only when the agent itself runs on a standalone ACP engine. */
+export function shouldWarmAcpInChat(agent: Parameters<typeof isAcpAgent>[0] & Parameters<typeof getPrimaryAcpProvider>[0]): boolean {
+  return isAcpAgent(agent) && Boolean(getPrimaryAcpProvider(agent));
 }

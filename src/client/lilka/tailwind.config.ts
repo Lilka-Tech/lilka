@@ -57,6 +57,12 @@ const config: Config = {
           subtle: 'var(--fg-subtle)',
         },
         'border-strong': 'var(--lk-border-strong)',
+        brand: {
+          DEFAULT: 'var(--lk-accent)',
+          foreground: 'var(--lk-on-accent)',
+          ink: 'var(--lk-accent-ink)',
+          moss: 'var(--lk-moss)',
+        },
         success: 'var(--lk-ok)',
         warning: 'var(--lk-run)',
         info: 'var(--lk-info)',
@@ -72,10 +78,10 @@ const config: Config = {
         full: 'var(--radius-full)',
       },
       fontFamily: {
-        display: ['"Instrument Serif"', 'ui-serif', 'Georgia', 'serif'],
+        display: ['var(--lk-ff-display)'],
         sans: ['var(--lk-ff)'],
         mono: ['var(--lk-ff-mono)'],
-        editorial: ['"Instrument Serif"', 'ui-serif', 'serif'],
+        editorial: ['var(--lk-ff-display)'],
       },
       fontSize: {
         xs: ['var(--text-xs)', { lineHeight: '1.4' }],

@@ -34,6 +34,9 @@ export class ExecutionModelCallEntity {
   @Column({ nullable: true })
   modelId?: string | null;
 
+  @Column({ nullable: true })
+  credentialId?: string | null;
+
   @Column({ default: 'prepared' })
   status!: 'prepared' | 'sent' | 'streaming' | 'completed' | 'failed' | 'cancelled' | 'abandoned' | 'compacted';
 

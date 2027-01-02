@@ -12,18 +12,21 @@ import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/servic
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
-import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionJournalService, StepUsageAccumulator } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
-import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { DEFAULT_JOURNAL_PART_MAX_BYTES, JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 import type { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { RemoteGitBranchService } from '@/server/lilka/projects/remote-branches/domain/services/remote-git-branch.service';
 import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { workBrowserStreamJournal } from '@/server/lilka/tools/application/services/work-browser-stream-journal.context';
+import { pruneStreamChunk } from '@/server/lilka/tools/domain/services/tool-output-pruner';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
+import { isSystemOneCognitiveKind } from '@/server/shared/enums/agents/agent-cognitive-kind.enum';
+import { RateLimitSwitchPolicy } from '@/server/shared/enums/ai/rate-limit-switch-policy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -50,8 +53,7 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
-import { AcpStreamPort } from '../contracts/acp-stream.port';
+import { type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
@@ -65,10 +67,17 @@ import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
 import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
-import { applyHookModelOverride, resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
+import { applyHookModelOverride, applyModelOverride, resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
+import {
+  classifyConversationTransitionKind,
+  decideConversationEngineTransition,
+  isRateLimitError,
+  resolveEffectiveRateLimitPolicy,
+} from '../services/conversation-engine-transition.policy';
+import { ExecutionTargetResolverService } from '../services/execution-target-resolver.service';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { fullPersistenceRecovery } from '../services/full-persistence-recovery';
@@ -87,9 +96,21 @@ import { ObservedGenerationMetrics } from '../services/observed-generation-metri
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
-import { routerStreamIdleTimeout, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
+import {
+  isLocalOrLoopbackProvider,
+  resolveFirstChunkTimeoutMs,
+  routerStreamIdleTimeout,
+  StreamIdleTimeoutError,
+  withStreamIdleTimeout,
+} from '../services/stream-idle-timeout';
 import { isEphemeralStreamPartType, isNonJournaledStreamPartType, mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
+import {
+  computeTransientRetryDelayMs,
+  isTransientStreamTransportError,
+  MAX_TRANSIENT_SAME_MODEL_RETRIES,
+  sleepWithAbort,
+} from '../services/transient-stream-retry.helper';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
@@ -102,6 +123,18 @@ type DeliveryRecoveryContext = {
 };
 
 type DirectiveResolution = Awaited<ReturnType<PromptDirectiveResolverService['resolve']>>;
+
+function shouldEmitRunLifecycleBoundary(input: {
+  trigger: 'conversation' | 'child' | 'manual' | 'schedule' | 'event' | 'goal';
+  parentRunId?: string;
+  userMessageCount: number;
+}): boolean {
+  if (input.parentRunId || input.trigger !== 'conversation') return true;
+  // Interactive multi-turn chat: emit `boundary: 'run'` only on the opening turn (for
+  // session_start & initial titling) and single-shot runs; follow-up turns emit only
+  // `boundary: 'turn'` so `session_end` hooks do not fire on every chat turn.
+  return input.userMessageCount <= 1;
+}
 
 @Injectable()
 export class GenerateConversationStreamUseCase {
@@ -143,6 +176,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly goalCommand?: GoalCommandService,
     @Optional() private readonly remoteGitBranches?: RemoteGitBranchService,
     @Optional() private readonly decisionExplorationStream?: DecisionExplorationStreamPort,
+    @Optional() private readonly executionTargetResolver?: ExecutionTargetResolverService,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -205,8 +239,10 @@ export class GenerateConversationStreamUseCase {
     if (input.subagentExecutionContext) {
       const inherited = input.subagentExecutionContext;
       if ((inherited.currentDepth ?? 1) >= (inherited.maxDepth ?? 3)) throw new BadRequestException('SUBAGENT_MAX_DEPTH');
-      const entries = resolveAgentExecutionEntries(agent);
-      if (entries[0]?.type !== 'model') throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
+      const entries = applyModelOverride(resolveAgentExecutionEntries(agent), input.modelOverride);
+      if (!isSystemOneCognitiveKind(agent) && entries[0]?.type !== 'model') throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
+      if (isSystemOneCognitiveKind(agent) && entries.length > 0 && entries[0]?.type !== 'model')
+        throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
       if (entries.some((entry) => inherited.ancestorDeniedEngines?.some((denied) => denied.kind === entry.type && denied.id === entry.id)))
         throw new BadRequestException('SUBAGENT_ANCESTOR_ENGINE_DENIED');
     }
@@ -229,7 +265,6 @@ export class GenerateConversationStreamUseCase {
         resolvedExecutionSequence: source.resolvedExecutionSequence,
         lilkaFreeRouting: source.lilkaFreeRouting,
         acpOptions: source.lilkaFreeRouting ? null : { ...(source.acpOptions ?? {}), ...(parent?.acpOptions ?? {}) },
-        fallbackAcpProviders: source.fallbackAcpProviders,
       };
     }
     const scopedInput: StartConversationGenerationInput & {
@@ -265,6 +300,8 @@ export class GenerateConversationStreamUseCase {
       (scopedInput.conversationId ? ((await this.conversationService.queryById(scopedInput.conversationId)).projectId ?? undefined) : undefined) ??
       agent.scopeProjectId ??
       undefined;
+    const trigger = input.lifecycleTrigger ?? 'conversation';
+    const userMessageCount = await this.countUserMessages(scopedInput.conversationId, scopedInput.resumeUserMessageId, scopedInput.continueGeneration);
     const lifecycleScope = {
       runId: scopedInput.generationRunId,
       agentId: agent.id,
@@ -272,7 +309,7 @@ export class GenerateConversationStreamUseCase {
       userId: input.accountUserId,
       actionPath: input.hookActionPath,
       conversationId: scopedInput.conversationId,
-      userMessageCount: await this.countUserMessages(scopedInput.conversationId, scopedInput.resumeUserMessageId, scopedInput.continueGeneration),
+      userMessageCount,
     };
     const turn = this.stableLifecycle.executeStream(
       {
@@ -281,11 +318,20 @@ export class GenerateConversationStreamUseCase {
         planRevision: 0,
         ...lifecycleScope,
         parentRunId: input.parentRunId,
-        trigger: input.lifecycleTrigger ?? 'conversation',
+        trigger,
         signal: input.abortSignal,
       },
       stream,
     );
+    if (
+      !shouldEmitRunLifecycleBoundary({
+        trigger,
+        parentRunId: input.parentRunId,
+        userMessageCount,
+      })
+    ) {
+      return yield* turn as AsyncGenerator<MessageStreamChunk, string, unknown>;
+    }
     const run = this.stableLifecycle.executeStream(
       {
         boundary: 'run',
@@ -293,7 +339,7 @@ export class GenerateConversationStreamUseCase {
         planRevision: 0,
         ...lifecycleScope,
         parentRunId: input.parentRunId,
-        trigger: input.lifecycleTrigger ?? 'conversation',
+        trigger,
         signal: input.abortSignal,
       },
       turn,
@@ -316,10 +362,11 @@ export class GenerateConversationStreamUseCase {
 
   private async *executeForAgentOwned(
     input: Parameters<GenerateConversationStreamUseCase['execute']>[0],
-    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+    initialAgent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
     observedStreamParts: StoredStreamPart[],
     contextOwner: ContextSourceOwner,
   ): AsyncGenerator<MessageStreamChunk, string, unknown> {
+    let agent = initialAgent;
     const observedMetrics = new ObservedGenerationMetrics(Date.now, input.requestStartedAt);
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -355,14 +402,16 @@ export class GenerateConversationStreamUseCase {
     let usedModelEntity: ModelEntity | null | undefined;
     let completedGeneration: AssistantGenerationResult | undefined;
     let continuationState: FallbackContinuationState = this.fallbackContinuation.createEmpty();
+    let attemptStepUsage = new StepUsageAccumulator();
 
     const existingConversation = input.conversationId ? await this.conversationService.queryById(input.conversationId) : null;
     if (existingConversation && input.projectId !== undefined && input.projectId !== existingConversation.projectId) {
       throw new BadRequestException('A conversa pertence a outro projeto.');
     }
     assertAgentProjectScope(agent, existingConversation ? existingConversation.projectId : input.projectId);
+    const effectiveAgentModel = input.modelOverride ?? agent.model;
     this.logger.info(
-      `Loaded agent for conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, model: agent.model?.name })}`,
+      `Loaded agent for conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, model: effectiveAgentModel?.name })}`,
     );
 
     const conversationId = await this.resolveConversationId({
@@ -435,7 +484,7 @@ export class GenerateConversationStreamUseCase {
             hasExplicitCommand: Boolean(input.commandId || input.commandOrigin || input.deliveryRecovery || input.resumeUserMessageId),
           })
         : Promise.resolve(null),
-      isContinuation ? Promise.resolve([]) : this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model),
+      isContinuation ? Promise.resolve([]) : this.localAttachmentResolver.resolve(input.attachments ?? [], effectiveAgentModel),
       this.userSettingsService.getOrCreateDefault(),
     ]);
     let resolvedPrompt: DirectiveResolution = goalCommandResolution
@@ -465,7 +514,7 @@ export class GenerateConversationStreamUseCase {
       : parsedPrompt;
     let acpPromptPartsPromise: Promise<ParsedUserPrompt[]> | null = null;
     const resolveAcpPrompt = async (): Promise<string> => {
-      if (isContinuation || !agent.model?.inputModalities?.includes('audio') || !input.attachments?.length) return this.toAcpUserPrompt(parsedPrompt);
+      if (isContinuation || !effectiveAgentModel?.inputModalities?.includes('audio') || !input.attachments?.length) return this.toAcpUserPrompt(parsedPrompt);
       acpPromptPartsPromise ??= this.localAttachmentResolver
         .resolve(input.attachments, null)
         .then((fallbackAttachments) => [
@@ -488,6 +537,25 @@ export class GenerateConversationStreamUseCase {
         if (editAnchor.conversationId === conversationId) {
           const superseded = await this.messagesRepository.deleteConversationMessagesFrom(editAnchor);
           this.logger.info(`Edit truncation superseded ${superseded} message(s) from ${input.editFromMessageId} in ${conversationId}`);
+          if (superseded > 0 && this.stableLifecycle) {
+            await this.stableLifecycle
+              .execute(
+                {
+                  boundary: 'context',
+                  operationKind: 'reset',
+                  operationId: `session-reset:${conversationId}:${input.editFromMessageId}`,
+                  runId: input.generationRunId,
+                  planRevision: 0,
+                  projectId: input.projectId ?? undefined,
+                  agentId: agent.id,
+                  agentName: agent.name,
+                  conversationId,
+                  trigger: input.lifecycleTrigger ?? 'conversation',
+                },
+                async () => undefined,
+              )
+              .catch(() => undefined);
+          }
         }
       } catch (error) {
         this.logger.warn(
@@ -543,9 +611,15 @@ export class GenerateConversationStreamUseCase {
 
       if (meaningfulAssistants.length === 0) {
         history = activeContextHistory.slice(0, lastUserIndex);
-        parsedPrompt = await this.recoverParsedPromptFromUserMessage(lastUserMessage, agent.model);
+        parsedPrompt = await this.recoverParsedPromptFromUserMessage(lastUserMessage, effectiveAgentModel);
         const recoveredText = this.toAcpUserPrompt(parsedPrompt);
-        resolvedPrompt = { originalPrompt: recoveredText, prompt: recoveredText, parts: [], explicitSkills: [], fileMentions: [] };
+        resolvedPrompt = {
+          originalPrompt: recoveredText,
+          prompt: recoveredText,
+          parts: [],
+          explicitSkills: [],
+          fileMentions: [],
+        };
         effectivePromptForHooks = recoveredText;
         contextCurrentMessageId = lastUserMessage.id;
         continuationMetadata = {
@@ -561,7 +635,13 @@ export class GenerateConversationStreamUseCase {
         const reason: GenerationContinuationReason = lastPartial.lifecycleStatus === 'cancelled' ? 'cancelled' : 'failed';
         const continuationPromptText = buildGenerationContinuationPrompt(reason);
         parsedPrompt = [{ type: 'text', text: continuationPromptText }];
-        resolvedPrompt = { originalPrompt: continuationPromptText, prompt: continuationPromptText, parts: [], explicitSkills: [], fileMentions: [] };
+        resolvedPrompt = {
+          originalPrompt: continuationPromptText,
+          prompt: continuationPromptText,
+          parts: [],
+          explicitSkills: [],
+          fileMentions: [],
+        };
         effectivePromptForHooks = continuationPromptText;
         contextCurrentMessageId = undefined;
         continuationTurnContext = buildInterruptedTurnContinuationContext(meaningfulAssistants, reason);
@@ -615,7 +695,12 @@ export class GenerateConversationStreamUseCase {
       conversationId,
       generationRunId,
     });
-    const transcriptOwner: JournalTranscriptOwner = { ownerKind: 'conversation', conversationId, generationRunId, principalId: privateMemoryPrincipal };
+    const transcriptOwner: JournalTranscriptOwner = {
+      ownerKind: 'conversation',
+      conversationId,
+      generationRunId,
+      principalId: privateMemoryPrincipal,
+    };
     const resolveJournalTranscript = async () => {
       if (!conversationTrace || !this.transcriptSources) throw new Error('JOURNAL_TRANSCRIPT_SOURCE_UNAVAILABLE');
       await journalState.buffer?.flush();
@@ -689,7 +774,7 @@ export class GenerateConversationStreamUseCase {
         generationRunId,
       });
     }
-    const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
+    const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null, credentialId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
         executionId: conversationTrace.id,
@@ -697,10 +782,13 @@ export class GenerateConversationStreamUseCase {
         backendAttempt,
         providerKind,
         modelId: modelId ?? null,
+        credentialId: credentialId ?? null,
         phase: backendAttempt === 1 ? 'initial' : 'retry',
       });
       journalState.call = await this.executionJournal.getModelCall(call.id);
-      journalState.buffer = new JournalPartBuffer(this.executionJournal, conversationTrace.id, call.id, 16, 64 * 1024, { signal: input.abortSignal });
+      journalState.buffer = new JournalPartBuffer(this.executionJournal, conversationTrace.id, call.id, 16, DEFAULT_JOURNAL_PART_MAX_BYTES, {
+        signal: input.abortSignal,
+      });
       return journalState.call;
     };
     if (projectId && conversation.kind !== ConversationKind.AGENCY) {
@@ -718,6 +806,30 @@ export class GenerateConversationStreamUseCase {
           payload: { conversationId, injectedBytes: turnHookContext.length },
         });
       }
+    }
+    const mentionedTargetEntries = resolvedPrompt.mentionedTargets ?? [];
+    if (mentionedTargetEntries.length > 0) {
+      const targetLines = mentionedTargetEntries.map(
+        (item) => `- ${item.mentionToken} (${item.harnessLabel} · ${item.modelLabel}): target=${JSON.stringify(item.ref)}`,
+      );
+      const delegationContextBlock = [
+        '<lilka-delegation-targets>',
+        'O usuário mencionou os destinos de execução abaixo via `@`. Use a tool `delegate_task` passando exatamente o objeto `target` correspondente (ou `list_execution_targets` para descobrir outros) quando precisar delegar tarefas ou orquestrar outro agente/harness (incluindo chamar seu próprio harness como worker isolado).',
+        ...targetLines,
+        '</lilka-delegation-targets>',
+      ].join('\n');
+      conversationContext = mergeHookContexts([conversationContext ?? '', delegationContextBlock].filter(Boolean));
+    }
+    const mentionedEntities = resolvedPrompt.mentionedEntities ?? [];
+    if (mentionedEntities.length > 0) {
+      const entityLines = mentionedEntities.map((item) => `- ${item.token} (kind=${item.kind}, id=${item.reference})`);
+      const entitiesContextBlock = [
+        '<lilka-referenced-entities>',
+        'O usuário referenciou os recursos do projeto abaixo via `@`:',
+        ...entityLines,
+        '</lilka-referenced-entities>',
+      ].join('\n');
+      conversationContext = mergeHookContexts([conversationContext ?? '', entitiesContextBlock].filter(Boolean));
     }
     if (continuationTurnContext) {
       conversationContext = mergeHookContexts([conversationContext ?? '', continuationTurnContext].filter(Boolean));
@@ -756,24 +868,109 @@ export class GenerateConversationStreamUseCase {
       // Main memory is an explicit scope setting, independent from retrieval
       // hooks. Resolve the principal captured for this turn, not the account
       // that happens to be active when asynchronous work completes.
-      const memoryContext: MemoryContextBundle = await this.memoryContext.buildContext({
-        agent,
-        userProfileId: privateMemoryPrincipal,
-        projectId: activeProjectId as UUID | null,
-        conversationId,
-        query: '',
-        abortSignal: input.abortSignal,
-        traceId: conversationTrace?.id,
-      });
+      const isPureSystemOne = isSystemOneCognitiveKind(agent) && !input.executionOverride && !input.modelOverride && !input.hookModelOverride;
+      const memoryContext: MemoryContextBundle = isPureSystemOne
+        ? {}
+        : await this.memoryContext.buildContext({
+            agent,
+            userProfileId: privateMemoryPrincipal,
+            projectId: activeProjectId as UUID | null,
+            conversationId,
+            query: '',
+            abortSignal: input.abortSignal,
+            traceId: conversationTrace?.id,
+          });
       const preparedKnowledge = { context: '', citations: [] };
       const linkedKnowledgeContext = preparedKnowledge.context;
-      const executionSequence = applyHookModelOverride(resolveAgentExecutionEntries(agent), input.hookModelOverride);
+      let executionSequence = applyHookModelOverride(applyModelOverride(resolveAgentExecutionEntries(agent), input.modelOverride), input.hookModelOverride);
+      const requestedOverride = input.executionOverride !== undefined ? input.executionOverride : (conversation.activeExecutionOverride ?? null);
+      if (requestedOverride && this.executionTargetResolver) {
+        const resolvedTarget = await this.executionTargetResolver.resolve(requestedOverride);
+        const priorOverride = conversation.activeExecutionOverride ?? null;
+        if (input.executionOverride !== undefined && JSON.stringify(priorOverride) !== JSON.stringify(requestedOverride)) {
+          const priorResolved = priorOverride ? await this.executionTargetResolver.resolve(priorOverride).catch(() => null) : null;
+          const decision = decideConversationEngineTransition({
+            current: priorResolved?.descriptor ?? null,
+            target: resolvedTarget.descriptor,
+          });
+          if (decision.type === 'reject') {
+            throw new BadRequestException(decision.reason);
+          }
+          if (priorResolved) {
+            const transitionKind = classifyConversationTransitionKind(priorResolved.descriptor, resolvedTarget.descriptor);
+            await this.conversationService
+              .update?.(conversationId, {
+                activeExecutionOverride: requestedOverride,
+                ...(resolvedTarget.acpOptionsPatch
+                  ? {
+                      acpOptions: {
+                        ...(conversation.acpOptions ?? {}),
+                        ...resolvedTarget.acpOptionsPatch,
+                      },
+                    }
+                  : {}),
+                appendTransition: {
+                  kind: transitionKind,
+                  from: priorResolved.displayLabel,
+                  to: resolvedTarget.displayLabel,
+                  providerType: resolvedTarget.descriptor.kind,
+                  reason: decision.type === 'create_with_handoff' || decision.type === 'restart_and_resume' ? decision.reason : undefined,
+                },
+              })
+              .catch(() => undefined);
+          } else {
+            await this.conversationService
+              .update?.(conversationId, {
+                activeExecutionOverride: requestedOverride,
+                ...(resolvedTarget.acpOptionsPatch
+                  ? {
+                      acpOptions: {
+                        ...(conversation.acpOptions ?? {}),
+                        ...resolvedTarget.acpOptionsPatch,
+                      },
+                    }
+                  : {}),
+              })
+              .catch(() => undefined);
+          }
+        }
+        executionSequence = [...resolvedTarget.entries];
+        if (resolvedTarget.acpOptionsPatch) {
+          agent = {
+            ...agent,
+            acpOptions: {
+              ...(agent.acpOptions ?? {}),
+              ...resolvedTarget.acpOptionsPatch,
+            },
+          };
+        }
+      }
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
         throw new Error('Comandos nativos exigem o backend ACP selecionado.');
       }
-      if (executionSequence.length === 0) {
+      const runsAsInheritedSystemOne = isPureSystemOne && executionSequence.length === 0;
+      if (
+        isPureSystemOne &&
+        executionSequence.length > 0 &&
+        (executionSequence[0].type !== 'model' || executionSequence[0].entity.interactionKind !== 'choice')
+      ) {
+        throw new BadRequestException('System 1 agents only support choice decision models.');
+      }
+      if (executionSequence.length === 0 && !runsAsInheritedSystemOne) {
         throw new Error(`Agent ${agent.id} has no execution backend configured`);
       }
+      if (runsAsInheritedSystemOne) {
+        executionSequence = [
+          {
+            type: 'model',
+            id: 'system1:inherited' as UUID,
+            entity: { id: 'system1:inherited', interactionKind: 'choice', name: 'System 1 (default)' },
+          } as ResolvedExecutionEntry,
+        ];
+      }
+
+      const triedOAuthCredentials = new Set<string>();
+      const effectiveRateLimitPolicy = resolveEffectiveRateLimitPolicy(userSettings, agent);
 
       const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
       let lastError: unknown;
@@ -781,32 +978,42 @@ export class GenerateConversationStreamUseCase {
       continuationState = this.fallbackContinuation.createEmpty();
 
       let borrowedWarmSessionId: UUID | undefined;
+      let sequenceIndex = 0;
+      let sameModelRetry = 0;
+      let backendAttempt = 0;
 
       try {
-        for (const [index, entry] of executionSequence.entries()) {
+        while (sequenceIndex < executionSequence.length) {
+          const entry = executionSequence[sequenceIndex]!;
+          backendAttempt += 1;
           partialText = '';
           partialStreamParts.length = 0;
+          attemptStepUsage = new StepUsageAccumulator();
 
-          const nextEntry = index < executionSequence.length - 1 ? executionSequence[index + 1] : undefined;
+          const nextEntry = sequenceIndex < executionSequence.length - 1 ? executionSequence[sequenceIndex + 1] : undefined;
           const entryName = this.getExecutionEntryName(entry);
           const attemptController = new AbortController();
           const attemptSignal = input.abortSignal ? AbortSignal.any([input.abortSignal, attemptController.signal]) : attemptController.signal;
           const continuationHandoff = this.fallbackContinuation.toHandoff(continuationState);
 
           try {
-            await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
+            await startJournalAttempt(
+              backendAttempt,
+              entry.type,
+              entry.type === 'model' ? entry.entity.id : entry.entity.name,
+              entry.type === 'model' ? (entry.entity.credentialId ?? null) : null,
+            );
 
             if (entry.type === 'acp') {
               if (input.warmSessionId) {
                 try {
-                  const borrowed = await this.acpWarmSession.acquireProvider(input.warmSessionId, entry.id, {
+                  warmConnection = await this.acpWarmSession.acquire(input.warmSessionId, {
                     projectId: projectId ?? null,
                     conversationId,
                     agentId: agent.id,
                     workspaceCwd: effectiveContext?.currentPath,
                   });
-                  warmConnection = borrowed?.connection;
-                  borrowedWarmSessionId = borrowed?.warmSessionId;
+                  borrowedWarmSessionId = input.warmSessionId;
                 } catch (error) {
                   this.logger.warn(`ACP warm session unavailable: ${this.errorMessage(error)}`);
                 }
@@ -846,7 +1053,7 @@ export class GenerateConversationStreamUseCase {
                 transcriptRetention: conversationTrace ? transcriptRetention : undefined,
                 resolveJournalTranscript,
                 memoryPrincipal: privateMemoryPrincipal,
-                agent,
+                agent: { ...agent, acpProvider: entry.entity },
                 engine: { kind: 'acp', id: entry.entity.id },
                 ...(input.compressionSourceAgentId ? { nativePermissionPolicy: 'deny' as const } : {}),
                 traceId: conversationTrace?.id,
@@ -891,6 +1098,33 @@ export class GenerateConversationStreamUseCase {
                     journalState.call?.id,
                   ),
               });
+            } else if (entry.entity.interactionKind === 'choice' || runsAsInheritedSystemOne) {
+              if (!this.decisionExplorationStream) {
+                throw new BadRequestException('Motor de exploração System 1 (DecisionExplorationStreamPort) indisponível neste runtime.');
+              }
+              const objective =
+                parsedPrompt
+                  .map((part) => (part.type === 'text' ? part.text : part.type === 'file' ? `[file: ${part.path ?? part.name ?? 'attachment'}]` : ''))
+                  .filter(Boolean)
+                  .join('\n')
+                  .trim() || input.userPrompt;
+              const resolvedCaps = await this.capabilityResolver.resolve(
+                agent.id,
+                (conversation.projectId ?? input.projectId ?? undefined) as UUID | undefined,
+              );
+              const permittedMcpNames = resolvedCaps.toolPermissions.flatMap((p) =>
+                (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
+              );
+              resultStream = this.decisionExplorationStream.generateStream({
+                agent,
+                model: runsAsInheritedSystemOne ? null : entry.entity,
+                objective,
+                workspaceRoot: effectiveContext?.currentPath ?? null,
+                projectId: conversation.projectId ?? input.projectId ?? null,
+                permittedMcpNames,
+                abortSignal: attemptSignal,
+                onProviderRequest: () => this.markJournalCallSent(journalState),
+              });
             } else {
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory(executionContextHistory, continuationHandoff);
               const backendContext = await this.prepareConversationContext.execute({
@@ -925,83 +1159,66 @@ export class GenerateConversationStreamUseCase {
               }
               // For the unified sequence, disable internal model fallback (fallbackModels=[])
               // since the unified sequence is the single source of fallback order.
-              if (entry.entity.interactionKind === 'choice') {
-                if (!this.decisionExplorationStream) {
-                  throw new BadRequestException('Motor de exploração System 1 (DecisionExplorationStreamPort) indisponível neste runtime.');
-                }
-                const objective =
-                  parsedPrompt
-                    .map((part) => (part.type === 'text' ? part.text : part.type === 'file' ? `[file: ${part.path ?? part.name ?? 'attachment'}]` : ''))
-                    .filter(Boolean)
-                    .join('\n')
-                    .trim() || input.userPrompt;
-                const resolvedCaps = await this.capabilityResolver.resolve(
-                  agent.id,
-                  (conversation.projectId ?? input.projectId ?? undefined) as UUID | undefined,
-                );
-                const permittedMcpNames = resolvedCaps.toolPermissions.flatMap((p) =>
-                  (p.kind === ToolCallPermissionKind.MCP || (!p.kind && Boolean(p.mcp))) && p.mcp?.name ? [p.mcp.name] : [],
-                );
-                resultStream = this.decisionExplorationStream.generateStream({
-                  agent,
-                  model: entry.entity,
-                  objective,
-                  workspaceRoot: effectiveContext?.currentPath ?? null,
-                  projectId: conversation.projectId ?? input.projectId ?? null,
-                  permittedMcpNames,
-                  abortSignal: attemptSignal,
-                  onProviderRequest: () => this.markJournalCallSent(journalState),
-                });
-              } else {
-                resultStream = this.aiContract.generateStream({
-                  transcriptRetention: conversationTrace ? transcriptRetention : undefined,
-                  resolveJournalTranscript,
-                  subagentExecutionContext: input.subagentExecutionContext,
-                  userProfileId: privateMemoryPrincipal,
-                  agent: { ...agent, systemPrompt, fallbackModels: [] },
-                  userSettings,
-                  parsedPrompt,
-                  history: backendContext.history,
-                  model: entry.entity,
-                  context: effectiveContext,
-                  memoryContext,
-                  knowledgeContext: linkedKnowledgeContext,
-                  conversationContext: conversationContextWithHandoff,
-                  sessionContext: sessionContext ?? undefined,
-                  projectId: conversation.projectId ?? input.projectId,
-                  abortSignal: attemptSignal,
-                  modelCallId: journalState.call?.id,
-                  generationRunId,
-                  onProviderRequest: () => this.markJournalCallSent(journalState),
-                  conversationId,
-                  parentConversationId: conversation.parentConversationId ?? null,
-                  agentId: input.agentId,
-                  traceId: conversationTrace?.id,
-                  onContextReady: (contextSnapshot) =>
-                    this.captureConversationTraceContext(
-                      conversationTrace?.id,
-                      contextSnapshot,
-                      { ...input, context: effectiveContext },
-                      memoryContext,
-                      linkedKnowledgeContext,
-                      resolvedPrompt,
-                      journalState.call?.id,
-                    ),
-                  onProviderRequestBody: async (payload) => {
-                    if (!conversationTrace?.id || !this.executionTraces) return;
-                    await this.executionTraces.attachProviderTransportRequest(conversationTrace.id, {
-                      modelCallId: journalState.call?.id ?? null,
-                      ...payload,
-                    });
-                  },
-                });
-              }
+              resultStream = this.aiContract.generateStream({
+                transcriptRetention: conversationTrace ? transcriptRetention : undefined,
+                resolveJournalTranscript,
+                subagentExecutionContext: input.subagentExecutionContext,
+                userProfileId: privateMemoryPrincipal,
+                agent: { ...agent, systemPrompt, fallbackModels: [] },
+                userSettings,
+                parsedPrompt,
+                history: backendContext.history,
+                model: entry.entity,
+                context: effectiveContext,
+                memoryContext,
+                knowledgeContext: linkedKnowledgeContext,
+                conversationContext: conversationContextWithHandoff,
+                sessionContext: sessionContext ?? undefined,
+                projectId: conversation.projectId ?? input.projectId,
+                abortSignal: attemptSignal,
+                modelCallId: journalState.call?.id,
+                generationRunId,
+                onProviderRequest: () => this.markJournalCallSent(journalState),
+                conversationId,
+                parentConversationId: conversation.parentConversationId ?? null,
+                agentId: input.agentId,
+                traceId: conversationTrace?.id,
+                preferNonStreaming:
+                  sameModelRetry > 0 && !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl }),
+                onContextReady: (contextSnapshot) =>
+                  this.captureConversationTraceContext(
+                    conversationTrace?.id,
+                    contextSnapshot,
+                    { ...input, context: effectiveContext },
+                    memoryContext,
+                    linkedKnowledgeContext,
+                    resolvedPrompt,
+                    journalState.call?.id,
+                  ),
+                onProviderRequestBody: async (payload) => {
+                  if (!conversationTrace?.id || !this.executionTraces) return;
+                  await this.executionTraces.attachProviderTransportRequest(conversationTrace.id, {
+                    modelCallId: journalState.call?.id ?? null,
+                    ...payload,
+                  });
+                },
+              });
             }
 
             yield { type: 'generation-progress', phase: 'waiting-provider' };
+            const idleTimeoutMs = routerStreamIdleTimeout(userSettings.defaultTimeout, entry.type === 'model' ? entry.entity.routerConfig : undefined);
             const guardedStream = withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
               backend: entryName,
-              timeoutMs: routerStreamIdleTimeout(userSettings.defaultTimeout, entry.type === 'model' ? entry.entity.routerConfig : undefined),
+              timeoutMs: idleTimeoutMs,
+              firstChunkTimeoutMs: resolveFirstChunkTimeoutMs(idleTimeoutMs, {
+                providerName: entry.type === 'model' ? entry.entity.provider?.name : 'acp',
+                baseUrl: entry.type === 'model' ? entry.entity.provider?.baseUrl : undefined,
+                routerConfig: entry.type === 'model' ? entry.entity.routerConfig : undefined,
+                preferNonStreaming:
+                  sameModelRetry > 0 &&
+                  (entry.type !== 'model' ||
+                    !isLocalOrLoopbackProvider({ providerName: entry.entity.provider?.name, baseUrl: entry.entity.provider?.baseUrl })),
+              }),
               onTimeout: () => attemptController.abort(),
               isPaused: () =>
                 this.acpUserPromptCoordinator.hasPending(generationRunId) ||
@@ -1009,18 +1226,22 @@ export class GenerateConversationStreamUseCase {
                 (this.subagentDialogueCoordinator?.hasPending(generationRunId) ?? false),
             });
             const onStreamChunk = async (chunk: MessageStreamChunk) => {
+              this.streamIdlePauseTracker.observeStreamChunk(generationRunId, chunk as { type: string; toolCallId?: unknown });
               observedMetrics.capture(chunk);
+              attemptStepUsage.capture(chunk);
+              this.persistIncrementalStepUsage(chunk, journalState.call, attemptStepUsage);
               if (isNonJournaledStreamPartType(chunk.type)) return chunk;
-              if (!isEphemeralStreamPartType(chunk.type)) {
-                if (transcriptRetention && conversationTrace) transcriptRetention.append(observedStreamParts, chunk as StoredStreamPart);
-                else runRetention.append(observedStreamParts, chunk as StoredStreamPart);
+              const safeChunk = pruneStreamChunk(chunk);
+              if (!isEphemeralStreamPartType(safeChunk.type)) {
+                if (transcriptRetention && conversationTrace) transcriptRetention.append(observedStreamParts, safeChunk as StoredStreamPart);
+                else runRetention.append(observedStreamParts, safeChunk as StoredStreamPart);
               }
-              const journaled = await journalState.buffer?.append(chunk);
-              if (this.shouldTrackPartialStreamPart(chunk)) {
-                if (transcriptRetention && conversationTrace) transcriptRetention.append(partialStreamParts, chunk as StoredStreamPart);
-                else runRetention.append(partialStreamParts, chunk as StoredStreamPart);
+              const journaled = await journalState.buffer?.append(safeChunk);
+              if (this.shouldTrackPartialStreamPart(safeChunk)) {
+                if (transcriptRetention && conversationTrace) transcriptRetention.append(partialStreamParts, safeChunk as StoredStreamPart);
+                else runRetention.append(partialStreamParts, safeChunk as StoredStreamPart);
               }
-              return journaled ?? chunk;
+              return journaled ?? safeChunk;
             };
             completedGeneration = yield* workBrowserStreamJournal.track(
               onStreamChunk,
@@ -1028,35 +1249,32 @@ export class GenerateConversationStreamUseCase {
                 partialText += text;
               }),
             );
-            if (agent.lilkaFreeRouting) {
-              this.freeReadiness?.recordSuccess(
-                entry.type,
-                entry.id,
-                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
-              );
+            if (agent.lilkaFreeRouting && !input.modelOverride && entry.type === 'model') {
+              this.freeReadiness?.recordSuccess('model', entry.id, [entry.entity.name, entry.entity.provider]);
             }
-            usedModelEntity = entry.type === 'model' ? entry.entity : null;
+            usedModelEntity = !runsAsInheritedSystemOne && entry.type === 'model' ? entry.entity : null;
             break;
           } catch (error) {
+            this.streamIdlePauseTracker.clearInFlightTools(generationRunId);
             // Stop provider/tool continuation before awaiting diagnostic recovery.
             attemptController.abort(error);
             lastError = error;
-            if (agent.lilkaFreeRouting && !input.abortSignal?.aborted) {
-              this.freeReadiness?.recordFailure(
-                entry.type,
-                entry.id,
-                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
-                error,
-              );
+            if (agent.lilkaFreeRouting && !input.modelOverride && entry.type === 'model' && !input.abortSignal?.aborted) {
+              this.freeReadiness?.recordFailure('model', entry.id, [entry.entity.name, entry.entity.provider], error);
             }
-            await journalState.buffer?.flush();
-            if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
+            if (!input.abortSignal?.aborted) {
+              await journalState.buffer?.flush();
+            }
+            if (journalState.call) {
+              const callStatus = input.abortSignal?.aborted || this.isAbortError(error) ? 'cancelled' : 'failed';
+              await this.executionJournal?.closeModelCall(journalState.call.id, callStatus, attemptStepUsage.buildInterruptedPayload(error, backendAttempt));
+            }
             if (error instanceof StreamIdleTimeoutError && conversationTrace) {
               await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
                 type: 'model.stream.idle_timeout',
                 source: 'model',
                 modelCallId: journalState.call?.id ?? null,
-                idempotencyKey: `model-idle-timeout:${generationRunId}:${index + 1}`,
+                idempotencyKey: `model-idle-timeout:${generationRunId}:${backendAttempt}`,
                 payload: {
                   backend: error.backend,
                   timeoutMs: error.timeoutMs,
@@ -1072,35 +1290,105 @@ export class GenerateConversationStreamUseCase {
               warmConnection = undefined;
             }
 
+            if (this.canRetrySameModelTransient(input, entry, nextEntry, sameModelRetry, error)) {
+              const slept = await sleepWithAbort(computeTransientRetryDelayMs(sameModelRetry), input.abortSignal);
+              if (slept) {
+                continuationState = await this.mergeAttemptForContinuation(
+                  continuationState,
+                  partialText,
+                  partialStreamParts,
+                  transcriptRetention?.externalized ? resolveJournalTranscript : undefined,
+                  {
+                    name: entryName,
+                    type: entry.type,
+                    reason: this.errorMessage(error),
+                  },
+                  generationRunId,
+                );
+                await this.recordSameModelRetryEvents({
+                  traceId: conversationTrace?.id,
+                  modelCallId: journalState.call?.id ?? null,
+                  generationRunId,
+                  backendAttempt,
+                  entryName,
+                  retryNumber: sameModelRetry + 1,
+                  continuationState,
+                  reason: this.errorMessage(error),
+                  agentName: agent.name,
+                });
+                sameModelRetry += 1;
+                continue;
+              }
+            }
+
+            const hitRateLimit = isRateLimitError(error);
+            if (entry.type === 'model' && entry.entity.credentialId) {
+              triedOAuthCredentials.add(entry.entity.credentialId);
+            }
+
+            // When configured for auto-fallback on rate limit and no static next entry exists,
+            // attempt another connected OAuth subscription account for the same provider.
+            let resolvedNextEntry = nextEntry;
+            if (
+              hitRateLimit &&
+              effectiveRateLimitPolicy === RateLimitSwitchPolicy.AUTO_FALLBACK &&
+              !resolvedNextEntry &&
+              entry.type === 'model' &&
+              entry.entity.provider?.name === 'openai-account' &&
+              this.executionTargetResolver
+            ) {
+              const alternate = await this.executionTargetResolver.findAlternateOAuthAccount('openai-account', entry.entity.credentialId ?? null);
+              if (alternate && !triedOAuthCredentials.has(alternate.id)) {
+                triedOAuthCredentials.add(alternate.id);
+                const nextModelEntry: ResolvedExecutionEntry = {
+                  type: 'model',
+                  id: entry.id,
+                  entity: { ...entry.entity, credentialId: alternate.id },
+                };
+                executionSequence.push(nextModelEntry);
+                resolvedNextEntry = nextModelEntry;
+              }
+            }
+
+            // Respect user's rate-limit policy for subscription accounts: manual / prompt_continue
+            // never silently rotate to another account.
+            const blockedByRateLimitPolicy =
+              hitRateLimit &&
+              effectiveRateLimitPolicy !== RateLimitSwitchPolicy.AUTO_FALLBACK &&
+              entry.type === 'model' &&
+              entry.entity.provider?.name === 'openai-account';
+
             // Check if we can retry with the next entry
             // A native command belongs to the selected ACP session/provider. Another
             // backend cannot silently reinterpret that protocol input as an ordinary prompt.
             const canRetry =
+              !blockedByRateLimitPolicy &&
               input.commandOrigin !== 'acp-native' &&
               !input.abortSignal?.aborted &&
               !this.isAbortError(error) &&
-              nextEntry !== undefined &&
+              resolvedNextEntry !== undefined &&
+              resolvedNextEntry.type === 'model' &&
               this.isRetryableError(error, entry.type);
-            if (canRetry && nextEntry) {
-              continuationState = this.fallbackContinuation.mergeAttempt(
+            if (canRetry && resolvedNextEntry) {
+              continuationState = await this.mergeAttemptForContinuation(
                 continuationState,
                 partialText,
-                transcriptRetention?.externalized ? await resolveJournalTranscript() : partialStreamParts,
+                partialStreamParts,
+                transcriptRetention?.externalized ? resolveJournalTranscript : undefined,
                 {
                   name: entryName,
                   type: entry.type,
                   reason: this.errorMessage(error),
                 },
+                generationRunId,
               );
-              this.acpUserPromptCoordinator.cancelPending(generationRunId);
-              this.subagentDialogueCoordinator?.cancelAll(generationRunId, 'cancelled');
               const mergedParts = continuationState.partialStreamParts;
               const hadToolActivity = mergedParts.some((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
               const fallbackEvent = {
                 type: 'provider-fallback' as const,
                 from: entryName,
-                to: this.getExecutionEntryName(nextEntry),
-                providerType: nextEntry.type,
+                to: this.getExecutionEntryName(resolvedNextEntry),
+                providerType: resolvedNextEntry.type,
                 reason: this.errorMessage(error),
                 hadToolActivity,
                 continuationPartsCount: mergedParts.length,
@@ -1111,11 +1399,11 @@ export class GenerateConversationStreamUseCase {
                   type: 'model.continuation_handoff',
                   source: 'model',
                   modelCallId: journalState.call?.id ?? null,
-                  idempotencyKey: `model-continuation-handoff:${generationRunId}:${index + 1}`,
+                  idempotencyKey: `model-continuation-handoff:${generationRunId}:${backendAttempt}`,
                   payload: {
                     from: entryName,
                     to: fallbackEvent.to,
-                    providerType: nextEntry.type,
+                    providerType: resolvedNextEntry.type,
                     partialTextLength: continuationState.partialText.length,
                     streamPartsCount: mergedParts.length,
                     hadToolActivity,
@@ -1125,7 +1413,7 @@ export class GenerateConversationStreamUseCase {
                   type: 'model.fallback',
                   source: 'model',
                   modelCallId: journalState.call?.id ?? null,
-                  idempotencyKey: `model-fallback:${generationRunId}:${index + 1}`,
+                  idempotencyKey: `model-fallback:${generationRunId}:${backendAttempt}`,
                   payload: fallbackEvent,
                 });
               }
@@ -1133,6 +1421,8 @@ export class GenerateConversationStreamUseCase {
                 `[stream:unified-fallback] agent="${agent.name}" failedBackend="${entryName}" (${entry.type}) nextBackend="${fallbackEvent.to}" reason="${fallbackEvent.reason}"`,
               );
               yield fallbackEvent;
+              sequenceIndex += 1;
+              sameModelRetry = 0;
               continue;
             }
 
@@ -1191,8 +1481,9 @@ export class GenerateConversationStreamUseCase {
         if (journalTranscriptReferenceFromParts(snapshot.streamParts) && snapshot.anchor) generation.journalTranscriptAnchor = snapshot.anchor;
       }
 
-      // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
-      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
+      // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path.
+      // Explicit null means an ACP backend ran, whose usage/cost metadata must not be overwritten by agent.model.
+      const costModel = usedModelEntity === null ? null : resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,
@@ -1221,7 +1512,11 @@ export class GenerateConversationStreamUseCase {
       });
       if (input.lifecycleTrigger !== 'child' && agent.ioProfile && AgentIoProfileSchema.safeParse(agent.ioProfile).data?.outputContract) {
         const accepted = acceptSpecializedOutputForConsumer(agent.ioProfile, generation.text);
-        if (!accepted.ok) throw new BadRequestException({ code: accepted.code, message: accepted.message });
+        if (!accepted.ok)
+          throw new BadRequestException({
+            code: accepted.code,
+            message: accepted.message,
+          });
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(
@@ -1234,10 +1529,11 @@ export class GenerateConversationStreamUseCase {
       assistantPersisted = true;
       if (journalState.call) {
         await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
-        await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', {
-          finishReason: generation.finishReason,
-          usage: generation.usage,
-        });
+        await this.executionJournal?.closeModelCall(
+          journalState.call.id,
+          'completed',
+          attemptStepUsage.buildCompletedPayload(generation.finishReason, generation.usage),
+        );
         const persistedCall = await this.executionJournal?.getModelCall(journalState.call.id);
         await this.messagesRepository.updateMessage(assistantMessage.id, {
           executionId: conversationTrace?.id,
@@ -1341,9 +1637,9 @@ export class GenerateConversationStreamUseCase {
       await journalState.buffer?.settleFailure(error);
       const runCancelled = Boolean(input.abortSignal?.aborted || this.isAbortError(error));
       if (journalState.call)
-        await persistTerminal(async () => this.executionJournal?.closeModelCall(journalState.call!.id, runCancelled ? 'cancelled' : 'failed', { error })).catch(
-          () => undefined,
-        );
+        await persistTerminal(async () =>
+          this.executionJournal?.closeModelCall(journalState.call!.id, runCancelled ? 'cancelled' : 'failed', attemptStepUsage.buildInterruptedPayload(error)),
+        ).catch(() => undefined);
       if (conversationTrace) {
         await persistTerminal(async () =>
           this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
@@ -1630,7 +1926,78 @@ export class GenerateConversationStreamUseCase {
     return effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
   }
 
+  private persistIncrementalStepUsage(chunk: MessageStreamChunk, call: ExecutionModelCallEntity | null, usageAccumulator: StepUsageAccumulator): void {
+    if (chunk.type !== 'finish-step' || !call || !this.executionJournal?.recordStepUsage) return;
+    const snapshot = usageAccumulator.buildIncrementalUsageSnapshot();
+    if (!snapshot) return;
+    void this.executionJournal.recordStepUsage(call.id, snapshot).catch(() => undefined);
+  }
+
+  private canRetrySameModelTransient(
+    input: StartConversationGenerationInput,
+    entry: ResolvedExecutionEntry,
+    nextEntry: ResolvedExecutionEntry | undefined,
+    sameModelRetry: number,
+    error: unknown,
+  ): boolean {
+    if (input.commandOrigin === 'acp-native' || input.abortSignal?.aborted) return false;
+    if (entry.type !== 'model' || nextEntry !== undefined) return false;
+    if (sameModelRetry >= MAX_TRANSIENT_SAME_MODEL_RETRIES) return false;
+    return this.isRetryableError(error, entry.type) && isTransientStreamTransportError(error);
+  }
+
+  private async mergeAttemptForContinuation(
+    continuationState: FallbackContinuationState,
+    partialText: string,
+    partialStreamParts: StoredStreamPart[],
+    resolveJournalTranscript: (() => Promise<StoredStreamPart[]>) | undefined,
+    failedBackend: { name: string; type: 'acp' | 'model'; reason: string },
+    generationRunId: UUID,
+  ): Promise<FallbackContinuationState> {
+    const parts = resolveJournalTranscript ? await resolveJournalTranscript() : partialStreamParts;
+    const nextState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, parts, failedBackend);
+    this.acpUserPromptCoordinator.cancelPending(generationRunId);
+    this.subagentDialogueCoordinator?.cancelAll(generationRunId, 'cancelled');
+    return nextState;
+  }
+
+  private async recordSameModelRetryEvents(params: {
+    traceId?: string;
+    modelCallId: string | null;
+    generationRunId: UUID;
+    backendAttempt: number;
+    entryName: string;
+    retryNumber: number;
+    continuationState: FallbackContinuationState;
+    reason: string;
+    agentName: string;
+  }): Promise<void> {
+    const mergedParts = params.continuationState.partialStreamParts;
+    const hadToolActivity = mergedParts.some((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
+    if (params.traceId) {
+      await this.executionTraces?.appendExecutionEvent(params.traceId, {
+        type: 'model.continuation_handoff',
+        source: 'model',
+        modelCallId: params.modelCallId,
+        idempotencyKey: `model-continuation-handoff:${params.generationRunId}:${params.backendAttempt}`,
+        payload: {
+          from: params.entryName,
+          to: params.entryName,
+          providerType: 'model',
+          sameModelRetry: params.retryNumber,
+          partialTextLength: params.continuationState.partialText.length,
+          streamPartsCount: mergedParts.length,
+          hadToolActivity,
+        },
+      });
+    }
+    this.logger.warn(
+      `[stream:transient-retry] agent="${params.agentName}" backend="${params.entryName}" retry=${params.retryNumber}/${MAX_TRANSIENT_SAME_MODEL_RETRIES} reason="${params.reason}"`,
+    );
+  }
+
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (backendType === 'acp') return false;
     if (this.errorMessage(error).includes('CONTEXT_SOURCE_CAPACITY')) return false;
     if (findLocalResourceError(error)) return false;
     if (error instanceof StreamIdleTimeoutError) return true;
@@ -1638,8 +2005,7 @@ export class GenerateConversationStreamUseCase {
     const message = this.errorMessage(error).toLowerCase();
     if (error instanceof StreamCapacityError || isInternalPersistenceError(message) || (message.includes('closed_execution_') && message.includes('budget')))
       return false;
-    // The configured execution sequence is the explicit recovery policy for both backends.
-    return backendType === 'model' || backendType === 'acp';
+    return backendType === 'model';
   }
 
   private isAbortError(error: unknown): boolean {

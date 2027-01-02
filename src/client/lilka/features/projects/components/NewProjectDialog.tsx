@@ -14,8 +14,8 @@ export interface NewProjectDialogProps {
  */
 export function NewProjectDialog({ onClose, onSubmit }: NewProjectDialogProps) {
   return (
-    <Dialog open onClose={onClose} width={560} title={uiText('chat.new.project.77aee6')}>
-      <ProjectForm onSubmit={onSubmit} onCancel={onClose} />
+    <Dialog open onClose={onClose} width={560} title={uiText('chat.new.project.77aee6')} description={uiText('projects.hub.dialog.description')}>
+      <ProjectForm onSubmit={onSubmit} onCancel={onClose} showInitializeHarnessOption />
     </Dialog>
   );
 }

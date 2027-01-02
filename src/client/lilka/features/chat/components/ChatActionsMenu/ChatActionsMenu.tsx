@@ -4,7 +4,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
 import styles from './ChatActionsMenu.module.css';
 
-export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'delete' | 'export-json' | 'export-md' | 'inspect';
+export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'settle' | 'unsettle' | 'copy-id' | 'delete' | 'export-json' | 'export-md' | 'inspect';
 
 export interface ChatActionsMenuProps {
   onAction: (action: ChatAction) => void;
@@ -25,8 +25,22 @@ const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
  */
 export function ChatActionsMenu({ onAction, canManageAgent = false, canInspect = false }: ChatActionsMenuProps) {
   const items: ActionMenuItem<ChatAction>[] = [
-    ...(canManageAgent ? [{ action: 'manage-agent' as const, label: uiText('chat.manage.agent.ee8005') }] : []),
-    ...(canInspect ? [{ action: 'inspect' as const, label: uiText('components.view.activity.79b4df') }] : []),
+    ...(canManageAgent
+      ? [
+          {
+            action: 'manage-agent' as const,
+            label: uiText('chat.manage.agent.ee8005'),
+          },
+        ]
+      : []),
+    ...(canInspect
+      ? [
+          {
+            action: 'inspect' as const,
+            label: uiText('components.view.activity.79b4df'),
+          },
+        ]
+      : []),
     ...BASE_MENU_ITEMS,
   ];
 

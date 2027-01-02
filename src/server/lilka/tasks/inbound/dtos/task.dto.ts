@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/projects/worktrees/inbound/dtos/worktree.dto';
 import { TASK_COMMENT_AUTHOR_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import { AGENCY_OUTCOME_LABELS } from '@/server/shared/constants/agency-final-step.constants';
+import { STEP_KINDS } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
@@ -39,10 +41,14 @@ export namespace TaskDto {
       agentName: z.string().nullable().optional(),
       input: z.string(),
       output: z.string().nullable().optional(),
-      status: z.enum(['running', 'completed', 'failed', 'skipped']),
+      status: z.enum(['running', 'waiting_human', 'completed', 'failed', 'skipped']),
       attempt: z.number().optional(),
       startedAt: z.string().optional(),
       completedAt: z.string().optional(),
+      observations: z.string().nullable().optional(),
+      artifacts: z.array(z.string()).nullable().optional(),
+      verification: z.string().nullable().optional(),
+      walkthrough: z.string().nullable().optional(),
       validation: StepExecutionValidation.optional(),
     })
     .strict();
@@ -58,6 +64,7 @@ export namespace TaskDto {
       currentPath: z.string().optional(),
       originConversationId: z.string().optional(),
       originAgentId: z.string().optional(),
+      originModelId: z.string().optional(),
       worktree: z
         .object({
           repoPath: z.string(),
@@ -79,6 +86,7 @@ export namespace TaskDto {
     .strict();
   export const CreateInput = z.object({
     type: TaskTypeEnum,
+    title: z.string().nullable().optional(),
     input: z.string().optional(),
     attachments: z
       .array(
@@ -97,7 +105,7 @@ export namespace TaskDto {
     startStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
     spawnedByTaskId: z.uuid().optional(),
-    context: WorkspaceContext.omit({ originConversationId: true, originAgentId: true }).optional(),
+    context: WorkspaceContext.omit({ originConversationId: true, originAgentId: true, originModelId: true }).optional(),
     autoStart: z.boolean().optional(),
     useWorktree: z.boolean().optional(),
     worktreeBaseBranch: z.string().nullable().optional(),
@@ -110,6 +118,7 @@ export namespace TaskDto {
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
+    title: z.string().nullable().optional(),
     input: z.string().optional(),
     output: z.string().nullable().optional(),
     targetStepId: z.uuid().optional(),
@@ -141,6 +150,72 @@ export namespace TaskDto {
   export const QueryTaskByIdInput = z.object({ id: z.uuid() });
   export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid(), limit: z.number().int().min(1).max(200).optional() });
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
+  export const PendingHumanGateDestination = z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string().nullable().optional(),
+      stepKind: z.enum(STEP_KINDS),
+      agentName: z.string().nullable().optional(),
+      isReturn: z.boolean(),
+      isTerminal: z.boolean(),
+    })
+    .strict();
+  export const PendingHumanGateHandoff = z
+    .object({
+      fromStepId: z.string().nullable().optional(),
+      fromStationName: z.string().nullable().optional(),
+      instruction: z.string(),
+      observations: z.string().nullable().optional(),
+      artifacts: z.array(z.string()).nullable().optional(),
+      verification: z.string().nullable().optional(),
+      rawInput: z.string(),
+    })
+    .strict();
+  export const PendingHumanGateState = z
+    .object({
+      stepId: z.string(),
+      stepName: z.string(),
+      stepDescription: z.string().nullable().optional(),
+      visitId: z.string(),
+      attempt: z.number().int().positive(),
+      agencyId: z.string(),
+      invocationPath: z.array(
+        z.object({
+          agencyId: z.string(),
+          agencyName: z.string(),
+          wrapperStepId: z.string(),
+          wrapperStepName: z.string(),
+          wrapperVisitId: z.string(),
+          wrapperAttempt: z.number().int().positive(),
+        }),
+      ),
+      completionMode: z.enum(['handoff', 'parallel_branch', 'quality_gate', 'subagency_terminal', 'task_terminal']),
+      allowedNextStepIds: z.array(z.string()),
+      finalStepId: z.string().nullable(),
+      failStepId: z.string().nullable(),
+      destinations: z.array(PendingHumanGateDestination),
+      receivedHandoff: PendingHumanGateHandoff,
+      suggestedWalkthrough: z.string().nullable().optional(),
+      pausedAt: z.string(),
+    })
+    .strict();
+  export const MutationResolveHumanGateInput = z
+    .object({
+      taskId: z.uuid(),
+      targetStepId: z.string().trim().min(1),
+      instruction: z.string().trim().min(1).max(32_000),
+      observations: z.string().max(16_000).nullable().optional(),
+      artifacts: z.array(z.string().trim().min(1).max(2_000)).max(50).nullable().optional(),
+      verification: z.string().max(16_000).nullable().optional(),
+      walkthrough: z.string().max(32_000).nullable().optional(),
+      label: z
+        .union([z.enum(AGENCY_OUTCOME_LABELS), z.string().trim().min(1).max(64)])
+        .nullable()
+        .optional(),
+      reviewerName: z.string().trim().min(1).max(120).nullable().optional(),
+    })
+    .strict();
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid(), presentationOnly: z.boolean().optional() });
   export const TaskCommentAuthorTypeEnum = z.enum(TASK_COMMENT_AUTHOR_TYPES);
@@ -249,6 +324,7 @@ export namespace TaskDto {
       id: z.string(),
       type: TaskTypeEnum,
       status: TaskStatusEnum,
+      title: z.string().nullable().optional(),
       executionVenue: ExecutionVenueEnum.nullable().optional(),
       input: z.string().nullable(),
       attachments: z
@@ -290,6 +366,7 @@ export namespace TaskDto {
         .object({
           status: z.enum(['completed', 'failed', 'cancelled']),
           summary: z.string().nullable(),
+          walkthrough: z.string().nullable().optional(),
           validation: z.string().nullable().optional(),
           revisionId: z.string().nullable().optional(),
           failureCode: z.string().nullable().optional(),
@@ -301,6 +378,7 @@ export namespace TaskDto {
         .strict()
         .nullable()
         .optional(),
+      pendingHumanGate: PendingHumanGateState.nullable().optional(),
       worktreePersistedAt: z.coerce.date().nullable().optional(),
       prAgentId: z.string().nullable().optional(),
       tokensIn: z.number().nullable().optional(),
@@ -337,6 +415,9 @@ export const MutationUpdateTaskInput = TaskDto.MutationUpdateTaskInput;
 export const MutationDeleteTaskInput = TaskDto.MutationDeleteTaskInput;
 export const MutationRetryTaskInput = TaskDto.MutationRetryTaskInput;
 export const MutationCancelTaskInput = TaskDto.MutationCancelTaskInput;
+export const MutationResolveHumanGateInput = TaskDto.MutationResolveHumanGateInput;
+export type ResolveHumanGateMutationInput = z.infer<typeof TaskDto.MutationResolveHumanGateInput>;
+export type PendingHumanGateResponse = z.infer<typeof TaskDto.PendingHumanGateState>;
 export const MutationStartTaskInput = TaskDto.MutationStartTaskInput;
 export const QueryTaskByIdInput = TaskDto.QueryTaskByIdInput;
 export const QueryTasksByAgencyInput = TaskDto.QueryTasksByAgencyInput;

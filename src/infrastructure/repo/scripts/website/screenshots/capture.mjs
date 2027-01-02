@@ -1,47 +1,137 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { demoDefaults, startDemoInstance } from '../demo/instance.mjs';
 import { isPortOpen } from '../demo/ports.mjs';
-import { sleep } from '../tours/lib/stage.mjs';
+
+const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
 /**
- * Captures the product screenshots used by the marketing site from the real Lilka UI, against the
- * seeded demo instance — the same source of truth as the tours (no hand-mocked art).
+ * Captures the real 2x product screenshots used by the Lilka website against
+ * the isolated `harness-engineer` demo instance. Writes both PNG and WebP files.
  *
- *   bun src/infrastructure/repo/scripts/website/screenshots/capture.mjs               # all shots
- *   bun src/infrastructure/repo/scripts/website/screenshots/capture.mjs chat agents   # a subset
- *   LILKA_DEMO_FRESH=1 ...                                     # wipe and re-seed first
+ *   LILKA_DEMO_FRESH=1 LILKA_DEMO_SKIP_CONVERSATION=1 LILKA_DEMO_ACP=none bun src/infrastructure/repo/scripts/website/screenshots/capture.mjs
  *
- * Output: src/client/website/public/images/<name>-current.png (2x device pixels).
- * Requires the demo instance (src/infrastructure/repo/scripts/website/demo/instance.mjs); reuses it when already running.
+ * Output: src/client/website/public/images/<name>-current.{png,webp} (2x device pixels).
  */
 const outputRoot = resolve('src/client/website/public/images');
 const width = 1440;
 const height = 900;
 const scale = 2;
 
-/** Each shot is a page of the real UI. `prepare` may expand/scroll before the capture. */
 const shots = {
-  chat: {
-    name: 'lilka-chat-current',
-    path: (ids) => `/projects/${ids.projectId}/work?conversation=${ids.conversationId}`,
+  lines: {
+    name: 'lilka-lines-current',
+    path: (ids) => `/projects/${ids.projectId}/work?view=agencies&agency=${ids.agencyId}`,
+    storage: { 'lilka:work:filesPanelWidth': '1100' },
   },
-  agents: {
-    name: 'lilka-agents-current',
-    path: (ids) => `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentIds.reviewer}/capabilities`,
+  workflow: {
+    name: 'lilka-workflow-current',
+    path: (ids) => `/projects/${ids.projectId}/harness/resources/lines/${ids.agencyId}/flow`,
+  },
+  hooks: {
+    name: 'lilka-hooks-current',
+    path: () => '/projects?view=console&section=hooks',
     async prepare(page) {
-      const tools = page.getByRole('button', { name: /Expand section Tools/ }).first();
-      if (await tools.count()) await tools.click().catch(() => undefined);
+      const scopeSelect = page.locator('select').first();
+      if ((await scopeSelect.count()) > 0 && (await scopeSelect.isVisible().catch(() => false))) {
+        const options = await scopeSelect.locator('option').allTextContents();
+        const harnessOption = options.find((text) => text.includes('harness-engineer'));
+        if (harnessOption) {
+          await scopeSelect.selectOption({ label: harnessOption }).catch(() => undefined);
+          await sleep(800);
+        }
+      }
+      const firstRow = page.getByText('guard_destructive_shell').first();
+      if ((await firstRow.count()) > 0 && (await firstRow.isVisible().catch(() => false))) {
+        await firstRow.click().catch(() => undefined);
+        await sleep(400);
+      }
+    },
+  },
+  gitDiff: {
+    name: 'lilka-git-diff-current',
+    path: (ids) => `/projects/${ids.projectId}/work`,
+    storage: { 'lilka:work:filesPanelWidth': '1120' },
+    async prepare(page) {
+      const fileVisible = async () =>
+        await page
+          .getByText(/send-task\.ts/i)
+          .first()
+          .isVisible()
+          .catch(() => false);
+      if (!(await fileVisible())) {
+        const shortcut = page.getByRole('button', { name: 'Git diff' }).first();
+        if ((await shortcut.count()) > 0 && (await shortcut.isVisible().catch(() => false))) {
+          await shortcut.click().catch(() => undefined);
+          await sleep(900);
+        }
+      }
+      await page
+        .getByText(/send-task\.ts/i)
+        .first()
+        .waitFor({ timeout: 15_000 })
+        .catch(() => undefined);
       await sleep(500);
     },
   },
-  harness: {
-    name: 'lilka-harness-current',
-    path: (ids) => `/projects/${ids.projectId}/harness/workshop/agencies/${ids.agencyId}/flow`,
-    storage: { 'lilka:workshopExplorerHidden': 'true' },
+  workspace: {
+    name: 'lilka-workspace-current',
+    path: (ids) => `/projects/${ids.projectId}/work`,
+    storage: { 'lilka:work:filesPanelWidth': '1120' },
+    async prepare(page) {
+      const filesBtn = page.locator('.lk-work-aux-segment[data-view="files"] button').first();
+      if ((await filesBtn.count()) > 0 && (await filesBtn.isVisible().catch(() => false))) {
+        await filesBtn.click().catch(() => undefined);
+        await sleep(700);
+      }
+      const sendTaskFile = page.getByText('send-task.ts').first();
+      if (!(await sendTaskFile.isVisible().catch(() => false))) {
+        const srcFolder = page.getByText('src', { exact: true }).first();
+        if ((await srcFolder.count()) > 0 && (await srcFolder.isVisible().catch(() => false))) {
+          await srcFolder.click().catch(() => undefined);
+          await sleep(500);
+        }
+      }
+      await sendTaskFile.waitFor({ timeout: 10_000 }).catch(() => undefined);
+      if (await sendTaskFile.isVisible().catch(() => false)) {
+        await sendTaskFile.click().catch(() => undefined);
+        await sleep(1_200);
+      }
+    },
+  },
+  knowledge: {
+    name: 'lilka-knowledge-current',
+    path: (ids) => `/projects/${ids.projectId}/harness/resources/knowledge`,
+    async prepare(page) {
+      const labItem = page.getByText('Harness Architecture').first();
+      if ((await labItem.count()) > 0 && (await labItem.isVisible().catch(() => false))) {
+        await labItem.click().catch(() => undefined);
+        await sleep(700);
+      }
+    },
+  },
+  models: {
+    name: 'lilka-models-current',
+    path: () => '/projects?view=console&section=models',
+  },
+  ambient: {
+    name: 'lilka-ambient-current',
+    path: () => '/projects?view=settings&section=handoff',
   },
 };
+
+function convertPngToWebp(pngPath, webpPath) {
+  const cwebp = spawnSync('cwebp', ['-quiet', '-q', '86', '-resize', '1440', '900', pngPath, '-o', webpPath], { stdio: 'pipe', encoding: 'utf8' });
+  if (cwebp.status === 0 && existsSync(webpPath)) return;
+  const ffmpeg = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', pngPath, '-vf', 'scale=1440:900', '-quality', '84', webpPath], {
+    stdio: 'pipe',
+    encoding: 'utf8',
+  });
+  if (ffmpeg.status === 0 && existsSync(webpPath)) return;
+  throw new Error(`Failed to generate WebP ${webpPath}: ${cwebp.stderr || ffmpeg.stderr || 'cwebp/ffmpeg unavailable'}`);
+}
 
 const selected = process.argv.slice(2).filter((argument) => !argument.startsWith('-'));
 const names = selected.length ? selected : Object.keys(shots);
@@ -68,23 +158,24 @@ try {
   for (const name of names) {
     const shot = shots[name];
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: 'dark' });
-    if (shot.storage) {
-      await context.addInitScript((entries) => {
-        for (const [key, value] of entries) {
-          try {
-            window.localStorage.setItem(key, value);
-          } catch {}
-        }
-      }, Object.entries(shot.storage));
-    }
+    const storageEntries = [['lilka:theme', 'dark'], ['lilka:lang', 'en'], ...Object.entries(shot.storage ?? {})];
+    await context.addInitScript((entries) => {
+      for (const [key, value] of entries) {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch {}
+      }
+    }, storageEntries);
     const page = await context.newPage();
     await page.goto(`${baseUrl}${shot.path(ids)}`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined);
     await sleep(1_200);
     await shot.prepare?.(page);
-    const file = join(outputRoot, `${shot.name}.png`);
-    await page.screenshot({ path: file, animations: 'disabled' });
-    process.stdout.write(`[shots] ${name}: ${shot.name}.png\n`);
+    const pngFile = join(outputRoot, `${shot.name}.png`);
+    const webpFile = join(outputRoot, `${shot.name}.webp`);
+    await page.screenshot({ path: pngFile, animations: 'disabled' });
+    convertPngToWebp(pngFile, webpFile);
+    process.stdout.write(`[shots] ${name}: ${shot.name}.png + ${shot.name}.webp\n`);
     await context.close();
   }
 } finally {

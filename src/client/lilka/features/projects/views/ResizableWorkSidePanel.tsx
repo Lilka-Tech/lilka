@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
-import { CHANGES_PANEL_MAX_VIEWPORT_RATIO, CHANGES_PANEL_MIN_WIDTH, clampChangesPanelWidth } from './workPanelSizing';
+import { t as uiText } from '@/client/lilka/i18n';
+import { CHANGES_PANEL_DEFAULT_WIDTH, CHANGES_PANEL_MIN_WIDTH, clampChangesPanelWidth, getChangesPanelMaxWidth } from './workPanelSizing';
 import { WorkPanelTabsHostProvider } from './workPanelTabsHostContext';
 
 export function ResizableWorkSidePanel({ children, resizeAriaLabel, storageKey }: { children: ReactNode; resizeAriaLabel: string; storageKey: string }) {
@@ -84,11 +85,19 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
   }, [resizing, storageKey, preferredWidth]);
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.detail >= 2) return;
     event.preventDefault();
     dragStart.current = { x: event.clientX, width: clampedWidth };
     setResizing(true);
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
+  };
+
+  const resetWidth = () => {
+    const nextWidth = clampChangesPanelWidth(CHANGES_PANEL_DEFAULT_WIDTH, window.innerWidth);
+    if (panelRef.current) panelRef.current.style.width = `${nextWidth}px`;
+    document.body.style.setProperty('--lk-right-sidebar-w', `${nextWidth}px`);
+    setWidth(nextWidth);
   };
 
   const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -98,10 +107,13 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
       setWidth((current) => clampChangesPanelWidth(current - 16, window.innerWidth));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      resetWidth();
     }
   };
 
-  const resizeMax = Math.max(CHANGES_PANEL_MIN_WIDTH, Math.floor(window.innerWidth * CHANGES_PANEL_MAX_VIEWPORT_RATIO));
+  const resizeMax = getChangesPanelMaxWidth(viewportWidth);
 
   return (
     <div
@@ -110,7 +122,7 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
       style={{
         width: clampedWidth,
         minWidth: CHANGES_PANEL_MIN_WIDTH,
-        maxWidth: '100%',
+        maxWidth: resizeMax,
         flexShrink: 0,
         display: 'flex',
         minHeight: 0,
@@ -124,23 +136,17 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
       <div
         role="separator"
         tabIndex={0}
+        className="lk-work-side-panel__resizer"
+        data-resizing={resizing ? 'true' : 'false'}
         aria-label={resizeAriaLabel}
+        title={uiText('work.resize.doubleClickReset')}
         aria-orientation="vertical"
         aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
         aria-valuemax={resizeMax}
         aria-valuenow={clampedWidth}
         onPointerDown={startResize}
+        onDoubleClick={resetWidth}
         onKeyDown={resizeWithKeyboard}
-        style={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: -5,
-          width: 10,
-          zIndex: 5,
-          cursor: 'col-resize',
-          background: resizing ? 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)' : 'transparent',
-        }}
       />
     </div>
   );
@@ -149,8 +155,8 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
 function readPanelWidth(storageKey: string): number {
   try {
     const stored = Number(localStorage.getItem(storageKey));
-    return Number.isFinite(stored) && stored >= CHANGES_PANEL_MIN_WIDTH ? stored : 340;
+    return Number.isFinite(stored) && stored >= CHANGES_PANEL_MIN_WIDTH ? stored : CHANGES_PANEL_DEFAULT_WIDTH;
   } catch {
-    return 340;
+    return CHANGES_PANEL_DEFAULT_WIDTH;
   }
 }

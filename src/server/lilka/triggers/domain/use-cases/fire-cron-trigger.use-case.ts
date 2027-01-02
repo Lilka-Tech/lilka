@@ -14,6 +14,7 @@ import { NotificationType } from '@/server/shared/enums/notifications/notificati
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
+import { EvalTriggerDispatchRegistry } from '../contracts/eval-trigger-dispatch.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import type { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository } from '../repositories/trigger.repository';
@@ -44,6 +45,7 @@ export class FireCronTriggerUseCase {
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
     @InjectRepository(AgencyEntity) private readonly agencies?: Repository<AgencyEntity>,
     @Optional() private readonly lifecycle?: StableAgentLifecycle,
+    @Optional() private readonly evalTriggerDispatch?: EvalTriggerDispatchRegistry,
   ) {}
 
   async handle(input: CronTickEvent): Promise<void> {
@@ -76,6 +78,11 @@ export class FireCronTriggerUseCase {
 
     if (trigger.historySettingId) {
       await this.runScheduledLifecycle(trigger, () => this.moduleRef.get(HistoryTriggerContract, { strict: false }).fire(trigger));
+      return;
+    }
+
+    if (trigger.targetKind === 'eval' && trigger.projectId) {
+      await this.evalTriggerDispatch?.dispatch({ trigger, projectId: trigger.projectId, context: { firedAt: event.firedAt } });
       return;
     }
 

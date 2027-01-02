@@ -151,10 +151,17 @@ export class QueryAiUsageUseCase {
       const projectKey = row.projectId ?? UNASSIGNED_KEY;
       const projectName = row.projectName?.trim() || (row.projectId ? `Projeto ${row.projectId.slice(0, 8)}` : 'Lil K-agent');
 
-      const providerName = row.providerName ?? (row.providerKind === 'acp' ? 'ACP' : '—');
-      const providerKey = row.providerId ?? `kind:${row.providerKind ?? 'unknown'}`;
-      const modelName = row.modelName ?? (row.providerKind === 'acp' && row.modelId ? row.modelId : '—');
-      const modelKey = `${providerKey}:${row.modelId ?? modelName}`;
+      const isAcp = row.providerKind === 'acp';
+      const acpProviderId = isAcp ? nonEmptyString(usage.acpProviderId) : null;
+      const acpProviderName = isAcp ? nonEmptyString(usage.acpProviderName) : null;
+      const acpModel = isAcp ? nonEmptyString(usage.acpModel) : null;
+
+      const resolvedProviderId = row.providerId ?? acpProviderId;
+      const providerName = row.providerName ?? (isAcp ? (acpProviderName ?? 'ACP') : '—');
+      const providerKey = resolvedProviderId ?? (isAcp && acpProviderName ? `kind:acp:${acpProviderName}` : `kind:${row.providerKind ?? 'unknown'}`);
+      const resolvedModelId = isAcp ? (acpModel ?? row.modelId) : row.modelId;
+      const modelName = row.modelName ?? (isAcp ? (acpModel ?? row.modelId ?? '—') : '—');
+      const modelKey = `${providerKey}:${resolvedModelId ?? modelName}`;
 
       let projectEntry = projectMap.get(projectKey);
       if (!projectEntry) {
@@ -185,7 +192,7 @@ export class QueryAiUsageUseCase {
       if (!provider) {
         provider = {
           ...emptyTotals(),
-          providerId: row.providerId,
+          providerId: resolvedProviderId,
           providerName,
           models: [],
         };
@@ -195,7 +202,7 @@ export class QueryAiUsageUseCase {
 
       let model = models.get(modelKey);
       if (!model) {
-        model = { ...emptyTotals(), modelId: row.modelId, modelName };
+        model = { ...emptyTotals(), modelId: resolvedModelId, modelName };
         models.set(modelKey, model);
         provider.models.push(model);
       }
@@ -276,4 +283,8 @@ function numberValue(value: unknown): number {
 
 function observed(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }

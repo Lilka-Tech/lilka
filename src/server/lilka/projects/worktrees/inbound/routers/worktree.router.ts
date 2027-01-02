@@ -70,7 +70,7 @@ export class WorktreeRouter {
   queryWorkspaceChanges(
     @Input() input: {
       projectId: string;
-      selection: Parameters<WorktreeService['queryChanges']>[1];
+      selection?: Parameters<WorktreeService['queryChanges']>[1];
       repositoryPath?: string;
       comparison?: Parameters<WorktreeService['queryChanges']>[3];
     },

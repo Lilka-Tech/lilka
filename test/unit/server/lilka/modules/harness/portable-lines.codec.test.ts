@@ -44,4 +44,50 @@ Quality-first delivery line.
     expect(serialized).not.toContain('sub_agency:');
     expect(PortableAgencyCodec.parse(serialized)).toEqual(parsed);
   });
+
+  it('round-trips continuous_loop and accepts entry_station alias in .agents/lines/ frontmatter', () => {
+    const source = `---
+id: 3496005b-ce1a-4578-8adc-d911dc1de33d
+name: engine-autotune
+entry_station: step:plan
+continuous_loop: true
+stations:
+  - id: step:plan
+    name: Planejador
+    agent: agent:planner
+    next:
+      - step:impl
+  - id: step:impl
+    name: Implementador
+    agent: agent:impl
+    next:
+      - step:review
+  - id: step:review
+    name: Reviewer
+    kind: quality_gate
+    agent: agent:review
+    next:
+      - step:eval
+      - step:impl
+  - id: step:eval
+    name: Avaliador
+    agent: agent:eval
+    next:
+      - step:impl
+      - step:plan
+---
+
+Continuous Metal engine optimization line.
+`;
+    const parsed = PortableAgencyCodec.parse(source);
+    expect(parsed.config.entryStepId).toBe('step:plan');
+    expect(parsed.config.continuousLoop).toBe(true);
+    expect(parsed.config.steps).toHaveLength(4);
+    expect(parsed.config.steps[3]?.allowedNextStepIds).toEqual(['step:impl', 'step:plan']);
+
+    const serialized = PortableAgencyCodec.serialize(parsed);
+    expect(serialized).toContain('entry: step:plan');
+    expect(serialized).toContain('continuous_loop: true');
+    expect(PortableAgencyCodec.parse(serialized)).toEqual(parsed);
+  });
 });

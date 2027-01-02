@@ -82,6 +82,68 @@ describe('AiPort', () => {
       expect(model).toBeDefined();
     }
   });
+
+  it('forwards custom baseUrl to all AI SDK provider factories and preserves upstream defaults when unset', async () => {
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+    const customBaseUrl = 'http://proxy.internal:8080/custom';
+    const providers = [
+      ProviderName.ANTHROPIC,
+      ProviderName.GOOGLE,
+      ProviderName.TOGETHER,
+      ProviderName.GROQ,
+      ProviderName.MISTRAL,
+      ProviderName.COHERE,
+      ProviderName.HUGGINGFACE,
+      ProviderName.GROK,
+      ProviderName.DEEPSEEK,
+      ProviderName.PERPLEXITY,
+      ProviderName.FIREWORKS,
+      ProviderName.CEREBRAS,
+      ProviderName.OPENROUTER,
+    ];
+
+    const extractBaseUrl = (model: any): string => model.config?.baseURL ?? model.config?.url?.({ modelId: 'test-model', path: '/test' }) ?? '';
+
+    for (const provider of providers) {
+      const overridden = await port.getModelInstanceAsync({
+        name: 'test-model',
+        provider: { name: provider, apiKey: 'test-key', baseUrl: customBaseUrl, authFields: [] },
+      } as any);
+      expect(extractBaseUrl(overridden)).toStartWith(customBaseUrl);
+
+      const defaultUpstream = await port.getModelInstanceAsync({
+        name: 'test-model',
+        provider: { name: provider, apiKey: 'test-key', baseUrl: '', authFields: [] },
+      } as any);
+      const upstreamUrl = extractBaseUrl(defaultUpstream);
+      expect(upstreamUrl).toStartWith('https://');
+      expect(upstreamUrl).not.toStartWith(customBaseUrl);
+    }
+
+    await expect(
+      port.getModelInstanceAsync({
+        name: 'test-model',
+        provider: { name: ProviderName.REPLICATE, apiKey: 'test-key', baseUrl: customBaseUrl, authFields: [] },
+      } as any),
+    ).rejects.toThrow('No such languageModel');
+  });
+
+  it('returns null for Hugging Face imageModel (handled via HF Inference Router) and migrates legacy api-inference baseUrl', async () => {
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+
+    const imageModel = await port.getImageModelInstanceAsync({
+      name: 'black-forest-labs/FLUX.1-schnell',
+      provider: { name: ProviderName.HUGGINGFACE, apiKey: 'hf_test', baseUrl: 'https://router.huggingface.co/v1', authFields: [] },
+    } as any);
+    expect(imageModel).toBeNull();
+
+    const languageModel = (await port.getModelInstanceAsync({
+      name: 'Qwen/Qwen2.5-VL-7B-Instruct',
+      provider: { name: ProviderName.HUGGINGFACE, apiKey: 'hf_test', baseUrl: 'https://api-inference.huggingface.co', authFields: [] },
+    } as any)) as any;
+    const resolvedUrl = languageModel.config?.url?.({ modelId: 'Qwen/Qwen2.5-VL-7B-Instruct', path: '/responses' }) ?? '';
+    expect(resolvedUrl).toStartWith('https://router.huggingface.co/v1');
+  });
 });
 
 it('rejects custom routes before creating any network transport', async () => {

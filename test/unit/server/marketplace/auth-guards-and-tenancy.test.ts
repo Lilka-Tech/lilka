@@ -1,39 +1,10 @@
 import { describe, expect, it, mock, test } from 'bun:test';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PublicApiExceptionFilter } from '@server/api/shared/public-api-exception.filter';
-import { RestTenantContextService } from '@server/apps/coding-agents/cloud/inbound/rest-tenant-context.service';
 import { DownloadAgencyUseCase } from '@server/marketplace/agency-catalog/domain/use-cases/download-agency.use-case';
 import { CurrentTenantService } from '@/server/api/tenancy/domain/services/current-tenant.service';
 import { AuthGuard } from '@/server/shared/middlewares/auth.guard';
 import { createPinoLoggerMock } from '../../../utils/logger.mock';
-
-describe('API key tenant isolation', () => {
-  const context = new RestTenantContextService(
-    {
-      verifyAccessToken: async () => {
-        throw new Error('JWT should not be used');
-      },
-    } as any,
-    {
-      require: async () => {
-        throw new Error('membership should not select an API-key tenant');
-      },
-    } as any,
-    { authenticate: async (_token: string, scope: string) => ({ keyId: 'key-1', tenantId: 'tenant-a', scopes: [scope] }) } as any,
-  );
-
-  it('derives tenant from key and rejects caller-selected cross-tenant ids', async () => {
-    await expect(context.require('Bearer lk_live_prefix.secret', undefined, 'resources:read', 'runs:read')).resolves.toMatchObject({
-      tenantId: 'tenant-a',
-      userId: 'api-key:key-1',
-    });
-    await expect(context.require('Bearer lk_live_prefix.secret', 'tenant-b', 'resources:read', 'runs:read')).rejects.toThrow();
-  });
-
-  it('rejects API keys on administration routes without an explicit scope mapping', async () => {
-    await expect(context.require('Bearer lk_live_prefix.secret', undefined, 'tenant:manage')).rejects.toThrow();
-  });
-});
 
 describe('AuthGuard', () => {
   function mockContext(authHeader?: string) {

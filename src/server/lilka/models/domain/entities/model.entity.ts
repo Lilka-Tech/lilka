@@ -54,6 +54,9 @@ export class ModelEntity {
   capabilitiesManualOverride!: boolean;
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
+  pipelineTag?: string | null;
+
+  @ZodColumn({ nullable: true }, NullableStringSchema)
   openRouterId?: string;
 
   @ZodColumn({ type: 'real', nullable: true }, NullableNumberSchema)

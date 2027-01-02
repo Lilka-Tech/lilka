@@ -27,26 +27,26 @@ function readTokenColor(varName: string, fallback: string): string {
 function getTerminalTheme(): Record<string, string> {
   return {
     background: '#00000000',
-    foreground: readTokenColor('--lk-fg', '#d4d4d4'),
-    cursor: readTokenColor('--lk-accent', '#569cd6'),
-    cursorAccent: readTokenColor('--lk-bg-solid', '#1e1e1e'),
-    selectionBackground: readTokenColor('--lk-accent-soft', '#264f78'),
-    black: readTokenColor('--lk-fg-3', '#666666'),
-    red: readTokenColor('--lk-err', '#f14c4c'),
-    green: readTokenColor('--lk-ok', '#23d18b'),
-    yellow: readTokenColor('--lk-run', '#f5f543'),
-    blue: readTokenColor('--lk-info', '#3b9eff'),
-    magenta: readTokenColor('--lk-accent-2', '#bc3fbc'),
-    cyan: readTokenColor('--lk-info', '#11a8cd'),
-    white: readTokenColor('--lk-fg', '#e5e5e5'),
+    foreground: readTokenColor('--lk-fg', '#f2f2f2'),
+    cursor: readTokenColor('--lk-accent', '#cbd500'),
+    cursorAccent: readTokenColor('--lk-bg-solid', '#000000'),
+    selectionBackground: readTokenColor('--lk-accent-soft', '#1b1d00'),
+    black: readTokenColor('--lk-fg-3', '#8a8a8a'),
+    red: readTokenColor('--lk-err', '#e05252'),
+    green: readTokenColor('--lk-ok', '#5fb372'),
+    yellow: readTokenColor('--lk-run', '#cbd500'),
+    blue: readTokenColor('--lk-info', '#a3b899'),
+    magenta: readTokenColor('--lk-accent-2', '#d9e226'),
+    cyan: readTokenColor('--lk-info', '#a3b899'),
+    white: readTokenColor('--lk-fg', '#f2f2f2'),
     brightBlack: readTokenColor('--lk-fg-4', '#666666'),
-    brightRed: readTokenColor('--lk-err', '#f14c4c'),
-    brightGreen: readTokenColor('--lk-ok', '#23d18b'),
-    brightYellow: readTokenColor('--lk-run', '#f5f543'),
-    brightBlue: readTokenColor('--lk-info', '#3b9eff'),
-    brightMagenta: readTokenColor('--lk-accent', '#bc3fbc'),
-    brightCyan: readTokenColor('--lk-info', '#11a8cd'),
-    brightWhite: readTokenColor('--lk-fg', '#ffffff'),
+    brightRed: readTokenColor('--lk-err', '#e05252'),
+    brightGreen: readTokenColor('--lk-ok', '#5fb372'),
+    brightYellow: readTokenColor('--lk-run', '#cbd500'),
+    brightBlue: readTokenColor('--lk-info', '#a3b899'),
+    brightMagenta: readTokenColor('--lk-accent', '#cbd500'),
+    brightCyan: readTokenColor('--lk-info', '#a3b899'),
+    brightWhite: readTokenColor('--lk-fg', '#f2f2f2'),
   };
 }
 
@@ -63,8 +63,8 @@ export function TerminalView({ sessionId, label, active, onExited }: TerminalVie
   activeRef.current = active;
   const labelRef = useRef(label);
   labelRef.current = label;
-  const { colorTheme } = useTheme();
-  const themeKey = colorTheme?.id ?? 'builtin';
+  const { effectiveTheme, colorTheme } = useTheme();
+  const themeKey = `${effectiveTheme}:${colorTheme?.id ?? 'builtin'}`;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -75,7 +75,7 @@ export function TerminalView({ sessionId, label, active, onExited }: TerminalVie
     const terminal = new Terminal({
       cursorBlink: true,
       fontSize: 13,
-      fontFamily: 'var(--lk-ff-mono, "JetBrains Mono", "Fira Code", monospace)',
+      fontFamily: '"DM Mono", ui-monospace, monospace',
       lineHeight: 1.35,
       scrollback: 5000,
       screenReaderMode: false,

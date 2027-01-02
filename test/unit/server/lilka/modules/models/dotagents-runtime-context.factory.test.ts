@@ -478,4 +478,146 @@ export default defineTool({
     expect(ctxTextOnly.audioInput).toBeUndefined();
     expect(ctxTextOnly.videoInput).toBeUndefined();
   });
+
+  it('resolves global decisions, audio, live (with protocol inference), and text-by-ref clients for out-of-project Handoff sessions', async () => {
+    const emptyAgentsHome = await createTempDir('dotagents-global-resolvers-');
+    process.env.LILKA_AGENTS_HOME = emptyAgentsHome;
+
+    const catalog = [
+      {
+        id: 'm-jev',
+        name: 'jev-latest',
+        interactionKind: 'choice',
+        inputModalities: ['text'],
+        outputModalities: ['decision:choice', 'decision:noul', 'decision:score'],
+        provider: { id: 'p-ts', name: 'typesafe', apiKey: 'ts-key', baseUrl: 'https://api.typesafe.ai', authFields: [], credentials: [] },
+      },
+      {
+        id: 'm-tts',
+        name: 'tts-1',
+        interactionKind: 'media',
+        inputModalities: ['text'],
+        outputModalities: ['audio'],
+        provider: { id: 'p-oai', name: 'openai', apiKey: 'o-key', baseUrl: 'https://api.openai.com/v1', authFields: [], credentials: [] },
+      },
+      {
+        id: 'm-gemini-live',
+        name: 'gemini-live-2.5-flash-preview',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text', 'audio'],
+        pipelineTag: 'any-to-any',
+        provider: { id: 'p-google', name: 'google', apiKey: 'g-key', baseUrl: 'https://generativelanguage.googleapis.com', authFields: [], credentials: [] },
+      },
+      {
+        id: 'm-oai-realtime',
+        name: 'gpt-realtime',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'audio'],
+        outputModalities: ['text', 'audio'],
+        provider: { id: 'p-oai', name: 'openai', apiKey: 'o-key', baseUrl: 'https://api.openai.com/v1', authFields: [], credentials: [] },
+      },
+      {
+        id: 'm-local-omni',
+        name: 'Qwen3-Omni-30B-A3B-Instruct',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text', 'audio'],
+        pipelineTag: 'any-to-any',
+        provider: { id: 'p-vllm', name: 'vllm', apiKey: '', baseUrl: 'http://127.0.0.1:18080/v1', authFields: [], credentials: [] },
+      },
+      {
+        id: 'm-or-omni',
+        name: 'qwen/qwen2.5-omni-7b',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image', 'audio', 'video'],
+        outputModalities: ['text', 'audio'],
+        pipelineTag: 'any-to-any',
+        provider: { id: 'p-or', name: 'openrouter', apiKey: 'or-key', baseUrl: 'https://openrouter.ai/api/v1', authFields: [], credentials: [] },
+      },
+      {
+        id: 'm-vision',
+        name: 'gpt-4o',
+        interactionKind: 'generative',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text'],
+        provider: { id: 'p-oai', name: 'openai', apiKey: 'o-key', baseUrl: 'https://api.openai.com/v1', authFields: [], credentials: [] },
+      },
+    ];
+    const userSettings = {
+      id: 'settings-global',
+      defaultCapabilityModels: {
+        decisions: { modelId: 'm-jev', credentialId: null },
+        audioGeneration: { modelId: 'm-tts', credentialId: null },
+        live: { modelId: 'm-gemini-live', credentialId: null },
+        imageInput: { modelId: 'm-vision', credentialId: null },
+      },
+    };
+    const fakeDataSource = {
+      getRepository: (entity: { name?: string }) => {
+        if (entity?.name === 'UserSettingsEntity') {
+          return { findOne: async () => userSettings };
+        }
+        return {
+          findOne: async ({ where }: { where?: { id?: string; interactionKind?: string } }) =>
+            catalog.find((m) => (!where?.id || m.id === where.id) && (!where?.interactionKind || m.interactionKind === where.interactionKind)) ?? null,
+          find: async ({ where }: { where?: { name?: string; interactionKind?: string } }) =>
+            catalog.filter((m) => (!where?.name || m.name === where.name) && (!where?.interactionKind || m.interactionKind === where.interactionKind)),
+          findOneBy: async () => null,
+        };
+      },
+    };
+    const aiPort = {
+      getModelInstanceAsync: async () => ({}) as never,
+      getSpeechModelInstanceAsync: async () => ({}) as never,
+    };
+    const logger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+    const factory = new DotAgentsRuntimeContextFactory(logger as never, aiPort as never, fakeDataSource as never);
+
+    // Decisions resolver
+    expect(await factory.resolveGlobalDecisionsClient()).not.toBeNull();
+    expect(await factory.resolveGlobalDecisionsClient('disabled')).toBeNull();
+    expect(await factory.resolveGlobalDecisionsClient('m-jev')).not.toBeNull();
+
+    // Audio resolver
+    const audioClient = await factory.resolveGlobalAudioClient();
+    expect(audioClient?.id).toBe('openai/tts-1');
+    expect(await factory.resolveGlobalAudioClient({ modelRef: 'disabled' })).toBeNull();
+
+    // Live resolver + realtimeProtocol inference across all 4 protocols
+    const geminiLive = await factory.resolveGlobalLiveClient();
+    expect(geminiLive).toMatchObject({
+      modelId: 'm-gemini-live',
+      modelName: 'gemini-live-2.5-flash-preview',
+      providerName: 'google',
+      baseUrl: 'https://generativelanguage.googleapis.com',
+      apiKey: 'g-key',
+      realtimeProtocol: 'gemini_live_ws',
+    });
+
+    const openaiLive = await factory.resolveGlobalLiveClient({ modelRef: 'm-oai-realtime' });
+    expect(openaiLive?.realtimeProtocol).toBe('openai_realtime_ws');
+
+    const localOmniLive = await factory.resolveGlobalLiveClient({ modelRef: 'm-local-omni' });
+    expect(localOmniLive?.realtimeProtocol).toBe('omni_ws');
+    expect(localOmniLive?.apiKey).toBeNull();
+
+    const httpOmniLive = await factory.resolveGlobalLiveClient({ modelRef: 'm-or-omni' });
+    expect(httpOmniLive?.realtimeProtocol).toBe('omni_http');
+
+    expect(await factory.resolveGlobalLiveClient({ modelRef: 'disabled' })).toBeNull();
+
+    // resolveGlobalTextClientByRef: disabled, explicit ref, fallbackSlot, and primary model fallback
+    expect(await factory.resolveGlobalTextClientByRef('disabled', 'imageInput', 'image_input')).toBeNull();
+
+    const explicitVision = await factory.resolveGlobalTextClientByRef('m-vision', null, 'image_input');
+    expect(explicitVision?.modelId).toBe('m-vision');
+
+    const fallbackSlotVision = await factory.resolveGlobalTextClientByRef('default', 'imageInput', 'image_input');
+    expect(fallbackSlotVision?.modelId).toBe('m-vision');
+
+    const primaryText = await factory.resolveGlobalTextClientByRef('default', null, 'text_generation');
+    expect(primaryText).not.toBeNull();
+    expect(primaryText?.providerName).toBe('google');
+  });
 });

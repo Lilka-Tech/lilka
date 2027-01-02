@@ -74,7 +74,7 @@ export const BranchComparisonSchema = z.object({
 export const QueryWorkspaceChangesInputSchema = z.object({
   comparison: BranchComparisonSchema.optional(),
   projectId: UuidSchema,
-  selection: WorkspaceSelectionSchema,
+  selection: WorkspaceSelectionSchema.optional(),
   repositoryPath: z.string().min(1).optional(),
 });
 export const LegacyWorkspaceCleanupStatusSchema = z.object({

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { projectWorkspaceHeading, projectWorkspaceTabLabel } from '@/client/lilka/features/projects/projectWorkspacePresentation';
-import { AGENCY_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
+import { isImportableProjectAgent } from '@/client/lilka/features/workshop/WorkshopImportDialog';
+import { AGENCY_SECTIONS, AGENT_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
 import {
   projectLinesPath,
   projectLineTaskPath,
@@ -50,5 +51,15 @@ describe('project agencies workspace', () => {
 
   it('exposes agency details in Workshop so its name can be edited', () => {
     expect(AGENCY_SECTIONS.find((section) => section.id === 'details')?.label).toBe('Details');
+    expect(AGENCY_SECTIONS.map((section) => section.id)).toEqual(['overview', 'details', 'flow', 'participants']);
+    expect(AGENT_SECTIONS.map((section) => section.id)).toEqual(['overview', 'prompt', 'identity', 'hooks', 'capabilities']);
+  });
+
+  it('excludes global ACP_DIRECT, system, and same-project agents from project import list', () => {
+    expect(isImportableProjectAgent({ scopeProjectId: null, type: 'acp_direct' }, 'proj-a')).toBe(false);
+    expect(isImportableProjectAgent({ scopeProjectId: null, type: 'system' }, 'proj-a')).toBe(false);
+    expect(isImportableProjectAgent({ scopeProjectId: 'proj-a', type: 'internal' }, 'proj-a')).toBe(false);
+    expect(isImportableProjectAgent({ scopeProjectId: 'proj-b', type: 'internal' }, 'proj-a')).toBe(true);
+    expect(isImportableProjectAgent({ scopeProjectId: null, type: 'internal' }, 'proj-a')).toBe(true);
   });
 });

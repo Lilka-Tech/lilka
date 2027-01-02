@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { isGenerationBlocked } from '@/server/shared/modules/ai/generation-execution-policy';
+import { EvalTriggerDispatchRegistry } from '../contracts/eval-trigger-dispatch.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
@@ -17,6 +18,7 @@ export class FireEventTriggerUseCase {
     private readonly taskExecution: TaskExecutionContract,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly lifecycle?: StableAgentLifecycle,
+    @Optional() private readonly evalTriggerDispatch?: EvalTriggerDispatchRegistry,
   ) {}
 
   async execute(event: { type: TriggerType; projectId: string; context?: string; source?: TriggerSourceRefs; firedAt?: Date }): Promise<void> {
@@ -35,6 +37,11 @@ export class FireEventTriggerUseCase {
         await this.triggerScopePolicy.assertRunnable(trigger);
       } catch (error) {
         this.logger.warn({ triggerId: trigger.id, projectId, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale event trigger');
+        continue;
+      }
+
+      if (trigger.targetKind === 'eval') {
+        await this.evalTriggerDispatch?.dispatch({ trigger, projectId, context: { firedAt: event.firedAt } });
         continue;
       }
 

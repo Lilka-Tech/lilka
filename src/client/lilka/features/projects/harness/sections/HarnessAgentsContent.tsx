@@ -17,6 +17,20 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { HarnessMasterDetail } from '../components/HarnessMasterDetail';
 import type { HarnessResourceRouteProps } from '../HarnessLayout';
 
+const NOOP_GLOBAL_AGENTS_QUERY = () => ({
+  data: undefined as
+    | undefined
+    | Array<{
+        id: string;
+        name: string;
+        description?: string | null;
+        type?: string;
+        cognitiveKind?: 'system1' | 'system2' | null;
+        scopeProjectId?: string | null;
+        acpProvider?: unknown;
+      }>,
+});
+
 export function HarnessAgentsContent({
   resourceId = null,
   editorSection = null,
@@ -56,6 +70,8 @@ export function HarnessAgentsContent({
   };
 
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
+  const useGlobalAgentsQuery = trpc.agentRouter.queryAgents?.useQuery ?? NOOP_GLOBAL_AGENTS_QUERY;
+  const globalAgentsQuery = useGlobalAgentsQuery(undefined, { staleTime: 30_000 });
 
   const deleteAgent = trpc.agentRouter.deleteAgent.useMutation({
     onSuccess: (_data, variables) => {
@@ -70,11 +86,14 @@ export function HarnessAgentsContent({
   });
 
   const agents = useMemo(() => {
-    const all = (agentsQuery.data ?? []).filter((agent) => agent.type !== 'system');
+    const projectAgents = (agentsQuery.data ?? []).filter((agent) => agent.type !== 'system');
+    const seen = new Set(projectAgents.map((agent) => agent.id));
+    const directAcpAgents = (globalAgentsQuery.data ?? []).filter((agent) => agent.type === 'acp_direct' && !seen.has(agent.id));
+    const all = [...projectAgents, ...directAcpAgents];
     const term = search.trim().toLowerCase();
     if (!term) return all;
     return all.filter((agent) => agent.name.toLowerCase().includes(term) || (agent.description ?? '').toLowerCase().includes(term));
-  }, [agentsQuery.data, search]);
+  }, [agentsQuery.data, globalAgentsQuery.data, search]);
 
   const listContent = agentsQuery.isLoading ? (
     <div style={{ padding: 10 }}>
@@ -101,7 +120,7 @@ export function HarnessAgentsContent({
   ) : (
     <>
       {agents.map((agent) => {
-        const isProtected = isNativeAgentIdentity(agent);
+        const isProtected = isNativeAgentIdentity(agent) || agent.type === 'acp_direct';
         return (
           <div key={agent.id} className={editorialStyles.listRowWithAction}>
             <EditorialListItem
@@ -110,7 +129,8 @@ export function HarnessAgentsContent({
               meta={agent.description || uiText('console.no.description.583d8a')}
               right={
                 <div className={editorialStyles.inlineActions}>
-                  {agent.acpProvider ? <Chip tone="accent">{uiText('integrations.acp.name')}</Chip> : null}
+                  {agent.cognitiveKind === 'system1' ? <Chip tone="info">{uiText('agents.cognitive.badge.system1')}</Chip> : null}
+                  {agent.acpProvider || agent.type === 'acp_direct' ? <Chip tone="accent">{uiText('integrations.acp.name')}</Chip> : null}
                   <Chip tone={agent.scopeProjectId ? 'ok' : 'default'}>{agent.scopeProjectId ? 'Projeto' : 'Global'}</Chip>
                 </div>
               }

@@ -6,6 +6,7 @@ import type { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enu
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
 import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
+import type { SubagentExecutionContext } from './subagent-executor.contract';
 
 // --- ACP types ---
 
@@ -71,6 +72,7 @@ export type AcpClientCapabilities = {
 export type AcpLiveConnectionHandle = unknown;
 
 export type OpenAcpConnectionParams = {
+  stationHarness?: import('@/server/shared/types/agency.type').StationHarness;
   readinessProbe?: boolean;
   acpCommand?: string | null;
   acpArgs?: string | null;
@@ -86,9 +88,11 @@ export type OpenAcpConnectionParams = {
   skills?: SkillWithFiles[];
   abortSignal?: AbortSignal;
   orchestration?: unknown;
+  subagentExecutionContext?: SubagentExecutionContext;
 };
 
 export type AcpGenerateStreamParams = {
+  stationHarness?: import('@/server/shared/types/agency.type').StationHarness;
   transcriptRetention?: JournalTranscriptRetention;
   resolveJournalTranscript?: () => Promise<import('@/server/shared/types/message-generation.type').StoredStreamPart[]>;
   readinessProbe?: boolean;
@@ -140,6 +144,7 @@ export type AcpGenerateStreamParams = {
   acpArgs?: string | null;
   acpEnv?: string | null;
   input?: string;
+  subagentExecutionContext?: SubagentExecutionContext;
 };
 
 /**

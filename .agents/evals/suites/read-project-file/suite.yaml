@@ -1,0 +1,16 @@
+id: read-project-file
+name: Tool — Read Project File
+description: Avalia deterministicamente a tool workspace/read_project_file para leitura fatiada e contenção de caminho.
+target_type: tool
+target_ref: tool:workspace/read_project_file
+mode: lightweight
+kind: regression
+trials: 1
+thresholds:
+  min_pass_rate: 1
+  timeout_ms: 30000
+tags:
+  - tool
+  - workspace
+  - safety
+  - regression

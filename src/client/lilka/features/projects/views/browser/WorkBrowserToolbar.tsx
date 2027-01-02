@@ -82,12 +82,11 @@ export function WorkBrowserToolbar({
     for (const entry of collectWorkBrowserBookmarkEntries(favoritesSnapshot.roots)) {
       push(entry.url, entry.title);
     }
-    if (favoritesSnapshot.homeUrl) push(favoritesSnapshot.homeUrl, uiText('projects.work.browser.home.label.a8c313'));
     if (favoritesSnapshot.lastUrl) push(favoritesSnapshot.lastUrl, uiText('projects.work.browser.last.visited.a8c314'));
     for (const url of tabUrls) push(url, url);
     for (const entry of historyEntries) push(entry.url, entry.title);
     return options;
-  }, [favoritesSnapshot.homeUrl, favoritesSnapshot.lastUrl, favoritesSnapshot.roots, historyEntries, tabUrls]);
+  }, [favoritesSnapshot.lastUrl, favoritesSnapshot.roots, historyEntries, tabUrls]);
 
   const submitUrl = useCallback(() => {
     const status = onNavigate(urlValue);

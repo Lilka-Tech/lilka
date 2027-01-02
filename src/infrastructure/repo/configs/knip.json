@@ -3,6 +3,7 @@
   "entry": [
     "src/server/api/main.ts",
     "src/server/lilka/main.ts",
+    "src/server/lilka/cli-app.module.ts",
     "src/infrastructure/tooling/*.{ts,mjs}",
     "src/client/*/tailwind.config.ts",
     "src/client/lilka/features/**/*Page.tsx",
@@ -21,8 +22,6 @@
     "test/fixtures/**/*.{ts,tsx,mjs}",
     "test/harnesses/**/*.{ts,tsx}",
     "test/e2e/app/pages/**/*.ts",
-    "src/server/apps/coding-agents/main.ts",
-    "src/server/apps/coding-agents/worker.ts",
     "src/infrastructure/repo/configs/playwright*.config.ts",
     "test/setup/*.ts"
   ],
@@ -35,11 +34,10 @@
     "src/client/lilka/electron/desktop-server.ts",
     "src/client/lilka/features/projects/components/ProjectSyncConflictDialog.tsx",
     "src/client/lilka/features/projects/harness/sections/HarnessOverviewContent.tsx",
-    "src/server/marketplace/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
-    "src/client/website/copy/run-ledger.generated.ts",
-    "src/server/apps/*/ui/**"
+    "src/server/marketplace/skill-catalog/outbound/helpers/skill-markdown.helper.ts"
   ],
   "ignoreMembers": ["MISSING", "STOPPED", "VIDEO", "INSTALLING", "STARTING", "FAILED", "UPGRADING", "DEGRADED"],
+  "ignoreBinaries": ["python3"],
   "ignoreDependencies": [
     "autoprefixer",
     "pino",
@@ -50,7 +48,8 @@
     "@stryker-mutator/command-runner",
     "concurrently",
     "app-builder-lib",
-    "builder-util"
+    "builder-util",
+    "open-computer-use"
   ],
   "ignoreExportsUsedInFile": true,
   "rules": {

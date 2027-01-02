@@ -1,0 +1,297 @@
+name: cli-runtime-release
+
+on:
+  push:
+    tags:
+      - 'cli-v*'
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Semantic release version without leading v (defaults to package.json version)
+        required: false
+        type: string
+      include_bun:
+        description: Bundle the Bun runtime binary inside the CLI archive (LILKA_CLI_INCLUDE_BUN=1)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lilka-cli-runtime-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    # Build inside Ubuntu 22.04 (glibc 2.35) so compiled native addons (sqlite3, harness-fs.node)
+    # run across Debian 12 (glibc 2.36), Ubuntu 22.04 (2.35), Ubuntu 24.04 (2.39), and Debian 13 (2.41).
+    container: ubuntu:22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Install Ubuntu 22.04 build dependencies
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            build-essential \
+            python3 \
+            python3-distutils \
+            curl \
+            ca-certificates \
+            pkg-config \
+            git \
+            tar \
+            unzip
+          rm -rf /var/lib/apt/lists/*
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: 'stable'
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cli-runtime-ubuntu2204-${{ matrix.platform }}-${{ matrix.arch }}-bun-1.4.2-${{ hashFiles('bun.lock', 'src/infrastructure/native/**') }}
+          restore-keys: |
+            cli-runtime-ubuntu2204-${{ matrix.platform }}-${{ matrix.arch }}-bun-1.4.2-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Rebuild sqlite3 native addon against Ubuntu 22.04 glibc
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v node >/dev/null 2>&1; then
+            ln -sf "$(command -v bun)" /usr/local/bin/node
+          fi
+          (cd node_modules/sqlite3 && bun x --bun node-gyp rebuild --target=22.14.0 --dist-url=https://nodejs.org/download/release --napi_build_version=6)
+
+      - name: Build native harness-fs addon
+        run: bun run build:harness-fs
+
+      - name: Build Lilka CLI runtime bundle
+        env:
+          LILKA_CLI_INCLUDE_BUN: ${{ inputs.include_bun == true && '1' || '0' }}
+        run: bun run src/infrastructure/tooling/build-cli-runtime.ts ${{ inputs.include_bun == true && '--include-bun' || '' }}
+
+      - name: Package CLI tarball and SHA256 checksum
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-cli-release
+          ARCHIVE="dist-cli-release/lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz"
+          RUNTIME_DIR="${LILKA_CLI_RUNTIME_DIR:-dist-lilka-cli}"
+          if [ ! -d "${RUNTIME_DIR}" ]; then
+            echo "::error::Expected CLI runtime output directory at ${RUNTIME_DIR}"
+            exit 1
+          fi
+          tar -czf "${ARCHIVE}" -C "${RUNTIME_DIR}" .
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist-cli-release && sha256sum "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz" > "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz.sha256")
+          else
+            (cd dist-cli-release && shasum -a 256 "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz" > "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz.sha256")
+          fi
+          cat "${ARCHIVE}.sha256"
+
+      - name: Smoke test packaged CLI runtime
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          LILKA_DISABLE_BACKGROUND_MODEL_SYNC: 'true'
+          LILKA_DISABLE_DEFAULT_HOOKS: 'true'
+        run: |
+          set -euo pipefail
+          SMOKE_DIR="$(mktemp -d)"
+          trap 'rm -rf "${SMOKE_DIR}"' EXIT
+          tar -xzf "dist-cli-release/lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz" -C "${SMOKE_DIR}"
+          LILKA_BIN="${SMOKE_DIR}/bin/lilka"
+          if [ ! -x "${LILKA_BIN}" ]; then
+            echo "::error::Missing executable bin/lilka inside packaged tarball"
+            exit 1
+          fi
+          "${LILKA_BIN}" --help
+          "${LILKA_BIN}" doctor --output json --ephemeral
+          "${LILKA_BIN}" bootstrap --ephemeral
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lilka-cli-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist-cli-release/lilka-cli-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz
+            dist-cli-release/lilka-cli-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+  build-darwin:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: 'stable'
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cli-runtime-${{ matrix.platform }}-${{ matrix.arch }}-bun-1.4.2-${{ hashFiles('bun.lock', 'src/infrastructure/native/**') }}
+          restore-keys: |
+            cli-runtime-${{ matrix.platform }}-${{ matrix.arch }}-bun-1.4.2-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build native harness-fs addon
+        run: bun run build:harness-fs
+
+      - name: Build Lilka CLI runtime bundle
+        env:
+          LILKA_CLI_INCLUDE_BUN: ${{ inputs.include_bun == true && '1' || '0' }}
+        run: bun run src/infrastructure/tooling/build-cli-runtime.ts ${{ inputs.include_bun == true && '--include-bun' || '' }}
+
+      - name: Package CLI tarball and SHA256 checksum
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-cli-release
+          ARCHIVE="dist-cli-release/lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz"
+          RUNTIME_DIR="${LILKA_CLI_RUNTIME_DIR:-dist-lilka-cli}"
+          if [ ! -d "${RUNTIME_DIR}" ]; then
+            echo "::error::Expected CLI runtime output directory at ${RUNTIME_DIR}"
+            exit 1
+          fi
+          tar -czf "${ARCHIVE}" -C "${RUNTIME_DIR}" .
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist-cli-release && sha256sum "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz" > "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz.sha256")
+          else
+            (cd dist-cli-release && shasum -a 256 "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz" > "lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz.sha256")
+          fi
+          cat "${ARCHIVE}.sha256"
+
+      - name: Smoke test packaged CLI runtime
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          LILKA_DISABLE_BACKGROUND_MODEL_SYNC: 'true'
+          LILKA_DISABLE_DEFAULT_HOOKS: 'true'
+        run: |
+          set -euo pipefail
+          SMOKE_DIR="$(mktemp -d)"
+          trap 'rm -rf "${SMOKE_DIR}"' EXIT
+          tar -xzf "dist-cli-release/lilka-cli-${TARGET_PLATFORM}-${TARGET_ARCH}.tar.gz" -C "${SMOKE_DIR}"
+          LILKA_BIN="${SMOKE_DIR}/bin/lilka"
+          if [ ! -x "${LILKA_BIN}" ]; then
+            echo "::error::Missing executable bin/lilka inside packaged tarball"
+            exit 1
+          fi
+          "${LILKA_BIN}" --help
+          "${LILKA_BIN}" doctor --output json --ephemeral
+          "${LILKA_BIN}" bootstrap --ephemeral
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lilka-cli-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist-cli-release/lilka-cli-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz
+            dist-cli-release/lilka-cli-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    needs: [build-linux, build-darwin]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: lilka-cli-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Assemble consolidated checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          cat lilka-cli-*.tar.gz.sha256 | sort > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish CLI runtime assets to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+          else
+            gh release create "${RELEASE_TAG}" release-assets/* \
+              --title "Lilka CLI Runtime ${RELEASE_TAG}" \
+              --generate-notes
+          fi

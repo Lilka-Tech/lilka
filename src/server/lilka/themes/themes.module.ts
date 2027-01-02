@@ -26,5 +26,6 @@ import { LilkaDarkAppearanceThemeData } from './outbound/seed/lilka-dark-theme.d
     LilkaDarkAppearanceThemeData,
     AppearanceThemeSeed,
   ],
+  exports: [SaveAppearanceThemeUseCase],
 })
 export class ThemesModule {}

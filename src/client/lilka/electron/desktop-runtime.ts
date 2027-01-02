@@ -174,6 +174,62 @@ export function isCompatibleDesktopHealth(value: unknown, version?: string): val
   );
 }
 
+function isCompatibleScopedCliDaemonHealth(value: unknown, version?: string): value is DesktopHealth {
+  if (!value || typeof value !== 'object') return false;
+  const health = value as Partial<DesktopHealth> & { runtime?: string };
+  return (
+    health.product === 'lilka' &&
+    (health.runtime === 'desktop' || health.runtime === 'development') &&
+    health.database === 'ready' &&
+    typeof health.version === 'string' &&
+    (!version || health.version === version)
+  );
+}
+
+function isLocalPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException | null)?.code === 'EPERM';
+  }
+}
+
+async function queryScopedCliDaemon(
+  fetchImpl: typeof fetch,
+  userDataPath: string,
+  version: string,
+): Promise<{ port: number; pid: number; baseUrl: string; health: DesktopHealth } | null> {
+  const endpointFile = path.join(userDataPath, '.cli-server.json');
+  if (!existsSync(endpointFile)) return null;
+  let parsed: { host?: unknown; port?: unknown; pid?: unknown };
+  try {
+    parsed = JSON.parse(readFileSync(endpointFile, 'utf8')) as { host?: unknown; port?: unknown; pid?: unknown };
+  } catch {
+    return null;
+  }
+  const host = typeof parsed.host === 'string' && parsed.host.trim() ? parsed.host.trim() : DESKTOP_HOST;
+  const port = typeof parsed.port === 'number' && Number.isInteger(parsed.port) && parsed.port > 0 && parsed.port <= 65_535 ? parsed.port : null;
+  const pid = typeof parsed.pid === 'number' && Number.isInteger(parsed.pid) && parsed.pid > 0 ? parsed.pid : null;
+  if (!port || !pid || !['127.0.0.1', 'localhost', '::1'].includes(host)) return null;
+  if (!isLocalPidAlive(pid)) return null;
+  const normalizedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  const baseUrl = `http://${normalizedHost}:${port}`;
+  try {
+    const response = await fetchImpl(`${baseUrl}/health`, {
+      headers: { 'x-lilka-health-probe': 'desktop' },
+      signal: AbortSignal.timeout(DESKTOP_RUNTIME_HEALTH_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    const value: unknown = await response.json();
+    if (!isCompatibleScopedCliDaemonHealth(value, version)) return null;
+    return { port, pid, baseUrl, health: value };
+  } catch {
+    return null;
+  }
+}
+
 async function queryHealth(fetchImpl: typeof fetch, version: string, port: number): Promise<DesktopHealth | null> {
   try {
     const response = await fetchImpl(desktopHealthUrl(port), {
@@ -279,6 +335,20 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   // every spawned MCP child.
   const resolvedPath = (options.resolvePathImpl ?? resolveDesktopEnvPath)();
 
+  // Attach to a compatible CLI daemon running against the exact same data
+  // directory (`.cli-server.json`) so CLI and Desktop App share live state.
+  const cliDaemon = await queryScopedCliDaemon(fetchImpl, options.userDataPath, options.version);
+  if (cliDaemon) {
+    return {
+      owned: false,
+      pid: cliDaemon.pid,
+      port: cliDaemon.port,
+      baseUrl: cliDaemon.baseUrl,
+      health: cliDaemon.health,
+      stop: async () => undefined,
+    };
+  }
+
   // Backward compatibility: if a compatible Lilka desktop server is already
   // running on the legacy fixed port, reuse it instead of spawning a second
   // one. A responding-but-incompatible service on that port is simply ignored
@@ -336,6 +406,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       BUN_PTY_LIB: runtime.ptyLibrary,
       NODE_PATH: path.join(runtime.root, 'node_modules'),
       LILKA_COPILOT_CLI_PATH: path.join(runtime.root, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot'),
+      LILKA_COMPUTER_USE_PATH: path.join(runtime.root, 'native', platform === 'win32' ? 'lilka-computer-use.exe' : 'lilka-computer-use'),
     };
     const next = spawnImpl(runtime.executable, [runtime.serverEntry], {
       cwd: options.userDataPath,

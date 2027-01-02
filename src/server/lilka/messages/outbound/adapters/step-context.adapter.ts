@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
+import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { StepContextContract, type TaskStepMessageContext } from '../../domain/contracts/step-context.contract';
 
 @Injectable()
@@ -21,18 +22,20 @@ export class StepContextAdapter implements StepContextContract {
     let agencyWorkflow: TaskStepMessageContext['agencyWorkflow'] = null;
     let finalStepId: string | null = null;
     let failStepId: string | null = null;
+    let continuousLoop = false;
 
     if (step.agencyId) {
       try {
         const agency = await this.queryAgencyByIdUseCase.execute(step.agencyId);
         if (agency) {
+          continuousLoop = Boolean(agency.continuousLoop);
           finalStepId = this.agencyFinalStepService.resolveFinalStepId(agency.steps ?? []);
           failStepId = this.agencyFinalStepService.resolveFailStepId(agency.steps ?? []);
           agencyWorkflow = {
             name: agency.name,
             description: agency.description,
             members: (agency.steps ?? [])
-              .filter((s) => s.stepKind !== 'final')
+              .filter((s) => !isTerminalStepKind(s.stepKind))
               .map((s) => ({
                 stepId: s.id,
                 stepName: s.name,
@@ -49,6 +52,7 @@ export class StepContextAdapter implements StepContextContract {
 
     return {
       id: step.id,
+      stationHarness: step.stationConfig?.harness,
       name: step.name,
       description: step.description ?? null,
       agentId,
@@ -58,6 +62,7 @@ export class StepContextAdapter implements StepContextContract {
       allowedNextStepIds: step.allowedNextStepIds ?? [],
       finalStepId,
       failStepId,
+      continuousLoop,
       agencyWorkflow,
     };
   }

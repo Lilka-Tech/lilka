@@ -26,5 +26,6 @@ import { DefaultAppearanceIconData } from './outbound/seed/default-appearance-ic
     DefaultAppearanceIconData,
     AppearanceIconSeed,
   ],
+  exports: [SaveAppearanceIconUseCase],
 })
 export class IconsModule {}

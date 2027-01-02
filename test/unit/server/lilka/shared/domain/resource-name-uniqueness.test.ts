@@ -43,6 +43,12 @@ describe('resource-name-uniqueness', () => {
     expect(isResourceNameTaken('Commit', [{ id: '1', name: 'commit' }])).toBe(true);
     expect(isResourceNameTaken('Commit', [{ id: '1', name: 'commit' }], '1')).toBe(false);
   });
+
+  it('includes the conflicting resource id in the duplicate name ConflictException', () => {
+    expect(() => assertUniqueResourceName('Agent', 'Reviewer', [{ id: 'agent-existing-42', name: 'reviewer' }])).toThrow(
+      'Agent with name "Reviewer" already exists in this project (id: agent-existing-42)',
+    );
+  });
 });
 
 for (const name of ['', '   ', '\t\n', '\u00a0']) {
